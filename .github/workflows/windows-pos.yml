@@ -310,6 +310,8 @@ jobs:
             "-in `"$lifecycleWinmd`""
             "-in `"$runtimeWinmd`""
             "-in $($sdkMetadataVersion.Name)"
+            # Without -base cppwinrt writes the namespace headers but not winrt/base.h.
+            "-base"
             "-out `"$includePath`""
           )
           foreach ($reference in @($appSdkReferences)) {
