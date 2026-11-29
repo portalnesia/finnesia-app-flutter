@@ -49,7 +49,12 @@ if(FINNESIA_POS_WINDOWS_APP_SDK_INCLUDE_DIR AND
    EXISTS "${FINNESIA_POS_WINDOWS_APP_SDK_INCLUDE_DIR}/winrt/Microsoft.Windows.AppLifecycle.h" AND
    EXISTS "${FINNESIA_POS_WINDOWS_APP_SDK_INCLUDE_DIR}/winrt/Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h" AND
    FINNESIA_POS_WNS_APP_ID AND FINNESIA_POS_WNS_OBJECT_ID)
-  target_include_directories(${BINARY_NAME} PRIVATE "${FINNESIA_POS_WINDOWS_APP_SDK_INCLUDE_DIR}")
+  # BEFORE: the generated projection carries its own winrt/base.h and Windows.* headers, which must
+  # win over the Windows SDK's older copies, or every header fails "Mismatched C++/WinRT headers".
+  target_include_directories(${BINARY_NAME} BEFORE PRIVATE "${FINNESIA_POS_WINDOWS_APP_SDK_INCLUDE_DIR}")
+  # C++/WinRT coroutines need C++20: under C++17 it falls back to <experimental/coroutine>, which
+  # current MSVC refuses (STL1011).
+  target_compile_features(${BINARY_NAME} PRIVATE cxx_std_20)
   target_compile_definitions(${BINARY_NAME} PRIVATE
     FINNESIA_POS_WINDOWS_APP_SDK_AVAILABLE
     "FINNESIA_POS_WNS_APP_ID=\"${FINNESIA_POS_WNS_APP_ID}\""

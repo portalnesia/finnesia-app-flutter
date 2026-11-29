@@ -302,13 +302,17 @@ jobs:
           $includePath = Join-Path $env:RUNNER_TEMP 'finnesia-windows-app-sdk-include'
           New-Item -ItemType Directory -Path $includePath -Force | Out-Null
           $responseFile = Join-Path $env:RUNNER_TEMP 'finnesia-cppwinrt.rsp'
+          # The Windows SDK is projected too (`-in <SDK version>`), not only referenced: the Windows.*
+          # headers and winrt/base.h must come from this same cppwinrt, or the SDK's older copies
+          # collide with the generated ones ("Mismatched C++/WinRT headers").
           $cppwinrtArgs = @(
             "-in `"$pushWinmd`""
             "-in `"$lifecycleWinmd`""
             "-in `"$runtimeWinmd`""
+            "-in $($sdkMetadataVersion.Name)"
             "-out `"$includePath`""
           )
-          foreach ($reference in @($appSdkReferences) + @($platformWinmds)) {
+          foreach ($reference in @($appSdkReferences)) {
             $cppwinrtArgs += "-ref `"$($reference.FullName)`""
           }
           [System.IO.File]::WriteAllLines($responseFile, [string[]]$cppwinrtArgs, [System.Text.Encoding]::ASCII)
@@ -320,7 +324,9 @@ jobs:
           foreach ($header in @(
             (Join-Path $includePath 'winrt\Microsoft.Windows.PushNotifications.h'),
             (Join-Path $includePath 'winrt\Microsoft.Windows.AppLifecycle.h'),
-            (Join-Path $includePath 'winrt\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h')
+            (Join-Path $includePath 'winrt\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h'),
+            (Join-Path $includePath 'winrt\Windows.ApplicationModel.Background.h'),
+            (Join-Path $includePath 'winrt\base.h')
           )) {
             if (-not (Test-Path -LiteralPath $header -PathType Leaf)) {
               throw "CppWinRT did not generate the expected header: $header"

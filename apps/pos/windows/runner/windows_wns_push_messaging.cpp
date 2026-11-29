@@ -14,6 +14,9 @@
 #include <winrt/Microsoft.Windows.AppLifecycle.h>
 #include <winrt/Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h>
 #include <winrt/Microsoft.Windows.PushNotifications.h>
+// GetDeferral() returns a Windows.ApplicationModel.Background type; without its namespace
+// header the call does not compile (C3779).
+#include <winrt/Windows.ApplicationModel.Background.h>
 #include <winrt/Windows.Data.Xml.Dom.h>
 #include <winrt/Windows.Foundation.h>
 #endif
@@ -166,7 +169,9 @@ bool WindowsWnsPushMessaging::InitializeAndRedirectActivation() {
       return false;
     }
 
-    auto& manager = PushNotificationManager::Default();
+    // By value: Default() returns a temporary, and binding it to a non-const reference is a
+    // non-standard extension (C4239), which /WX turns into a build failure.
+    auto manager = PushNotificationManager::Default();
     manager.PushReceived(
         [](const PushNotificationManager&,
            const PushNotificationReceivedEventArgs& arguments) {
@@ -368,7 +373,9 @@ void WindowsWnsPushMessaging::HandleMethodCall(
                 return;
               }
               const auto channel = channel_result.Channel();
-              shared_result->Success(Value(winrt::to_string(channel.Uri())));
+              // Uri is a runtime class, not a string: to_string takes its text.
+              shared_result->Success(
+                  Value(winrt::to_string(channel.Uri().AbsoluteUri())));
             } catch (const winrt::hresult_error&) {
               shared_result->Success(Value());
             }
