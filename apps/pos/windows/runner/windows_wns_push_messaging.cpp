@@ -200,8 +200,11 @@ bool WindowsWnsPushMessaging::InitializeAndRedirectActivation() {
       return true;
     }
 
+    // AppInstance.Activated is an EventHandler<AppActivationArguments>: its sender arrives as an
+    // IInspectable, not as the AppInstance.
     registered.Activated(
-        [](const AppInstance&, const AppActivationArguments& arguments) {
+        [](const winrt::Windows::Foundation::IInspectable&,
+           const AppActivationArguments& arguments) {
           HandleActivation(arguments);
         });
 
