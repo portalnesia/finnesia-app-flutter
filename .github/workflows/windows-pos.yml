@@ -266,9 +266,13 @@ jobs:
           $winmdPath = Join-Path $appSdkPath 'lib\uap10.0'
           $pushWinmd = Join-Path $winmdPath 'Microsoft.Windows.PushNotifications.winmd'
           $lifecycleWinmd = Join-Path $winmdPath 'Microsoft.Windows.AppLifecycle.winmd'
+          # DeploymentManager: registers the runtime's Main and Singleton packages, which push
+          # needs and a package cannot declare as dependencies.
+          $runtimeWinmd = Join-Path $winmdPath 'Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd'
+          $versionInfo = Join-Path $appSdkPath 'include\WindowsAppSDK-VersionInfo.h'
           $cppwinrt = Join-Path $cppWinRtPath 'bin\cppwinrt.exe'
 
-          foreach ($required in @($pushWinmd, $lifecycleWinmd, $cppwinrt)) {
+          foreach ($required in @($pushWinmd, $lifecycleWinmd, $runtimeWinmd, $versionInfo, $cppwinrt)) {
             if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
               throw "Required Windows App SDK input is missing: $required"
             }
@@ -289,7 +293,7 @@ jobs:
           $platformWinmds = @(Get-ChildItem -LiteralPath $sdkMetadataVersion.FullName -Filter '*.winmd' -File -Recurse)
           $appSdkReferences = @(
             Get-ChildItem -LiteralPath $winmdPath -Filter '*.winmd' -File |
-              Where-Object { $_.Name -notin @('Microsoft.Windows.PushNotifications.winmd', 'Microsoft.Windows.AppLifecycle.winmd') }
+              Where-Object { $_.Name -notin @('Microsoft.Windows.PushNotifications.winmd', 'Microsoft.Windows.AppLifecycle.winmd', 'Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd') }
           )
           if ($platformWinmds.Count -eq 0) {
             throw "No Windows SDK WinMD references found under $($sdkMetadataVersion.FullName)."
@@ -301,6 +305,7 @@ jobs:
           $cppwinrtArgs = @(
             "-in `"$pushWinmd`""
             "-in `"$lifecycleWinmd`""
+            "-in `"$runtimeWinmd`""
             "-out `"$includePath`""
           )
           foreach ($reference in @($appSdkReferences) + @($platformWinmds)) {
@@ -314,12 +319,28 @@ jobs:
 
           foreach ($header in @(
             (Join-Path $includePath 'winrt\Microsoft.Windows.PushNotifications.h'),
-            (Join-Path $includePath 'winrt\Microsoft.Windows.AppLifecycle.h')
+            (Join-Path $includePath 'winrt\Microsoft.Windows.AppLifecycle.h'),
+            (Join-Path $includePath 'winrt\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h')
           )) {
             if (-not (Test-Path -LiteralPath $header -PathType Leaf)) {
               throw "CppWinRT did not generate the expected header: $header"
             }
           }
+
+          # The Framework package the MSIX must depend on, read from the SDK version in use so the
+          # name and minimum version can never drift from the headers the app was built against.
+          $versionText = Get-Content -LiteralPath $versionInfo -Raw
+          $familyMatch = [regex]::Match($versionText, '#define\s+WINDOWSAPPSDK_RUNTIME_PACKAGE_FRAMEWORK_PACKAGEFAMILYNAME\s+"([^"_]+)_[^"]+"')
+          $versionMatch = [regex]::Match($versionText, '#define\s+WINDOWSAPPSDK_RUNTIME_VERSION_DOTQUADSTRING\s+"(\d+\.\d+\.\d+\.\d+)"')
+          if (-not $familyMatch.Success -or -not $versionMatch.Success) {
+            Write-Host ($versionText -split "`n" | Where-Object { $_ -match '#define\s+WINDOWSAPPSDK_' }) -Separator "`n"
+            throw "Could not read the Framework package name and version from $versionInfo."
+          }
+          $frameworkName = $familyMatch.Groups[1].Value
+          $frameworkMinVersion = $versionMatch.Groups[1].Value
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "FINNESIA_POS_WINDOWS_APP_RUNTIME_NAME=$frameworkName"
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "FINNESIA_POS_WINDOWS_APP_RUNTIME_MIN_VERSION=$frameworkMinVersion"
+          Write-Host "Windows App Runtime framework: $frameworkName >= $frameworkMinVersion"
 
           Add-Content -LiteralPath $env:GITHUB_ENV -Value "FINNESIA_POS_WINDOWS_APP_SDK_INCLUDE_DIR=$includePath"
           Remove-Item -LiteralPath 'apps\pos\build\windows' -Recurse -Force -ErrorAction SilentlyContinue
@@ -360,11 +381,32 @@ jobs:
         working-directory: apps/pos
         run: |
           if [[ -n "$FINNESIA_POS_WNS_APP_ID" ]]; then
-            dart run msix:create \
-              --store \
-              --version "${{ steps.version.outputs.msix_version }}" \
-              --toast-activator-clsid "$FINNESIA_POS_WNS_APP_ID" \
+            MSIX_ARGS=(
+              --store
+              --version "${{ steps.version.outputs.msix_version }}"
+              --toast-activator-clsid "$FINNESIA_POS_WNS_APP_ID"
               --toast-activator-arguments '----WindowsAppRuntimePushServer:'
+            )
+            # Two steps, not msix:create: package:msix writes only TargetDeviceFamily into
+            # <Dependencies>, and without the Windows App Runtime framework there every
+            # PushNotificationManager call fails with REGDB_E_CLASSNOTREG.
+            dart run msix:build "${MSIX_ARGS[@]}"
+
+            if [[ -z "$FINNESIA_POS_WINDOWS_APP_RUNTIME_NAME" || -z "$FINNESIA_POS_WINDOWS_APP_RUNTIME_MIN_VERSION" ]]; then
+              echo "::error::the Windows App Runtime framework name/version was not read from the SDK"
+              exit 1
+            fi
+            MANIFEST=$(find build/windows -name AppxManifest.xml -type f | head -n1)
+            if [[ -z "$MANIFEST" ]]; then
+              echo "::error::AppxManifest.xml not found after msix:build"
+              exit 1
+            fi
+            DEPENDENCY="<PackageDependency Name=\"$FINNESIA_POS_WINDOWS_APP_RUNTIME_NAME\" MinVersion=\"$FINNESIA_POS_WINDOWS_APP_RUNTIME_MIN_VERSION\" Publisher=\"CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US\" />"
+            DEPENDENCY="$DEPENDENCY" perl -0pi -e 's{(<TargetDeviceFamily\b[^>]*/>)}{$1\n      $ENV{DEPENDENCY}}' "$MANIFEST"
+            grep -Fq "PackageDependency Name=\"$FINNESIA_POS_WINDOWS_APP_RUNTIME_NAME\"" "$MANIFEST" \
+              || { echo "::error::the framework dependency was not written into $MANIFEST"; exit 1; }
+
+            dart run msix:pack "${MSIX_ARGS[@]}"
           else
             dart run msix:create \
               --store \
@@ -433,6 +475,8 @@ jobs:
               || { echo "::error::ToastActivatorCLSID paket tidak cocok dengan FINNESIA_POS_WNS_APP_ID"; exit 1; }
             grep -Fq 'Arguments="----WindowsAppRuntimePushServer:"' /tmp/AppxManifest.xml \
               || { echo "::error::COM activator arguments untuk Windows App SDK push tidak ditemukan"; exit 1; }
+            grep -Fq "PackageDependency Name=\"$FINNESIA_POS_WINDOWS_APP_RUNTIME_NAME\"" /tmp/AppxManifest.xml \
+              || { echo "::error::paket tidak bergantung pada framework Windows App Runtime"; exit 1; }
             echo "✅ manifest: WNS toast activator CLSID dan COM server arguments"
           fi
 

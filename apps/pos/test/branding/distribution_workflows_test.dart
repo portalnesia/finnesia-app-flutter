@@ -821,6 +821,50 @@ void main() {
       expect(workflow, contains('CN=FD977251-3866-4FF0-ABD2-D71AAABF5137'));
     });
 
+    // Windows App SDK push needs the runtime's Framework package in the package graph, or the
+    // first PushNotificationManager call fails with REGDB_E_CLASSNOTREG and the app reports WNS as
+    // unavailable. package:msix writes only TargetDeviceFamily into <Dependencies>, so the WNS
+    // build packs in two steps and declares the dependency in between.
+    test(
+      'a WNS package declares the Windows App Runtime framework it runs on',
+      () {
+        expect(workflow, contains('msix:build'));
+        expect(workflow, contains('msix:pack'));
+        expect(workflow, contains('<PackageDependency'));
+        expect(
+          workflow,
+          contains(
+            'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US',
+          ),
+        );
+        // Name and MinVersion come from the SDK version actually used, not typed by hand.
+        expect(workflow, contains('WindowsAppSDK-VersionInfo.h'));
+        expect(
+          workflow,
+          contains('WINDOWSAPPSDK_RUNTIME_VERSION_DOTQUADSTRING'),
+        );
+        expect(
+          workflow,
+          contains('WINDOWSAPPSDK_RUNTIME_PACKAGE_FRAMEWORK_PACKAGEFAMILYNAME'),
+        );
+        // The packed manifest is checked, not the step that was meant to write it.
+        expect(workflow, contains('PackageDependency Name='));
+      },
+    );
+
+    test('generates the deployment API header the push bridge initialises', () {
+      expect(
+        workflow,
+        contains('Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd'),
+      );
+      expect(
+        workflow,
+        contains(
+          'winrt\\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h',
+        ),
+      );
+    });
+
     test('builds the Shorebird release before MSIX and prevents a stock rebuild', () {
       final pubspec = File('${repoRoot().path}/apps/pos/pubspec.yaml')
           .readAsStringSync();

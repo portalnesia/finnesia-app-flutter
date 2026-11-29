@@ -223,5 +223,36 @@ void main() {
         ),
       );
     });
+
+    // Push needs the Main and Singleton runtime packages, which a package cannot declare as
+    // dependencies: the Deployment API registers them, and it has to run before push is used.
+    test('initialises the Windows App SDK deployment before push', () {
+      final bridge = File('windows/runner/windows_wns_push_messaging.cpp')
+          .readAsStringSync();
+      final initialize = bridge.indexOf('DeploymentManager::Initialize()');
+      final supported = bridge.indexOf(
+        'PushNotificationManager::IsSupported()',
+      );
+      expect(initialize, isNot(-1));
+      expect(supported, isNot(-1));
+      expect(initialize, lessThan(supported));
+    });
+
+    test('builds the bridge only when the deployment header is there too', () {
+      final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
+      expect(
+        cmake,
+        contains(
+          'winrt/Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h',
+        ),
+      );
+    });
+
+    // "Unavailable" alone is what made this undiagnosable: the reason has to reach the log.
+    test('says why WNS is unavailable', () {
+      final bridge = File('windows/runner/windows_wns_push_messaging.cpp')
+          .readAsStringSync();
+      expect(bridge, contains('"unavailableReason"'));
+    });
   });
 }

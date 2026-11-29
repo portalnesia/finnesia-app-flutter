@@ -56,7 +56,9 @@ class WindowsWnsPushMessaging implements PushMessagingPort {
     try {
       _available = await _channel.invokeMethod<bool>('initialize') ?? false;
       if (!_available) {
-        logPushDebug('Windows WNS unavailable: packaged runtime not ready');
+        // The runner says which step failed; "unavailable" alone cannot be told apart.
+        final reason = await _channel.invokeMethod<String>('unavailableReason');
+        logPushDebug('Windows WNS unavailable: ${reason ?? 'unknown reason'}');
         return false;
       }
       _initialLaunchArguments = await _channel.invokeMethod<String>(

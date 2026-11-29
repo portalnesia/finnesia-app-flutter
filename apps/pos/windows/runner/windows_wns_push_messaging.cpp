@@ -3,6 +3,8 @@
 #include <appmodel.h>
 
 #include <atomic>
+#include <cstdint>
+#include <cstdio>
 #include <deque>
 #include <mutex>
 #include <string>
@@ -10,6 +12,7 @@
 
 #if defined(FINNESIA_POS_WINDOWS_APP_SDK_AVAILABLE)
 #include <winrt/Microsoft.Windows.AppLifecycle.h>
+#include <winrt/Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h>
 #include <winrt/Microsoft.Windows.PushNotifications.h>
 #include <winrt/Windows.Data.Xml.Dom.h>
 #include <winrt/Windows.Foundation.h>
@@ -24,7 +27,30 @@ std::string g_initial_activation;
 std::deque<std::pair<std::string, std::string>> g_pending_native_events;
 constexpr UINT kWnsNativeEventMessage = WM_APP + 0x135;
 
+// Why push is unavailable, for the Dart side to log. Without it every failure below reads the
+// same "unavailable", and a packaged build cannot be debugged from a dev machine.
 #if defined(FINNESIA_POS_WINDOWS_APP_SDK_AVAILABLE)
+std::string g_unavailable_reason = "not initialized";
+#else
+std::string g_unavailable_reason =
+    "built without the Windows App SDK or the WNS identifiers";
+#endif
+
+#if defined(FINNESIA_POS_WINDOWS_APP_SDK_AVAILABLE)
+// Inside the guard: an unused function in this namespace is a /W4 warning, and warnings fail
+// the build (/WX).
+void SetUnavailableReason(std::string reason) {
+  std::lock_guard<std::mutex> lock(g_state_mutex);
+  g_unavailable_reason = std::move(reason);
+}
+
+std::string HresultText(int32_t hresult) {
+  char buffer[16];
+  snprintf(buffer, sizeof(buffer), "0x%08X", static_cast<uint32_t>(hresult));
+  return buffer;
+}
+
+using namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime;
 using namespace winrt::Microsoft::Windows::AppLifecycle;
 using namespace winrt::Microsoft::Windows::PushNotifications;
 using namespace winrt::Windows::Data::Xml::Dom;
@@ -115,11 +141,30 @@ WindowsWnsPushMessaging::~WindowsWnsPushMessaging() {
 bool WindowsWnsPushMessaging::InitializeAndRedirectActivation() {
 #if defined(FINNESIA_POS_WINDOWS_APP_SDK_AVAILABLE)
   if (g_available.load()) return false;
-  if (!HasPackageIdentity() || !HasValidWnsIds()) return false;
+  if (!HasPackageIdentity()) {
+    SetUnavailableReason("no package identity (not running from the MSIX)");
+    return false;
+  }
+  if (!HasValidWnsIds()) {
+    SetUnavailableReason("the WNS app or object ID is not a GUID");
+    return false;
+  }
 
   bool manager_registered = false;
   try {
-    if (!PushNotificationManager::IsSupported()) return false;
+    // Push needs the runtime's Main and Singleton packages besides the Framework the manifest
+    // declares. A package cannot declare those two, so the Deployment API registers whatever is
+    // missing. A full-trust app needs no capability for it.
+    const auto deployment = DeploymentManager::Initialize();
+    if (deployment.Status() != DeploymentStatus::Ok) {
+      SetUnavailableReason("Windows App SDK runtime deployment failed (" +
+                           HresultText(deployment.ExtendedError()) + ")");
+      return false;
+    }
+    if (!PushNotificationManager::IsSupported()) {
+      SetUnavailableReason("push notifications are not supported on this device");
+      return false;
+    }
 
     auto& manager = PushNotificationManager::Default();
     manager.PushReceived(
@@ -161,7 +206,11 @@ bool WindowsWnsPushMessaging::InitializeAndRedirectActivation() {
     // Register first: Windows App SDK requires this order before activation is queried.
     HandleActivation(current.GetActivatedEventArgs());
     return false;
-  } catch (const winrt::hresult_error&) {
+  } catch (const winrt::hresult_error& error) {
+    // REGDB_E_CLASSNOTREG (0x80040154) here means the Framework package is not in the package
+    // graph: the manifest lacks its PackageDependency, or the runtime is not installed.
+    SetUnavailableReason("Windows App SDK call failed (" +
+                         HresultText(error.code()) + ")");
     if (manager_registered) {
       try {
         PushNotificationManager::Default().Unregister();
@@ -171,6 +220,7 @@ bool WindowsWnsPushMessaging::InitializeAndRedirectActivation() {
     g_available.store(false);
     return false;
   } catch (...) {
+    SetUnavailableReason("Windows App SDK call failed (unknown error)");
     if (manager_registered) {
       try {
         PushNotificationManager::Default().Unregister();
@@ -264,6 +314,16 @@ void WindowsWnsPushMessaging::HandleMethodCall(
       channel_ready_ = true;
     }
     result->Success(Value(IsAvailable()));
+    return;
+  }
+
+  if (call.method_name() == "unavailableReason") {
+    std::string reason;
+    {
+      std::lock_guard<std::mutex> lock(g_state_mutex);
+      reason = IsAvailable() ? std::string() : g_unavailable_reason;
+    }
+    result->Success(reason.empty() ? Value() : Value(std::move(reason)));
     return;
   }
 
