@@ -195,40 +195,30 @@ void main() {
     );
 
     test(
-      'is kept for a retry of the same basket after an unconfirmed attempt',
+      'is new for the next sale after one was queued, even for the same basket',
       () async {
+        // A queued sale is finished as far as the till is concerned: the cashier was shown the
+        // change and the cart was emptied, and the queue sends that sale under its own ref. The
+        // next identical basket is the next customer's, and under the queued ref it would be
+        // answered with that sale and never be recorded.
         final r = rig();
         r.transport
           ..fail(TransportException('timeout'))
+          ..respond(json(503, '{"message":"down"}'))
           ..respond(json(200, '{"data":$saleJson}'));
 
-        await send(r, draft);
-        final second = await send(r, draft);
+        expect(await send(r, draft), isA<CheckoutQueued>());
+        expect(await send(r, draft), isA<CheckoutQueued>());
+        expect(await send(r, draft), isA<CheckoutSynced>());
 
-        expect(second, isA<CheckoutSynced>());
-        expect(sent(r.transport, 0)['client_ref'], 'REF-1');
-        expect(sent(r.transport, 1)['client_ref'], 'REF-1');
+        expect(
+          r.transport.requests.map(
+            (q) => (jsonDecode(q.body!) as Map)['client_ref'],
+          ),
+          ['REF-1', 'REF-2', 'REF-3'],
+        );
       },
     );
-
-    test('is kept across several unconfirmed attempts in a row', () async {
-      final r = rig();
-      r.transport
-        ..fail(TransportException('timeout'))
-        ..respond(json(503, '{"message":"down"}'))
-        ..respond(json(200, '{"data":$saleJson}'));
-
-      await send(r, draft);
-      await send(r, draft);
-      await send(r, draft);
-
-      expect(
-        r.transport.requests.map(
-          (q) => (jsonDecode(q.body!) as Map)['client_ref'],
-        ),
-        ['REF-1', 'REF-1', 'REF-1'],
-      );
-    });
 
     test(
       'is new when the basket changed after an unconfirmed attempt',
@@ -433,20 +423,25 @@ void main() {
       expect(await r.queue.count(), 1);
     });
 
-    test('a retry of the same basket does not write a second row', () async {
-      // The store is idempotent on the ref, and the ref is reused for the same basket: one row
-      // for one sale, however many attempts it takes.
-      final r = rig();
-      r.transport
-        ..fail(TransportException('offline'))
-        ..fail(TransportException('offline'));
+    test(
+      'two identical sales queued one after the other are two rows',
+      () async {
+        // The store is idempotent on the ref. Two customers buying the same thing while offline
+        // are two sales, so they must not share one.
+        final r = rig();
+        r.transport
+          ..fail(TransportException('offline'))
+          ..fail(TransportException('offline'));
 
-      await send(r, draft);
-      await send(r, draft);
+        await send(r, draft);
+        await send(r, draft);
 
-      expect(r.queue.enqueueCount, 2);
-      expect(await r.queue.count(), 1);
-    });
+        expect(
+          (await r.queue.readAll()).map((e) => e.clientRef),
+          unorderedEquals(['REF-1', 'REF-2']),
+        );
+      },
+    );
 
     test('an edited basket writes its own row under a new ref', () async {
       final r = rig();
@@ -564,24 +559,26 @@ void main() {
       expect(await send(r, draft), isA<CheckoutSynced>());
     });
 
-    test('the ref is kept for the resend after giving up, so the server can '
-        'dedupe', () async {
-      // The request is not cancelled. It may still be recorded, and the resend under the same
-      // ref is answered with that sale instead of creating a second one.
-      final r = rig(answerWithin: const Duration(milliseconds: 20));
-      r.transport.hold();
+    test(
+      'a sale given up on stays queued under its ref, and the next identical '
+      'basket is a sale of its own',
+      () async {
+        // The request is not cancelled and may still be recorded. The queued row resends it under
+        // the same ref, which the server answers with that sale; the next customer's basket gets
+        // a ref of its own instead of being answered with it.
+        final r = rig(answerWithin: const Duration(milliseconds: 20));
+        r.transport.hold();
 
-      await send(r, draft);
-      // The held request answers late, after the app had already given up on it. The sale is
-      // recorded — which is exactly why the resend has to carry the same ref.
-      r.transport.release(json(200, '{"data":$saleJson}'));
-      r.transport.respond(json(200, '{"data":$saleJson}'));
-      await send(r, draft);
+        await send(r, draft);
+        r.transport.release(json(200, '{"data":$saleJson}'));
+        r.transport.respond(json(200, '{"data":$saleJson}'));
+        await send(r, draft);
 
-      expect(sent(r.transport, 0)['client_ref'], 'REF-1');
-      expect(sent(r.transport, 1)['client_ref'], 'REF-1');
-      expect(await r.queue.count(status: null), 0);
-    });
+        expect(sent(r.transport, 0)['client_ref'], 'REF-1');
+        expect(sent(r.transport, 1)['client_ref'], 'REF-2');
+        expect((await r.queue.readAll()).map((e) => e.clientRef), ['REF-1']);
+      },
+    );
   });
 
   // `plan/firebase/README.md` §2: no raw error text as a parameter, only the status code — it is

@@ -23,6 +23,7 @@ POSSale _sale({
   POSSaleStatus status = POSSaleStatus.posted,
   num discount = 0,
   num tax = 0,
+  num discountPercent = 0,
   List<SalesInvoiceItem>? items,
 }) => POSSale(
   id: 'sale_1',
@@ -33,6 +34,7 @@ POSSale _sale({
   transactionDate: '2026-09-20',
   subtotal: 50000,
   discountAmount: discount,
+  discountPercent: discountPercent,
   taxAmount: tax,
   grandTotal: 50000 - discount + tax,
   tenderedAmount: 100000,
@@ -209,6 +211,57 @@ void main() {
       expect(
         _paper(_sale(), outletName: null),
         isNot(contains('Outlet Pusat')),
+      );
+    });
+  });
+
+  group('notes and a percent bill discount', () {
+    final noted = [
+      const SalesInvoiceItem(
+        id: 'i1',
+        quantity: 1,
+        price: 25000,
+        lineSubtotal: 25000,
+        lineTotal: 25000,
+        note: 'tidak pedas',
+        product: SalesInvoiceItemProduct(id: 'p', name: 'Nasi Goreng'),
+      ),
+    ];
+
+    test(
+      'prints the line note under the item, in the language of the cashier',
+      () {
+        expect(
+          _paper(_sale(items: noted)),
+          contains('Nasi Goreng\n  Catatan: tidak pedas\n'),
+        );
+        expect(
+          _paper(_sale(items: noted), locale: 'en'),
+          contains('Nasi Goreng\n  Note: tidak pedas\n'),
+        );
+      },
+    );
+
+    test('names the percent a bill discount was', () {
+      final paper = _paper(_sale(discount: 5000, discountPercent: 10));
+
+      expect(paper, contains('Diskon (10%)'));
+      expect(paper, contains('-${formatCurrency(5000)}'));
+      expect(
+        _paper(_sale(discount: 5000, discountPercent: 10), locale: 'en'),
+        contains('Discount (10%)'),
+      );
+    });
+
+    test('a flat bill discount keeps the plain label', () {
+      expect(_paper(_sale(discount: 5000)), isNot(contains('Diskon (')));
+    });
+
+    test('receiptData carries the percent', () {
+      expect(
+        receiptData(_sale(discount: 5000, discountPercent: 12.5))
+            .discountPercent,
+        12.5,
       );
     });
   });

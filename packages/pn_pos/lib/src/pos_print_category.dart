@@ -29,6 +29,9 @@ typedef PrintableLine = ({
   num quantity,
   String categoryKey,
   String categoryName,
+
+  /// What the cashier typed for the kitchen; printed under the item on a ticket.
+  String? note,
 });
 
 /// One category's worth of lines, in the order they were rung up.
@@ -70,6 +73,7 @@ PrintableLine _toPrintableLine({
   required num quantity,
   required Category? category,
   required String uncategorizedLabel,
+  String? note,
 }) {
   final top = topLevelCategory(category);
   return (
@@ -82,6 +86,7 @@ PrintableLine _toPrintableLine({
     // across two if the caller ever passed different text.
     categoryKey: top?.key ?? '__none__',
     categoryName: top?.name ?? uncategorizedLabel,
+    note: trimmedNote(note),
   );
 }
 
@@ -109,6 +114,7 @@ List<PrintableLine> receiptLinesWithCategory({
         quantity: item.quantity,
         category: item.category,
         uncategorizedLabel: uncategorizedLabel,
+        note: item.note,
       ),
   ];
 }
@@ -129,6 +135,7 @@ List<PrintableLine> cartLinesWithCategory(
           quantity: line.qty,
           category: line.product.category,
           uncategorizedLabel: uncategorizedLabel,
+          note: line.note,
         ),
     ];
 

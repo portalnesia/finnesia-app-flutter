@@ -33,7 +33,12 @@ abstract class HeldOrder with _$HeldOrder {
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
+
+    /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
+
+    /// Percent bill discount; when present it replaces the flat amount.
+    num? headerDiscountPercent,
     required List<CartLine> lines,
 
     /// ISO-8601, and the sort key. A `String` rather than a `DateTime` because that is what
@@ -57,10 +62,22 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
+
+    /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
+
+    /// Percent bill discount; when present it replaces the flat amount.
+    num? headerDiscountPercent,
     required List<CartLine> lines,
   }) = _HeldOrderDraft;
 }
+
+/// Reads the bill discount back from either shape: a basket parked before the percent option
+/// carries only the plain number.
+BillDiscount heldBillDiscount(HeldOrder order) => setBillDiscount(
+      BillDiscount(
+          percent: order.headerDiscountPercent, amount: order.headerDiscount),
+    );
 
 /// Source's `Math.random().toString(36).slice(2, 8)` — six base-36 characters.
 ///
@@ -138,6 +155,7 @@ Future<HeldOrder> holdOrder(
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     headerDiscount: draft.headerDiscount,
+    headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
     heldAt: (now ?? DateTime.now()).toUtc().toIso8601String(),
   );
@@ -195,6 +213,7 @@ Future<HeldOrder?> updateHeldOrder(
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     headerDiscount: draft.headerDiscount,
+    headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
     heldAt: (now ?? DateTime.now()).toUtc().toIso8601String(),
   );

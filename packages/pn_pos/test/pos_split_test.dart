@@ -1,0 +1,336 @@
+/*
+ * Copyright (c) Portalnesia - All Rights Reserved
+ * Unauthorized copying of this file, via any medium is strictly prohibited
+ * Proprietary and confidential
+ * Written by Putu Aditya <aditya@portalnesia.com>
+ */
+
+import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/product.dart';
+import 'package:test/test.dart';
+
+// Oracle port of `finnesia-monorepo/packages/shared/src/pos/pos-split.test.ts` (22 cases).
+// Inputs and expectations are copied unchanged; only the syntax changed. The web's
+// `{ taxEnabled, inclusiveTax }` argument is the till's `POSPreferences`.
+const noTax = POSPreferences(requireShift: false);
+const noDiscount = BillDiscount();
+
+CartLine line(
+  String id,
+  num price,
+  num qty, {
+  String? note,
+  num? discountPercent,
+  num? discountAmount,
+  ProductTax? tax,
+}) =>
+    CartLine(
+      id: id,
+      product: Product(
+        id: 'prd_$id',
+        name: 'Menu $id',
+        unitId: 'unit_1',
+        sellPrice: price,
+        tax: tax,
+      ),
+      qty: qty,
+      note: note,
+      discountPercent: discountPercent,
+      discountAmount: discountAmount,
+    );
+
+List<List<Object>> pairs(List<CartLine> lines) => [
+      for (final l in lines) [l.id, l.qty],
+    ];
+
+SplitPlan split(
+  List<CartLine> lines,
+  SplitSelection selection, [
+  BillDiscount bill = noDiscount,
+  POSPreferences preferences = noTax,
+]) =>
+    planSplit(lines, selection, bill, preferences: preferences);
+
+void main() {
+  group('normalizeSelection', () {
+    test(
+      'clamps to whole numbers between 0 and the line quantity and drops unknown lines',
+      () {
+        final lines = [line('a', 1000, 3)];
+        expect(normalizeSelection(lines, {'a': 9, 'zzz': 2}), equals({'a': 3}));
+        expect(normalizeSelection(lines, {'a': -2}), equals({'a': 0}));
+        expect(normalizeSelection(lines, {'a': 1.9}), equals({'a': 1}));
+        expect(normalizeSelection(lines, {'a': double.nan}), equals({'a': 0}));
+        expect(normalizeSelection(lines, {}), equals({'a': 0}));
+      },
+    );
+  });
+
+  group('planSplit - lines', () {
+    test('splits part of a line and keeps the rest', () {
+      final plan = split([line('a', 10000, 3)], {'a': 1});
+
+      expect(plan.partLines, hasLength(1));
+      expect(plan.partLines[0].qty, equals(1));
+      expect(plan.remainingLines, hasLength(1));
+      expect(plan.remainingLines[0].qty, equals(2));
+      expect(plan.remainingLines[0].id, equals('a'));
+      expect(plan.selectedQty, equals(1));
+      expect(plan.isEmpty, isFalse);
+      expect(plan.isAll, isFalse);
+    });
+
+    test('removes a line that is taken in full', () {
+      final plan = split([line('a', 10000, 2), line('b', 5000, 1)], {'a': 2});
+
+      expect(
+        pairs(plan.partLines),
+        equals([
+          ['a', 2],
+        ]),
+      );
+      expect(
+        pairs(plan.remainingLines),
+        equals([
+          ['b', 1],
+        ]),
+      );
+    });
+
+    test(
+      'splits several lines at once and ignores lines with nothing selected',
+      () {
+        final plan = split(
+          [line('a', 10000, 2), line('b', 5000, 3), line('c', 2000, 1)],
+          {'a': 1, 'b': 3},
+        );
+
+        expect(
+          pairs(plan.partLines),
+          equals([
+            ['a', 1],
+            ['b', 3],
+          ]),
+        );
+        expect(
+          pairs(plan.remainingLines),
+          equals([
+            ['a', 1],
+            ['c', 1],
+          ]),
+        );
+        expect(plan.partBase, equals(25000));
+      },
+    );
+
+    test('keeps note, percent discount and product on the part line', () {
+      final plan = split(
+        [line('a', 10000, 2, note: 'tidak pedas', discountPercent: 10)],
+        {'a': 1},
+      );
+
+      expect(plan.partLines[0].note, equals('tidak pedas'));
+      expect(plan.partLines[0].discountPercent, equals(10));
+      expect(plan.partLines[0].product.id, equals('prd_a'));
+      expect(plan.remainingLines[0].note, equals('tidak pedas'));
+      expect(plan.remainingLines[0].discountPercent, equals(10));
+      expect(plan.partBase, equals(9000));
+    });
+
+    test('does not mutate the cart it was given', () {
+      final lines = [line('a', 10000, 3, discountAmount: 900)];
+      split(lines, {'a': 1});
+
+      expect(lines[0].qty, equals(3));
+      expect(lines[0].discountAmount, equals(900));
+    });
+
+    test('adds the product tax to the part base while tax is on', () {
+      final taxed = line(
+        'a',
+        10000,
+        2,
+        tax: const ProductTax(id: 'tax_1', rate: 10),
+      );
+
+      final plan = split(
+        [taxed],
+        {'a': 1},
+        noDiscount,
+        const POSPreferences(requireShift: false, taxEnabled: true),
+      );
+
+      expect(plan.partBase, closeTo(11000, 1e-6));
+    });
+  });
+
+  group('planSplit - line flat discount', () {
+    test('gives the part round(amount x q / n) and the remainder to the rest',
+        () {
+      final plan = split([line('a', 10000, 3, discountAmount: 1000)], {'a': 2});
+
+      expect(plan.partLines[0].discountAmount, equals(667));
+      expect(plan.remainingLines[0].discountAmount, equals(333));
+    });
+
+    test('rounds down when the share is below half a rupiah', () {
+      final plan = split([line('a', 10000, 3, discountAmount: 1000)], {'a': 1});
+
+      expect(plan.partLines[0].discountAmount, equals(333));
+      expect(plan.remainingLines[0].discountAmount, equals(667));
+    });
+
+    test('never loses a rupiah: part plus remainder equals the original', () {
+      for (final q in [1, 2, 3, 4, 5, 6]) {
+        final plan =
+            split([line('a', 7000, 7, discountAmount: 1001)], {'a': q});
+        final part = plan.partLines[0].discountAmount ?? 0;
+        final rest = plan.remainingLines.isEmpty
+            ? 0
+            : (plan.remainingLines[0].discountAmount ?? 0);
+        expect(part + rest, equals(1001));
+      }
+    });
+
+    test(
+      'moves the whole amount to the part when the line is taken in full',
+      () {
+        final plan = split(
+          [line('a', 10000, 2, discountAmount: 1000), line('b', 1000, 1)],
+          {'a': 2},
+        );
+
+        expect(plan.partLines[0].discountAmount, equals(1000));
+        expect(plan.remainingLines.map((l) => l.id).toList(), equals(['b']));
+      },
+    );
+
+    test(
+      'keeps a tiny discount on the remainder when the part share rounds to nothing',
+      () {
+        final plan = split(
+          [line('a', 10000, 3, discountAmount: 1), line('b', 1000, 1)],
+          {'a': 1},
+        );
+
+        expect(plan.partLines[0].discountAmount, isNull);
+        expect(
+          plan.remainingLines.firstWhere((l) => l.id == 'a').discountAmount,
+          equals(1),
+        );
+      },
+    );
+  });
+
+  group('planSplit - bill discount', () {
+    // 40000
+    List<CartLine> cart() => [line('a', 10000, 3), line('b', 5000, 2)];
+
+    test(
+      'passes a percent through to the part unchanged and keeps it on the rest',
+      () {
+        final plan = split(cart(), {'a': 1}, const BillDiscount(percent: 10));
+
+        expect(plan.partDiscount, equals(const BillDiscount(percent: 10)));
+        expect(plan.partDiscountAmount, equals(1000));
+        expect(plan.partTotal, equals(9000));
+        expect(plan.remainingDiscount, equals(const BillDiscount(percent: 10)));
+      },
+    );
+
+    test(
+      'apportions a flat amount by value: round(flat x partBase / cartBase)',
+      () {
+        final plan = split(cart(), {'a': 1}, const BillDiscount(amount: 4000));
+
+        expect(plan.partDiscount, equals(const BillDiscount(amount: 1000)));
+        expect(plan.partDiscountAmount, equals(1000));
+        expect(plan.partTotal, equals(9000));
+        expect(
+            plan.remainingDiscount, equals(const BillDiscount(amount: 3000)));
+      },
+    );
+
+    test('rounds the share and gives the remainder to the rest', () {
+      final three = [
+        line('a', 10000, 1),
+        line('b', 10000, 1),
+        line('c', 10000, 1),
+      ];
+      final plan = split(three, {'a': 1}, const BillDiscount(amount: 1000));
+
+      expect(plan.partDiscount, equals(const BillDiscount(amount: 333)));
+      expect(plan.remainingDiscount, equals(const BillDiscount(amount: 667)));
+    });
+
+    test('clamps a flat amount larger than the cart before sharing it', () {
+      final plan = split(cart(), {'a': 2}, const BillDiscount(amount: 90000));
+
+      expect(plan.partDiscountAmount, equals(20000));
+      expect(plan.partTotal, equals(0));
+      expect(plan.remainingDiscount, equals(const BillDiscount(amount: 20000)));
+    });
+
+    test('never lets the remaining flat discount go below zero', () {
+      final plan = split(
+        cart(),
+        {'a': 3, 'b': 1},
+        const BillDiscount(amount: 1),
+      );
+
+      expect(plan.partDiscount.amount ?? 0, greaterThanOrEqualTo(0));
+      expect(plan.remainingDiscount.amount ?? 0, greaterThanOrEqualTo(0));
+      expect(
+        (plan.partDiscount.amount ?? 0) + (plan.remainingDiscount.amount ?? 0),
+        equals(1),
+      );
+    });
+
+    test('sends no discount at all when none was set', () {
+      final plan = split(cart(), {'a': 1});
+
+      expect(plan.partDiscount, equals(noDiscount));
+      expect(plan.remainingDiscount, equals(noDiscount));
+      expect(plan.partTotal, equals(10000));
+    });
+
+    test('shows exactly the share that is sent', () {
+      final plan = split(cart(), {'b': 1}, const BillDiscount(amount: 3333));
+
+      expect(plan.partDiscountAmount, equals(plan.partDiscount.amount ?? 0));
+      expect(plan.partTotal, equals(plan.partBase - plan.partDiscountAmount));
+    });
+  });
+
+  group('planSplit - empty and full selection', () {
+    test('flags nothing selected', () {
+      final plan = split([line('a', 1000, 2)], {});
+
+      expect(plan.isEmpty, isTrue);
+      expect(plan.isAll, isFalse);
+      expect(plan.partLines, isEmpty);
+    });
+
+    test('flags everything selected', () {
+      final plan = split(
+        [line('a', 1000, 2), line('b', 1000, 1)],
+        {'a': 2, 'b': 1},
+      );
+
+      expect(plan.isAll, isTrue);
+      expect(plan.isEmpty, isFalse);
+      expect(plan.remainingLines, isEmpty);
+    });
+
+    test('is not "all" when one unit is left', () {
+      final plan = split(
+        [line('a', 1000, 2), line('b', 1000, 1)],
+        {'a': 1, 'b': 1},
+      );
+
+      expect(plan.isAll, isFalse);
+    });
+  });
+}

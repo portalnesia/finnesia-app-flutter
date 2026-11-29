@@ -62,6 +62,7 @@ _SalesInvoiceItem _$SalesInvoiceItemFromJson(Map<String, dynamic> json) =>
       lineTax: json['line_tax'] as num? ?? 0,
       lineTotal: json['line_total'] as num,
       description: json['description'] as String?,
+      note: json['note'] as String?,
       product: json['product'] == null
           ? null
           : SalesInvoiceItemProduct.fromJson(
@@ -83,6 +84,7 @@ Map<String, dynamic> _$SalesInvoiceItemToJson(_SalesInvoiceItem instance) =>
       'line_tax': instance.lineTax,
       'line_total': instance.lineTotal,
       'description': instance.description,
+      'note': ?instance.note,
       'product': instance.product?.toJson(),
     };
 
@@ -107,6 +109,7 @@ _POSSale _$POSSaleFromJson(Map<String, dynamic> json) => _POSSale(
   transactionDate: json['transaction_date'] as String,
   subtotal: json['subtotal'] as num,
   discountAmount: json['discount_amount'] as num,
+  discountPercent: json['discount_percent'] as num? ?? 0,
   taxAmount: json['tax_amount'] as num,
   grandTotal: json['grand_total'] as num,
   tenderedAmount: json['tendered_amount'] as num,
@@ -143,6 +146,7 @@ Map<String, dynamic> _$POSSaleToJson(_POSSale instance) => <String, dynamic>{
   'transaction_date': instance.transactionDate,
   'subtotal': instance.subtotal,
   'discount_amount': instance.discountAmount,
+  'discount_percent': instance.discountPercent,
   'tax_amount': instance.taxAmount,
   'grand_total': instance.grandTotal,
   'tendered_amount': instance.tenderedAmount,
@@ -174,6 +178,7 @@ _POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(Map<String, dynamic> json) =>
       taxId: json['tax_id'] as String?,
       discountPercent: json['discount_percent'] as num?,
       discountAmount: json['discount_amount'] as num?,
+      note: json['note'] as String?,
     );
 
 Map<String, dynamic> _$POSCheckoutItemDTOToJson(_POSCheckoutItemDTO instance) =>
@@ -185,6 +190,7 @@ Map<String, dynamic> _$POSCheckoutItemDTOToJson(_POSCheckoutItemDTO instance) =>
       'tax_id': ?instance.taxId,
       'discount_percent': ?instance.discountPercent,
       'discount_amount': ?instance.discountAmount,
+      'note': ?instance.note,
     };
 
 _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
@@ -200,6 +206,7 @@ _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
       shiftId: json['shift_id'] as String?,
       customerId: json['customer_id'] as String?,
       discountAmount: json['discount_amount'] as num?,
+      discountPercent: json['discount_percent'] as num?,
       notes: json['notes'] as String?,
       tableNumber: json['table_number'] as String?,
       queueNumber: json['queue_number'] as String?,
@@ -216,6 +223,7 @@ Map<String, dynamic> _$POSCheckoutDTOToJson(_POSCheckoutDTO instance) =>
       'shift_id': ?instance.shiftId,
       'customer_id': ?instance.customerId,
       'discount_amount': ?instance.discountAmount,
+      'discount_percent': ?instance.discountPercent,
       'notes': ?instance.notes,
       'table_number': ?instance.tableNumber,
       'queue_number': ?instance.queueNumber,

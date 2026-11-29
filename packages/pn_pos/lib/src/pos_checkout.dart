@@ -44,6 +44,12 @@ POSCheckoutDTO buildCheckoutPayload({
   required String queueNumber,
   required num discountAmount,
 
+  /// The whole-bill discount percentage, 0 when the discount was a flat amount. When above 0
+  /// it is what goes on the wire and [discountAmount] is left off: the server computes the
+  /// amount itself from subtotal + tax and ignores the one it is sent, so the till's figure
+  /// is only a preview.
+  num discountPercent = 0,
+
   /// The calendar date the till is running in, already resolved by the caller.
   required String transactionDate,
   required List<CartLine> lines,
@@ -52,13 +58,16 @@ POSCheckoutDTO buildCheckoutPayload({
   required List<POSTenderDTO> payments,
   POSPreferences? preferences,
 }) {
+  final hasPercent = discountPercent > 0;
   return POSCheckoutDTO(
     shiftId: orAbsent(shiftId),
     outletId: outletId,
     customerId: orAbsent(customerId),
     transactionDate: transactionDate,
-    discountAmount:
-        discountAmount == 0 || discountAmount.isNaN ? null : discountAmount,
+    discountAmount: hasPercent || discountAmount == 0 || discountAmount.isNaN
+        ? null
+        : discountAmount,
+    discountPercent: hasPercent ? discountPercent : null,
     tableNumber: orAbsent(tableNumber.trim()),
     queueNumber: orAbsent(queueNumber.trim()),
     notes: orAbsent(notes.trim()),
@@ -81,4 +90,5 @@ POSCheckoutItemDTO _toCheckoutItem(
       taxId: preferences?.taxEnabled == true ? line.product.taxId : null,
       discountPercent: line.discountPercent,
       discountAmount: line.discountAmount,
+      note: line.note,
     );

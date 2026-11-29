@@ -46,6 +46,7 @@ HeldOrderDraft draft({
   String outletId = 'out_1',
   String? customerId,
   num headerDiscount = 0,
+  num? headerDiscountPercent,
   List<CartLine>? cartLines,
 }) =>
     HeldOrderDraft(
@@ -53,6 +54,7 @@ HeldOrderDraft draft({
       outletId: outletId,
       customerId: customerId,
       headerDiscount: headerDiscount,
+      headerDiscountPercent: headerDiscountPercent,
       lines: cartLines ?? lines(),
     );
 
@@ -279,6 +281,50 @@ void main() {
             (await listHeldOrders(store, 'out_1')).map((o) => o.id).toList();
         expect(listed, equals([newer.id, older.id]));
       });
+    });
+  });
+
+  group('held order notes and percent discount', () {
+    List<CartLine> notedLines() => [
+          CartLine(
+            id: 'line_1',
+            product: const Product(id: 'prd_1', name: 'Kopi', unitId: 'unt_1'),
+            qty: 1,
+            note: 'tidak pedas',
+          ),
+        ];
+
+    test('keeps a line note with the basket', () async {
+      await holdOrder(store, draft(label: 'Meja 3', cartLines: notedLines()));
+      expect((await listHeldOrders(store, 'out_1'))[0].lines[0].note,
+          equals('tidak pedas'));
+    });
+
+    test('keeps the percent bill discount with the basket', () async {
+      await holdOrder(store, draft(label: 'Promo', headerDiscountPercent: 10));
+      final held = (await listHeldOrders(store, 'out_1'))[0];
+      expect(held.headerDiscountPercent, equals(10));
+      expect(heldBillDiscount(held), equals(const BillDiscount(percent: 10)));
+    });
+
+    test('updating a basket keeps the percent', () async {
+      final a = await holdOrder(store, draft(label: 'Promo'));
+      final u = await updateHeldOrder(
+          store, a.id, draft(label: 'Promo', headerDiscountPercent: 15));
+      expect(u!.headerDiscountPercent, equals(15));
+    });
+
+    test('reads an old basket (plain amount, no percent) as a flat discount',
+        () async {
+      await holdOrder(store, draft(label: 'Lama', headerDiscount: 5000));
+      expect(heldBillDiscount((await listHeldOrders(store, 'out_1'))[0]),
+          equals(const BillDiscount(amount: 5000)));
+    });
+
+    test('reads a basket without any discount as empty', () async {
+      await holdOrder(store, draft(label: 'Polos'));
+      expect(heldBillDiscount((await listHeldOrders(store, 'out_1'))[0]),
+          equals(const BillDiscount()));
     });
   });
 }

@@ -87,6 +87,9 @@ typedef ReceiptSale = ({
   String? queueNumber,
   num subtotal,
   num discountAmount,
+
+  /// Set when the bill discount was a percentage; [discountAmount] is what it came to.
+  num? discountPercent,
   num taxAmount,
   num grandTotal,
   num tenderedAmount,
@@ -124,6 +127,8 @@ class ReceiptEscPosLabels {
     required this.noItems,
     required this.tenderMethod,
     required this.paidByMethod,
+    required this.note,
+    required this.discountPercent,
     required this.finnesiaBranding,
   });
 
@@ -142,6 +147,12 @@ class ReceiptEscPosLabels {
   final String noItems;
   final String Function(String method) tenderMethod;
   final String Function(String method) paidByMethod;
+
+  /// Prefix of a line note, printed as "  Catatan: ..." under the item name.
+  final String note;
+
+  /// Bill discount row when a percentage was used, e.g. "Diskon (10%)".
+  final String Function(String percent) discountPercent;
   final String finnesiaBranding;
 }
 
@@ -226,6 +237,10 @@ Uint8List formatReceiptEscPos(
   } else {
     for (final line in lines) {
       ops.add(cmdText(line.name));
+      final note = line.note;
+      if (note != null) {
+        ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
+      }
       ops.add(cmdLineColumns(
           '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}',
           formatCurrency(line.total),
@@ -242,8 +257,13 @@ Uint8List formatReceiptEscPos(
   ops.add(
       cmdLineColumns(labels.subtotal, formatCurrency(sale.subtotal), columns));
   if (sale.discountAmount > 0) {
+    final percent = sale.discountPercent;
+    // `percent` set and non-zero, as the source's truthiness test reads it.
+    final discountLabel = percent != null && percent != 0
+        ? labels.discountPercent(formatDiscountPercent(percent))
+        : labels.discount;
     ops.add(cmdLineColumns(
-        labels.discount, '-${formatCurrency(sale.discountAmount)}', columns));
+        discountLabel, '-${formatCurrency(sale.discountAmount)}', columns));
   }
   if (sale.taxAmount > 0) {
     ops.add(
@@ -304,12 +324,16 @@ class CategoryTicketEscPosLabels {
     required this.noItems,
     required this.tableNumber,
     required this.queueNumber,
+    required this.note,
     this.finnesiaBranding = '',
   });
 
   final String noItems;
   final String tableNumber;
   final String queueNumber;
+
+  /// Prefix of a line note, printed as "  Catatan: ..." under the item.
+  final String note;
 
   /// Printed under the lines when the ticket is branded, one line per `\n`.
   final String finnesiaBranding;
@@ -374,6 +398,10 @@ Uint8List formatCategoryTicketEscPos(
     for (final line in lines) {
       ops.add(
           cmdLineColumns(line.name, 'x${jsNumber(line.quantity)}', columns));
+      final note = line.note;
+      if (note != null) {
+        ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
+      }
     }
   }
 

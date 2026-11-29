@@ -338,6 +338,35 @@ void main() {
       ]);
     });
 
+    testWidgets('the temporary receipt of a queued sale keeps the note and '
+        'the percent bill discount', (tester) async {
+      final queued = pendingSale().copyWith(
+        receipt: pendingSale().receipt.copyWith(
+          discountAmount: 5000,
+          discountPercent: 10,
+          items: const [
+            SalesInvoiceItem(
+              id: 'l1',
+              quantity: 2,
+              price: 25000,
+              lineSubtotal: 50000,
+              lineTotal: 50000,
+              note: 'tidak pedas',
+              product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+            ),
+          ],
+        ),
+      );
+      final (:rig, :http) = await pumpDone(tester, pending: queued);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      final text = paper(rig);
+      expect(text, contains('Kopi Susu\n  Catatan: tidak pedas\n'));
+      expect(text, contains('Diskon (10%)'));
+    });
+
     windowsTest(
       'first Windows print asks for a printer type and a queue, then sends ESC/POS RAW',
       (tester) async {
@@ -623,6 +652,36 @@ void main() {
       expect(text, contains('Outlet Pusat'));
       // No server number yet: the same marker the temporary receipt carries.
       expect(text, contains('SEMENTARA'));
+    });
+
+    testWidgets('a queued sale prints the note under the item on the ticket', (
+      tester,
+    ) async {
+      final queued = pendingSale().copyWith(
+        receipt: pendingSale().receipt.copyWith(
+          items: const [
+            SalesInvoiceItem(
+              id: 'l1',
+              quantity: 2,
+              price: 25000,
+              lineSubtotal: 50000,
+              lineTotal: 50000,
+              note: 'tanpa es',
+              product: SalesInvoiceItemProduct(
+                id: 'p',
+                name: 'Kopi Susu',
+                category: drinks,
+              ),
+            ),
+          ],
+        ),
+      );
+      final setup = await pumpDone(tester, pending: queued);
+
+      await tester.tap(find.text('Cetak Minuman'));
+      await tester.pumpAndSettle();
+
+      expect(paper(setup.rig), contains('  Catatan: tanpa es\n'));
     });
   });
 }

@@ -37,6 +37,7 @@ class DoneScreen extends StatelessWidget {
     required this.onNewSale,
     this.sale,
     this.pending,
+    this.continuesOrder = false,
   }) : assert(
          sale != null || pending != null,
          'a done screen shows either a recorded sale or a queued one',
@@ -56,6 +57,10 @@ class DoneScreen extends StatelessWidget {
   final PendingSale? pending;
 
   final VoidCallback onNewSale;
+
+  /// The sale was one part of a split bill and the rest of the order is still on the till: the way
+  /// on is to that rest, not to a new customer.
+  final bool continuesOrder;
 
   /// The change the cashier reads out.
   ///
@@ -229,7 +234,11 @@ class DoneScreen extends StatelessWidget {
                     height: PnTouch.primary,
                     child: FilledButton(
                       onPressed: onNewSale,
-                      child: Text(l10n.posNewSale),
+                      child: Text(
+                        continuesOrder
+                            ? l10n.posContinueRemaining
+                            : l10n.posNewSale,
+                      ),
                     ),
                   ),
                 ],

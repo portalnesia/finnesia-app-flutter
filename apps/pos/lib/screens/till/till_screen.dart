@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/permission_viewer.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/pos.dart';
@@ -32,6 +33,7 @@ import 'package:pos/screens/till/hold_dialogs.dart';
 import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/screens/till/quick_product_sheet.dart';
+import 'package:pos/screens/till/split_bill_sheet.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/catalog_controller.dart';
 import 'package:pos/till/hold_controller.dart';
@@ -230,12 +232,30 @@ class _TillScreenState extends State<TillScreen> {
     HapticFeedback.lightImpact();
   }
 
-  /// Takes the money.
+  /// Opens the split-bill sheet and, when the cashier picks a part, takes the money for it.
+  ///
+  /// Nothing on the cart changes until the part is paid: closing the sheet or cancelling the
+  /// payment leaves the basket exactly as it was.
+  Future<void> _split() async {
+    final cart = _cart!;
+    if (!cart.canSplit) return;
+    final part = await showSplitBillSheet(
+      context,
+      lines: cart.lines.toList(),
+      billDiscount: cart.billDiscount,
+      preferences: widget.preferences,
+    );
+    if (part == null || !mounted) return;
+    await _pay(part: part);
+  }
+
+  /// Takes the money, for the whole basket or, with [part], for one part of a split bill.
   ///
   /// The payment screen is pushed, not shown as a dialog: the cashier is counting notes and
   /// reading a figure, and the catalogue is not what they are looking at (`plan/ui/README.md`
-  /// §1). The basket is emptied only after the server has recorded the sale.
-  Future<void> _pay() async {
+  /// §1). The basket is emptied only after the server has recorded the sale. A part leaves the
+  /// rest of the basket standing instead.
+  Future<void> _pay({SplitPlan? part}) async {
     final cart = _cart!;
     if (cart.lines.isEmpty) return;
     final services = AppScope.of(context);
@@ -245,8 +265,9 @@ class _TillScreenState extends State<TillScreen> {
     final outcome = await Navigator.of(context).push<CheckoutOutcome>(
       MaterialPageRoute(
         builder: (context) => PaymentScreen(
-          grandTotal: cart.totals.grandTotal,
-          lines: cart.lines,
+          grandTotal: part?.partTotal ?? cart.payable,
+          billDiscount: part?.partDiscount ?? cart.billDiscount,
+          lines: part?.partLines ?? cart.lines,
           preferences: widget.preferences,
           shiftId: widget.shift?.id,
           outletId: current.outletId,
@@ -265,47 +286,50 @@ class _TillScreenState extends State<TillScreen> {
     if (!mounted) return;
 
     // A sale that is written down is done as far as the cashier is concerned: the customer gets
-    // their change and their receipt, and the queue sends it when it can. The basket is cleared
-    // for the same reason it is cleared for a recorded sale — the goods have left the shop — but
-    // `_hold.paid()` is called first, exactly as below: emptying the cart makes the hold
-    // controller forget which basket it was a copy of, and the paid one would stay in the queue
-    // to be sold again.
-    if (outcome is CheckoutQueued) {
+    // their change and their receipt, and the queue sends it when it can. A sale the server
+    // recorded is the only other one that finishes the payment. A refusal leaves the basket
+    // exactly as it was, so the cashier can try again with the same items rather than re-scanning
+    // what is in front of them.
+    final Widget done;
+    String? assignedQueueNumber;
+    switch (outcome) {
+      case CheckoutQueued(:final entry):
+        done = DoneScreen(
+          pending: entry,
+          continuesOrder: part != null,
+          onNewSale: () => Navigator.of(context).pop(),
+        );
+      case CheckoutSynced(:final sale):
+        assignedQueueNumber = sale.queueNumber;
+        done = DoneScreen(
+          sale: sale,
+          continuesOrder: part != null,
+          onNewSale: () => Navigator.of(context).pop(),
+        );
+      case _:
+        return;
+    }
+
+    if (part == null) {
+      // Before the cart is cleared, not after: emptying the cart makes the hold controller forget
+      // which basket it was a copy of, and the paid one would stay in the queue to be sold again.
       await _hold!.paid();
       if (!mounted) return;
       cart.clear();
+      // The detail belonged to the sale that was just paid for. The next customer starts fresh,
+      // with the company's default customer attached again.
       _detail!.reset();
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (context) => DoneScreen(
-            pending: outcome.entry,
-            onNewSale: () => Navigator.of(context).pop(),
-          ),
-        ),
-      );
-      return;
+    } else {
+      // The rest of the bill stays on the till with its customer, memo and table. The queue number
+      // the server gave the first part stays too, so the following parts carry the same one.
+      cart.applyPaidPart(part);
+      final queue = assignedQueueNumber?.trim() ?? '';
+      if (queue.isNotEmpty) _detail!.setQueueNumber(queue);
+      await _hold!.keepRemaining();
+      if (!mounted) return;
     }
-
-    // A sale the server recorded is the only other one that clears the basket. A refusal leaves
-    // it exactly as it was, so the cashier can try again with the same items rather than
-    // re-scanning what is in front of them.
-    if (outcome is! CheckoutSynced) return;
-    // Before the cart is cleared, not after: emptying the cart makes the hold controller forget
-    // which basket it was a copy of, and the paid one would stay in the queue to be sold again.
-    await _hold!.paid();
-    if (!mounted) return;
-    cart.clear();
-    // The detail belonged to the sale that was just paid for. The next customer starts fresh,
-    // with the company's default customer attached again.
-    _detail!.reset();
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (context) => DoneScreen(
-          sale: outcome.sale,
-          onNewSale: () => Navigator.of(context).pop(),
-        ),
-      ),
-    );
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => done));
   }
 
   /// Looks [code] up and rings the product up. Returns it, or null when there is none or the
@@ -436,6 +460,7 @@ class _TillScreenState extends State<TillScreen> {
                   detail: detail,
                   onPay: _pay,
                   onHold: _holdBasket,
+                  onSplit: _split,
                 ),
               ),
             ],
@@ -448,6 +473,7 @@ class _TillScreenState extends State<TillScreen> {
                 detail: detail,
                 onPay: _pay,
                 onHold: _holdBasket,
+                onSplit: _split,
               ),
             ],
           );
@@ -641,12 +667,14 @@ class _SummaryBar extends StatelessWidget {
     required this.detail,
     required this.onPay,
     required this.onHold,
+    required this.onSplit,
   });
 
   final CartController cart;
   final TransactionDetailController detail;
   final VoidCallback onPay;
   final Future<void> Function() onHold;
+  final Future<void> Function() onSplit;
 
   @override
   Widget build(BuildContext context) {
@@ -667,6 +695,7 @@ class _SummaryBar extends StatelessWidget {
               cart: cart,
               detail: detail,
               onPay: onPay,
+              onSplit: onSplit,
               onHold: () async {
                 await onHold();
                 // Parked: the cart is empty, and the sheet has nothing left to show.

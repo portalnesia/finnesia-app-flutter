@@ -49,6 +49,8 @@ final _receiptLabels = ReceiptEscPosLabels(
   noItems: 'Tidak ada barang',
   tenderMethod: _method,
   paidByMethod: (m) => 'Bayar (Metode $m)',
+  note: 'Catatan',
+  discountPercent: (p) => 'Diskon ($p%)',
   finnesiaBranding: 'finnesia.com',
 );
 
@@ -56,6 +58,7 @@ const _categoryLabels = CategoryTicketEscPosLabels(
   noItems: 'Kosong',
   tableNumber: 'No. Meja',
   queueNumber: 'No. Antrian',
+  note: 'Catatan',
 );
 
 final _shiftLabels = ShiftReportEscPosLabels(
@@ -86,6 +89,7 @@ InvoiceItem _item({
   num price = 10000,
   num lineSubtotal = 10000,
   num lineTotal = 10000,
+  String? note,
 }) =>
     (
       id: 'itm_1',
@@ -98,6 +102,7 @@ InvoiceItem _item({
       lineSubtotal: lineSubtotal,
       lineTotal: lineTotal,
       category: null,
+      note: note,
     );
 
 ReceiptSale _sale({
@@ -110,6 +115,7 @@ ReceiptSale _sale({
   String? queueNumber,
   num subtotal = 10000,
   num discountAmount = 0,
+  num? discountPercent,
   num taxAmount = 0,
   num grandTotal = 10000,
   num tenderedAmount = 10000,
@@ -128,6 +134,7 @@ ReceiptSale _sale({
       queueNumber: queueNumber,
       subtotal: subtotal,
       discountAmount: discountAmount,
+      discountPercent: discountPercent,
       taxAmount: taxAmount,
       grandTotal: grandTotal,
       tenderedAmount: tenderedAmount,
@@ -349,12 +356,46 @@ void main() async {
     _receiptLabels,
   );
 
+  out['bytes_receipt_note'] = formatReceiptEscPos(
+    _sale(invoiceItems: [_item(note: 'tidak pedas')]),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_note_wrapped_32'] = formatReceiptEscPos(
+    _sale(invoiceItems: [
+      _item(
+          note:
+              'tanpa bawang goreng dan tanpa seledri, pedasnya dipisah ya mas'),
+    ]),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_note_wrapped_48'] = formatReceiptEscPos(
+    _sale(invoiceItems: [_item(note: '${'x' * 10} ${'y' * 45}')]),
+    'Barang',
+    _receiptLabels,
+    null,
+    null,
+    48,
+  );
+  out['bytes_receipt_percent_discount'] = formatReceiptEscPos(
+    _sale(discountAmount: 1000, discountPercent: 10),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_flat_discount_zero_percent'] = formatReceiptEscPos(
+    _sale(discountAmount: 1000, discountPercent: 0),
+    'Barang',
+    _receiptLabels,
+  );
+
   final catLine = (
     id: 'l1',
     name: 'Nasi Goreng',
     quantity: 2,
     categoryKey: 'cat_1',
     categoryName: 'Makanan',
+    note: null,
   );
 
   // The category ticket stamps itself with the print instant, so both sides are given the
@@ -368,6 +409,25 @@ void main() async {
     _categoryLabels,
     'A1',
     '12',
+    frozenNow,
+  );
+  out['bytes_category_note'] = formatCategoryTicketEscPos(
+    'Makanan',
+    [
+      (
+        id: 'l1',
+        name: 'Nasi Goreng',
+        quantity: 2,
+        categoryKey: 'cat_1',
+        categoryName: 'Makanan',
+        note: 'tanpa bawang goreng dan tanpa seledri pedasnya dipisah ya',
+      )
+    ],
+    null,
+    null,
+    _categoryLabels,
+    null,
+    null,
     frozenNow,
   );
   out['bytes_category_minimal'] = formatCategoryTicketEscPos(
@@ -408,7 +468,8 @@ void main() async {
         name: 'Ayam Bakar',
         quantity: 2,
         categoryKey: 'c',
-        categoryName: 'M'
+        categoryName: 'M',
+        note: null,
       )
     ],
     null,
@@ -426,7 +487,8 @@ void main() async {
         name: 'Nasi Goreng',
         quantity: 0,
         categoryKey: 'c',
-        categoryName: 'M'
+        categoryName: 'M',
+        note: null,
       )
     ],
     null,
@@ -438,7 +500,16 @@ void main() async {
   );
   out['bytes_category_empty_name'] = formatCategoryTicketEscPos(
     'Makanan',
-    [(id: 'l1', name: '', quantity: 2, categoryKey: 'c', categoryName: 'M')],
+    [
+      (
+        id: 'l1',
+        name: '',
+        quantity: 2,
+        categoryKey: 'c',
+        categoryName: 'M',
+        note: null
+      )
+    ],
     null,
     null,
     _categoryLabels,
@@ -454,7 +525,8 @@ void main() async {
         name: 'Nasi Goreng',
         quantity: 2.0,
         categoryKey: 'c',
-        categoryName: 'M'
+        categoryName: 'M',
+        note: null,
       )
     ],
     null,

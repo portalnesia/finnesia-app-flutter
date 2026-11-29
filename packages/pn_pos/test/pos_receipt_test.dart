@@ -30,6 +30,7 @@ InvoiceItem invoiceItem({
   num lineSubtotal = 10000,
   num lineTotal = 10000,
   Category? category,
+  String? note,
 }) =>
     (
       id: id,
@@ -42,6 +43,7 @@ InvoiceItem invoiceItem({
       lineSubtotal: lineSubtotal,
       lineTotal: lineTotal,
       category: category,
+      note: note,
     );
 
 void main() {
@@ -199,6 +201,34 @@ void main() {
             .name,
         equals('   '),
       );
+    });
+  });
+
+  group('posReceiptLines notes', () {
+    test('carries the line note', () {
+      final lines = posReceiptLines(
+        invoiceItems: [invoiceItem(note: 'tidak pedas')],
+        fallbackName: 'Barang',
+      );
+      expect(lines[0].note, equals('tidak pedas'));
+    });
+
+    test('leaves the note out for a null or blank note', () {
+      final lines = posReceiptLines(
+        invoiceItems: [invoiceItem(), invoiceItem(id: 'itm_2', note: '  ')],
+        fallbackName: 'Barang',
+      );
+      expect(lines[0].note, isNull);
+      expect(lines[1].note, isNull);
+    });
+  });
+
+  group('formatDiscountPercent', () {
+    test('drops trailing zeros and keeps real decimals', () {
+      expect(formatDiscountPercent(10), equals('10'));
+      expect(formatDiscountPercent(12.5), equals('12.5'));
+      expect(formatDiscountPercent(7.25), equals('7.25'));
+      expect(formatDiscountPercent(7.2512), equals('7.25'));
     });
   });
 }

@@ -27,6 +27,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'js_compat.dart';
@@ -99,6 +100,58 @@ Uint8List cmdCut() => Uint8List.fromList([_gs, 0x56, 66, 0]);
 
 /// Encodes [text] as UTF-8 with a trailing newline.
 Uint8List cmdText(String text) => Uint8List.fromList(utf8.encode('$text\n'));
+
+final _whitespace = RegExp(r'\s+');
+
+/// Greedy word wrap for text a printer would otherwise break mid-word and flush to the left
+/// margin. [firstPrefix] starts the first row, [restPrefix] every later one; both count
+/// against [width]. A word longer than the room left on a row is split rather than lost.
+///
+/// Ported from `wrapText` in `finnesia-monorepo/apps/web/src/lib/escpos.ts`. Like
+/// [cmdLineColumns] it measures characters (UTF-16 units), as the source does.
+List<String> wrapText(
+  String text,
+  int width, [
+  String firstPrefix = '',
+  String? restPrefix,
+]) {
+  final rest = restPrefix ?? firstPrefix;
+  final rows = <String>[];
+  var prefix = firstPrefix;
+  var current = '';
+  int room() => max(1, width - prefix.length);
+  void flush() {
+    rows.add(prefix + current);
+    current = '';
+    prefix = rest;
+  }
+
+  for (var word in text.split(_whitespace).where((w) => w.isNotEmpty)) {
+    if (current.isNotEmpty && current.length + 1 + word.length <= room()) {
+      current += ' $word';
+      continue;
+    }
+    if (current.isNotEmpty) flush();
+    while (word.length > room()) {
+      final size = room();
+      current = word.substring(0, size);
+      word = word.substring(size);
+      flush();
+    }
+    current = word;
+  }
+  if (current.isNotEmpty) flush();
+  return rows;
+}
+
+/// One [cmdText] per row of [wrapText].
+List<Uint8List> cmdTextWrapped(
+  String text,
+  int width, [
+  String firstPrefix = '',
+  String? restPrefix,
+]) =>
+    wrapText(text, width, firstPrefix, restPrefix).map(cmdText).toList();
 
 Uint8List cmdDivider([int width = 32]) => cmdText('-' * width);
 

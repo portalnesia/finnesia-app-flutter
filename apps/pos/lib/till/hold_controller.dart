@@ -140,6 +140,9 @@ class HoldController extends ChangeNotifier {
 
   HeldOrderDraft _draft(String label) {
     final d = detail.detail;
+    // A percent is kept as the percent, so a resumed basket takes it of its new total; a flat
+    // amount is kept as the clamped figure. The same split the web till writes.
+    final bill = cart.resolvedBillDiscount;
     return HeldOrderDraft(
       label: label,
       outletId: outletId,
@@ -147,7 +150,8 @@ class HoldController extends ChangeNotifier {
       customerMemo: _orNull(d.customerMemo),
       tableNumber: _orNull(d.tableNumber),
       queueNumber: _orNull(d.queueNumber),
-      headerDiscount: 0,
+      headerDiscount: bill.percent > 0 ? 0 : bill.amount,
+      headerDiscountPercent: bill.percent > 0 ? bill.percent : null,
       lines: cart.lines.toList(),
     );
   }
@@ -170,6 +174,25 @@ class HoldController extends ChangeNotifier {
     await refresh();
   }
 
+  /// One part of a split bill was paid and the rest is still on the till: a resumed basket is
+  /// rewritten with what is left, under its own name, instead of being dropped (which [paid] does
+  /// for a bill that is paid whole).
+  ///
+  /// A cart that was not resumed has no slot, and nothing is written. A slot that vanished from
+  /// under the cart (dropped elsewhere) is forgotten; the cart stays as it is.
+  Future<void> keepRemaining() async {
+    final resumed = _resumed;
+    if (resumed == null) return;
+    final kept = await updateHeldOrder(
+      store,
+      resumed.id,
+      _draft(resumed.label),
+      now: now(),
+    );
+    if (kept == null) _resumed = null;
+    await refresh();
+  }
+
   /// Puts [order] on the till.
   ///
   /// It stays in the queue: it is only removed once it is paid for.
@@ -182,7 +205,7 @@ class HoldController extends ChangeNotifier {
         !await _saveCurrent(_resumed?.label ?? _timeLabel())) {
       return ResumeOutcome.currentNotStored;
     }
-    cart.replaceAll(order.lines);
+    cart.replaceAll(order.lines, billDiscount: heldBillDiscount(order));
     // Not awaited: the name is for the row, and the basket is usable without it.
     detail.restore(
       TransactionDetail(

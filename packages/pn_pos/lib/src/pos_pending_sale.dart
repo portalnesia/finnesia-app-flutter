@@ -77,6 +77,10 @@ abstract class PendingSaleReceipt with _$PendingSaleReceipt {
     String? cashierName,
     required num subtotal,
     required num discountAmount,
+
+    /// The percentage the bill discount was, 0 for a flat amount. A receipt queued by an
+    /// older build has none, which reads as 0.
+    @Default(0) num discountPercent,
     required num taxAmount,
     required num grandTotal,
     required num tenderedAmount,
@@ -253,6 +257,11 @@ PendingSale buildPendingSale({
   required List<CartLine> lines,
   required List<POSTenderDTO> payments,
   required num discountAmount,
+
+  /// The whole-bill discount percentage, 0 when it is a flat [discountAmount]. A percent wins
+  /// and is turned into rupiah by [resolveBillDiscount], rounded as the server rounds it, so the
+  /// temporary receipt shows the figure the sale will post for.
+  num discountPercent = 0,
   POSPreferences? preferences,
   String? customerId,
   String? notes,
@@ -269,8 +278,11 @@ PendingSale buildPendingSale({
   // (`pos_service.go:1395`: `grandTotal = subtotal + tax - discount_amount`). The receipt has to
   // show the figure the customer will be charged, and the goods the cashier is handing over, so
   // both come from the same maths rather than from a second formula that could drift.
-  final grandTotal = clampHeaderDiscount(discountAmount, totals.grandTotal);
-  final billDiscount = grandTotal;
+  final resolved = resolveBillDiscount(
+    BillDiscount(percent: discountPercent, amount: discountAmount),
+    totals.grandTotal,
+  );
+  final billDiscount = resolved.amount;
   final payable = totals.grandTotal - billDiscount;
   final amounts = [
     for (final line in lines)
@@ -297,6 +309,7 @@ PendingSale buildPendingSale({
       tableNumber: tableNumber ?? '',
       queueNumber: queueNumber ?? '',
       discountAmount: discountAmount,
+      discountPercent: resolved.percent,
       transactionDate: transactionDate,
       lines: lines,
       payments: payments,
@@ -312,6 +325,7 @@ PendingSale buildPendingSale({
       // The bill discount only. A line's own discount is already inside its net subtotal, so
       // putting it here too would take it off twice.
       discountAmount: billDiscount,
+      discountPercent: resolved.percent,
       taxAmount: amounts.fold<num>(0, (sum, a) => sum + a.lineTax),
       grandTotal: payable,
       // Across every payment, not the cash row: a split bill's change is still the drawer's.
@@ -339,6 +353,7 @@ PendingSale buildPendingSale({
             lineTax: amounts[index].lineTax,
             lineTotal: amounts[index].lineTotal,
             description: null,
+            note: line.note,
             // The category too, so a queued sale can still print its kitchen tickets.
             product: SalesInvoiceItemProduct(
               id: line.product.id,

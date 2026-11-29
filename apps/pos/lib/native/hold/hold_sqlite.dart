@@ -103,38 +103,57 @@ Map<String, Object?> _toRow(HeldOrder o) => {
   'queue_number': o.queueNumber,
   'header_discount': o.headerDiscount,
   'held_at': o.heldAt,
-  'lines': jsonEncode([
-    for (final l in o.lines)
-      {
-        'id': l.id,
-        'product': l.product.toJson(),
-        'qty': l.qty,
-        'discount_percent': l.discountPercent,
-        'discount_amount': l.discountAmount,
-      },
-  ]),
+  // The percent bill discount lives in this JSON next to the lines, not in a column: a new
+  // column would need a schema migration (there is none yet, see `openAppDatabase`) and the
+  // percent is only ever read together with the lines. `header_discount` keeps the flat amount.
+  'lines': jsonEncode({
+    'lines': [
+      for (final l in o.lines)
+        {
+          'id': l.id,
+          'product': l.product.toJson(),
+          'qty': l.qty,
+          'discount_percent': l.discountPercent,
+          'discount_amount': l.discountAmount,
+          'note': l.note,
+        },
+    ],
+    'header_discount_percent': o.headerDiscountPercent,
+  }),
 };
 
-HeldOrder _fromRow(Map<String, Object?> row) => HeldOrder(
-  id: row['id']! as String,
-  label: row['label']! as String,
-  outletId: row['outlet_id']! as String,
-  customerId: row['customer_id'] as String?,
-  customerMemo: row['customer_memo'] as String?,
-  tableNumber: row['table_number'] as String?,
-  queueNumber: row['queue_number'] as String?,
-  headerDiscount: row['header_discount']! as num,
-  heldAt: row['held_at']! as String,
-  lines: [
-    for (final l in jsonDecode(row['lines']! as String) as List<Object?>)
-      CartLine(
-        id: (l! as Map<String, Object?>)['id']! as String,
-        product: Product.fromJson(
-          (l as Map<String, Object?>)['product']! as Map<String, dynamic>,
+HeldOrder _fromRow(Map<String, Object?> row) {
+  // A row written before notes and percents existed holds the bare list of lines.
+  final stored = jsonDecode(row['lines']! as String);
+  final lines = stored is Map<String, Object?>
+      ? stored['lines']! as List<Object?>
+      : stored as List<Object?>;
+  final percent = stored is Map<String, Object?>
+      ? stored['header_discount_percent'] as num?
+      : null;
+  return HeldOrder(
+    id: row['id']! as String,
+    label: row['label']! as String,
+    outletId: row['outlet_id']! as String,
+    customerId: row['customer_id'] as String?,
+    customerMemo: row['customer_memo'] as String?,
+    tableNumber: row['table_number'] as String?,
+    queueNumber: row['queue_number'] as String?,
+    headerDiscount: row['header_discount']! as num,
+    headerDiscountPercent: percent,
+    heldAt: row['held_at']! as String,
+    lines: [
+      for (final l in lines)
+        CartLine(
+          id: (l! as Map<String, Object?>)['id']! as String,
+          product: Product.fromJson(
+            (l as Map<String, Object?>)['product']! as Map<String, dynamic>,
+          ),
+          qty: l['qty']! as num,
+          discountPercent: l['discount_percent'] as num?,
+          discountAmount: l['discount_amount'] as num?,
+          note: l['note'] as String?,
         ),
-        qty: l['qty']! as num,
-        discountPercent: l['discount_percent'] as num?,
-        discountAmount: l['discount_amount'] as num?,
-      ),
-  ],
-);
+    ],
+  );
+}

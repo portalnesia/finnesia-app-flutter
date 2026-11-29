@@ -772,5 +772,102 @@
   "quickCustomerEmail": "Email",
   "quickCustomerEmailPh": "name@example.com",
   "quickCustomerSave": "Save & Select Customer",
-  "quickNameRequired": "Name is required"
+  "quickNameRequired": "Name is required",
+  "posNote": "Note",
+  "posDiscountPercent": "Discount ({percent}%)",
+  "@posDiscountPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "tillLineNote": "Item note",
+  "tillLineNoteFor": "Note for {name}",
+  "@tillLineNoteFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillLineNoteLabel": "Note",
+  "tillLineNoteHint": "e.g. not spicy, no ice",
+  "tillBillDiscount": "Bill discount",
+  "tillBillDiscountMode": "Bill discount type",
+  "tillBillDiscountAmount": "Rp",
+  "tillBillDiscountPercent": "%",
+  "tillBillDiscountPercentRow": "Bill discount ({percent}%)",
+  "@tillBillDiscountPercentRow": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "tillBillDiscountAdd": "Add",
+  "tillMoreActions":"More: split the bill and print kitchen tickets",
+  "tillMoreActionsShort": "More",
+  "tillLineDiscount": "Line Discount",
+  "tillLineDiscountFor": "Discount for {name}",
+  "@tillLineDiscountFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillLineDiscountPercent": "Discount (%)",
+  "tillLineDiscountAmount": "Discount (Rp)",
+  "tillLineDiscountValue": "Discount: {value}",
+  "@tillLineDiscountValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBill": "Split Bill",
+  "tillSplitBillTitle": "Split Bill",
+  "tillSplitBillDesc": "Pick the items paid for now. The rest stays in the cart for the next person.",
+  "tillSplitBillSelectAll": "All",
+  "tillSplitBillSelectAllLabel": "Select all {name}",
+  "@tillSplitBillSelectAllLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBillDecrease": "Decrease {name}",
+  "@tillSplitBillDecrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBillIncrease": "Increase {name}",
+  "@tillSplitBillIncrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBillSubtotal": "Subtotal of this part",
+  "tillSplitBillDiscountShare": "Share of the bill discount",
+  "tillSplitBillTotal": "Total of this part",
+  "tillSplitBillPay": "Pay this part",
+  "tillSplitBillNoneHint": "Pick at least one item.",
+  "tillSplitBillAllHint": "Everything is picked. That is the same as paying the whole bill, so use the Pay button.",
+  "tillSplitBillPartPaid": "This part is paid. {count} items stay in the cart.",
+  "@tillSplitBillPartPaid": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "posContinueRemaining": "Continue with the rest of the bill"
 }

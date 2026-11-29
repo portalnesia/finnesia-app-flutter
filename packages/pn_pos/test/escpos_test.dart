@@ -124,4 +124,44 @@ void main() {
       expect(cmdFeed(-1), equals(Uint8List.fromList([0x1b, 0x64, 255])));
     });
   });
+
+  // Oracle port of the `wrapText` / `cmdTextWrapped` cases added to
+  // `finnesia-monorepo/apps/web/src/lib/escpos.test.ts` (7 cases).
+  group('wrapText', () {
+    test('keeps short text on one line', () {
+      expect(wrapText('tidak pedas', 32), equals(['tidak pedas']));
+    });
+
+    test('breaks at word boundaries within the width', () {
+      expect(wrapText('tanpa bawang dan tanpa seledri ya', 16),
+          equals(['tanpa bawang dan', 'tanpa seledri ya']));
+    });
+
+    test('splits a word longer than the width', () {
+      expect(wrapText('abcdefghij', 4), equals(['abcd', 'efgh', 'ij']));
+    });
+
+    test('collapses runs of whitespace and returns nothing for blank text', () {
+      expect(wrapText('a   b', 10), equals(['a b']));
+      expect(wrapText('   ', 10), isEmpty);
+    });
+
+    test('treats a newline as a space, so a note stays on the same paper rows',
+        () {
+      expect(wrapText('satu\ndua', 20), equals(['satu dua']));
+    });
+
+    test('counts the first-line prefix and the continuation indent', () {
+      final rows = wrapText('aaa bbb ccc ddd', 11, '  Cat: ', '  ');
+      expect(rows, equals(['  Cat: aaa', '  bbb ccc', '  ddd']));
+      expect(rows.every((r) => r.length <= 11), isTrue);
+    });
+  });
+
+  group('cmdTextWrapped', () {
+    test('emits one text command per wrapped row', () {
+      expect(cmdTextWrapped('aaa bbb', 3),
+          equals([cmdText('aaa'), cmdText('bbb')]));
+    });
+  });
 }

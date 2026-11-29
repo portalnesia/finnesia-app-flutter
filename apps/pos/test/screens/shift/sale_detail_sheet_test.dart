@@ -47,6 +47,7 @@ Map<String, Object?> line(
   num? total,
   num? discountPercent,
   num? discountAmount,
+  String? note,
   Map<String, Object?>? category,
 }) => {
   'id': id,
@@ -57,6 +58,7 @@ Map<String, Object?> line(
   'discount_percent': ?discountPercent,
   'discount_amount': ?discountAmount,
   'description': ?description,
+  'note': ?note,
   if (name != null)
     'product': {'id': 'p_$id', 'name': name, 'category': ?category},
 };
@@ -75,6 +77,7 @@ Map<String, Object?> sale({
   List<Map<String, Object?>>? payments,
   num subtotal = 30000,
   num discount = 0,
+  num discountPercent = 0,
   num tax = 0,
   num total = 30000,
   num tendered = 50000,
@@ -92,6 +95,7 @@ Map<String, Object?> sale({
   'transaction_date': '2026-09-20',
   'subtotal': subtotal,
   'discount_amount': discount,
+  'discount_percent': discountPercent,
   'tax_amount': tax,
   'grand_total': total,
   'tendered_amount': tendered,
@@ -380,6 +384,51 @@ void main() {
       expect(find.text('-${money(2000)}'), findsOneWidget);
       expect(find.text(l10n.saleDetailTax), findsOneWidget);
       expect(find.text(money(3080)), findsOneWidget);
+    });
+
+    testWidgets('names the percent when the bill discount was one', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              subtotal: 30000,
+              discount: 3000,
+              discountPercent: 10,
+              total: 27000,
+            ),
+          ),
+        );
+
+      await openSheet(tester, http);
+
+      expect(find.text('Diskon (10%)'), findsOneWidget);
+      expect(find.text('-${money(3000)}'), findsOneWidget);
+      expect(find.text(l10n.tillDiscount), findsNothing);
+    });
+
+    testWidgets('shows the note of a line under its quantity and price', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              items: [
+                line('i1', name: 'Nasi Goreng', note: 'tidak pedas'),
+                line('i2', name: 'Es Teh'),
+              ],
+            ),
+          ),
+        );
+
+      await openSheet(tester, http);
+
+      expect(find.textContaining('Catatan: tidak pedas'), findsOneWidget);
+      expect(find.textContaining('Catatan:'), findsOneWidget);
     });
   });
 

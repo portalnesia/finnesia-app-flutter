@@ -28,6 +28,7 @@ String _decode(Uint8List bytes) => utf8.decode(bytes);
 
 String _methodLabel(String method) => 'Metode $method';
 String _paidByMethodLabel(String method) => 'Bayar (Metode $method)';
+String _discountPercentLabel(String percent) => 'Diskon ($percent%)';
 
 const receiptLabels = ReceiptEscPosLabels(
   title: 'STRUK',
@@ -45,6 +46,8 @@ const receiptLabels = ReceiptEscPosLabels(
   noItems: 'Tidak ada barang',
   tenderMethod: _methodLabel,
   paidByMethod: _paidByMethodLabel,
+  note: 'Catatan',
+  discountPercent: _discountPercentLabel,
   finnesiaBranding: 'finnesia.com',
 );
 
@@ -59,6 +62,7 @@ InvoiceItem invoiceItem({
   num price = 10000,
   num lineSubtotal = 10000,
   num lineTotal = 10000,
+  String? note,
 }) =>
     (
       id: id,
@@ -71,6 +75,7 @@ InvoiceItem invoiceItem({
       lineSubtotal: lineSubtotal,
       lineTotal: lineTotal,
       category: null,
+      note: note,
     );
 
 PaymentLine payment(String method, num amount) =>
@@ -86,6 +91,7 @@ ReceiptSale receiptSale({
   String? queueNumber,
   num subtotal = 10000,
   num discountAmount = 0,
+  num? discountPercent,
   num taxAmount = 0,
   num grandTotal = 10000,
   num tenderedAmount = 10000,
@@ -104,6 +110,7 @@ ReceiptSale receiptSale({
       queueNumber: queueNumber,
       subtotal: subtotal,
       discountAmount: discountAmount,
+      discountPercent: discountPercent,
       taxAmount: taxAmount,
       grandTotal: grandTotal,
       tenderedAmount: tenderedAmount,
@@ -447,6 +454,7 @@ void main() {
       String id = 'l1',
       String name = 'Nasi Goreng',
       num quantity = 2,
+      String? note,
     }) =>
         (
           id: id,
@@ -454,12 +462,14 @@ void main() {
           quantity: quantity,
           categoryKey: 'cat_1',
           categoryName: 'Makanan',
+          note: note,
         );
 
     const categoryLabels = CategoryTicketEscPosLabels(
       noItems: 'Kosong',
       tableNumber: 'No. Meja',
       queueNumber: 'No. Antrian',
+      note: 'Catatan',
     );
 
     test(
@@ -593,6 +603,7 @@ void main() {
         noItems: 'Kosong',
         tableNumber: 'No. Meja',
         queueNumber: 'No. Antrian',
+        note: 'Catatan',
         finnesiaBranding: 'Finnesia.com\nAplikasi Kasir Otomatis',
       );
       final branded = _decode(formatCategoryTicketEscPos(
@@ -1001,6 +1012,143 @@ void main() {
       expect(cut.sublist(0, 2), equals(Uint8List.fromList([0x1b, 0x40])));
       expect(cut.sublist(cut.length - 4),
           equals(Uint8List.fromList([0x1d, 0x56, 66, 0])));
+    });
+  });
+
+  group('notes and percent discount on the receipt', () {
+    List<String> rowsOf(Uint8List b) => _decode(b).split('\n');
+
+    test('prints the note right under the item name, before the price row', () {
+      final rows = rowsOf(formatReceiptEscPos(
+        receiptSale(invoiceItems: [
+          invoiceItem(id: 'a', productName: 'Nasi Goreng', note: 'tidak pedas'),
+          invoiceItem(id: 'b', productName: 'Es Teh'),
+        ]),
+        'Barang',
+        receiptLabels,
+      ));
+      final nameRow = rows.indexWhere((r) => r.startsWith('Nasi Goreng'));
+      expect(rows[nameRow + 1], equals('  Catatan: tidak pedas'));
+      expect(rows[nameRow + 2], contains('1 x Rp 10.000'));
+      expect(rows[nameRow + 3], equals('Es Teh'));
+    });
+
+    test('wraps a long note inside the paper width at word boundaries', () {
+      const note =
+          'tanpa bawang goreng dan tanpa seledri, pedasnya dipisah ya mas';
+      final rows = rowsOf(formatReceiptEscPos(
+        receiptSale(
+            invoiceItems: [invoiceItem(productName: 'Mie', note: note)]),
+        'Barang',
+        receiptLabels,
+        null,
+        null,
+        32,
+      ));
+      final start = rows.indexWhere((r) => r.startsWith('  Catatan: '));
+      expect(start, greaterThan(0));
+      final noteRows = <String>[];
+      for (var i = start; i < rows.length && rows[i].startsWith('  '); i++) {
+        noteRows.add(rows[i]);
+      }
+      expect(noteRows.length, greaterThan(1));
+      expect(noteRows.every((r) => r.length <= 32), isTrue);
+      expect(
+          noteRows.map((r) => r.trim()).join(' ').replaceFirst('Catatan: ', ''),
+          equals(note));
+    });
+
+    test('wraps to the 48 column width as well', () {
+      final note = '${'x' * 10} ${'y' * 45}';
+      final rows = rowsOf(formatReceiptEscPos(
+        receiptSale(
+            invoiceItems: [invoiceItem(productName: 'Mie', note: note)]),
+        'Barang',
+        receiptLabels,
+        null,
+        null,
+        48,
+      ));
+      final start = rows.indexWhere((r) => r.startsWith('  Catatan: '));
+      expect(rows[start].length, lessThanOrEqualTo(48));
+      expect(rows[start + 1].length, lessThanOrEqualTo(48));
+    });
+
+    test('prints no note row for a line without a note', () {
+      expect(
+          _decode(formatReceiptEscPos(receiptSale(), 'Barang', receiptLabels)),
+          isNot(contains('Catatan')));
+    });
+
+    test('labels the bill discount with the percentage when one was used', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(discountAmount: 1000, discountPercent: 10),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, contains('Diskon (10%)'));
+      expect(text, contains('-Rp 1.000'));
+    });
+
+    test('keeps the plain label for a flat bill discount', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(discountAmount: 1000, discountPercent: 0),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, isNot(contains('Diskon (')));
+      expect(text, contains('Diskon'));
+    });
+  });
+
+  group('notes on the kitchen ticket', () {
+    const ticketLabels = CategoryTicketEscPosLabels(
+      noItems: 'Kosong',
+      tableNumber: 'Meja',
+      queueNumber: 'Antrian',
+      note: 'Catatan',
+    );
+    PrintableLine line(String id, String name, num quantity, [String? note]) =>
+        (
+          id: id,
+          name: name,
+          quantity: quantity,
+          categoryKey: 'k',
+          categoryName: 'Makanan',
+          note: note,
+        );
+
+    test('prints the note right under its item', () {
+      final rows = _decode(formatCategoryTicketEscPos(
+        'Makanan',
+        [line('l1', 'Nasi Goreng', 2, 'tidak pedas'), line('l2', 'Mie', 1)],
+        null,
+        null,
+        ticketLabels,
+      )).split('\n');
+      final i = rows.indexWhere((r) => r.startsWith('Nasi Goreng'));
+      expect(rows[i + 1], equals('  Catatan: tidak pedas'));
+      expect(rows[i + 2], startsWith('Mie'));
+    });
+
+    test('wraps a long note within the width', () {
+      final text = _decode(formatCategoryTicketEscPos(
+        'Makanan',
+        [
+          line('l1', 'Nasi Goreng', 2,
+              'tanpa bawang goreng dan tanpa seledri pedasnya dipisah ya'),
+        ],
+        null,
+        null,
+        ticketLabels,
+        null,
+        null,
+        null,
+        32,
+      ));
+      final noteRows = text.split('\n').where((r) => r.startsWith('  '));
+      expect(noteRows.every((r) => r.length <= 32), isTrue);
+      expect(text, contains('Catatan: '));
     });
   });
 }

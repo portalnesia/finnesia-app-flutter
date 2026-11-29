@@ -208,6 +208,69 @@ void main() {
       expect((await s.readAll()).map((o) => o.id), ['a', 'b']);
     });
   });
+
+  group('line notes and the percent bill discount', () {
+    test('a line note comes back with its line', () async {
+      final s = await store();
+      final noted = order(
+        'n1',
+        lines: [
+          const CartLine(id: 'l1', product: kopi, qty: 1, note: 'tidak pedas'),
+          const CartLine(id: 'l2', product: kopi, qty: 1),
+        ],
+      );
+
+      await s.writeAll([noted]);
+
+      final back = (await s.readAll()).single;
+      expect(back, noted);
+      expect(back.lines.map((l) => l.note), ['tidak pedas', null]);
+    });
+
+    test('a percent bill discount comes back as a percent', () async {
+      final s = await store();
+      final withPercent = order('p1').copyWith(headerDiscountPercent: 12.5);
+
+      await s.writeAll([withPercent]);
+
+      final back = (await s.readAll()).single;
+      expect(back.headerDiscountPercent, 12.5);
+      expect(back.headerDiscount, 0);
+      expect(back, withPercent);
+    });
+
+    test('a basket without a percent comes back without one', () async {
+      final s = await store();
+
+      await s.writeAll([order('a').copyWith(headerDiscount: 5000)]);
+
+      final back = (await s.readAll()).single;
+      expect(back.headerDiscountPercent, isNull);
+      expect(back.headerDiscount, 5000);
+    });
+
+    test('a row written before notes and percents existed still reads: its '
+        'lines are a bare JSON list and it is a flat discount', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      await sqlite.insert('held_orders', {
+        'id': 'old',
+        'label': 'Lama',
+        'outlet_id': 'out_1',
+        'header_discount': 5000,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":2,"discount_percent":null,"discount_amount":null}]',
+      });
+
+      final back = (await s.readAll()).single;
+
+      expect(back.id, 'old');
+      expect(back.headerDiscount, 5000);
+      expect(back.headerDiscountPercent, isNull);
+      expect(back.lines.single.qty, 2);
+      expect(back.lines.single.note, isNull);
+    });
+  });
 }
 
 Future<Database> _database() async {

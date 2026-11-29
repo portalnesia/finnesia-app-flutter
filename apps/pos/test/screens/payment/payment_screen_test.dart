@@ -86,6 +86,8 @@ const queuedEntry = PendingSale(
 /// would produce a different sale every day it ran.
 Widget paymentScreen({
   num total = 15000,
+  List<CartLine>? basket,
+  BillDiscount billDiscount = const BillDiscount(),
   Future<CheckoutOutcome> Function(
     POSCheckoutDTO payload, {
     required PendingSale Function(String clientRef) entry,
@@ -96,7 +98,8 @@ Widget paymentScreen({
 }) => harness(
   PaymentScreen(
     grandTotal: total,
-    lines: lines,
+    lines: basket ?? lines,
+    billDiscount: billDiscount,
     shiftId: 's1',
     outletId: 'o1',
     companyId: 'comp_1',
@@ -521,6 +524,83 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('done-not-sent')), findsOneWidget);
+    });
+  });
+
+  group('the bill discount', () {
+    final odd = [
+      CartLine(
+        id: 'line_1',
+        product: const Product(
+          id: 'p1',
+          name: 'Roti',
+          unitId: 'u1',
+          sellPrice: 34815,
+        ),
+        qty: 1,
+        note: 'tanpa es',
+      ),
+    ];
+
+    Future<({POSCheckoutDTO payload, PendingSale entry})> pay(
+      WidgetTester tester,
+      BillDiscount discount,
+      num total,
+    ) async {
+      late POSCheckoutDTO sent;
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          basket: odd,
+          billDiscount: discount,
+          total: total,
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+      return (payload: sent, entry: queued);
+    }
+
+    testWidgets('a percent goes to the server as the percent, no amount, '
+        'with the line note', (tester) async {
+      final r = await pay(tester, const BillDiscount(percent: 10), 31333);
+
+      expect(r.payload.discountPercent, 10);
+      expect(r.payload.discountAmount, isNull);
+      expect(r.payload.items.single.note, 'tanpa es');
+    });
+
+    testWidgets('the queued copy carries the rounded amount and the percent', (
+      tester,
+    ) async {
+      final r = await pay(tester, const BillDiscount(percent: 10), 31333);
+
+      expect(r.entry.receipt.discountAmount, 3482);
+      expect(r.entry.receipt.discountPercent, 10);
+      expect(r.entry.receipt.grandTotal, 31333);
+    });
+
+    testWidgets('a flat amount goes as the amount and no percent', (
+      tester,
+    ) async {
+      final r = await pay(tester, const BillDiscount(amount: 5000), 29815);
+
+      expect(r.payload.discountAmount, 5000);
+      expect(r.payload.discountPercent, isNull);
+      expect(r.entry.receipt.discountAmount, 5000);
+    });
+
+    testWidgets('no discount sends neither', (tester) async {
+      final r = await pay(tester, const BillDiscount(), 34815);
+
+      expect(r.payload.discountAmount, isNull);
+      expect(r.payload.discountPercent, isNull);
     });
   });
 }

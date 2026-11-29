@@ -22,4 +22,6 @@ InvoiceItem toInvoiceItem(SalesInvoiceItem item) => (
   lineTotal: item.lineTotal,
   // The customer receipt ignores the category; the kitchen ticket groups by it.
   category: item.product?.category,
+  // What the cashier typed for the kitchen; blank is read as none downstream.
+  note: item.note,
 );

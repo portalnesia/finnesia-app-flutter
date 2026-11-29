@@ -172,6 +172,30 @@ Finder get cartTotal => find.descendant(
 
 final l10n = lookupL10n(const Locale('id'));
 
+/// Opens the cart's More menu (split, kitchen tickets).
+Future<void> openCartMore(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('cart-more')));
+  await tester.pumpAndSettle();
+}
+
+/// Sets the bill discount through its line in the totals and the dialog it opens.
+Future<void> enterBillDiscount(
+  WidgetTester tester,
+  String value, {
+  bool percent = false,
+}) async {
+  await tester.tap(find.byKey(const Key('bill-discount')));
+  await tester.pumpAndSettle();
+  if (percent) {
+    await tester.tap(find.byKey(const Key('bill-discount-percent')));
+    await tester.pumpAndSettle();
+  }
+  await tester.enterText(find.byKey(const Key('bill-discount-field')), value);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('bill-discount-close')));
+  await tester.pumpAndSettle();
+}
+
 Future<void> tapProduct(WidgetTester tester, String name) async {
   await tester.tap(card(name));
   await tester.pump();
@@ -397,6 +421,7 @@ void main() {
 
       await tapProduct(tester, 'Kopi');
       await tapProduct(tester, 'Teh');
+      await openCartMore(tester);
       await tester.tap(find.text(l10n.posPrintCategoryTicket('Minuman')));
       await tester.pumpAndSettle();
 
@@ -404,6 +429,7 @@ void main() {
       expect(text, contains('Kopi'));
       expect(text, contains('x1'));
       expect(text, isNot(contains('Teh')));
+      await openCartMore(tester);
       expect(
         find.text(l10n.posPrintCategoryTicket(l10n.posUncategorized)),
         findsOneWidget,
@@ -668,7 +694,8 @@ void main() {
 
       expect(line('Kopi'), findsOneWidget);
       expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        // The search field, the first one on the till.
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         '',
       );
     });
@@ -1146,6 +1173,387 @@ void main() {
         expect(sent['items'], hasLength(1));
       },
     );
+
+    testWidgets('a percent bill discount lowers the amount due', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      await tapProduct(tester, 'Kopi');
+      await enterBillDiscount(tester, '10', percent: true);
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+
+      final grandTotal = find.descendant(
+        of: find.byKey(const Key('grand-total')),
+        matching: find.byType(Text),
+      );
+      expect(tester.widget<Text>(grandTotal).data, 'Rp 13.500');
+    });
+
+    testWidgets('the checkout carries the percent and no amount, and the line '
+        'note', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http);
+      await tapProduct(tester, 'Kopi');
+      await tester.tap(find.byTooltip('Catatan untuk Kopi'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('line-note-field')),
+        'tanpa gula',
+      );
+      await tester.tap(find.byKey(const Key('line-note-save')));
+      await tester.pumpAndSettle();
+      await enterBillDiscount(tester, '10', percent: true);
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final sent = jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+      expect(sent['discount_percent'], 10);
+      expect(sent.containsKey('discount_amount'), isFalse);
+      expect((sent['items'] as List).single['note'], 'tanpa gula');
+    });
+  });
+
+  group('splitting the bill', () {
+    const checkoutPath = '/api/v1/pos/sales/checkout';
+
+    TransportResponse saleBody({String? queue, num total = 15000}) => ok({
+      'id': 'x1',
+      'number': 'POS-0001',
+      'shift_id': 's1',
+      'outlet_id': 'out_1',
+      'cashier_id': 'user_1',
+      'transaction_date': '2026-09-20',
+      'subtotal': total,
+      'discount_amount': 0,
+      'tax_amount': 0,
+      'grand_total': total,
+      'tendered_amount': total,
+      'change_amount': 0,
+      'status': 'POSTED',
+      'created_at': '2026-09-20T03:00:00Z',
+      'queue_number': queue,
+    });
+
+    final splitButton = find.byKey(const Key('split-bill'));
+
+    Map<String, dynamic> lastSent(RoutedHttp http) =>
+        jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+
+    /// Two Kopi (15.000 each) and one Teh (8.000) on the till.
+    Future<void> fill(WidgetTester tester) async {
+      await tapProduct(tester, 'Kopi');
+      await tapProduct(tester, 'Kopi');
+      await tapProduct(tester, 'Teh');
+    }
+
+    Future<void> pickOne(WidgetTester tester, String name) async {
+      await tester.tap(find.byTooltip(l10n.tillSplitBillIncrease(name)));
+      await tester.pump();
+    }
+
+    /// Opens the sheet, takes one [name] and pays that part.
+    Future<void> payOne(WidgetTester tester, String name) async {
+      await openCartMore(tester);
+      await tester.tap(splitButton);
+      await tester.pumpAndSettle();
+      await pickOne(tester, name);
+      await tester.tap(find.byKey(const Key('split-pay')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirm(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+    }
+
+    Text totalOf(WidgetTester tester) => tester.widget<Text>(cartTotal);
+
+    testWidgets('is offered from two pieces on, not for one', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      await tapProduct(tester, 'Kopi');
+
+      await openCartMore(tester);
+      expect(splitButton, findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      await tapProduct(tester, 'Kopi');
+      await openCartMore(tester);
+      expect(splitButton, findsOneWidget);
+      expect(find.text('Pecah Nota'), findsOneWidget);
+    });
+
+    testWidgets('pays only the picked lines, with the part total due', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http);
+      await fill(tester);
+
+      await payOne(tester, 'Kopi');
+
+      expect(find.byType(PaymentScreen), findsOneWidget);
+      final due = find.descendant(
+        of: find.byKey(const Key('grand-total')),
+        matching: find.byType(Text),
+      );
+      expect(tester.widget<Text>(due).data, 'Rp 15.000');
+
+      await confirm(tester);
+
+      final items = lastSent(http)['items'] as List<dynamic>;
+      expect(items, hasLength(1));
+      expect((items.single as Map<String, dynamic>)['quantity'], 1);
+      expect((items.single as Map<String, dynamic>)['product_id'], 'a');
+    });
+
+    testWidgets('keeps the rest in the cart and says to continue with it', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http);
+      await fill(tester);
+
+      await payOne(tester, 'Kopi');
+      await confirm(tester);
+
+      expect(find.byType(DoneScreen), findsOneWidget);
+      expect(find.text('Transaksi Baru'), findsNothing);
+      await tester.tap(find.text('Lanjut ke sisa nota'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DoneScreen), findsNothing);
+      expect(find.text('Keranjang kosong'), findsNothing);
+      expect(line('Kopi'), findsOneWidget);
+      expect(line('Teh'), findsOneWidget);
+      expect(totalOf(tester).data, 'Rp 23.000');
+    });
+
+    testWidgets('a flat bill discount goes to the part by value, and the rest '
+        'keeps what is left', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http);
+      await fill(tester);
+      await enterBillDiscount(tester, '3800');
+
+      await payOne(tester, 'Kopi');
+      final due = find.descendant(
+        of: find.byKey(const Key('grand-total')),
+        matching: find.byType(Text),
+      );
+      expect(tester.widget<Text>(due).data, 'Rp 13.500');
+      await confirm(tester);
+
+      expect(lastSent(http)['discount_amount'], 1500);
+      await tester.tap(find.text('Lanjut ke sisa nota'));
+      await tester.pumpAndSettle();
+      // 23.000 less what is left of the discount, 3.800 - 1.500.
+      expect(totalOf(tester).data, 'Rp 20.700');
+    });
+
+    testWidgets('a percent bill discount goes to the part as the same '
+        'percent, and stays on the rest', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http);
+      await fill(tester);
+      await enterBillDiscount(tester, '10', percent: true);
+
+      await payOne(tester, 'Kopi');
+      await confirm(tester);
+
+      expect(lastSent(http)['discount_percent'], 10);
+      expect(lastSent(http).containsKey('discount_amount'), isFalse);
+      await tester.tap(find.text('Lanjut ke sisa nota'));
+      await tester.pumpAndSettle();
+      expect(totalOf(tester).data, 'Rp 20.700');
+    });
+
+    testWidgets('the queue number the server gave the first part goes with '
+        'the next', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody(queue: 'A7'));
+      http.respond(checkoutPath, saleBody(total: 23000));
+      await pumpTill(tester, http);
+      await fill(tester);
+
+      await payOne(tester, 'Kopi');
+      await confirm(tester);
+      expect(lastSent(http).containsKey('queue_number'), isFalse);
+      await tester.tap(find.text('Lanjut ke sisa nota'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await confirm(tester);
+
+      expect(lastSent(http)['queue_number'], 'A7');
+      // The remaining lines were the whole second sale.
+      expect(lastSent(http)['items'], hasLength(2));
+    });
+
+    testWidgets('a part that could not be sent is queued, and the rest stays', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.fail(checkoutPath);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await fill(tester);
+
+      await payOne(tester, 'Kopi');
+      await confirm(tester);
+
+      expect(find.byKey(const Key('done-not-sent')), findsOneWidget);
+      expect(find.text('Lanjut ke sisa nota'), findsOneWidget);
+      final queued = (await rig.pendingSaleStore.readAll()).single;
+      expect(queued.payload.items, hasLength(1));
+      await tester.tap(find.text('Lanjut ke sisa nota'));
+      await tester.pumpAndSettle();
+      expect(totalOf(tester).data, 'Rp 23.000');
+    });
+
+    testWidgets('two identical parts are two sales, even when the first was '
+        'only queued', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.fail(checkoutPath);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http);
+      await tapProduct(tester, 'Kopi');
+      await tapProduct(tester, 'Kopi');
+
+      await payOne(tester, 'Kopi');
+      await confirm(tester);
+      final firstRef = lastSent(http)['client_ref'];
+      await tester.tap(find.text('Lanjut ke sisa nota'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await confirm(tester);
+
+      expect(lastSent(http)['client_ref'], isNot(firstRef));
+    });
+
+    testWidgets('cancelling the payment leaves the cart as it was', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      await fill(tester);
+
+      await payOne(tester, 'Kopi');
+      await tester.tap(find.byTooltip(l10n.commonCancel));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PaymentScreen), findsNothing);
+      expect(find.byType(DoneScreen), findsNothing);
+      expect(totalOf(tester).data, 'Rp 38.000');
+    });
+
+    testWidgets('a whole-bill payment still says new sale and empties the '
+        'cart', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http);
+      await fill(tester);
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await confirm(tester);
+
+      expect(find.text('Lanjut ke sisa nota'), findsNothing);
+      await tester.tap(find.text('Transaksi Baru'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keranjang kosong'), findsOneWidget);
+    });
+
+    group('from a resumed held basket', () {
+      final kopiModel = model.Product(
+        id: 'a',
+        name: 'Kopi',
+        unitId: 'unit_1',
+        sellPrice: 15000,
+        type: model.ProductType.inventory,
+      );
+
+      Future<Rig> resumed(WidgetTester tester, RoutedHttp http) async {
+        catalog(http);
+        final rig = Rig(storedSession(signedIn));
+        await rig.holdStore.writeAll([
+          HeldOrder(
+            id: 'h1',
+            label: 'Meja 1',
+            outletId: 'out_1',
+            headerDiscount: 0,
+            lines: [CartLine(id: 'line_h1', product: kopiModel, qty: 3)],
+            heldAt: '2026-09-21T03:00:00.000Z',
+          ),
+        ]);
+        await pumpTill(tester, http, rig: rig);
+        await tester.tap(find.byKey(const Key('held-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.heldResume));
+        await tester.pumpAndSettle();
+        return rig;
+      }
+
+      testWidgets('is rewritten with what is left, not dropped', (
+        tester,
+      ) async {
+        final http = RoutedHttp();
+        http.respond(checkoutPath, saleBody());
+        final rig = await resumed(tester, http);
+
+        await payOne(tester, 'Kopi');
+        await confirm(tester);
+
+        final stored = await rig.holdStore.readAll();
+        expect(stored, hasLength(1));
+        expect(stored.single.id, 'h1');
+        expect(stored.single.label, 'Meja 1');
+        expect(stored.single.lines.single.qty, 2);
+      });
+
+      testWidgets('is dropped once the rest is paid whole', (tester) async {
+        final http = RoutedHttp();
+        http.respond(checkoutPath, saleBody());
+        http.respond(checkoutPath, saleBody(total: 30000));
+        final rig = await resumed(tester, http);
+
+        await payOne(tester, 'Kopi');
+        await confirm(tester);
+        await tester.tap(find.text('Lanjut ke sisa nota'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('pay')));
+        await tester.pumpAndSettle();
+        await confirm(tester);
+
+        expect(await rig.holdStore.readAll(), isEmpty);
+      });
+    });
   });
 
   group('on a wide screen', () {

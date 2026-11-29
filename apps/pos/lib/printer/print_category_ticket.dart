@@ -47,6 +47,7 @@ Future<void> printCategoryTicket(
       noItems: l10n.receiptNoItems,
       tableNumber: l10n.posTableNumber,
       queueNumber: l10n.posQueueNumber,
+      note: l10n.posNote,
       finnesiaBranding: receiptBrandingText,
     ),
     tableNumber,

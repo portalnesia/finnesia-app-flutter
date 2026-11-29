@@ -35,7 +35,31 @@ abstract class CartLine with _$CartLine {
     /// A line carries a percentage **or** a flat amount, never both. See [CartDiscount].
     num? discountPercent,
     num? discountAmount,
+
+    /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
+    String? note,
   }) = _CartLine;
+}
+
+/// Same limit as the checkout DTO; the server rejects anything longer.
+const int maxLineNoteLength = 200;
+
+/// Blank means "no note". The cut is a safety net: the dialog already limits the field.
+String? normalizeNote(String? value) {
+  var trimmed = (value ?? '').trim();
+  if (trimmed.length > maxLineNoteLength) {
+    trimmed = trimmed.substring(0, maxLineNoteLength).trim();
+  }
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+/// Sets or clears a row's note.
+List<CartLine> setLineNote(List<CartLine> lines, String lineId, String? note) {
+  final next = normalizeNote(note);
+  return [
+    for (final line in lines)
+      if (line.id == lineId) line.copyWith(note: next) else line,
+  ];
 }
 
 /// Line ids only have to be unique within one cart, and the cart never leaves the device.
@@ -50,7 +74,12 @@ String _nextLineId() => 'line_${++_sequence}';
 /// relied on that, and the port keeps it — a mutating version would make every caller's
 /// change tracking depend on aliasing.
 List<CartLine> addToCart(List<CartLine> lines, Product product) {
-  final existing = lines.where((l) => l.product.id == product.id).firstOrNull;
+  // A tap only ever lands on a line that carries no note. A noted line is a specific
+  // order ("tidak pedas"); folding a plain tap into it would hand the kitchen the wrong
+  // dish.
+  final existing = lines
+      .where((l) => l.product.id == product.id && l.note == null)
+      .firstOrNull;
   if (existing == null) {
     return [...lines, CartLine(id: _nextLineId(), product: product, qty: 1)];
   }
@@ -171,3 +200,40 @@ num _clampMoney(num value) {
 /// there is no such thing as a sale that pays the customer.
 num clampHeaderDiscount(num discount, num linesTotal) =>
     min(_clampMoney(discount), max(0, linesTotal));
+
+/// The whole-bill discount: a percentage **or** a flat amount, never both. The field the
+/// cashier touches replaces the other, see [setBillDiscount].
+@freezed
+abstract class BillDiscount with _$BillDiscount {
+  const factory BillDiscount({num? amount, num? percent}) = _BillDiscount;
+}
+
+/// What a [BillDiscount] comes to against a base.
+typedef ResolvedBillDiscount = ({num amount, num percent});
+
+/// Normalises a bill discount so at most one of the two modes is set.
+BillDiscount setBillDiscount(BillDiscount next) {
+  final percent = _clampDiscountPercent(next.percent ?? 0);
+  final amount = _clampMoney(next.amount ?? 0);
+  if (percent > 0) return BillDiscount(percent: percent);
+  if (amount > 0) return BillDiscount(amount: amount);
+  return const BillDiscount();
+}
+
+/// [base] is the cart total after line discounts and line tax, the figure the flat amount has
+/// always been taken from. The server recomputes a percentage from subtotal + tax, which is
+/// the same figure, so the till and the posted sale agree.
+ResolvedBillDiscount resolveBillDiscount(BillDiscount discount, num base) {
+  final safeBase = base.isFinite ? max(0, base) : 0;
+  final percent = _clampDiscountPercent(discount.percent ?? 0);
+  // Rounded to a whole rupiah, as the server rounds it: the total shown and the total
+  // posted must match exactly, or an exact cash payment falls short by a fraction.
+  // `num.round()` and JS `Math.round` agree for non-negative values (half rounds up).
+  if (percent > 0) {
+    return (amount: (safeBase * percent / 100).round(), percent: percent);
+  }
+  return (
+    amount: clampHeaderDiscount(discount.amount ?? 0, safeBase),
+    percent: 0,
+  );
+}

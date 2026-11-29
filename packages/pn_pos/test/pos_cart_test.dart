@@ -226,4 +226,121 @@ void main() {
       expect(clampHeaderDiscount(5000, -1), equals(0));
     });
   });
+
+  group('line notes', () {
+    final kopi = product(id: 'prd_1');
+
+    test('a tap adds to an existing line of the product that has no note', () {
+      final lines = addToCart(addToCart([], kopi), kopi);
+      expect(lines, hasLength(1));
+      expect(lines[0].qty, equals(2));
+    });
+
+    test('a line with a note never absorbs taps: a new plain line is added',
+        () {
+      final first = addToCart([], kopi);
+      final noted = setLineNote(first, first[0].id, 'tidak pedas');
+      final lines = addToCart(noted, kopi);
+      expect(lines, hasLength(2));
+      expect(lines[0].qty, equals(1));
+      expect(lines[0].note, equals('tidak pedas'));
+      expect(lines[1].qty, equals(1));
+      expect(lines[1].note, isNull);
+    });
+
+    test('keeps tapping the plain line once it exists, leaving the noted one',
+        () {
+      final first = addToCart([], kopi);
+      final noted = setLineNote(first, first[0].id, 'tidak pedas');
+      final lines = addToCart(addToCart(addToCart(noted, kopi), kopi), kopi);
+      expect(lines, hasLength(2));
+      expect(lines[0].qty, equals(1));
+      expect(lines[1].qty, equals(3));
+    });
+
+    test('two lines of one product with different notes stay separate', () {
+      var lines = addToCart([], kopi);
+      lines = setLineNote(lines, lines[0].id, 'a');
+      lines = addToCart(lines, kopi);
+      lines = setLineNote(lines, lines[1].id, 'b');
+      expect(lines.map((l) => l.note).toList(), equals(['a', 'b']));
+    });
+
+    test('trims the note, and a blank note clears it', () {
+      final lines = addToCart([], kopi);
+      final noted = setLineNote(lines, lines[0].id, '  tanpa es  ');
+      expect(noted[0].note, equals('tanpa es'));
+      final cleared = setLineNote(noted, noted[0].id, '   ');
+      expect(cleared[0].note, isNull);
+    });
+
+    test('caps the note at the server limit', () {
+      final lines = addToCart([], kopi);
+      final noted =
+          setLineNote(lines, lines[0].id, 'x' * (maxLineNoteLength + 50));
+      expect(noted[0].note, hasLength(maxLineNoteLength));
+    });
+
+    test('normalizeNote returns null for blank input', () {
+      expect(normalizeNote(null), isNull);
+      expect(normalizeNote(' \n '), isNull);
+      expect(normalizeNote(' ok '), equals('ok'));
+    });
+  });
+
+  group('bill discount', () {
+    test('a percent resolves against the base and carries the percent', () {
+      final r = resolveBillDiscount(const BillDiscount(percent: 10), 50000);
+      expect((r.amount, r.percent), equals((5000, 10)));
+    });
+
+    test('a percent rounds to a whole rupiah', () {
+      final a = resolveBillDiscount(const BillDiscount(percent: 10), 34815);
+      final b = resolveBillDiscount(const BillDiscount(percent: 10), 34814);
+      expect((a.amount, a.percent), equals((3482, 10)));
+      expect((b.amount, b.percent), equals((3481, 10)));
+    });
+
+    test('a flat amount resolves as-is, clamped to the base', () {
+      final a = resolveBillDiscount(const BillDiscount(amount: 8000), 50000);
+      final b = resolveBillDiscount(const BillDiscount(amount: 90000), 50000);
+      expect((a.amount, a.percent), equals((8000, 0)));
+      expect((b.amount, b.percent), equals((50000, 0)));
+    });
+
+    test('clamps percent to 0-100', () {
+      final a = resolveBillDiscount(const BillDiscount(percent: 250), 50000);
+      final b = resolveBillDiscount(const BillDiscount(percent: -5), 50000);
+      final c =
+          resolveBillDiscount(const BillDiscount(percent: double.nan), 50000);
+      expect((a.amount, a.percent), equals((50000, 100)));
+      expect((b.amount, b.percent), equals((0, 0)));
+      expect((c.amount, c.percent), equals((0, 0)));
+    });
+
+    test('percent wins when both are present, nothing resolves to zero', () {
+      expect(
+          resolveBillDiscount(
+                  const BillDiscount(percent: 10, amount: 999), 50000)
+              .amount,
+          equals(5000));
+      final none = resolveBillDiscount(const BillDiscount(), 50000);
+      expect((none.amount, none.percent), equals((0, 0)));
+      final zeroBase = resolveBillDiscount(const BillDiscount(percent: 10), 0);
+      expect((zeroBase.amount, zeroBase.percent), equals((0, 10)));
+    });
+
+    test('setting one mode clears the other', () {
+      expect(setBillDiscount(const BillDiscount(percent: 10)),
+          equals(const BillDiscount(percent: 10)));
+      expect(setBillDiscount(const BillDiscount(amount: 5000)),
+          equals(const BillDiscount(amount: 5000)));
+      expect(setBillDiscount(const BillDiscount(percent: 0)),
+          equals(const BillDiscount()));
+      expect(setBillDiscount(const BillDiscount(percent: 150)),
+          equals(const BillDiscount(percent: 100)));
+      expect(setBillDiscount(const BillDiscount(percent: 10, amount: 999)),
+          equals(const BillDiscount(percent: 10)));
+    });
+  });
 }

@@ -7,6 +7,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
@@ -394,6 +395,242 @@ void main() {
         analytics.logged.where((e) => e.$1 == 'tenant_cart_cleared'),
         hasLength(1),
       );
+    });
+  });
+
+  group('line notes', () {
+    test('a note is set on its own line and normalised', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+
+      cart.setLineNote(cart.lines.single.id, '  tidak pedas ');
+
+      expect(cart.lines.single.note, 'tidak pedas');
+    });
+
+    test('a blank note clears it', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      cart.setLineNote(cart.lines.single.id, 'x');
+
+      cart.setLineNote(cart.lines.single.id, '   ');
+
+      expect(cart.lines.single.note, isNull);
+    });
+
+    test('a tap after a note makes a plain second line', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      cart.setLineNote(cart.lines.single.id, 'tidak pedas');
+
+      cart.add(product('a'));
+
+      expect(cart.lines, hasLength(2));
+      expect(cart.lines[0].note, 'tidak pedas');
+      expect(cart.lines[1].note, isNull);
+    });
+
+    test('an unknown line id changes nothing and announces nothing', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      var calls = 0;
+      cart.addListener(() => calls++);
+
+      cart.setLineNote('nope', 'x');
+
+      expect(calls, 0);
+      expect(cart.lines.single.note, isNull);
+    });
+
+    test('bringing back a noted line does not fold it into a plain one', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      cart.setLineNote(cart.lines.single.id, 'tidak pedas');
+      cart.remove(cart.lines.single.id);
+      cart.add(product('a'));
+
+      cart.undoRemove();
+
+      expect(cart.lines, hasLength(2));
+      expect(cart.lines.map((l) => l.note).toSet(), {null, 'tidak pedas'});
+      expect(cart.lines.every((l) => l.qty == 1), isTrue);
+    });
+  });
+
+  group('bill discount', () {
+    CartController filled() =>
+        CartController(analytics: FakeAnalytics())
+          ..add(product('a', price: 34815));
+
+    test('is nothing at first, and payable is the cart total', () {
+      final cart = filled();
+
+      expect(cart.billDiscount, const BillDiscount());
+      expect(cart.resolvedBillDiscount, (amount: 0, percent: 0));
+      expect(cart.payable, 34815);
+    });
+
+    test('a percent is rounded to a whole rupiah and comes off the total', () {
+      final cart = filled()..setBillDiscount(const BillDiscount(percent: 10));
+
+      expect(cart.resolvedBillDiscount, (amount: 3482, percent: 10));
+      expect(cart.payable, 31333);
+    });
+
+    test('a flat amount is clamped to the cart total', () {
+      final cart = filled()..setBillDiscount(const BillDiscount(amount: 99999));
+
+      expect(cart.resolvedBillDiscount, (amount: 34815, percent: 0));
+      expect(cart.payable, 0);
+    });
+
+    test('setting one mode replaces the other', () {
+      final cart = filled()
+        ..setBillDiscount(const BillDiscount(percent: 10))
+        ..setBillDiscount(const BillDiscount(amount: 5000));
+
+      expect(cart.billDiscount, const BillDiscount(amount: 5000));
+    });
+
+    test('follows the cart: a percent is taken of the new total', () {
+      final cart = filled()..setBillDiscount(const BillDiscount(percent: 10));
+
+      cart.add(product('b', price: 5000));
+
+      expect(cart.resolvedBillDiscount.amount, 3982);
+    });
+
+    test('clearing the cart forgets the discount', () {
+      final cart = filled()..setBillDiscount(const BillDiscount(percent: 10));
+
+      cart.clear();
+
+      expect(cart.billDiscount, const BillDiscount());
+    });
+
+    test('a resumed basket brings its discount back', () {
+      final cart = CartController(analytics: FakeAnalytics());
+
+      cart.replaceAll([
+        CartLine(id: 'x', product: product('a', price: 20000), qty: 1),
+      ], billDiscount: const BillDiscount(percent: 5));
+
+      expect(cart.billDiscount, const BillDiscount(percent: 5));
+      expect(cart.payable, 19000);
+    });
+
+    test('a resumed basket without one clears the previous discount', () {
+      final cart = filled()..setBillDiscount(const BillDiscount(percent: 10));
+
+      cart.replaceAll([
+        CartLine(id: 'x', product: product('a', price: 20000), qty: 1),
+      ]);
+
+      expect(cart.billDiscount, const BillDiscount());
+    });
+
+    test('setting it is announced', () {
+      final cart = filled();
+      var calls = 0;
+      cart.addListener(() => calls++);
+
+      cart.setBillDiscount(const BillDiscount(percent: 10));
+
+      expect(calls, 1);
+    });
+  });
+
+  group('applying a paid part of a split bill', () {
+    SplitPlan planOf(CartController cart, Map<String, num> picked) =>
+        planSplit(cart.lines.toList(), picked, cart.billDiscount);
+
+    test('keeps the units that were not paid, under the same line ids', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'))
+        ..add(product('a'))
+        ..add(product('a'))
+        ..add(product('b'));
+      final a = cart.lines.first.id;
+      final plan = planOf(cart, {a: 1});
+
+      cart.applyPaidPart(plan);
+
+      expect(cart.lines.map((l) => (l.id, l.qty)).toList(), [
+        (a, 2),
+        (cart.lines.last.id, 1),
+      ]);
+      expect(cart.itemCount, 3);
+    });
+
+    test('a line that was paid in full goes', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'))
+        ..add(product('b'));
+      final a = cart.lines.first.id;
+
+      cart.applyPaidPart(planOf(cart, {a: 1}));
+
+      expect(cart.lines.single.product.id, 'b');
+    });
+
+    test('keeps what is left of a flat bill discount', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a', price: 10000))
+        ..add(product('b', price: 30000))
+        ..setBillDiscount(const BillDiscount(amount: 4000));
+      final a = cart.lines.first.id;
+
+      cart.applyPaidPart(planOf(cart, {a: 1}));
+
+      expect(cart.billDiscount, const BillDiscount(amount: 3000));
+      expect(cart.payable, 27000);
+    });
+
+    test('keeps a percent bill discount as the same percent', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a', price: 10000))
+        ..add(product('b', price: 30000))
+        ..setBillDiscount(const BillDiscount(percent: 10));
+      final a = cart.lines.first.id;
+
+      cart.applyPaidPart(planOf(cart, {a: 1}));
+
+      expect(cart.billDiscount, const BillDiscount(percent: 10));
+      expect(cart.payable, 27000);
+    });
+
+    test('forgets a line removed earlier, so undo cannot bring it back', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'))
+        ..add(product('b'))
+        ..add(product('c'));
+      cart.remove(cart.lines.last.id);
+      expect(cart.canUndoRemove, isTrue);
+
+      cart.applyPaidPart(planOf(cart, {cart.lines.first.id: 1}));
+
+      expect(cart.canUndoRemove, isFalse);
+    });
+
+    test('is announced once', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'))
+        ..add(product('b'));
+      var calls = 0;
+      cart.addListener(() => calls++);
+
+      cart.applyPaidPart(planOf(cart, {cart.lines.first.id: 1}));
+
+      expect(calls, 1);
+    });
+
+    test('a cart with fewer than two pieces cannot be split', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      expect(cart.canSplit, isFalse);
+
+      cart.add(product('a'));
+      expect(cart.canSplit, isTrue);
     });
   });
 }

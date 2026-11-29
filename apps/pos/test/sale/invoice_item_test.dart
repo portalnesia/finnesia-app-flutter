@@ -53,5 +53,20 @@ void main() {
       expect(receiptLine(item).discount, 1000);
       expect(receiptLine(item).total, 9000);
     });
+
+    test('carries the line note, and none when it is blank or absent', () {
+      SalesInvoiceItem withNote(String? note) => SalesInvoiceItem(
+        id: 'i_note',
+        quantity: 1,
+        price: 10000,
+        lineSubtotal: 10000,
+        lineTotal: 10000,
+        note: note,
+      );
+
+      expect(receiptLine(withNote('tidak pedas')).note, 'tidak pedas');
+      expect(receiptLine(withNote('  ')).note, isNull);
+      expect(receiptLine(withNote(null)).note, isNull);
+    });
   });
 }

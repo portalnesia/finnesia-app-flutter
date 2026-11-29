@@ -7,6 +7,7 @@
 
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
+import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
@@ -69,6 +70,7 @@ void main() {
             quantity: 2,
             categoryKey: 'cat_makanan',
             categoryName: 'Makanan',
+            note: null,
           ),
         ]),
       );
@@ -101,6 +103,7 @@ void main() {
             lineSubtotal: 30000,
             lineTotal: 30000,
             category: minuman,
+            note: null,
           ),
         ],
         fallbackName: 'Produk',
@@ -115,6 +118,7 @@ void main() {
             quantity: 3,
             categoryKey: 'cat_minuman',
             categoryName: 'Minuman',
+            note: null,
           ),
         ]),
       );
@@ -140,21 +144,24 @@ void main() {
           name: 'Es Teh',
           quantity: 1,
           categoryKey: 'cat_minuman',
-          categoryName: 'Minuman'
+          categoryName: 'Minuman',
+          note: null,
         ),
         (
           id: 'l2',
           name: 'Nasi Goreng',
           quantity: 1,
           categoryKey: 'cat_makanan',
-          categoryName: 'Makanan'
+          categoryName: 'Makanan',
+          note: null,
         ),
         (
           id: 'l3',
           name: 'Es Jeruk',
           quantity: 1,
           categoryKey: 'cat_minuman',
-          categoryName: 'Minuman'
+          categoryName: 'Minuman',
+          note: null,
         ),
       ]);
       expect(
@@ -165,6 +172,47 @@ void main() {
 
     test('returns nothing for an empty ticket', () {
       expect(groupByCategory(const []), isEmpty);
+    });
+  });
+
+  group('notes on kitchen lines', () {
+    test('carries the note from a live cart line', () {
+      final lines = [
+        CartLine(
+          id: 'l1',
+          product: product('p1', 'Nasi Goreng', nasiGoreng),
+          qty: 1,
+          note: 'tidak pedas',
+        ),
+      ];
+      expect(cartLinesWithCategory(lines, 'Tanpa Kategori')[0].note,
+          equals('tidak pedas'));
+    });
+
+    test('carries the note from a paid sale line, and drops a blank one', () {
+      InvoiceItem item(String id, Category cat, String? note) => (
+            id: id,
+            productName: 'x',
+            description: null,
+            quantity: 1,
+            price: 1,
+            discountPercent: null,
+            discountAmount: null,
+            lineSubtotal: 1,
+            lineTotal: 1,
+            category: cat,
+            note: note,
+          );
+      final lines = receiptLinesWithCategory(
+        invoiceItems: [
+          item('i1', nasiGoreng, 'tanpa es'),
+          item('i2', minuman, null)
+        ],
+        fallbackName: 'Barang',
+        uncategorizedLabel: 'Tanpa Kategori',
+      );
+      expect(lines[0].note, equals('tanpa es'));
+      expect(lines[1].note, isNull);
     });
   });
 }

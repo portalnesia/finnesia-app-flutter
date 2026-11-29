@@ -125,6 +125,7 @@ Future<void> printPendingReceipt(
     queueNumber: entry.payload.queueNumber,
     subtotal: entry.receipt.subtotal,
     discountAmount: entry.receipt.discountAmount,
+    discountPercent: entry.receipt.discountPercent,
     taxAmount: entry.receipt.taxAmount,
     grandTotal: entry.receipt.grandTotal,
     tenderedAmount: entry.receipt.tenderedAmount,

@@ -2062,8 +2062,8 @@ abstract class L10n {
   /// No description provided for @posDiscountPercent.
   ///
   /// In id, this message translates to:
-  /// **'Diskon (%)'**
-  String get posDiscountPercent;
+  /// **'Diskon ({percent}%)'**
+  String posDiscountPercent(String percent);
 
   /// No description provided for @posDiscountAmount.
   ///
@@ -3294,6 +3294,204 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Nama wajib diisi'**
   String get quickNameRequired;
+
+  /// No description provided for @posNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan'**
+  String get posNote;
+
+  /// No description provided for @tillLineNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan menu'**
+  String get tillLineNote;
+
+  /// No description provided for @tillLineNoteFor.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan untuk {name}'**
+  String tillLineNoteFor(String name);
+
+  /// No description provided for @tillLineNoteLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan'**
+  String get tillLineNoteLabel;
+
+  /// No description provided for @tillLineNoteHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Contoh: tidak pedas, tanpa es'**
+  String get tillLineNoteHint;
+
+  /// No description provided for @tillBillDiscount.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon Nota'**
+  String get tillBillDiscount;
+
+  /// No description provided for @tillBillDiscountMode.
+  ///
+  /// In id, this message translates to:
+  /// **'Jenis diskon nota'**
+  String get tillBillDiscountMode;
+
+  /// No description provided for @tillBillDiscountAmount.
+  ///
+  /// In id, this message translates to:
+  /// **'Rp'**
+  String get tillBillDiscountAmount;
+
+  /// No description provided for @tillBillDiscountPercent.
+  ///
+  /// In id, this message translates to:
+  /// **'%'**
+  String get tillBillDiscountPercent;
+
+  /// No description provided for @tillBillDiscountPercentRow.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon Nota ({percent}%)'**
+  String tillBillDiscountPercentRow(String percent);
+
+  /// No description provided for @tillBillDiscountAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah'**
+  String get tillBillDiscountAdd;
+
+  /// No description provided for @tillMoreActions.
+  ///
+  /// In id, this message translates to:
+  /// **'Lainnya: pecah nota dan cetak tiket dapur'**
+  String get tillMoreActions;
+
+  /// No description provided for @tillMoreActionsShort.
+  ///
+  /// In id, this message translates to:
+  /// **'Lainnya'**
+  String get tillMoreActionsShort;
+
+  /// No description provided for @tillLineDiscount.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon Baris'**
+  String get tillLineDiscount;
+
+  /// No description provided for @tillLineDiscountFor.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon untuk {name}'**
+  String tillLineDiscountFor(String name);
+
+  /// No description provided for @tillLineDiscountPercent.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon (%)'**
+  String get tillLineDiscountPercent;
+
+  /// No description provided for @tillLineDiscountAmount.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon (Rp)'**
+  String get tillLineDiscountAmount;
+
+  /// No description provided for @tillLineDiscountValue.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon: {value}'**
+  String tillLineDiscountValue(String value);
+
+  /// No description provided for @tillSplitBill.
+  ///
+  /// In id, this message translates to:
+  /// **'Pecah Nota'**
+  String get tillSplitBill;
+
+  /// No description provided for @tillSplitBillTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pecah Nota'**
+  String get tillSplitBillTitle;
+
+  /// No description provided for @tillSplitBillDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih menu yang dibayar sekarang. Sisanya tetap di keranjang untuk pembayar berikutnya.'**
+  String get tillSplitBillDesc;
+
+  /// No description provided for @tillSplitBillSelectAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua'**
+  String get tillSplitBillSelectAll;
+
+  /// No description provided for @tillSplitBillSelectAllLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih semua {name}'**
+  String tillSplitBillSelectAllLabel(String name);
+
+  /// No description provided for @tillSplitBillDecrease.
+  ///
+  /// In id, this message translates to:
+  /// **'Kurangi {name}'**
+  String tillSplitBillDecrease(String name);
+
+  /// No description provided for @tillSplitBillIncrease.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah {name}'**
+  String tillSplitBillIncrease(String name);
+
+  /// No description provided for @tillSplitBillSubtotal.
+  ///
+  /// In id, this message translates to:
+  /// **'Subtotal bagian ini'**
+  String get tillSplitBillSubtotal;
+
+  /// No description provided for @tillSplitBillDiscountShare.
+  ///
+  /// In id, this message translates to:
+  /// **'Bagian diskon nota'**
+  String get tillSplitBillDiscountShare;
+
+  /// No description provided for @tillSplitBillTotal.
+  ///
+  /// In id, this message translates to:
+  /// **'Total bagian ini'**
+  String get tillSplitBillTotal;
+
+  /// No description provided for @tillSplitBillPay.
+  ///
+  /// In id, this message translates to:
+  /// **'Bayar bagian ini'**
+  String get tillSplitBillPay;
+
+  /// No description provided for @tillSplitBillNoneHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih minimal satu menu.'**
+  String get tillSplitBillNoneHint;
+
+  /// No description provided for @tillSplitBillAllHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua menu terpilih. Itu sama dengan membayar seluruh nota, jadi pakai tombol Bayar.'**
+  String get tillSplitBillAllHint;
+
+  /// No description provided for @tillSplitBillPartPaid.
+  ///
+  /// In id, this message translates to:
+  /// **'Bagian ini sudah dibayar. Sisa {count} menu tetap di keranjang.'**
+  String tillSplitBillPartPaid(String count);
+
+  /// No description provided for @posContinueRemaining.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjut ke sisa nota'**
+  String get posContinueRemaining;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

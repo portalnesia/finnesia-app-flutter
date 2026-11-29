@@ -44,32 +44,16 @@ class CategoryTicketButtons extends StatelessWidget {
   final String? tableNumber;
   final String? queueNumber;
 
-  Future<void> _print(BuildContext context, CategoryGroup group) {
-    final services = AppScope.of(context);
-    final l10n = L10n.of(context);
-    final outlet = outletId;
-    return runPrint(
-      context,
-      successMessage: l10n.receiptSent,
-      analyticsEvent: 'tenant_category_ticket_printed',
-      print: () async => printCategoryTicket(
+  Future<void> _print(BuildContext context, CategoryGroup group) =>
+      printCategoryGroup(
+        context,
         group,
-        outletName:
-            outletName ??
-            (outlet == null
-                ? null
-                : await readOutletName(services.client, outlet)),
+        outletName: outletName,
+        outletId: outletId,
         saleNumber: saleNumber,
         tableNumber: tableNumber,
         queueNumber: queueNumber,
-        printer: services.printer,
-        printQueue: services.printQueue,
-        store: services.store,
-        l10n: l10n,
-        platform: defaultTargetPlatform,
-      ),
-    );
-  }
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +76,42 @@ class CategoryTicketButtons extends StatelessWidget {
           _shareRows(buttons, constraints.maxWidth),
     );
   }
+}
+
+/// Prints the kitchen/bar ticket of one category: what a [CategoryTicketButtons] button does, for
+/// a caller that offers the categories some other way (the cart's More menu).
+Future<void> printCategoryGroup(
+  BuildContext context,
+  CategoryGroup group, {
+  String? outletName,
+  String? outletId,
+  String? saleNumber,
+  String? tableNumber,
+  String? queueNumber,
+}) {
+  final services = AppScope.of(context);
+  final l10n = L10n.of(context);
+  return runPrint(
+    context,
+    successMessage: l10n.receiptSent,
+    analyticsEvent: 'tenant_category_ticket_printed',
+    print: () async => printCategoryTicket(
+      group,
+      outletName:
+          outletName ??
+          (outletId == null
+              ? null
+              : await readOutletName(services.client, outletId)),
+      saleNumber: saleNumber,
+      tableNumber: tableNumber,
+      queueNumber: queueNumber,
+      printer: services.printer,
+      printQueue: services.printQueue,
+      store: services.store,
+      l10n: l10n,
+      platform: defaultTargetPlatform,
+    ),
+  );
 }
 
 const _gap = 8.0;

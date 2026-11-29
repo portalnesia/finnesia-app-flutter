@@ -52,6 +52,10 @@ typedef InvoiceItem = ({
   /// The related product's category, when the invoice was loaded with the relation. Used by
   /// `pos_print_category.dart` for kitchen/bar tickets; the customer receipt ignores it.
   Category? category,
+
+  /// Free text the cashier typed for the kitchen ("tidak pedas"); `null` when the line has
+  /// none. Blank is read as none by [posReceiptLines] and `pos_print_category.dart`.
+  String? note,
 });
 
 /// One row of the receipt.
@@ -65,6 +69,9 @@ typedef ReceiptLine = ({
   num price,
   num discount,
   num total,
+
+  /// Trimmed note, or `null` when the line has none.
+  String? note,
 });
 
 /// Builds the receipt rows for a sale.
@@ -109,6 +116,7 @@ List<ReceiptLine> posReceiptLines({
         price: item.price,
         discount: _receiptDiscount(item),
         total: item.lineTotal,
+        note: trimmedNote(item.note),
       ),
   ];
 }
@@ -120,4 +128,19 @@ num _receiptDiscount(InvoiceItem item) {
       : item.discountAmount ?? 0;
   // `max` matches JavaScript for NaN and keeps a negative discount from printing as a gain.
   return max(0, discount);
+}
+
+/// A note with its surrounding whitespace removed, or `null` when nothing is left.
+String? trimmedNote(String? note) {
+  final trimmed = note?.trim() ?? '';
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+/// "10" and "12.5", never "10.0000": the column stores four decimals the customer should
+/// not see.
+String formatDiscountPercent(num percent) {
+  final rounded = (percent * 100).round() / 100;
+  return rounded == rounded.truncateToDouble()
+      ? rounded.toInt().toString()
+      : rounded.toString();
 }

@@ -7,10 +7,13 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_cart.dart' as pos_cart;
+import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
@@ -46,12 +49,50 @@ class CartController extends ChangeNotifier {
 
   bool get canUndoRemove => _removed != null;
 
+  BillDiscount _billDiscount = const BillDiscount();
+
+  /// The whole-bill discount the cashier typed: a percentage or a flat amount, never both.
+  BillDiscount get billDiscount => _billDiscount;
+
+  /// What [billDiscount] comes to against the cart total after line discounts and line tax,
+  /// the figure the flat amount has always been taken from. A percent is rounded to a whole
+  /// rupiah as the server rounds it, so the total shown is the total posted.
+  ResolvedBillDiscount get resolvedBillDiscount =>
+      resolveBillDiscount(_billDiscount, totals.grandTotal);
+
+  /// What the customer pays: the cart total less the bill discount. Tax is not reduced.
+  num get payable => max(0, totals.grandTotal - resolvedBillDiscount.amount);
+
+  /// A split bill needs two units or more to have two parts: one piece cannot be shared.
+  bool get canSplit => itemCount >= 2;
+
+  /// One part of a split bill was paid: the cart keeps only what is left, and the bill discount
+  /// that is left with it.
+  ///
+  /// The lines keep their ids (the cashier is still looking at the same rows), and a removal
+  /// remembered from before is forgotten: the basket it belonged to has changed under it.
+  void applyPaidPart(SplitPlan plan) {
+    _lines = List.of(plan.remainingLines);
+    _billDiscount = pos_cart.setBillDiscount(plan.remainingDiscount);
+    _removed = null;
+    notifyListeners();
+  }
+
+  void setBillDiscount(BillDiscount discount) {
+    _billDiscount = pos_cart.setBillDiscount(discount);
+    notifyListeners();
+  }
+
   /// Takes a whole basket in place of the one there: what a resumed held basket is.
   ///
   /// The lines get ids of this controller's own. The ones they arrive with come from `addToCart`'s
   /// counter, which starts again at 1 after a restart, so a basket held yesterday would hand its
   /// `line_1` to a cart whose next scan is also `line_1`, and the two would render as one row.
-  void replaceAll(List<CartLine> lines) {
+  void replaceAll(
+    List<CartLine> lines, {
+    BillDiscount billDiscount = const BillDiscount(),
+  }) {
+    _billDiscount = pos_cart.setBillDiscount(billDiscount);
     _lines = [
       for (final line in lines)
         line.copyWith(id: 'resumed_${++_resumedSequence}'),
@@ -74,6 +115,20 @@ class CartController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setLineNote(String lineId, String? note) {
+    if (!_lines.any((line) => line.id == lineId)) return;
+    _lines = pos_cart.setLineNote(_lines, lineId, note);
+    notifyListeners();
+  }
+
+  /// Percent or amount, never both: the server applies the amount when it is present and ignores
+  /// the percentage, so the other kind is cleared.
+  void setLineDiscount(String lineId, CartDiscount discount) {
+    if (!_lines.any((line) => line.id == lineId)) return;
+    _lines = pos_cart.setLineDiscount(_lines, lineId, discount);
+    notifyListeners();
+  }
+
   void remove(String lineId) {
     final index = _lines.indexWhere((line) => line.id == lineId);
     if (index < 0) return;
@@ -90,8 +145,14 @@ class CartController extends ChangeNotifier {
     if (removed == null) return;
     _removed = null;
 
+    // Only a line that carries the same note: a noted line is a specific order, and folding it
+    // into a plain one (or the other way round) would hand the kitchen the wrong dish.
     final same = _lines
-        .where((line) => line.product.id == removed.line.product.id)
+        .where(
+          (line) =>
+              line.product.id == removed.line.product.id &&
+              line.note == removed.line.note,
+        )
         .firstOrNull;
     if (same != null) {
       // The product was rung up again in the meantime. A second row for one product would
@@ -106,10 +167,12 @@ class CartController extends ChangeNotifier {
 
   /// Empties the basket. The screen asks first, so there is no undo for this one.
   void clear() {
-    if (_lines.isEmpty) return;
+    final hadLines = _lines.isNotEmpty;
+    if (!hadLines && _billDiscount == const BillDiscount()) return;
     _lines = const [];
+    _billDiscount = const BillDiscount();
     _removed = null;
     notifyListeners();
-    unawaited(_analytics.logEvent('tenant_cart_cleared'));
+    if (hadLines) unawaited(_analytics.logEvent('tenant_cart_cleared'));
   }
 }

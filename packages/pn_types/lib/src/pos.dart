@@ -166,6 +166,11 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
     @JsonKey(name: 'line_tax') @Default(0) num lineTax,
     @JsonKey(name: 'line_total') required num lineTotal,
     String? description,
+
+    /// What the cashier typed for the kitchen ("tidak pedas"); `null` on every line that is
+    /// not a POS line. Left out of the JSON when null, so a queued receipt of an older shape
+    /// reads back unchanged.
+    @JsonKey(includeIfNull: false) String? note,
     SalesInvoiceItemProduct? product,
   }) = _SalesInvoiceItem;
 
@@ -211,6 +216,10 @@ abstract class POSSale with _$POSSale {
     @JsonKey(name: 'transaction_date') required String transactionDate,
     required num subtotal,
     @JsonKey(name: 'discount_amount') required num discountAmount,
+
+    /// The percentage the whole-bill discount was, 0 when it was a flat amount (or the row
+    /// predates the option). [discountAmount] is what it came to.
+    @JsonKey(name: 'discount_percent') @Default(0) num discountPercent,
     @JsonKey(name: 'tax_amount') required num taxAmount,
     @JsonKey(name: 'grand_total') required num grandTotal,
     @JsonKey(name: 'tendered_amount') required num tenderedAmount,
@@ -254,6 +263,9 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
     @JsonKey(name: 'tax_id') String? taxId,
     @JsonKey(name: 'discount_percent') num? discountPercent,
     @JsonKey(name: 'discount_amount') num? discountAmount,
+
+    /// Free text for the kitchen, at most 200 characters; the server stores blank as none.
+    String? note,
   }) = _POSCheckoutItemDTO;
 
   factory POSCheckoutItemDTO.fromJson(Map<String, dynamic> json) =>
@@ -286,6 +298,10 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     @JsonKey(name: 'shift_id') String? shiftId,
     @JsonKey(name: 'customer_id') String? customerId,
     @JsonKey(name: 'discount_amount') num? discountAmount,
+
+    /// 0-100. When above 0 the server computes the discount itself from subtotal + tax and
+    /// ignores [discountAmount].
+    @JsonKey(name: 'discount_percent') num? discountPercent,
     String? notes,
     @JsonKey(name: 'table_number') String? tableNumber,
     @JsonKey(name: 'queue_number') String? queueNumber,

@@ -34,6 +34,7 @@ POSCheckoutDTO build({
   String tableNumber = '',
   String queueNumber = '',
   num discountAmount = 0,
+  num discountPercent = 0,
   List<CartLine> lines = const [line],
 }) =>
     buildCheckoutPayload(
@@ -44,6 +45,7 @@ POSCheckoutDTO build({
       tableNumber: tableNumber,
       queueNumber: queueNumber,
       discountAmount: discountAmount,
+      discountPercent: discountPercent,
       transactionDate: '2026-09-18',
       lines: lines,
       payments: const [cash],
@@ -224,6 +226,41 @@ void main() {
           'shift_id',
         ]),
       );
+    });
+  });
+
+  group('buildCheckoutPayload notes and percent discount', () {
+    test('carries the line note, trimmed by the cart, and none when absent',
+        () {
+      final items = build(
+        lines: const [
+          CartLine(id: 'line_1', product: product, qty: 1, note: 'tidak pedas'),
+          line,
+        ],
+      ).items;
+
+      expect(items[0].note, 'tidak pedas');
+      expect(items[1].note, isNull);
+      expect(items[1].toJson().containsKey('note'), isFalse);
+    });
+
+    test('a percent goes as the percent and sends no amount', () {
+      final p = build(discountAmount: 3482, discountPercent: 10);
+
+      expect(p.discountPercent, 10);
+      expect(p.discountAmount, isNull);
+    });
+
+    test('a flat amount goes as the amount and sends no percent', () {
+      final p = build(discountAmount: 5000);
+
+      expect(p.discountAmount, 5000);
+      expect(p.discountPercent, isNull);
+    });
+
+    test('a zero or NaN percent is absent, like a zero amount', () {
+      expect(build(discountPercent: 0).discountPercent, isNull);
+      expect(build(discountPercent: double.nan).discountPercent, isNull);
     });
   });
 }

@@ -183,7 +183,11 @@ class _SaleBody extends StatelessWidget {
         ),
         if (sale.discountAmount > 0)
           LedgerRow(
-            label: l10n.tillDiscount,
+            label: sale.discountPercent > 0
+                ? l10n.posDiscountPercent(
+                    formatDiscountPercent(sale.discountPercent),
+                  )
+                : l10n.tillDiscount,
             value: '-${formatCurrency(sale.discountAmount)}',
           ),
         if (sale.taxAmount > 0)
@@ -280,6 +284,8 @@ class _SaleBody extends StatelessWidget {
 /// `quantity x price`, and the discount the customer got on the line when there is one.
 String _lineDetail(L10n l10n, ReceiptLine line) {
   final base = '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}';
-  if (line.discount <= 0) return base;
-  return '$base\n${l10n.tillDiscount} -${formatCurrency(line.discount)}';
+  final note = line.note;
+  final withNote = note == null ? base : '$base\n${l10n.posNote}: $note';
+  if (line.discount <= 0) return withNote;
+  return '$withNote\n${l10n.tillDiscount} -${formatCurrency(line.discount)}';
 }

@@ -1,0 +1,279 @@
+/*
+ * Copyright (c) Portalnesia - All Rights Reserved
+ * Unauthorized copying of this file, via any medium is strictly prohibited
+ * Proprietary and confidential
+ * Written by Putu Aditya <aditya@portalnesia.com>
+ */
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_types/src/product.dart';
+import 'package:pn_ui/src/widgets/money_text.dart';
+import 'package:pos/screens/till/split_bill_sheet.dart';
+
+import '../../support/app_harness.dart';
+
+// The sheet where the cashier picks the menus one customer pays. The web counterpart is
+// `pos-split-bill-dialog.test.tsx`; the rules that decide the figures are `pos_split_test.dart`'s
+// (the port of `pos-split.test.ts`). What is tested here is that the sheet draws them and refuses
+// the two choices that are not a split.
+
+Product product(String id, {num price = 10000}) =>
+    Product(id: id, name: 'Produk $id', unitId: 'unit_1', sellPrice: price);
+
+CartLine line(String id, num price, num qty, {String? note}) => CartLine(
+  id: id,
+  product: product(id, price: price),
+  qty: qty,
+  note: note,
+);
+
+Finder key(String name) => find.byKey(Key(name));
+
+String textOf(WidgetTester tester, String name) {
+  final widget = tester.widget(key(name));
+  return widget is Text ? widget.data! : (widget as MoneyText).text;
+}
+
+bool payEnabled(WidgetTester tester) =>
+    tester.widget<FilledButton>(key('split-pay')).onPressed != null;
+
+Future<void> show(
+  WidgetTester tester,
+  List<CartLine> lines, {
+  BillDiscount bill = const BillDiscount(),
+}) async {
+  await tester.useSize(const Size(800, 1200));
+  await tester.pumpWidget(
+    harness(
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: FilledButton(
+              key: const Key('open'),
+              onPressed: () =>
+                  showSplitBillSheet(context, lines: lines, billDiscount: bill),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(key('open'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('what the sheet lists', () {
+    testWidgets('every line with its name, its note and its unit price', (
+      tester,
+    ) async {
+      await show(tester, [
+        line('a', 10000, 2, note: 'tidak pedas'),
+        line('b', 5000, 1),
+      ]);
+
+      expect(find.text('Produk a'), findsOneWidget);
+      expect(find.text('Produk b'), findsOneWidget);
+      expect(find.text('Catatan: tidak pedas'), findsOneWidget);
+      expect(find.text('Rp 10.000'), findsOneWidget);
+      expect(find.text('Rp 5.000'), findsOneWidget);
+    });
+
+    testWidgets('starts from nothing picked', (tester) async {
+      await show(tester, [line('a', 10000, 2)]);
+
+      expect(textOf(tester, 'split-qty-a'), '0');
+      expect(textOf(tester, 'split-total'), 'Rp 0');
+    });
+  });
+
+  group('the steppers', () {
+    testWidgets('step by one and stop at 0 and at the line quantity', (
+      tester,
+    ) async {
+      await show(tester, [line('a', 10000, 2), line('b', 5000, 3)]);
+
+      IconButton button(String name) => tester.widget<IconButton>(key(name));
+
+      expect(button('split-minus-a').onPressed, isNull);
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-a'), '1');
+      expect(button('split-minus-a').onPressed, isNotNull);
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-a'), '2');
+      expect(button('split-plus-a').onPressed, isNull);
+
+      await tester.tap(key('split-minus-a'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-a'), '1');
+    });
+
+    testWidgets('"All" on a line takes every unit of it, and only it', (
+      tester,
+    ) async {
+      await show(tester, [line('a', 10000, 3), line('b', 5000, 3)]);
+
+      await tester.tap(key('split-all-a'));
+      await tester.pump();
+
+      expect(textOf(tester, 'split-qty-a'), '3');
+      expect(textOf(tester, 'split-qty-b'), '0');
+      expect(tester.widget<TextButton>(key('split-all-a')).onPressed, isNull);
+    });
+  });
+
+  group('the figures', () {
+    testWidgets('the part subtotal and total follow what is picked', (
+      tester,
+    ) async {
+      await show(tester, [line('a', 10000, 3), line('b', 5000, 2)]);
+
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+      await tester.tap(key('split-plus-b'));
+      await tester.pump();
+
+      expect(textOf(tester, 'split-subtotal'), 'Rp 15.000');
+      expect(textOf(tester, 'split-total'), 'Rp 15.000');
+      expect(key('split-discount'), findsNothing);
+    });
+
+    testWidgets('a flat bill discount shows the part share that is sent', (
+      tester,
+    ) async {
+      await show(tester, [
+        line('a', 10000, 3),
+        line('b', 5000, 2),
+      ], bill: const BillDiscount(amount: 4000));
+
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+
+      expect(textOf(tester, 'split-subtotal'), 'Rp 10.000');
+      expect(textOf(tester, 'split-discount'), '-Rp 1.000');
+      expect(textOf(tester, 'split-total'), 'Rp 9.000');
+    });
+  });
+
+  group('paying the part', () {
+    testWidgets('is off, with a hint, while nothing is picked', (tester) async {
+      await show(tester, [line('a', 10000, 2)]);
+
+      expect(payEnabled(tester), isFalse);
+      expect(find.text('Pilih minimal satu menu.'), findsOneWidget);
+    });
+
+    testWidgets('is on once part of the bill is picked, and the hint goes', (
+      tester,
+    ) async {
+      await show(tester, [line('a', 10000, 2)]);
+
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+
+      expect(payEnabled(tester), isTrue);
+      expect(find.text('Pilih minimal satu menu.'), findsNothing);
+    });
+
+    testWidgets('is off when everything is picked: that is paying the bill', (
+      tester,
+    ) async {
+      await show(tester, [line('a', 10000, 2), line('b', 5000, 1)]);
+
+      await tester.tap(key('split-all-a'));
+      await tester.pump();
+      await tester.tap(key('split-all-b'));
+      await tester.pump();
+
+      expect(payEnabled(tester), isFalse);
+      expect(
+        find.textContaining('sama dengan membayar seluruh nota'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('hands back the plan of exactly what was picked', (
+      tester,
+    ) async {
+      await tester.useSize(const Size(800, 1200));
+      SplitPlan? plan;
+      await tester.pumpWidget(
+        harness(
+          Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                key: const Key('open'),
+                onPressed: () async => plan = await showSplitBillSheet(
+                  context,
+                  lines: [line('a', 10000, 3), line('b', 5000, 2)],
+                  billDiscount: const BillDiscount(percent: 10),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(key('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+
+      await tester.tap(key('split-pay'));
+      await tester.pumpAndSettle();
+
+      expect(plan, isNotNull);
+      expect(plan!.partLines.single.qty, 2);
+      expect(plan!.remainingLines.map((l) => (l.id, l.qty)).toList(), [
+        ('a', 1),
+        ('b', 2),
+      ]);
+      expect(plan!.partDiscount, const BillDiscount(percent: 10));
+      expect(plan!.partTotal, 18000);
+    });
+
+    testWidgets('closing the sheet hands back nothing', (tester) async {
+      await tester.useSize(const Size(800, 1200));
+      var asked = false;
+      SplitPlan? plan;
+      await tester.pumpWidget(
+        harness(
+          Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                key: const Key('open'),
+                onPressed: () async {
+                  plan = await showSplitBillSheet(
+                    context,
+                    lines: [line('a', 10000, 2)],
+                    billDiscount: const BillDiscount(),
+                  );
+                  asked = true;
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(key('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      expect(asked, isTrue);
+      expect(plan, isNull);
+    });
+  });
+}

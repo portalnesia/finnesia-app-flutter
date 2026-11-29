@@ -21,6 +21,10 @@ mixin _$PendingSaleReceipt {
   String? get cashierName;
   num get subtotal;
   num get discountAmount;
+
+  /// The percentage the bill discount was, 0 for a flat amount. A receipt queued by an
+  /// older build has none, which reads as 0.
+  num get discountPercent;
   num get taxAmount;
   num get grandTotal;
   num get tenderedAmount;
@@ -52,6 +56,8 @@ mixin _$PendingSaleReceipt {
                 other.subtotal == _this.subtotal) &&
             (identical(other.discountAmount, _this.discountAmount) ||
                 other.discountAmount == _this.discountAmount) &&
+            (identical(other.discountPercent, _this.discountPercent) ||
+                other.discountPercent == _this.discountPercent) &&
             (identical(other.taxAmount, _this.taxAmount) ||
                 other.taxAmount == _this.taxAmount) &&
             (identical(other.grandTotal, _this.grandTotal) ||
@@ -73,6 +79,7 @@ mixin _$PendingSaleReceipt {
         _this.cashierName,
         _this.subtotal,
         _this.discountAmount,
+        _this.discountPercent,
         _this.taxAmount,
         _this.grandTotal,
         _this.tenderedAmount,
@@ -83,7 +90,7 @@ mixin _$PendingSaleReceipt {
   @override
   String toString() {
     final _this = this as PendingSaleReceipt;
-    return 'PendingSaleReceipt(outletName: ${_this.outletName}, cashierName: ${_this.cashierName}, subtotal: ${_this.subtotal}, discountAmount: ${_this.discountAmount}, taxAmount: ${_this.taxAmount}, grandTotal: ${_this.grandTotal}, tenderedAmount: ${_this.tenderedAmount}, changeAmount: ${_this.changeAmount}, items: ${_this.items})';
+    return 'PendingSaleReceipt(outletName: ${_this.outletName}, cashierName: ${_this.cashierName}, subtotal: ${_this.subtotal}, discountAmount: ${_this.discountAmount}, discountPercent: ${_this.discountPercent}, taxAmount: ${_this.taxAmount}, grandTotal: ${_this.grandTotal}, tenderedAmount: ${_this.tenderedAmount}, changeAmount: ${_this.changeAmount}, items: ${_this.items})';
   }
 }
 
@@ -98,6 +105,7 @@ abstract mixin class $PendingSaleReceiptCopyWith<$Res> {
       String? cashierName,
       num subtotal,
       num discountAmount,
+      num discountPercent,
       num taxAmount,
       num grandTotal,
       num tenderedAmount,
@@ -122,6 +130,7 @@ class _$PendingSaleReceiptCopyWithImpl<$Res>
     Object? cashierName = freezed,
     Object? subtotal = null,
     Object? discountAmount = null,
+    Object? discountPercent = null,
     Object? taxAmount = null,
     Object? grandTotal = null,
     Object? tenderedAmount = null,
@@ -144,6 +153,10 @@ class _$PendingSaleReceiptCopyWithImpl<$Res>
       discountAmount: null == discountAmount
           ? _self.discountAmount
           : discountAmount // ignore: cast_nullable_to_non_nullable
+              as num,
+      discountPercent: null == discountPercent
+          ? _self.discountPercent
+          : discountPercent // ignore: cast_nullable_to_non_nullable
               as num,
       taxAmount: null == taxAmount
           ? _self.taxAmount
@@ -267,6 +280,7 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             String? cashierName,
             num subtotal,
             num discountAmount,
+            num discountPercent,
             num taxAmount,
             num grandTotal,
             num tenderedAmount,
@@ -283,6 +297,7 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.cashierName,
             _that.subtotal,
             _that.discountAmount,
+            _that.discountPercent,
             _that.taxAmount,
             _that.grandTotal,
             _that.tenderedAmount,
@@ -313,6 +328,7 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             String? cashierName,
             num subtotal,
             num discountAmount,
+            num discountPercent,
             num taxAmount,
             num grandTotal,
             num tenderedAmount,
@@ -328,6 +344,7 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.cashierName,
             _that.subtotal,
             _that.discountAmount,
+            _that.discountPercent,
             _that.taxAmount,
             _that.grandTotal,
             _that.tenderedAmount,
@@ -357,6 +374,7 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             String? cashierName,
             num subtotal,
             num discountAmount,
+            num discountPercent,
             num taxAmount,
             num grandTotal,
             num tenderedAmount,
@@ -372,6 +390,7 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.cashierName,
             _that.subtotal,
             _that.discountAmount,
+            _that.discountPercent,
             _that.taxAmount,
             _that.grandTotal,
             _that.tenderedAmount,
@@ -392,6 +411,7 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
       this.cashierName,
       required this.subtotal,
       required this.discountAmount,
+      this.discountPercent = 0,
       required this.taxAmount,
       required this.grandTotal,
       required this.tenderedAmount,
@@ -411,6 +431,12 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
   final num subtotal;
   @override
   final num discountAmount;
+
+  /// The percentage the bill discount was, 0 for a flat amount. A receipt queued by an
+  /// older build has none, which reads as 0.
+  @override
+  @JsonKey()
+  final num discountPercent;
   @override
   final num taxAmount;
   @override
@@ -455,6 +481,8 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
                 other.subtotal == subtotal) &&
             (identical(other.discountAmount, discountAmount) ||
                 other.discountAmount == discountAmount) &&
+            (identical(other.discountPercent, discountPercent) ||
+                other.discountPercent == discountPercent) &&
             (identical(other.taxAmount, taxAmount) ||
                 other.taxAmount == taxAmount) &&
             (identical(other.grandTotal, grandTotal) ||
@@ -475,6 +503,7 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
         cashierName,
         subtotal,
         discountAmount,
+        discountPercent,
         taxAmount,
         grandTotal,
         tenderedAmount,
@@ -484,7 +513,7 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
 
   @override
   String toString() {
-    return 'PendingSaleReceipt(outletName: $outletName, cashierName: $cashierName, subtotal: $subtotal, discountAmount: $discountAmount, taxAmount: $taxAmount, grandTotal: $grandTotal, tenderedAmount: $tenderedAmount, changeAmount: $changeAmount, items: $items)';
+    return 'PendingSaleReceipt(outletName: $outletName, cashierName: $cashierName, subtotal: $subtotal, discountAmount: $discountAmount, discountPercent: $discountPercent, taxAmount: $taxAmount, grandTotal: $grandTotal, tenderedAmount: $tenderedAmount, changeAmount: $changeAmount, items: $items)';
   }
 }
 
@@ -501,6 +530,7 @@ abstract mixin class _$PendingSaleReceiptCopyWith<$Res>
       String? cashierName,
       num subtotal,
       num discountAmount,
+      num discountPercent,
       num taxAmount,
       num grandTotal,
       num tenderedAmount,
@@ -525,6 +555,7 @@ class __$PendingSaleReceiptCopyWithImpl<$Res>
     Object? cashierName = freezed,
     Object? subtotal = null,
     Object? discountAmount = null,
+    Object? discountPercent = null,
     Object? taxAmount = null,
     Object? grandTotal = null,
     Object? tenderedAmount = null,
@@ -547,6 +578,10 @@ class __$PendingSaleReceiptCopyWithImpl<$Res>
       discountAmount: null == discountAmount
           ? _self.discountAmount
           : discountAmount // ignore: cast_nullable_to_non_nullable
+              as num,
+      discountPercent: null == discountPercent
+          ? _self.discountPercent
+          : discountPercent // ignore: cast_nullable_to_non_nullable
               as num,
       taxAmount: null == taxAmount
           ? _self.taxAmount

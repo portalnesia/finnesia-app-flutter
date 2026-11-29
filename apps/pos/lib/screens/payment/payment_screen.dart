@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
+import 'package:pn_pos/src/pos_calculations.dart' show totalsOfLines;
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_checkout.dart';
@@ -46,6 +47,7 @@ class PaymentScreen extends StatefulWidget {
     required this.onCancel,
     required this.submit,
     this.preferences,
+    this.billDiscount = const BillDiscount(),
     this.detail = TransactionDetail.empty,
     this.transactionDate,
     this.outletName,
@@ -54,7 +56,13 @@ class PaymentScreen extends StatefulWidget {
     this.onDone,
   });
 
+  /// What the customer pays: the basket's total **after** the bill discount.
   final num grandTotal;
+
+  /// The whole-bill discount the cashier typed. Resolved against [lines] here for the payload and
+  /// the queued receipt, with the same rule as the till (`resolveBillDiscount`), so the total on
+  /// this screen, the sale the server records and the receipt are one figure.
+  final BillDiscount billDiscount;
 
   /// The basket, for the payload. The screen does not edit it: by the time money is being
   /// taken, what is being sold is settled.
@@ -199,6 +207,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _controller.setAmount(_editing, amount);
   }
 
+  ResolvedBillDiscount _resolvedBill() => resolveBillDiscount(
+    widget.billDiscount,
+    totalsOfLines(widget.lines, preferences: widget.preferences).grandTotal,
+  );
+
   /// Sends the sale.
   ///
   /// **The double-tap guard is `_controller.canConfirm` and nothing else.** `submit` sets
@@ -213,6 +226,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final built = _controller.buildTenders();
     if (built is! TenderBuildOk) return;
 
+    final bill = _resolvedBill();
     final payload = buildCheckoutPayload(
       shiftId: widget.shiftId,
       outletId: widget.outletId,
@@ -220,7 +234,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       notes: widget.detail.customerMemo,
       tableNumber: widget.detail.tableNumber,
       queueNumber: widget.detail.queueNumber,
-      discountAmount: 0,
+      discountAmount: bill.amount,
+      discountPercent: bill.percent,
       // The day the till is running in, in the tablet's own zone: the server validates
       // `transaction_date` against the shift it resolves.
       transactionDate: widget.transactionDate ?? localToday(),
@@ -251,7 +266,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             notes: widget.detail.customerMemo,
             tableNumber: widget.detail.tableNumber,
             queueNumber: widget.detail.queueNumber,
-            discountAmount: 0,
+            discountAmount: bill.amount,
+            discountPercent: bill.percent,
             outletName: widget.outletName,
             cashierName: widget.cashierName,
           ),

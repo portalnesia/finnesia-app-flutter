@@ -1159,7 +1159,9 @@ class L10nEn extends L10n {
   String get posDiscount => 'Discount';
 
   @override
-  String get posDiscountPercent => 'Discount (%)';
+  String posDiscountPercent(String percent) {
+    return 'Discount ($percent%)';
+  }
 
   @override
   String get posDiscountAmount => 'Discount (Rp)';
@@ -1847,4 +1849,122 @@ class L10nEn extends L10n {
 
   @override
   String get quickNameRequired => 'Name is required';
+
+  @override
+  String get posNote => 'Note';
+
+  @override
+  String get tillLineNote => 'Item note';
+
+  @override
+  String tillLineNoteFor(String name) {
+    return 'Note for $name';
+  }
+
+  @override
+  String get tillLineNoteLabel => 'Note';
+
+  @override
+  String get tillLineNoteHint => 'e.g. not spicy, no ice';
+
+  @override
+  String get tillBillDiscount => 'Bill discount';
+
+  @override
+  String get tillBillDiscountMode => 'Bill discount type';
+
+  @override
+  String get tillBillDiscountAmount => 'Rp';
+
+  @override
+  String get tillBillDiscountPercent => '%';
+
+  @override
+  String tillBillDiscountPercentRow(String percent) {
+    return 'Bill discount ($percent%)';
+  }
+
+  @override
+  String get tillBillDiscountAdd => 'Add';
+
+  @override
+  String get tillMoreActions =>
+      'More: split the bill and print kitchen tickets';
+
+  @override
+  String get tillMoreActionsShort => 'More';
+
+  @override
+  String get tillLineDiscount => 'Line Discount';
+
+  @override
+  String tillLineDiscountFor(String name) {
+    return 'Discount for $name';
+  }
+
+  @override
+  String get tillLineDiscountPercent => 'Discount (%)';
+
+  @override
+  String get tillLineDiscountAmount => 'Discount (Rp)';
+
+  @override
+  String tillLineDiscountValue(String value) {
+    return 'Discount: $value';
+  }
+
+  @override
+  String get tillSplitBill => 'Split Bill';
+
+  @override
+  String get tillSplitBillTitle => 'Split Bill';
+
+  @override
+  String get tillSplitBillDesc =>
+      'Pick the items paid for now. The rest stays in the cart for the next person.';
+
+  @override
+  String get tillSplitBillSelectAll => 'All';
+
+  @override
+  String tillSplitBillSelectAllLabel(String name) {
+    return 'Select all $name';
+  }
+
+  @override
+  String tillSplitBillDecrease(String name) {
+    return 'Decrease $name';
+  }
+
+  @override
+  String tillSplitBillIncrease(String name) {
+    return 'Increase $name';
+  }
+
+  @override
+  String get tillSplitBillSubtotal => 'Subtotal of this part';
+
+  @override
+  String get tillSplitBillDiscountShare => 'Share of the bill discount';
+
+  @override
+  String get tillSplitBillTotal => 'Total of this part';
+
+  @override
+  String get tillSplitBillPay => 'Pay this part';
+
+  @override
+  String get tillSplitBillNoneHint => 'Pick at least one item.';
+
+  @override
+  String get tillSplitBillAllHint =>
+      'Everything is picked. That is the same as paying the whole bill, so use the Pay button.';
+
+  @override
+  String tillSplitBillPartPaid(String count) {
+    return 'This part is paid. $count items stay in the cart.';
+  }
+
+  @override
+  String get posContinueRemaining => 'Continue with the rest of the bill';
 }

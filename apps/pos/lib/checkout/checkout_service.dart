@@ -60,10 +60,6 @@ final class CheckoutQueued extends CheckoutOutcome {
 
   /// The row written for this sale, for the temporary receipt the cashier can print
   /// (`plan/offline-queue/README.md` §7).
-  ///
-  /// A sale the same basket was already queued for keeps the **stored** row's timestamps: the
-  /// store is idempotent on `client_ref`, so the first write is the one on disk. The figures the
-  /// receipt prints are the same either way — they come from the basket, not from the clock.
   final PendingSale entry;
 }
 
@@ -75,14 +71,14 @@ final class CheckoutQueued extends CheckoutOutcome {
 ///
 /// | Before | After |
 /// | ------ | ----- |
-/// | unconfirmed attempt, then the **same** basket | same ref (a retry) |
-/// | unconfirmed attempt, then an **edited** basket | new ref |
-/// | a sale was recorded, then any basket, even an identical one | new ref |
+/// | an attempt that threw, then the **same** basket | same ref (a retry) |
+/// | an attempt that threw, then an **edited** basket | new ref |
+/// | a sale was recorded or queued, then any basket, even an identical one | new ref |
 /// | a refusal, then any basket | new ref |
 ///
 /// The second row is what stops an edited basket from silently returning the old sale. The
 /// third is what stops the next customer's two coffees from being swallowed as a duplicate of
-/// the last customer's.
+/// the last customer's; a queued sale is resent under its own ref by the queue.
 ///
 /// ## The sale is written down before it is sent
 ///
@@ -205,14 +201,25 @@ class CheckoutService {
         return CheckoutRejected(e.message, e.status);
       }
       // Enqueue is not a completed sale; only a confirmed drain reports it.
-      return CheckoutQueued(queued);
+      return _queuedAs(queued);
     } on TransportException {
-      return CheckoutQueued(queued);
+      return _queuedAs(queued);
     } on TimeoutException {
       // The request is still out there. It is not cancelled: its answer is ignored, and the
-      // sale goes again under the same ref, which is answered with whatever the first one did.
-      return CheckoutQueued(queued);
+      // queued row sends the sale again under the same ref, which is answered with whatever the
+      // first one did.
+      return _queuedAs(queued);
     }
+  }
+
+  /// A queued sale is finished as far as the till is concerned: the cashier is shown the change
+  /// and the cart is emptied, and the row in the queue sends it again under its own ref. So the
+  /// ref is forgotten here. The next basket is the next customer's even when it is identical (two
+  /// people each buying one coffee while offline), and under the queued ref it would be answered
+  /// with that sale and never be recorded.
+  CheckoutOutcome _queuedAs(PendingSale queued) {
+    _unconfirmed = null;
+    return CheckoutQueued(queued);
   }
 
   /// Takes the row out of the queue once the sale's fate is known.

@@ -866,5 +866,102 @@
   "quickCustomerEmail": "Email",
   "quickCustomerEmailPh": "nama@contoh.id",
   "quickCustomerSave": "Simpan & Pilih Pelanggan",
-  "quickNameRequired": "Nama wajib diisi"
+  "quickNameRequired": "Nama wajib diisi",
+  "posNote": "Catatan",
+  "posDiscountPercent": "Diskon ({percent}%)",
+  "@posDiscountPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "tillLineNote": "Catatan menu",
+  "tillLineNoteFor": "Catatan untuk {name}",
+  "@tillLineNoteFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillLineNoteLabel": "Catatan",
+  "tillLineNoteHint": "Contoh: tidak pedas, tanpa es",
+  "tillBillDiscount": "Diskon Nota",
+  "tillBillDiscountMode": "Jenis diskon nota",
+  "tillBillDiscountAmount": "Rp",
+  "tillBillDiscountPercent": "%",
+  "tillBillDiscountPercentRow": "Diskon Nota ({percent}%)",
+  "@tillBillDiscountPercentRow": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "tillBillDiscountAdd": "Tambah",
+  "tillMoreActions":"Lainnya: pecah nota dan cetak tiket dapur",
+  "tillMoreActionsShort": "Lainnya",
+  "tillLineDiscount": "Diskon Baris",
+  "tillLineDiscountFor": "Diskon untuk {name}",
+  "@tillLineDiscountFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillLineDiscountPercent": "Diskon (%)",
+  "tillLineDiscountAmount": "Diskon (Rp)",
+  "tillLineDiscountValue": "Diskon: {value}",
+  "@tillLineDiscountValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBill": "Pecah Nota",
+  "tillSplitBillTitle": "Pecah Nota",
+  "tillSplitBillDesc": "Pilih menu yang dibayar sekarang. Sisanya tetap di keranjang untuk pembayar berikutnya.",
+  "tillSplitBillSelectAll": "Semua",
+  "tillSplitBillSelectAllLabel": "Pilih semua {name}",
+  "@tillSplitBillSelectAllLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBillDecrease": "Kurangi {name}",
+  "@tillSplitBillDecrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBillIncrease": "Tambah {name}",
+  "@tillSplitBillIncrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillSplitBillSubtotal": "Subtotal bagian ini",
+  "tillSplitBillDiscountShare": "Bagian diskon nota",
+  "tillSplitBillTotal": "Total bagian ini",
+  "tillSplitBillPay": "Bayar bagian ini",
+  "tillSplitBillNoneHint": "Pilih minimal satu menu.",
+  "tillSplitBillAllHint": "Semua menu terpilih. Itu sama dengan membayar seluruh nota, jadi pakai tombol Bayar.",
+  "tillSplitBillPartPaid": "Bagian ini sudah dibayar. Sisa {count} menu tetap di keranjang.",
+  "@tillSplitBillPartPaid": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "posContinueRemaining": "Lanjut ke sisa nota"
 }

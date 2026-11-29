@@ -1033,6 +1033,7 @@ void main() {
       String? tableNumber,
       String? queueNumber,
       num discountAmount = 0,
+      num discountPercent = 0,
       String? outletName,
       String? cashierName,
       DateTime? now,
@@ -1051,6 +1052,7 @@ void main() {
           tableNumber: tableNumber,
           queueNumber: queueNumber,
           discountAmount: discountAmount,
+          discountPercent: discountPercent,
           lines: basket ?? lines(),
           payments: payments ??
               [POSTenderDTO(method: POSTenderMethod.cash, amount: tendered)],
@@ -1108,6 +1110,52 @@ void main() {
 
       expect(entry.receipt.discountAmount, 5000);
       expect(entry.receipt.grandTotal, 30000);
+    });
+
+    test(
+        'a percent bill discount is rounded to a whole rupiah into the receipt',
+        () {
+      const odd =
+          Product(id: 'p9', name: 'Roti', unitId: 'u1', sellPrice: 34815);
+      final entry = build(
+        basket: [const CartLine(id: 'l9', product: odd, qty: 1)],
+        discountPercent: 10,
+        tendered: 40000,
+      );
+
+      expect(entry.receipt.discountAmount, 3482);
+      expect(entry.receipt.discountPercent, 10);
+      expect(entry.receipt.grandTotal, 31333);
+      expect(entry.receipt.changeAmount, 8667);
+      // The payload sends the percent only; the server computes the amount itself.
+      expect(entry.payload.discountPercent, 10);
+      expect(entry.payload.discountAmount, isNull);
+    });
+
+    test('a flat bill discount keeps no percent', () {
+      final entry = build(discountAmount: 5000);
+
+      expect(entry.receipt.discountPercent, 0);
+      expect(entry.payload.discountPercent, isNull);
+      expect(entry.payload.discountAmount, 5000);
+    });
+
+    test('keeps the line note on the payload and on the receipt goods', () {
+      final entry = build(
+        basket: [
+          const CartLine(id: 'l1', product: kopi, qty: 1, note: 'tanpa es')
+        ],
+      );
+
+      expect(entry.payload.items.single.note, 'tanpa es');
+      expect(entry.receipt.items.single.note, 'tanpa es');
+      expect(entry.receipt.items.single.description, isNull);
+    });
+
+    test('an old receipt blob without a percent reads back as no percent', () {
+      final json = build().receipt.toJson()..remove('discountPercent');
+
+      expect(PendingSaleReceipt.fromJson(json).discountPercent, 0);
     });
 
     test('counts the change from what was actually tendered', () {

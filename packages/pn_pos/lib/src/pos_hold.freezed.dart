@@ -22,7 +22,12 @@ mixin _$HeldOrder {
   String? get customerMemo;
   String? get tableNumber;
   String? get queueNumber;
+
+  /// Flat bill discount. Baskets held before the percent option only have this field.
   num get headerDiscount;
+
+  /// Percent bill discount; when present it replaces the flat amount.
+  num? get headerDiscountPercent;
   List<CartLine> get lines;
 
   /// ISO-8601, and the sort key. A `String` rather than a `DateTime` because that is what
@@ -58,6 +63,9 @@ mixin _$HeldOrder {
                 other.queueNumber == _this.queueNumber) &&
             (identical(other.headerDiscount, _this.headerDiscount) ||
                 other.headerDiscount == _this.headerDiscount) &&
+            (identical(
+                    other.headerDiscountPercent, _this.headerDiscountPercent) ||
+                other.headerDiscountPercent == _this.headerDiscountPercent) &&
             const DeepCollectionEquality().equals(other.lines, _this.lines) &&
             (identical(other.heldAt, _this.heldAt) ||
                 other.heldAt == _this.heldAt));
@@ -76,6 +84,7 @@ mixin _$HeldOrder {
         _this.tableNumber,
         _this.queueNumber,
         _this.headerDiscount,
+        _this.headerDiscountPercent,
         const DeepCollectionEquality().hash(_this.lines),
         _this.heldAt);
   }
@@ -83,7 +92,7 @@ mixin _$HeldOrder {
   @override
   String toString() {
     final _this = this as HeldOrder;
-    return 'HeldOrder(id: ${_this.id}, label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, lines: ${_this.lines}, heldAt: ${_this.heldAt})';
+    return 'HeldOrder(id: ${_this.id}, label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, heldAt: ${_this.heldAt})';
   }
 }
 
@@ -101,6 +110,7 @@ abstract mixin class $HeldOrderCopyWith<$Res> {
       String? tableNumber,
       String? queueNumber,
       num headerDiscount,
+      num? headerDiscountPercent,
       List<CartLine> lines,
       String heldAt});
 }
@@ -125,6 +135,7 @@ class _$HeldOrderCopyWithImpl<$Res> implements $HeldOrderCopyWith<$Res> {
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
     Object? headerDiscount = null,
+    Object? headerDiscountPercent = freezed,
     Object? lines = null,
     Object? heldAt = null,
   }) {
@@ -161,6 +172,10 @@ class _$HeldOrderCopyWithImpl<$Res> implements $HeldOrderCopyWith<$Res> {
           ? _self.headerDiscount
           : headerDiscount // ignore: cast_nullable_to_non_nullable
               as num,
+      headerDiscountPercent: freezed == headerDiscountPercent
+          ? _self.headerDiscountPercent
+          : headerDiscountPercent // ignore: cast_nullable_to_non_nullable
+              as num?,
       lines: null == lines
           ? _self.lines
           : lines // ignore: cast_nullable_to_non_nullable
@@ -275,6 +290,7 @@ extension HeldOrderPatterns on HeldOrder {
             String? tableNumber,
             String? queueNumber,
             num headerDiscount,
+            num? headerDiscountPercent,
             List<CartLine> lines,
             String heldAt)?
         $default, {
@@ -292,6 +308,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.tableNumber,
             _that.queueNumber,
             _that.headerDiscount,
+            _that.headerDiscountPercent,
             _that.lines,
             _that.heldAt);
       case _:
@@ -323,6 +340,7 @@ extension HeldOrderPatterns on HeldOrder {
             String? tableNumber,
             String? queueNumber,
             num headerDiscount,
+            num? headerDiscountPercent,
             List<CartLine> lines,
             String heldAt)
         $default,
@@ -339,6 +357,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.tableNumber,
             _that.queueNumber,
             _that.headerDiscount,
+            _that.headerDiscountPercent,
             _that.lines,
             _that.heldAt);
       case _:
@@ -369,6 +388,7 @@ extension HeldOrderPatterns on HeldOrder {
             String? tableNumber,
             String? queueNumber,
             num headerDiscount,
+            num? headerDiscountPercent,
             List<CartLine> lines,
             String heldAt)?
         $default,
@@ -385,6 +405,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.tableNumber,
             _that.queueNumber,
             _that.headerDiscount,
+            _that.headerDiscountPercent,
             _that.lines,
             _that.heldAt);
       case _:
@@ -405,6 +426,7 @@ class _HeldOrder implements HeldOrder {
       this.tableNumber,
       this.queueNumber,
       required this.headerDiscount,
+      this.headerDiscountPercent,
       required List<CartLine> lines,
       required this.heldAt})
       : _lines = lines;
@@ -423,8 +445,14 @@ class _HeldOrder implements HeldOrder {
   final String? tableNumber;
   @override
   final String? queueNumber;
+
+  /// Flat bill discount. Baskets held before the percent option only have this field.
   @override
   final num headerDiscount;
+
+  /// Percent bill discount; when present it replaces the flat amount.
+  @override
+  final num? headerDiscountPercent;
   final List<CartLine> _lines;
   @override
   List<CartLine> get lines {
@@ -466,6 +494,8 @@ class _HeldOrder implements HeldOrder {
                 other.queueNumber == queueNumber) &&
             (identical(other.headerDiscount, headerDiscount) ||
                 other.headerDiscount == headerDiscount) &&
+            (identical(other.headerDiscountPercent, headerDiscountPercent) ||
+                other.headerDiscountPercent == headerDiscountPercent) &&
             const DeepCollectionEquality().equals(other.lines, _lines) &&
             (identical(other.heldAt, heldAt) || other.heldAt == heldAt));
   }
@@ -482,13 +512,14 @@ class _HeldOrder implements HeldOrder {
         tableNumber,
         queueNumber,
         headerDiscount,
+        headerDiscountPercent,
         const DeepCollectionEquality().hash(_lines),
         heldAt);
   }
 
   @override
   String toString() {
-    return 'HeldOrder(id: $id, label: $label, outletId: $outletId, customerId: $customerId, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, lines: $lines, heldAt: $heldAt)';
+    return 'HeldOrder(id: $id, label: $label, outletId: $outletId, customerId: $customerId, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, heldAt: $heldAt)';
   }
 }
 
@@ -509,6 +540,7 @@ abstract mixin class _$HeldOrderCopyWith<$Res>
       String? tableNumber,
       String? queueNumber,
       num headerDiscount,
+      num? headerDiscountPercent,
       List<CartLine> lines,
       String heldAt});
 }
@@ -533,6 +565,7 @@ class __$HeldOrderCopyWithImpl<$Res> implements _$HeldOrderCopyWith<$Res> {
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
     Object? headerDiscount = null,
+    Object? headerDiscountPercent = freezed,
     Object? lines = null,
     Object? heldAt = null,
   }) {
@@ -569,6 +602,10 @@ class __$HeldOrderCopyWithImpl<$Res> implements _$HeldOrderCopyWith<$Res> {
           ? _self.headerDiscount
           : headerDiscount // ignore: cast_nullable_to_non_nullable
               as num,
+      headerDiscountPercent: freezed == headerDiscountPercent
+          ? _self.headerDiscountPercent
+          : headerDiscountPercent // ignore: cast_nullable_to_non_nullable
+              as num?,
       lines: null == lines
           ? _self._lines
           : lines // ignore: cast_nullable_to_non_nullable
@@ -589,7 +626,12 @@ mixin _$HeldOrderDraft {
   String? get customerMemo;
   String? get tableNumber;
   String? get queueNumber;
+
+  /// Flat bill discount. Baskets held before the percent option only have this field.
   num get headerDiscount;
+
+  /// Percent bill discount; when present it replaces the flat amount.
+  num? get headerDiscountPercent;
   List<CartLine> get lines;
 
   /// Create a copy of HeldOrderDraft
@@ -620,6 +662,9 @@ mixin _$HeldOrderDraft {
                 other.queueNumber == _this.queueNumber) &&
             (identical(other.headerDiscount, _this.headerDiscount) ||
                 other.headerDiscount == _this.headerDiscount) &&
+            (identical(
+                    other.headerDiscountPercent, _this.headerDiscountPercent) ||
+                other.headerDiscountPercent == _this.headerDiscountPercent) &&
             const DeepCollectionEquality().equals(other.lines, _this.lines));
   }
 
@@ -635,13 +680,14 @@ mixin _$HeldOrderDraft {
         _this.tableNumber,
         _this.queueNumber,
         _this.headerDiscount,
+        _this.headerDiscountPercent,
         const DeepCollectionEquality().hash(_this.lines));
   }
 
   @override
   String toString() {
     final _this = this as HeldOrderDraft;
-    return 'HeldOrderDraft(label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, lines: ${_this.lines})';
+    return 'HeldOrderDraft(label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines})';
   }
 }
 
@@ -659,6 +705,7 @@ abstract mixin class $HeldOrderDraftCopyWith<$Res> {
       String? tableNumber,
       String? queueNumber,
       num headerDiscount,
+      num? headerDiscountPercent,
       List<CartLine> lines});
 }
 
@@ -682,6 +729,7 @@ class _$HeldOrderDraftCopyWithImpl<$Res>
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
     Object? headerDiscount = null,
+    Object? headerDiscountPercent = freezed,
     Object? lines = null,
   }) {
     return _then(HeldOrderDraft(
@@ -713,6 +761,10 @@ class _$HeldOrderDraftCopyWithImpl<$Res>
           ? _self.headerDiscount
           : headerDiscount // ignore: cast_nullable_to_non_nullable
               as num,
+      headerDiscountPercent: freezed == headerDiscountPercent
+          ? _self.headerDiscountPercent
+          : headerDiscountPercent // ignore: cast_nullable_to_non_nullable
+              as num?,
       lines: null == lines
           ? _self.lines
           : lines // ignore: cast_nullable_to_non_nullable
@@ -822,6 +874,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             String? tableNumber,
             String? queueNumber,
             num headerDiscount,
+            num? headerDiscountPercent,
             List<CartLine> lines)?
         $default, {
     required TResult orElse(),
@@ -837,6 +890,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             _that.tableNumber,
             _that.queueNumber,
             _that.headerDiscount,
+            _that.headerDiscountPercent,
             _that.lines);
       case _:
         return orElse();
@@ -866,6 +920,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             String? tableNumber,
             String? queueNumber,
             num headerDiscount,
+            num? headerDiscountPercent,
             List<CartLine> lines)
         $default,
   ) {
@@ -880,6 +935,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             _that.tableNumber,
             _that.queueNumber,
             _that.headerDiscount,
+            _that.headerDiscountPercent,
             _that.lines);
       case _:
         throw StateError('Unexpected subclass');
@@ -908,6 +964,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             String? tableNumber,
             String? queueNumber,
             num headerDiscount,
+            num? headerDiscountPercent,
             List<CartLine> lines)?
         $default,
   ) {
@@ -922,6 +979,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             _that.tableNumber,
             _that.queueNumber,
             _that.headerDiscount,
+            _that.headerDiscountPercent,
             _that.lines);
       case _:
         return null;
@@ -940,6 +998,7 @@ class _HeldOrderDraft implements HeldOrderDraft {
       this.tableNumber,
       this.queueNumber,
       required this.headerDiscount,
+      this.headerDiscountPercent,
       required List<CartLine> lines})
       : _lines = lines;
 
@@ -955,8 +1014,14 @@ class _HeldOrderDraft implements HeldOrderDraft {
   final String? tableNumber;
   @override
   final String? queueNumber;
+
+  /// Flat bill discount. Baskets held before the percent option only have this field.
   @override
   final num headerDiscount;
+
+  /// Percent bill discount; when present it replaces the flat amount.
+  @override
+  final num? headerDiscountPercent;
   final List<CartLine> _lines;
   @override
   List<CartLine> get lines {
@@ -991,6 +1056,8 @@ class _HeldOrderDraft implements HeldOrderDraft {
                 other.queueNumber == queueNumber) &&
             (identical(other.headerDiscount, headerDiscount) ||
                 other.headerDiscount == headerDiscount) &&
+            (identical(other.headerDiscountPercent, headerDiscountPercent) ||
+                other.headerDiscountPercent == headerDiscountPercent) &&
             const DeepCollectionEquality().equals(other.lines, _lines));
   }
 
@@ -1005,12 +1072,13 @@ class _HeldOrderDraft implements HeldOrderDraft {
         tableNumber,
         queueNumber,
         headerDiscount,
+        headerDiscountPercent,
         const DeepCollectionEquality().hash(_lines));
   }
 
   @override
   String toString() {
-    return 'HeldOrderDraft(label: $label, outletId: $outletId, customerId: $customerId, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, lines: $lines)';
+    return 'HeldOrderDraft(label: $label, outletId: $outletId, customerId: $customerId, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines)';
   }
 }
 
@@ -1030,6 +1098,7 @@ abstract mixin class _$HeldOrderDraftCopyWith<$Res>
       String? tableNumber,
       String? queueNumber,
       num headerDiscount,
+      num? headerDiscountPercent,
       List<CartLine> lines});
 }
 
@@ -1053,6 +1122,7 @@ class __$HeldOrderDraftCopyWithImpl<$Res>
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
     Object? headerDiscount = null,
+    Object? headerDiscountPercent = freezed,
     Object? lines = null,
   }) {
     return _then(_HeldOrderDraft(
@@ -1084,6 +1154,10 @@ class __$HeldOrderDraftCopyWithImpl<$Res>
           ? _self.headerDiscount
           : headerDiscount // ignore: cast_nullable_to_non_nullable
               as num,
+      headerDiscountPercent: freezed == headerDiscountPercent
+          ? _self.headerDiscountPercent
+          : headerDiscountPercent // ignore: cast_nullable_to_non_nullable
+              as num?,
       lines: null == lines
           ? _self._lines
           : lines // ignore: cast_nullable_to_non_nullable

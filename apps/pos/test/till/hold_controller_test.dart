@@ -10,6 +10,7 @@ import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
+import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
@@ -534,6 +535,168 @@ void main() {
         r.analytics.logged.where((e) => e.$1 == 'tenant_basket_discarded'),
         isEmpty,
       );
+    });
+  });
+
+  group('notes and the bill discount', () {
+    test('holding keeps a line note and a percent bill discount', () async {
+      final r = rig();
+      r.cart.add(product('a'));
+      r.cart.setLineNote(r.cart.lines.single.id, 'tidak pedas');
+      r.cart.setBillDiscount(const BillDiscount(percent: 10));
+
+      await r.hold.hold();
+
+      final held = (await r.store.readAll()).single;
+      expect(held.lines.single.note, 'tidak pedas');
+      expect(held.headerDiscountPercent, 10);
+      expect(held.headerDiscount, 0);
+    });
+
+    test(
+      'holding keeps a flat bill discount as the amount, with no percent',
+      () async {
+        final r = rig();
+        r.cart.add(product('a'));
+        r.cart.setBillDiscount(const BillDiscount(amount: 2500));
+
+        await r.hold.hold();
+
+        final held = (await r.store.readAll()).single;
+        expect(held.headerDiscount, 2500);
+        expect(held.headerDiscountPercent, isNull);
+      },
+    );
+
+    test(
+      'a flat discount larger than the basket is stored as clamped',
+      () async {
+        final r = rig();
+        r.cart.add(product('a', price: 1000));
+        r.cart.setBillDiscount(const BillDiscount(amount: 9999));
+
+        await r.hold.hold();
+
+        expect((await r.store.readAll()).single.headerDiscount, 1000);
+      },
+    );
+
+    test('resuming puts a percent discount back on the till', () async {
+      final r = rig(
+        seed: [heldOrder('h1').copyWith(headerDiscountPercent: 15)],
+      );
+      await r.hold.refresh();
+
+      await r.hold.resume(r.hold.waiting.single);
+
+      expect(r.cart.billDiscount, const BillDiscount(percent: 15));
+    });
+
+    test(
+      'resuming puts a flat discount back, and an old basket reads as flat',
+      () async {
+        final r = rig(seed: [heldOrder('h1').copyWith(headerDiscount: 3000)]);
+        await r.hold.refresh();
+
+        await r.hold.resume(r.hold.waiting.single);
+
+        expect(r.cart.billDiscount, const BillDiscount(amount: 3000));
+      },
+    );
+
+    test(
+      'holding the resumed basket again keeps its discount in its own slot',
+      () async {
+        final r = rig(
+          seed: [heldOrder('h1').copyWith(headerDiscountPercent: 15)],
+        );
+        await r.hold.refresh();
+        await r.hold.resume(r.hold.waiting.single);
+
+        await r.hold.hold();
+
+        final stored = await r.store.readAll();
+        expect(stored, hasLength(1));
+        expect(stored.single.headerDiscountPercent, 15);
+      },
+    );
+  });
+
+  group('after one part of a split bill is paid', () {
+    test(
+      'the resumed basket is rewritten with what is left, not dropped',
+      () async {
+        final r = rig(
+          seed: [
+            heldOrder('a', goods: [product('a'), product('b')]),
+          ],
+        );
+        await r.hold.refresh();
+        await r.hold.resume(r.hold.waiting.single);
+        final first = r.cart.lines.first.id;
+        r.cart.applyPaidPart(
+          planSplit(r.cart.lines.toList(), {first: 1}, r.cart.billDiscount),
+        );
+        r.detail.setQueueNumber('A7');
+
+        await r.hold.keepRemaining();
+
+        final stored = await r.store.readAll();
+        expect(stored, hasLength(1));
+        expect(stored.single.id, 'a');
+        expect(stored.single.lines.map((l) => l.product.id), ['b']);
+        expect(stored.single.queueNumber, 'A7');
+        expect(r.hold.resumedLabel, 'Meja');
+      },
+    );
+
+    test('keeps what is left of the discount in the slot', () async {
+      final r = rig(
+        seed: [
+          heldOrder(
+            'a',
+            goods: [product('a'), product('b')],
+          ).copyWith(headerDiscount: 2000),
+        ],
+      );
+      await r.hold.refresh();
+      await r.hold.resume(r.hold.waiting.single);
+      final first = r.cart.lines.first.id;
+      r.cart.applyPaidPart(
+        planSplit(r.cart.lines.toList(), {first: 1}, r.cart.billDiscount),
+      );
+
+      await r.hold.keepRemaining();
+
+      expect((await r.store.readAll()).single.headerDiscount, 1000);
+    });
+
+    test('a fresh basket has no slot, so nothing is written', () async {
+      final r = rig();
+      r.cart
+        ..add(product('a'))
+        ..add(product('b'));
+
+      await r.hold.keepRemaining();
+
+      expect(await r.store.readAll(), isEmpty);
+      expect(r.store.writeCount, 0);
+    });
+
+    test('a slot dropped elsewhere is forgotten, and the cart stays', () async {
+      final r = rig(
+        seed: [
+          heldOrder('a', goods: [product('a'), product('b')]),
+        ],
+      );
+      await r.hold.refresh();
+      await r.hold.resume(r.hold.waiting.single);
+      await r.store.writeAll(const []);
+
+      await r.hold.keepRemaining();
+
+      expect(r.hold.resumedLabel, isNull);
+      expect(r.cart.lines, isNotEmpty);
     });
   });
 }

@@ -1146,7 +1146,9 @@ class L10nId extends L10n {
   String get posDiscount => 'Diskon';
 
   @override
-  String get posDiscountPercent => 'Diskon (%)';
+  String posDiscountPercent(String percent) {
+    return 'Diskon ($percent%)';
+  }
 
   @override
   String get posDiscountAmount => 'Diskon (Rp)';
@@ -1836,4 +1838,121 @@ class L10nId extends L10n {
 
   @override
   String get quickNameRequired => 'Nama wajib diisi';
+
+  @override
+  String get posNote => 'Catatan';
+
+  @override
+  String get tillLineNote => 'Catatan menu';
+
+  @override
+  String tillLineNoteFor(String name) {
+    return 'Catatan untuk $name';
+  }
+
+  @override
+  String get tillLineNoteLabel => 'Catatan';
+
+  @override
+  String get tillLineNoteHint => 'Contoh: tidak pedas, tanpa es';
+
+  @override
+  String get tillBillDiscount => 'Diskon Nota';
+
+  @override
+  String get tillBillDiscountMode => 'Jenis diskon nota';
+
+  @override
+  String get tillBillDiscountAmount => 'Rp';
+
+  @override
+  String get tillBillDiscountPercent => '%';
+
+  @override
+  String tillBillDiscountPercentRow(String percent) {
+    return 'Diskon Nota ($percent%)';
+  }
+
+  @override
+  String get tillBillDiscountAdd => 'Tambah';
+
+  @override
+  String get tillMoreActions => 'Lainnya: pecah nota dan cetak tiket dapur';
+
+  @override
+  String get tillMoreActionsShort => 'Lainnya';
+
+  @override
+  String get tillLineDiscount => 'Diskon Baris';
+
+  @override
+  String tillLineDiscountFor(String name) {
+    return 'Diskon untuk $name';
+  }
+
+  @override
+  String get tillLineDiscountPercent => 'Diskon (%)';
+
+  @override
+  String get tillLineDiscountAmount => 'Diskon (Rp)';
+
+  @override
+  String tillLineDiscountValue(String value) {
+    return 'Diskon: $value';
+  }
+
+  @override
+  String get tillSplitBill => 'Pecah Nota';
+
+  @override
+  String get tillSplitBillTitle => 'Pecah Nota';
+
+  @override
+  String get tillSplitBillDesc =>
+      'Pilih menu yang dibayar sekarang. Sisanya tetap di keranjang untuk pembayar berikutnya.';
+
+  @override
+  String get tillSplitBillSelectAll => 'Semua';
+
+  @override
+  String tillSplitBillSelectAllLabel(String name) {
+    return 'Pilih semua $name';
+  }
+
+  @override
+  String tillSplitBillDecrease(String name) {
+    return 'Kurangi $name';
+  }
+
+  @override
+  String tillSplitBillIncrease(String name) {
+    return 'Tambah $name';
+  }
+
+  @override
+  String get tillSplitBillSubtotal => 'Subtotal bagian ini';
+
+  @override
+  String get tillSplitBillDiscountShare => 'Bagian diskon nota';
+
+  @override
+  String get tillSplitBillTotal => 'Total bagian ini';
+
+  @override
+  String get tillSplitBillPay => 'Bayar bagian ini';
+
+  @override
+  String get tillSplitBillNoneHint => 'Pilih minimal satu menu.';
+
+  @override
+  String get tillSplitBillAllHint =>
+      'Semua menu terpilih. Itu sama dengan membayar seluruh nota, jadi pakai tombol Bayar.';
+
+  @override
+  String tillSplitBillPartPaid(String count) {
+    return 'Bagian ini sudah dibayar. Sisa $count menu tetap di keranjang.';
+  }
+
+  @override
+  String get posContinueRemaining => 'Lanjut ke sisa nota';
 }

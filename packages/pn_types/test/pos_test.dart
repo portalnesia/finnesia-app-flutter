@@ -204,6 +204,32 @@ void main() {
       expect(items[1].product, isNull);
     });
 
+    test('reads the line note, and null for a line without one', () {
+      final s = POSSale.fromJson(
+        withInvoice('''[
+          {"id":"i1","quantity":1,"price":15000,"line_subtotal":15000,
+           "line_total":15000,"note":"tidak pedas"},
+          {"id":"i2","quantity":1,"price":15000,"line_subtotal":15000,
+           "line_total":15000,"note":null},
+          {"id":"i3","quantity":1,"price":15000,"line_subtotal":15000,
+           "line_total":15000}
+        ]'''),
+      );
+      expect(s.invoice!.items.map((i) => i.note).toList(), [
+        'tidak pedas',
+        null,
+        null,
+      ]);
+    });
+
+    test('reads the percent the bill discount was, 0 when none was sent', () {
+      expect(POSSale.fromJson(sale()).discountPercent, 0);
+      final withPercent = sale()
+        ..['discount_amount'] = 3482
+        ..['discount_percent'] = 10.5;
+      expect(POSSale.fromJson(withPercent).discountPercent, 10.5);
+    });
+
     test('has no invoice when the endpoint did not load it', () {
       // The list endpoint never does: "not loaded" is not "sold nothing".
       expect(POSSale.fromJson(sale()).invoice, isNull);
@@ -255,6 +281,7 @@ void main() {
             shiftId: 's1',
             customerId: 'c1',
             discountAmount: 1000,
+            discountPercent: 10,
             notes: 'tanpa gula',
             tableNumber: '7',
             queueNumber: 'A12',
@@ -266,6 +293,7 @@ void main() {
       expect(json['shift_id'], 's1');
       expect(json['customer_id'], 'c1');
       expect(json['discount_amount'], 1000);
+      expect(json['discount_percent'], 10);
       expect(json['notes'], 'tanpa gula');
       expect(json['table_number'], '7');
       expect(json['queue_number'], 'A12');
@@ -292,6 +320,20 @@ void main() {
 
       expect(json['discount_percent'], 10);
       expect(json.containsKey('discount_amount'), isFalse);
+    });
+
+    test('writes an item note only when one was set', () {
+      const item = POSCheckoutItemDTO(
+        productId: 'p1',
+        unitId: 'u1',
+        quantity: 1,
+        price: 5000,
+      );
+      expect(item.toJson().containsKey('note'), isFalse);
+      expect(
+        item.copyWith(note: 'tidak pedas').toJson()['note'],
+        'tidak pedas',
+      );
     });
 
     test('writes the payments with the wire method and no empty keys', () {
@@ -329,6 +371,18 @@ void main() {
       expect(json['product'], {'id': 'p1', 'name': 'Kopi Susu'});
       expect(jsonEncode(json), isA<String>());
     });
+
+    test(
+      'a line note survives a full encode and decode, and is absent when null',
+      () {
+        expect(item.toJson().containsKey('note'), isFalse);
+        final noted = item.copyWith(note: 'tanpa es');
+        expect(
+          SalesInvoiceItem.fromJson(jsonDecode(jsonEncode(noted.toJson()))),
+          noted,
+        );
+      },
+    );
 
     test('an invoice with items survives a full encode and decode', () {
       const invoice = SalesInvoice(items: [item]);

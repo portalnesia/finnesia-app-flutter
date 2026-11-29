@@ -52,6 +52,7 @@ ReceiptSale receiptData(POSSale sale, {String? outletName}) => (
   queueNumber: sale.queueNumber,
   subtotal: sale.subtotal,
   discountAmount: sale.discountAmount,
+  discountPercent: sale.discountPercent,
   taxAmount: sale.taxAmount,
   grandTotal: sale.grandTotal,
   tenderedAmount: sale.tenderedAmount,
@@ -103,6 +104,8 @@ ReceiptEscPosLabels receiptLabels(L10n l10n) => ReceiptEscPosLabels(
   noItems: l10n.receiptNoItems,
   tenderMethod: (wire) => tenderMethodLabel(l10n, wire),
   paidByMethod: (wire) => l10n.receiptPaidBy(tenderMethodLabel(l10n, wire)),
+  note: l10n.posNote,
+  discountPercent: (percent) => l10n.posDiscountPercent(percent),
   // The footer is unconditional for Flutter customer receipts, regardless of tenant plan.
   finnesiaBranding: receiptBrandingText,
 );
