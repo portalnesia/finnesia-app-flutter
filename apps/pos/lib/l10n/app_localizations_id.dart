@@ -625,6 +625,23 @@ class L10nId extends L10n {
       'Matikan untuk printer yang kertasnya disobek manual.';
 
   @override
+  String get printerTearFeed => 'Jarak sobek';
+
+  @override
+  String get printerTearFeedHelp =>
+      'Baris kosong setelah struk supaya bagian bawahnya melewati gerigi sobek. Tambah bila footer masih tertahan di printer; cek dengan halaman tes.';
+
+  @override
+  String printerTearFeedOption(int lines) {
+    return '$lines baris';
+  }
+
+  @override
+  String printerTearFeedDefaultOption(int lines) {
+    return '$lines baris (bawaan)';
+  }
+
+  @override
   String get printerFormatLoadFailed =>
       'Gagal membaca pengaturan format printer.';
 

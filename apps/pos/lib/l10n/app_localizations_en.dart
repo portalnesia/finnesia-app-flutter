@@ -631,6 +631,23 @@ class L10nEn extends L10n {
       'Turn this off for manual tear-off printers.';
 
   @override
+  String get printerTearFeed => 'Tear-off margin';
+
+  @override
+  String get printerTearFeedHelp =>
+      'Blank lines after each receipt so its last row clears the tear bar. Increase it if the footer stays inside the printer; check with the test page.';
+
+  @override
+  String printerTearFeedOption(int lines) {
+    return '$lines lines';
+  }
+
+  @override
+  String printerTearFeedDefaultOption(int lines) {
+    return '$lines lines (default)';
+  }
+
+  @override
   String get printerFormatLoadFailed =>
       'Could not read the printer formatting settings.';
 

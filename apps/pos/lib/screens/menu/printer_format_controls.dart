@@ -99,6 +99,7 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
         l10n.printerLineColumnsOption(settings.columns),
         settings.columns,
         settings.autoCutter,
+        settings.tearFeedLines,
       );
       await printSelectedDocument(
         bluetoothBytes: bytes,
@@ -184,7 +185,11 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
               ? null
               : (columns) {
                   if (columns != null && columns != settings.columns) {
-                    _save((columns: columns, autoCutter: settings.autoCutter));
+                    _save((
+                      columns: columns,
+                      autoCutter: settings.autoCutter,
+                      tearFeedLines: settings.tearFeedLines,
+                    ));
                   }
                 },
         ),
@@ -200,9 +205,12 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
                 : (autoCutter) => _save((
                     columns: settings.columns,
                     autoCutter: autoCutter,
+                    tearFeedLines: settings.tearFeedLines,
                   )),
           ),
         ),
+        // A cutter feeds past its own blade, so the margin only exists for manual tear.
+        if (!settings.autoCutter) ..._tearFeedControls(context, settings),
         if (widget.showTestPrint) ...[
           const SizedBox(height: 4),
           SizedBox(
@@ -222,5 +230,50 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
         ],
       ],
     );
+  }
+
+  /// How many blank lines follow a ticket before the cashier tears it off. The test page feeds
+  /// the same margin, so the choice can be checked against the tear bar right away.
+  List<Widget> _tearFeedControls(
+    BuildContext context,
+    PrinterFormatSettings settings,
+  ) {
+    final l10n = L10n.of(context);
+    return [
+      const SizedBox(height: 4),
+      Text(l10n.printerTearFeed, style: Theme.of(context).textTheme.labelLarge),
+      const SizedBox(height: 4),
+      Text(
+        l10n.printerTearFeedHelp,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+      DropdownButtonFormField<int>(
+        initialValue: settings.tearFeedLines,
+        decoration: InputDecoration(labelText: l10n.printerTearFeed),
+        items: [
+          for (final lines in printerTearFeedOptions)
+            DropdownMenuItem(
+              value: lines,
+              child: Text(
+                lines == defaultPrinterFormatSettings.tearFeedLines
+                    ? l10n.printerTearFeedDefaultOption(lines)
+                    : l10n.printerTearFeedOption(lines),
+              ),
+            ),
+        ],
+        onChanged: _saving
+            ? null
+            : (lines) {
+                if (lines != null && lines != settings.tearFeedLines) {
+                  _save((
+                    columns: settings.columns,
+                    autoCutter: settings.autoCutter,
+                    tearFeedLines: lines,
+                  ));
+                }
+              },
+      ),
+    ];
   }
 }

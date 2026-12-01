@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:pn_pos/src/pos_escpos_format.dart' show defaultTearFeedLines;
 import 'package:pn_types/src/native/print_queue_port.dart';
 import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/native/store_port.dart';
@@ -24,12 +25,24 @@ const windowsPrinterQueueKey = 'printer_windows_queue';
 /// How a job reaches the saved Windows queue; missing or unknown values mean ESC/POS.
 const windowsQueueFormatKey = 'printer_windows_queue_format';
 
-/// Saved text columns and auto-cutter shape the ESC/POS bytes sent over BLE or RAW to a Windows
-/// queue; the PDF route only takes the columns.
+/// Saved text columns, auto-cutter and tear margin shape the ESC/POS bytes sent over BLE or RAW
+/// to a Windows queue; the PDF route only takes the columns.
 const printerFormatSettingsKey = 'printer_format_settings';
 const printerColumnOptions = [32, 33, 40, 42, 48];
-typedef PrinterFormatSettings = ({int columns, bool autoCutter});
-const defaultPrinterFormatSettings = (columns: 32, autoCutter: false);
+
+/// Blank lines fed after a manual-tear ticket. The distance from print head to tear bar varies
+/// between printers, so the cashier picks one; a printer with a cutter ignores it.
+const printerTearFeedOptions = [3, 4, 5, 6, 8, 10, 12];
+typedef PrinterFormatSettings = ({
+  int columns,
+  bool autoCutter,
+  int tearFeedLines,
+});
+const defaultPrinterFormatSettings = (
+  columns: 32,
+  autoCutter: false,
+  tearFeedLines: defaultTearFeedLines,
+);
 
 enum PrinterMode { bluetooth, windowsQueue }
 
@@ -50,7 +63,7 @@ Future<void> saveWindowsQueueFormat(
   WindowsQueueFormat.pdf => 'pdf',
 });
 
-/// Reads saved text-column and BLE cutter preferences; malformed values use the legacy defaults.
+/// Reads saved text-column, cutter and tear-margin preferences; malformed values use the defaults.
 Future<PrinterFormatSettings> readPrinterFormatSettings(StorePort store) async {
   final raw = await store.read(printerFormatSettingsKey);
   if (raw == null) return defaultPrinterFormatSettings;
@@ -59,6 +72,7 @@ Future<PrinterFormatSettings> readPrinterFormatSettings(StorePort store) async {
     if (value is! Map) return defaultPrinterFormatSettings;
     final columns = value['columns'];
     final autoCutter = value['autoCutter'];
+    final tearFeedLines = value['tearFeedLines'];
     return (
       columns: columns is int && printerColumnOptions.contains(columns)
           ? columns
@@ -66,6 +80,11 @@ Future<PrinterFormatSettings> readPrinterFormatSettings(StorePort store) async {
       autoCutter: autoCutter is bool
           ? autoCutter
           : defaultPrinterFormatSettings.autoCutter,
+      // Absent in settings saved before the margin existed, which read as the default.
+      tearFeedLines:
+          tearFeedLines is int && printerTearFeedOptions.contains(tearFeedLines)
+          ? tearFeedLines
+          : defaultPrinterFormatSettings.tearFeedLines,
     );
   } on FormatException {
     return defaultPrinterFormatSettings;
@@ -84,11 +103,19 @@ Future<void> savePrinterFormatSettings(
       'Unsupported printer width',
     );
   }
+  if (!printerTearFeedOptions.contains(settings.tearFeedLines)) {
+    throw ArgumentError.value(
+      settings.tearFeedLines,
+      'tearFeedLines',
+      'Unsupported tear-off margin',
+    );
+  }
   await store.write(
     printerFormatSettingsKey,
     jsonEncode({
       'columns': settings.columns,
       'autoCutter': settings.autoCutter,
+      'tearFeedLines': settings.tearFeedLines,
     }),
   );
 }

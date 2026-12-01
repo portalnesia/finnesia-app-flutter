@@ -49,17 +49,29 @@ import 'pos_print_category.dart';
 import 'pos_receipt.dart';
 import 'pos_tender.dart';
 
+/// Blank lines fed after a manual-tear ticket so its last row clears the tear bar.
+///
+/// Six LFs at the default 1/6-inch line spacing is about 25 mm, past the tear bar of a 58 mm
+/// portable printer with room to spare. The cashier can change it in the printer settings
+/// when a printer's tear bar sits further from the head.
+const defaultTearFeedLines = 6;
+
+/// Blank lines fed before a manual-tear ticket, so the title does not start on the torn edge.
+const _topPaddingLines = 2;
+
 /// Manual-tear printers need a margin at the start and enough tail to reach the tear bar.
 /// A printer with its own cutter supplies that margin after each cut, so it needs no padding.
+///
+/// Both margins are bare LFs, not ESC d n: see [cmdLineFeeds] for the printers that ignore it.
 List<Uint8List> _ticketStart(bool autoCutter) => [
       cmdInit(),
-      if (!autoCutter) cmdFeed(2),
+      if (!autoCutter) cmdLineFeeds(_topPaddingLines),
     ];
 
 /// Automatic cutters feed past their blade before a partial cut; manual-tear printers get
-/// tail feed only and must not receive an ESC/POS cut command.
-List<Uint8List> _ticketEnd(bool autoCutter) =>
-    autoCutter ? [cmdCut()] : [cmdFeed(5)];
+/// [tearFeedLines] of tail feed only and must not receive an ESC/POS cut command.
+List<Uint8List> _ticketEnd(bool autoCutter, int tearFeedLines) =>
+    autoCutter ? [cmdCut()] : [cmdLineFeeds(tearFeedLines)];
 
 /// One payment row as a receipt or report reads it.
 ///
@@ -188,6 +200,7 @@ Uint8List formatReceiptEscPos(
   bool? showBranding,
   int columns = 32,
   bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
 ]) {
   final lines = posReceiptLines(
     invoiceItems: sale.invoiceItems,
@@ -314,7 +327,7 @@ Uint8List formatReceiptEscPos(
     );
   }
 
-  ops.addAll(_ticketEnd(autoCutter));
+  ops.addAll(_ticketEnd(autoCutter, tearFeedLines));
   return buildCommands(ops);
 }
 
@@ -366,6 +379,7 @@ Uint8List formatCategoryTicketEscPos(
   int columns = 32,
   bool autoCutter = false,
   bool? showBranding,
+  int tearFeedLines = defaultTearFeedLines,
 ]) {
   final ops = <Uint8List>[
     ..._ticketStart(autoCutter),
@@ -412,7 +426,7 @@ Uint8List formatCategoryTicketEscPos(
     ops.add(cmdText(labels.finnesiaBranding));
   }
 
-  ops.addAll(_ticketEnd(autoCutter));
+  ops.addAll(_ticketEnd(autoCutter, tearFeedLines));
   return buildCommands(ops);
 }
 
@@ -514,6 +528,7 @@ Uint8List formatShiftReportEscPos(
   bool? showBranding,
   int columns = 32,
   bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
 ]) {
   // `?? 0` is load-bearing, not defensive: a card-only shift has no CASH key at all, and
   // the deposit total would become NaN without it.
@@ -629,7 +644,7 @@ Uint8List formatShiftReportEscPos(
     );
   }
 
-  ops.addAll(_ticketEnd(autoCutter));
+  ops.addAll(_ticketEnd(autoCutter, tearFeedLines));
   return buildCommands(ops);
 }
 
@@ -639,6 +654,7 @@ Uint8List formatTestPageEscPos(
   String columnsLabel,
   int columns, [
   bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
 ]) {
   final ruler = List.generate(columns, (index) => '${(index + 1) % 10}').join();
   return buildCommands([
@@ -651,7 +667,7 @@ Uint8List formatTestPageEscPos(
     cmdAlign(EscPosAlign.left),
     cmdText(ruler),
     cmdDivider(columns),
-    ..._ticketEnd(autoCutter),
+    ..._ticketEnd(autoCutter, tearFeedLines),
   ]);
 }
 

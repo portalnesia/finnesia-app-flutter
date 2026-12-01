@@ -56,6 +56,7 @@ Future<void> printCategoryTicket(
     format.columns,
     format.autoCutter,
     true,
+    format.tearFeedLines,
   );
   await printSelectedDocument(
     bluetoothBytes: bytes,

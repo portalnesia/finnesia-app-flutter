@@ -1111,6 +1111,30 @@ abstract class L10n {
   /// **'Matikan untuk printer yang kertasnya disobek manual.'**
   String get printerAutoCutterHelp;
 
+  /// No description provided for @printerTearFeed.
+  ///
+  /// In id, this message translates to:
+  /// **'Jarak sobek'**
+  String get printerTearFeed;
+
+  /// No description provided for @printerTearFeedHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Baris kosong setelah struk supaya bagian bawahnya melewati gerigi sobek. Tambah bila footer masih tertahan di printer; cek dengan halaman tes.'**
+  String get printerTearFeedHelp;
+
+  /// No description provided for @printerTearFeedOption.
+  ///
+  /// In id, this message translates to:
+  /// **'{lines} baris'**
+  String printerTearFeedOption(int lines);
+
+  /// No description provided for @printerTearFeedDefaultOption.
+  ///
+  /// In id, this message translates to:
+  /// **'{lines} baris (bawaan)'**
+  String printerTearFeedDefaultOption(int lines);
+
   /// No description provided for @printerFormatLoadFailed.
   ///
   /// In id, this message translates to:

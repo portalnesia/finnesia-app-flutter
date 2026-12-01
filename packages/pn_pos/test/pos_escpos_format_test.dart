@@ -23,8 +23,33 @@ import 'package:test/test.dart';
 // every added case through the TypeScript formatter and its byte output was compared with
 // this port's, byte for byte. The oracle is the only source for this module — it covers all
 // three formatters (`cross-repo.md` §5.1).
+//
+// Deliberate divergence (fix/pos-printer-tear-margin): the manual-tear margins are bare LFs
+// (2 on top, [defaultTearFeedLines] or the chosen count at the tail) instead of ESC d 2 /
+// ESC d 5, which a Kassen RPP02N ignored. The three "pads manual-tear" oracle cases and the
+// test-page case assert the LF bytes here; the web formatter still sends ESC d until its
+// oracle is changed the same way (`cross-repo.md` §2.1).
 
 String _decode(Uint8List bytes) => utf8.decode(bytes);
+
+/// [count] bare line feeds: the manual-tear margin every ESC/POS printer honours.
+Uint8List _lf(int count) => Uint8List.fromList(List.filled(count, 0x0a));
+
+/// ESC d n anywhere in [bytes]. Some firmware ignores it (Star reads it as a cut, ignored on
+/// tear-bar models), which left the footer inside a Kassen RPP02N.
+/// A manual-tear ticket without its LF margins: ESC @, then everything between the two
+/// top-padding LFs and the default tear feed. Row indexes and blank-row checks read this.
+String _bodyOf(Uint8List bytes) => _decode(Uint8List.fromList([
+      ...bytes.sublist(0, 2),
+      ...bytes.sublist(4, bytes.length - defaultTearFeedLines),
+    ]));
+
+bool _hasEscFeed(Uint8List bytes) {
+  for (var i = 0; i + 1 < bytes.length; i++) {
+    if (bytes[i] == 0x1b && bytes[i + 1] == 0x64) return true;
+  }
+  return false;
+}
 
 String _methodLabel(String method) => 'Metode $method';
 String _paidByMethodLabel(String method) => 'Bayar (Metode $method)';
@@ -127,17 +152,50 @@ void main() {
   });
 
   group('formatReceiptEscPos', () {
-    test('manual-tear mode ends with feed only and no cut command', () {
+    // Changed from the oracle (fix/pos-printer-tear-margin): the margins were ESC d 2 / ESC d 5.
+    test('manual-tear mode ends with the default tear feed as bare LFs', () {
       final arr = formatReceiptEscPos(receiptSale(), 'Barang', receiptLabels);
-      expect(arr.sublist(arr.length - 3),
-          equals(Uint8List.fromList([0x1b, 0x64, 5])));
+      expect(arr.sublist(arr.length - defaultTearFeedLines - 1),
+          equals(Uint8List.fromList([0x0a, ..._lf(defaultTearFeedLines)])));
+      expect(_hasEscFeed(arr), isFalse);
     });
 
-    test('starts with init plus top padding feed', () {
+    test('starts with init plus two LFs of top padding', () {
       final arr = formatReceiptEscPos(receiptSale(), 'Barang', receiptLabels);
-      // init(ESC @) then feed(2) — top margin before the title.
-      expect(arr.sublist(0, 5),
-          equals(Uint8List.fromList([0x1b, 0x40, 0x1b, 0x64, 2])));
+      expect(arr.sublist(0, 4),
+          equals(Uint8List.fromList([0x1b, 0x40, 0x0a, 0x0a])));
+    });
+
+    test('manual-tear mode feeds the requested tear margin', () {
+      final arr = formatReceiptEscPos(
+        receiptSale(),
+        'Barang',
+        receiptLabels,
+        null,
+        null,
+        32,
+        false,
+        10,
+      );
+      expect(arr.sublist(arr.length - 11),
+          equals(Uint8List.fromList([0x0a, ..._lf(10)])));
+      expect(arr[arr.length - 12], isNot(0x0a));
+    });
+
+    test('cutter mode ignores the tear margin and still ends with the cut', () {
+      final arr = formatReceiptEscPos(
+        receiptSale(),
+        'Barang',
+        receiptLabels,
+        null,
+        null,
+        32,
+        true,
+        10,
+      );
+      expect(arr.sublist(0, 3), equals(Uint8List.fromList([0x1b, 0x40, 0x1b])));
+      expect(arr.sublist(arr.length - 5),
+          equals(Uint8List.fromList([0x0a, 0x1d, 0x56, 66, 0])));
     });
 
     test('includes the sale number, item name and total', () {
@@ -349,7 +407,7 @@ void main() {
     test('omits the outlet line when the outlet name is empty', () {
       // `if (sale.outlet?.name)`: JavaScript treats '' as falsy. Dart has no truthiness,
       // so a literal `!= null` port would print an empty line under the title.
-      final text = _decode(formatReceiptEscPos(
+      final text = _bodyOf(formatReceiptEscPos(
         receiptSale(outletName: ''),
         'Barang',
         receiptLabels,
@@ -562,10 +620,31 @@ void main() {
         null,
         categoryLabels,
       );
-      expect(arr.sublist(0, 5),
-          equals(Uint8List.fromList([0x1b, 0x40, 0x1b, 0x64, 2])));
-      expect(arr.sublist(arr.length - 3),
-          equals(Uint8List.fromList([0x1b, 0x64, 5])));
+      expect(arr.sublist(0, 4),
+          equals(Uint8List.fromList([0x1b, 0x40, 0x0a, 0x0a])));
+      expect(arr.sublist(arr.length - defaultTearFeedLines),
+          equals(_lf(defaultTearFeedLines)));
+      expect(_hasEscFeed(arr), isFalse);
+    });
+
+    test('feeds the requested tear margin on a category ticket', () {
+      final arr = formatCategoryTicketEscPos(
+        'Makanan',
+        [line()],
+        null,
+        null,
+        categoryLabels,
+        null,
+        null,
+        null,
+        32,
+        false,
+        null,
+        3,
+      );
+      expect(arr.sublist(arr.length - 4),
+          equals(Uint8List.fromList([0x0a, ..._lf(3)])));
+      expect(arr[arr.length - 5], isNot(0x0a));
     });
 
     // ---- Not in the oracle.
@@ -579,7 +658,7 @@ void main() {
       // `Sep 2026` while passing no clock, so it passed only during the month it was written
       // and failed on the first of the next one — the date is the print instant and has
       // nothing to do with what this test is about.
-      final text = _decode(formatCategoryTicketEscPos(
+      final text = _bodyOf(formatCategoryTicketEscPos(
         'Makanan',
         [line()],
         '',
@@ -911,10 +990,28 @@ void main() {
 
     test('pads manual-tear reports without sending a cut command', () {
       final arr = formatShiftReportEscPos(summary(), printedAt, shiftLabels);
-      expect(arr.sublist(0, 5),
-          equals(Uint8List.fromList([0x1b, 0x40, 0x1b, 0x64, 2])));
-      expect(arr.sublist(arr.length - 3),
-          equals(Uint8List.fromList([0x1b, 0x64, 5])));
+      expect(arr.sublist(0, 4),
+          equals(Uint8List.fromList([0x1b, 0x40, 0x0a, 0x0a])));
+      expect(arr.sublist(arr.length - defaultTearFeedLines),
+          equals(_lf(defaultTearFeedLines)));
+      expect(_hasEscFeed(arr), isFalse);
+    });
+
+    test('feeds the requested tear margin on a shift report', () {
+      final arr = formatShiftReportEscPos(
+        summary(),
+        printedAt,
+        shiftLabels,
+        false,
+        null,
+        null,
+        32,
+        false,
+        8,
+      );
+      expect(arr.sublist(arr.length - 9),
+          equals(Uint8List.fromList([0x0a, ..._lf(8)])));
+      expect(arr[arr.length - 10], isNot(0x0a));
     });
 
     // ---- Not in the oracle.
@@ -1005,13 +1102,31 @@ void main() {
       final text = _decode(manual);
       expect(text, contains('48 columns'));
       expect(text, contains('1234567890' * 4 + '12345678'));
-      expect(manual.sublist(manual.length - 3),
-          equals(Uint8List.fromList([0x1b, 0x64, 5])));
+      expect(manual.sublist(manual.length - defaultTearFeedLines),
+          equals(_lf(defaultTearFeedLines)));
+      expect(_hasEscFeed(manual), isFalse);
 
       final cut = formatTestPageEscPos('TEST', '48 columns', 48, true);
       expect(cut.sublist(0, 2), equals(Uint8List.fromList([0x1b, 0x40])));
       expect(cut.sublist(cut.length - 4),
           equals(Uint8List.fromList([0x1d, 0x56, 66, 0])));
+    });
+
+    test('feeds the selected tear margin so the cashier can check it', () {
+      final page = formatTestPageEscPos('TEST', '32 columns', 32, false, 12);
+      expect(page.sublist(0, 4),
+          equals(Uint8List.fromList([0x1b, 0x40, 0x0a, 0x0a])));
+      expect(page.sublist(page.length - 13),
+          equals(Uint8List.fromList([0x0a, ..._lf(12)])));
+      // The row before the margin is the divider, not another blank line.
+      expect(page[page.length - 14], 0x2d);
+    });
+
+    test('ignores the tear margin when the printer cuts', () {
+      final cut = formatTestPageEscPos('TEST', '32 columns', 32, true, 12);
+      expect(cut.sublist(cut.length - 5),
+          equals(Uint8List.fromList([0x0a, 0x1d, 0x56, 66, 0])));
+      expect(cut.where((b) => b == 0x0a).length, 4);
     });
   });
 

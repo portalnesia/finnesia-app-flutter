@@ -8,7 +8,11 @@
 import 'dart:typed_data';
 
 import 'package:pn_pos/src/pos_escpos_format.dart'
-    show ShiftReportEscPosLabels, ShiftReportSummary, formatShiftReportEscPos;
+    show
+        ShiftReportEscPosLabels,
+        ShiftReportSummary,
+        defaultTearFeedLines,
+        formatShiftReportEscPos;
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/receipt.dart' show receiptBrandingText;
@@ -79,6 +83,7 @@ Uint8List shiftReportBytes(
   String? footerText,
   int columns = 32,
   bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
 }) => formatShiftReportEscPos(
   shiftReportData(summary),
   printedAt.toIso8601String(),
@@ -88,4 +93,5 @@ Uint8List shiftReportBytes(
   true,
   columns,
   autoCutter,
+  tearFeedLines,
 );

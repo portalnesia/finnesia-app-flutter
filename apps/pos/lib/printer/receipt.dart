@@ -8,7 +8,11 @@
 import 'dart:typed_data';
 
 import 'package:pn_pos/src/pos_escpos_format.dart'
-    show ReceiptEscPosLabels, ReceiptSale, formatReceiptEscPos;
+    show
+        ReceiptEscPosLabels,
+        ReceiptSale,
+        defaultTearFeedLines,
+        formatReceiptEscPos;
 import 'package:pn_types/src/pos.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/sale/invoice_item.dart';
@@ -33,12 +37,14 @@ Uint8List receiptBytes(
   String? footerText,
   int columns = 32,
   bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
 }) => receiptBytesFor(
   receiptData(sale, outletName: outletName),
   l10n: l10n,
   footerText: footerText,
   columns: columns,
   autoCutter: autoCutter,
+  tearFeedLines: tearFeedLines,
 );
 
 /// The normalized receipt fields shared by the ESC/POS and Windows PDF renderers.
@@ -77,6 +83,7 @@ Uint8List receiptBytesFor(
   String? footerText,
   int columns = 32,
   bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
 }) => formatReceiptEscPos(
   sale,
   l10n.saleDetailUnknownProduct,
@@ -85,6 +92,7 @@ Uint8List receiptBytesFor(
   true,
   columns,
   autoCutter,
+  tearFeedLines,
 );
 
 /// Translated labels shared by ESC/POS and PDF receipt renderers.
