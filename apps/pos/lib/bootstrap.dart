@@ -90,6 +90,14 @@ class AppServices extends ChangeNotifier {
       if (next == null || next.sessionToken.isNotEmpty) {
         _analyticsSignedOut = false;
       }
+      // Nobody is signed in, so there is no shift at the till to show a detail of or to remind
+      // anyone of. Cleared here, as the session changes, and not by the shift gate as it is torn
+      // down: the screens that stay mounted listen to these, and a write during the tear-down
+      // marks them dirty while the tree is locked.
+      if (next == null || next.sessionToken.isEmpty) {
+        activeShift.value = null;
+        shiftLeaveReminder.value = null;
+      }
       _setAccountMode(
         next == null || _analyticsSignedOut ? null : next.branding?.accountMode,
       );
