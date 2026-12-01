@@ -99,11 +99,10 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
   void dispose() {
     _shiftClosed?.removeListener(_onShiftClosed);
     _controller?.removeListener(_reportActiveShift);
-    // This gate is gone — a sign-out, most likely — so there is no longer a shift to show a
-    // detail of, whatever the last one read was.
-    _activeShift?.value = null;
-    // Signed out, so nobody at the till holds a shift to be reminded of.
-    _leaveReminder?.value = null;
+    // The shift this gate reported is not cleared here. Dispose runs while the framework tears
+    // the tree down, and the screens still mounted listen to those notifiers, so a write now
+    // marks them dirty while the tree is locked and throws. The services clear them when the
+    // session signs out, which is what removes this gate.
     _controller?.dispose();
     super.dispose();
   }

@@ -93,6 +93,16 @@ int _clampSize(num value) {
 /// "corrected" into a clamp, which would diverge from the web app.
 Uint8List cmdFeed([int lines = 1]) => Uint8List.fromList([_esc, 0x64, lines]);
 
+/// Advances the paper by `lines` bare line feeds (LF, 0x0A), the most basic ESC/POS command.
+///
+/// Not in the source. [cmdFeed] (ESC d n) is not honoured everywhere: Star's command set reads
+/// ESC d n as a cut and ignores it on tear-bar models, and a Kassen RPP02N printed every LF of a
+/// receipt yet left the footer inside the printer after ESC d 5. Every printer that prints a
+/// text row honours LF, so the manual-tear margins are built from it. A count below one sends
+/// nothing rather than wrapping, since there is no byte to wrap.
+Uint8List cmdLineFeeds(int lines) =>
+    Uint8List(max(0, lines))..fillRange(0, max(0, lines), 0x0a);
+
 /// Feeds the last printed line past the printer's blade, then performs a partial cut.
 /// This avoids slicing the last line on printers such as the TM-U220, whose cutter sits
 /// further from the print head than a thermal printer's.

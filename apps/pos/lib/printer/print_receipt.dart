@@ -59,6 +59,7 @@ Future<void> printReceipt(
     footerText: settings?.receiptFooterText,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
+    tearFeedLines: printerFormat.tearFeedLines,
   );
   await printSelectedDocument(
     bluetoothBytes: bluetoothBytes,
@@ -142,6 +143,7 @@ Future<void> printPendingReceipt(
     l10n: l10n,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
+    tearFeedLines: printerFormat.tearFeedLines,
   );
   await printSelectedDocument(
     bluetoothBytes: bluetoothBytes,

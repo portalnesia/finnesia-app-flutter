@@ -55,6 +55,16 @@ void main() {
       expect(cmdFeed(), equals(Uint8List.fromList([0x1b, 0x64, 1])));
     });
 
+    // ---- Not in the oracle: the manual-tear margin (fix/pos-printer-tear-margin).
+    test('cmdLineFeeds sends one bare LF per line', () {
+      expect(cmdLineFeeds(3), equals(Uint8List.fromList([0x0a, 0x0a, 0x0a])));
+    });
+
+    test('cmdLineFeeds sends nothing for zero or a negative count', () {
+      expect(cmdLineFeeds(0), isEmpty);
+      expect(cmdLineFeeds(-2), isEmpty);
+    });
+
     test('cmdCut feeds to the blade before a partial cut', () {
       expect(cmdCut(), equals(Uint8List.fromList([0x1d, 0x56, 66, 0])));
     });

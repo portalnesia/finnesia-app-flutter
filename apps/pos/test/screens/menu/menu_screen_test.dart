@@ -461,6 +461,66 @@ void main() {
       },
       variant: windows,
     );
+
+    testWidgets(
+      'the test page ends with the saved tear margin as bare line feeds',
+      (tester) async {
+        final rig = await pumpMenu(
+          tester,
+          extraStored: {
+            ...queueStored,
+            printerFormatSettingsKey:
+                '{"columns": 32, "autoCutter": false, "tearFeedLines": 10}',
+          },
+        );
+        rig.printQueue.queues.add(epson);
+
+        expect(find.text('Jarak sobek'), findsWidgets);
+        await tester.ensureVisible(find.text('Cetak halaman tes'));
+        await tester.tap(find.text('Cetak halaman tes'));
+        await tester.pumpAndSettle();
+
+        final bytes = rig.printQueue.rawPrinted.single.bytes;
+        expect(bytes.sublist(bytes.length - 11), List.filled(11, 0x0a));
+        expect(bytes[bytes.length - 12], isNot(0x0a));
+      },
+      variant: windows,
+    );
+
+    testWidgets(
+      'choosing a tear margin saves it with the other format settings',
+      (tester) async {
+        final rig = await pumpMenu(tester, extraStored: queueStored);
+
+        await tester.ensureVisible(find.text('6 baris (bawaan)'));
+        await tester.tap(find.text('6 baris (bawaan)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('10 baris').last);
+        await tester.pumpAndSettle();
+
+        expect(jsonDecode((await rig.store.read(printerFormatSettingsKey))!), {
+          'columns': 32,
+          'autoCutter': false,
+          'tearFeedLines': 10,
+        });
+      },
+      variant: windows,
+    );
+
+    testWidgets('hides the tear margin for a printer that cuts its own paper', (
+      tester,
+    ) async {
+      await pumpMenu(
+        tester,
+        extraStored: {
+          ...queueStored,
+          printerFormatSettingsKey: '{"columns": 32, "autoCutter": true}',
+        },
+      );
+
+      expect(find.text('Jarak sobek'), findsNothing);
+      expect(find.text('Cetak halaman tes'), findsOneWidget);
+    }, variant: windows);
   });
 
   group('the printer', () {

@@ -159,8 +159,30 @@ class _PaymentScreenState extends State<PaymentScreen> {
     super.dispose();
   }
 
-  TenderDraft get _row =>
-      _controller.tenders.firstWhere((t) => t.id == _editing);
+  /// The row the keypad is on.
+  ///
+  /// [_remove] keeps [_editing] pointing at a row that exists, so the fallback to the first row
+  /// is a backstop and not the mechanism: it keeps a stale id from ever being a crash, and it
+  /// cannot hide a wrong total because the figures come from the rows, not from this id. The
+  /// controller always holds at least one row.
+  TenderDraft get _row {
+    final rows = _controller.tenders;
+    return rows.firstWhere((t) => t.id == _editing, orElse: () => rows.first);
+  }
+
+  /// Removes a row. When it is the one the keypad is on, the keypad moves to the first
+  /// remaining row and the digits typed for the removed row are dropped: they were its amount,
+  /// not the next row's.
+  void _remove(String id) {
+    final before = _controller.tenders.length;
+    _controller.removeRow(id);
+    if (_controller.tenders.length == before) return;
+    if (_controller.tenders.any((t) => t.id == _editing)) return;
+    setState(() {
+      _editing = _controller.tenders.first.id;
+      _digits = '';
+    });
+  }
 
   /// What the keypad is showing: the digits typed so far, or the row's amount when nothing has
   /// been typed yet.
@@ -336,8 +358,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
               final wide = constraints.maxWidth >= 840;
               final figures = _Figures(
                 controller: _controller,
-                editing: _editing,
+                editing: _row.id,
                 onEdit: _edit,
+                onRemove: _remove,
                 onSuggest: _suggest,
                 problem: problem,
                 refusal: _refusal,
@@ -427,6 +450,7 @@ class _Figures extends StatelessWidget {
     required this.controller,
     required this.editing,
     required this.onEdit,
+    required this.onRemove,
     required this.onSuggest,
     required this.problem,
     required this.refusal,
@@ -437,6 +461,7 @@ class _Figures extends StatelessWidget {
   final PaymentController controller;
   final String editing;
   final ValueChanged<String> onEdit;
+  final ValueChanged<String> onRemove;
   final ValueChanged<num> onSuggest;
   final TenderProblem? problem;
   final String? refusal;
@@ -474,7 +499,7 @@ class _Figures extends StatelessWidget {
             onTap: () => onEdit(row.id),
             onMethod: (m) => controller.setMethod(row.id, m),
             onReference: (r) => controller.setReference(row.id, r),
-            onRemove: () => controller.removeRow(row.id),
+            onRemove: () => onRemove(row.id),
           ),
 
         Align(

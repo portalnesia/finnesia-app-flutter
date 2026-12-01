@@ -359,6 +359,10 @@ class L10nEn extends L10n {
   String get loginTimeout => 'The login timed out. Try signing in again.';
 
   @override
+  String get loginCancelledInBrowser =>
+      'The login was cancelled in the browser. Please sign in again.';
+
+  @override
   String get loginRetry => 'Try again';
 
   @override
@@ -629,6 +633,23 @@ class L10nEn extends L10n {
   @override
   String get printerAutoCutterHelp =>
       'Turn this off for manual tear-off printers.';
+
+  @override
+  String get printerTearFeed => 'Tear-off margin';
+
+  @override
+  String get printerTearFeedHelp =>
+      'Blank lines after each receipt so its last row clears the tear bar. Increase it if the footer stays inside the printer; check with the test page.';
+
+  @override
+  String printerTearFeedOption(int lines) {
+    return '$lines lines';
+  }
+
+  @override
+  String printerTearFeedDefaultOption(int lines) {
+    return '$lines lines (default)';
+  }
 
   @override
   String get printerFormatLoadFailed =>

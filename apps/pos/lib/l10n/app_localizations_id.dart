@@ -356,6 +356,10 @@ class L10nId extends L10n {
   String get loginTimeout => 'Waktu login habis. Coba masuk lagi.';
 
   @override
+  String get loginCancelledInBrowser =>
+      'Login dibatalkan di browser. Silakan masuk lagi.';
+
+  @override
   String get loginRetry => 'Coba lagi';
 
   @override
@@ -623,6 +627,23 @@ class L10nId extends L10n {
   @override
   String get printerAutoCutterHelp =>
       'Matikan untuk printer yang kertasnya disobek manual.';
+
+  @override
+  String get printerTearFeed => 'Jarak sobek';
+
+  @override
+  String get printerTearFeedHelp =>
+      'Baris kosong setelah struk supaya bagian bawahnya melewati gerigi sobek. Tambah bila footer masih tertahan di printer; cek dengan halaman tes.';
+
+  @override
+  String printerTearFeedOption(int lines) {
+    return '$lines baris';
+  }
+
+  @override
+  String printerTearFeedDefaultOption(int lines) {
+    return '$lines baris (bawaan)';
+  }
 
   @override
   String get printerFormatLoadFailed =>

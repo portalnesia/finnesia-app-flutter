@@ -187,6 +187,54 @@ void main() {
     });
   });
 
+  group('removing the row the keypad is on', () {
+    // The crash: the cashier splits a bill, then removes the row they were typing into. The
+    // screen kept the removed row's id as the one being edited and looked it up on rebuild.
+    Future<void> splitInTwo(WidgetTester tester) async {
+      await tester.useSize(const Size(1280, 800));
+      await tester.pumpWidget(paymentScreen());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('moves the keypad to the remaining row', (tester) async {
+      await splitInTwo(tester);
+      // The keypad is on the first (cash) row; remove exactly that one.
+      await tester.tap(find.byIcon(Icons.delete_outline).first);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('tender-amount')), findsOneWidget);
+      // Only the transfer row is left: it has the reference field a cash row lacks.
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('drops digits typed for the removed row', (tester) async {
+      await splitInTwo(tester);
+      await type(tester, '5');
+      await tester.tap(find.byIcon(Icons.delete_outline).first);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // The remaining row is the transfer for the whole bill; the typed 5 was the removed
+      // row's and must not show on it.
+      expect(find.text('Rp 5'), findsNothing);
+      expect(find.text('Rp 15.000'), findsWidgets);
+    });
+
+    testWidgets('keeps the keypad where it was when another row goes', (
+      tester,
+    ) async {
+      await splitInTwo(tester);
+      await tester.tap(find.byIcon(Icons.delete_outline).last);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('tender-amount')), findsOneWidget);
+    });
+  });
+
   group('confirming', () {
     testWidgets('sends the rows that were on screen', (tester) async {
       POSCheckoutDTO? sent;

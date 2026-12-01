@@ -188,6 +188,7 @@
   "loginUnavailable": "Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.",
   "loginExpired": "Permintaan login sudah kedaluwarsa. Coba masuk lagi.",
   "loginTimeout": "Waktu login habis. Coba masuk lagi.",
+  "loginCancelledInBrowser": "Login dibatalkan di browser. Silakan masuk lagi.",
   "loginRetry": "Coba lagi",
   "loginResetButton": "Reset perangkat",
   "loginResetTitle": "Reset perangkat?",
@@ -315,6 +316,24 @@
   },
   "printerAutoCutter": "Printer ini memiliki pemotong otomatis",
   "printerAutoCutterHelp": "Matikan untuk printer yang kertasnya disobek manual.",
+  "printerTearFeed": "Jarak sobek",
+  "printerTearFeedHelp": "Baris kosong setelah struk supaya bagian bawahnya melewati gerigi sobek. Tambah bila footer masih tertahan di printer; cek dengan halaman tes.",
+  "printerTearFeedOption": "{lines} baris",
+  "@printerTearFeedOption": {
+    "placeholders": {
+      "lines": {
+        "type": "int"
+      }
+    }
+  },
+  "printerTearFeedDefaultOption": "{lines} baris (bawaan)",
+  "@printerTearFeedDefaultOption": {
+    "placeholders": {
+      "lines": {
+        "type": "int"
+      }
+    }
+  },
   "printerFormatLoadFailed": "Gagal membaca pengaturan format printer.",
   "printerFormatSaveFailed": "Gagal menyimpan pengaturan format printer. Coba lagi.",
   "printerTestPrint": "Cetak halaman tes",

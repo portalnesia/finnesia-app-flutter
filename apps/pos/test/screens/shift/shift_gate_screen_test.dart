@@ -540,6 +540,62 @@ void main() {
     }
   });
 
+  group('when the cashier signs out', () {
+    String today() => DateTime.now().toUtc().toIso8601String();
+
+    // The shift the gate reported lives on the app's services, and the screens that remain after
+    // a sign-out listen to it (the shell's shift detail, the leave reminder). Clearing it while
+    // the gate is torn down marked those listeners dirty while the tree was locked, which threw
+    // "setState() or markNeedsBuild() called when widget tree was locked" on every sign-out.
+    testWidgets('clears the shift it reported without breaking the screens '
+        'that listen to it', (tester) async {
+      final http = RoutedHttp();
+      backend(http, shift: shiftBody(openedAt: today()));
+      final rig = signedInRig();
+      useSize(tester, const Size(1280, 800), 1);
+      await tester.pumpWidget(
+        PosApp(
+          boot: () => rig.bootWith(http: http),
+          language: rig.language,
+          theme: rig.theme,
+          screens: (
+            pairing: (_) => const Text('pairing'),
+            login: (context) {
+              final services = AppScope.of(context);
+              return ValueListenableBuilder(
+                valueListenable: services.activeShift,
+                builder: (_, shift, _) => ValueListenableBuilder(
+                  valueListenable: services.shiftLeaveReminder,
+                  builder: (_, reminder, _) =>
+                      Text('login ${shift?.id ?? '-'} ${reminder?.id ?? '-'}'),
+                ),
+              );
+            },
+            till: (_) =>
+                ShiftGateScreen(till: (_, _, _) => const Text('the till')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Lanjutkan shift SH-0001'),
+      );
+      await tester.pumpAndSettle();
+      final services = AppScope.of(tester.element(find.text('the till')));
+      expect(services.activeShift.value?.id, 's1');
+      expect(services.shiftLeaveReminder.value?.id, 's1');
+
+      await services.session.clearToken();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(services.activeShift.value, isNull);
+      expect(services.shiftLeaveReminder.value, isNull);
+      // The screen that was listening saw the shift go away.
+      expect(find.text('login - -'), findsOneWidget);
+    });
+  });
+
   group('when the shift is closed from inside the app', () {
     String today() => DateTime.now().toUtc().toIso8601String();
 

@@ -39,6 +39,12 @@ const startedBody = '''
  "login_url":"https://erp.perusahaan.com/api/auth/login?client=mobile&req=req_abc",
  "expires_in":300}}''';
 
+/// The same answer without `expires_in`, for the tests that drive the deadline with
+/// `Rig.pollTimeout`: a start answer that carries its own lifetime overrides it.
+const startedBodyNoExpiry = '''
+{"data":{"request_id":"req_abc",
+ "login_url":"https://erp.perusahaan.com/api/auth/login?client=mobile&req=req_abc"}}''';
+
 const loginUrl =
     'https://erp.perusahaan.com/api/auth/login?client=mobile&req=req_abc';
 
@@ -464,7 +470,7 @@ void main() {
 
     test('reports timeout when the browser never finishes', () async {
       final rig = Rig()
-        ..answer(startedBody)
+        ..answer(startedBodyNoExpiry)
         ..answer(pendingBody);
       rig.pollTimeout = Duration.zero;
       await rig.pair();
@@ -479,7 +485,7 @@ void main() {
     // boundary is exact: polls at 0s, 2s, 4s and 6s, and the fourth is the first past 5s.
     test('gives up at the deadline, not before and not after', () async {
       var clock = DateTime(2026, 9, 19);
-      final rig = Rig()..answer(startedBody);
+      final rig = Rig()..answer(startedBodyNoExpiry);
       for (var i = 0; i < 10; i++) {
         rig.answer(pendingBody);
       }
@@ -578,7 +584,7 @@ void main() {
     test(
       'still gives up at the deadline when every poll gets no answer',
       () async {
-        final rig = Rig()..answer(startedBody);
+        final rig = Rig()..answer(startedBodyNoExpiry);
         rig.http.fail(TransportException('network down'));
         await rig.pair();
         rig.pollTimeout = Duration.zero;
@@ -1100,6 +1106,198 @@ void main() {
 
   // A cashier who backgrounds the app mid-login, or whose OS kills it, must not have to walk
   // back through the dashboard for a new code — the request is still waiting in Redis.
+  group('X-Device-Token on start and refresh', () {
+    const withToken = PosSession(
+      baseUrl: tenantHost,
+      companyId: 'comp_1',
+      outletId: 'out_1',
+      deviceName: 'Tablet Kasir 1',
+      sessionToken: '',
+      sessionRefreshToken: 'old_ref',
+      deviceToken: 'dev_tok',
+    );
+    const newTokens =
+        '{"data":{"session_token":"n","session_refresh_token":"r"}}';
+
+    String? header(Rig rig, int call) {
+      for (final e in rig.http.calls[call].request.headers.entries) {
+        if (e.key.toLowerCase() == 'x-device-token') return e.value;
+      }
+      return null;
+    }
+
+    test('mobile/start sends the device token of the paired session', () async {
+      final rig = Rig()
+        ..answer(startedBody)
+        ..answer(readyBody);
+      await rig.pair(withToken);
+
+      await loginNative(rig.deps);
+
+      expect(rig.http.calls[0].request.path, '/api/auth/mobile/start');
+      expect(header(rig, 0), 'dev_tok');
+    });
+
+    test('mobile/start sends no header when there is no token', () async {
+      final rig = Rig()
+        ..answer(startedBody)
+        ..answer(readyBody);
+      await rig.pair();
+
+      await loginNative(rig.deps);
+
+      expect(header(rig, 0), isNull);
+    });
+
+    test('mobile/start sends no header for an empty token', () async {
+      final rig = Rig()
+        ..answer(startedBody)
+        ..answer(readyBody);
+      await rig.pair(withToken.copyWith(deviceToken: ''));
+
+      await loginNative(rig.deps);
+
+      expect(header(rig, 0), isNull);
+    });
+
+    test('refresh sends the device token of the paired session', () async {
+      final rig = Rig()..answer(newTokens);
+      await rig.pair(withToken);
+
+      await refreshSession(rig.deps);
+
+      expect(rig.http.calls.single.request.path, '/api/auth/refresh');
+      expect(header(rig, 0), 'dev_tok');
+    });
+
+    test('refresh sends no header when there is no token', () async {
+      final rig = Rig()..answer(newTokens);
+      await rig.pair(withToken.copyWith(deviceToken: null));
+
+      await refreshSession(rig.deps);
+
+      expect(header(rig, 0), isNull);
+    });
+  });
+
+  group('the poll deadline comes from expires_in', () {
+    String started(Object? expiresIn) => jsonEncode({
+      'data': {
+        'request_id': 'req_abc',
+        'login_url': loginUrl,
+        'expires_in': ?expiresIn,
+      },
+    });
+
+    // Polls every 2 virtual seconds until the deadline; returns how many calls were made.
+    Future<int> callsUntilTimeout(String startBody, Duration fallback) async {
+      var clock = DateTime(2026, 9, 19);
+      final rig = Rig()..answer(startBody);
+      for (var i = 0; i < 20; i++) {
+        rig.answer(pendingBody);
+      }
+      rig
+        ..pollTimeout = fallback
+        ..now = (() => clock)
+        ..delay = (() async => clock = clock.add(const Duration(seconds: 2)));
+      await rig.pair();
+
+      await expectLater(
+        loginNative(rig.deps),
+        throwsA(isLoginFailure(LoginFailure.timeout)),
+      );
+      return rig.http.calls.length;
+    }
+
+    test('uses expires_in instead of the default when positive', () async {
+      // 5s deadline: polls at 0, 2, 4, 6 -> start + 4.
+      expect(
+        await callsUntilTimeout(started(5), const Duration(seconds: 600)),
+        5,
+      );
+    });
+
+    test('uses the default when expires_in is absent', () async {
+      expect(
+        await callsUntilTimeout(started(null), const Duration(seconds: 5)),
+        5,
+      );
+    });
+
+    for (final bad in <Object>[0, -30, 'soon', '300', true]) {
+      test('uses the default when expires_in is $bad', () async {
+        expect(
+          await callsUntilTimeout(started(bad), const Duration(seconds: 5)),
+          5,
+        );
+      });
+    }
+
+    test('accepts a fractional positive number of seconds', () async {
+      // 1.5s deadline: polls at 0, 2 -> start + 2.
+      expect(
+        await callsUntilTimeout(started(1.5), const Duration(seconds: 600)),
+        3,
+      );
+    });
+  });
+
+  group('a login cancelled in the browser', () {
+    const cancelledBody = '{"data":{"status":"cancelled"}}';
+
+    test('stops polling, forgets the request, reports it', () async {
+      final rig = Rig()
+        ..answer(startedBody)
+        ..answer(pendingBody)
+        ..answer(cancelledBody)
+        ..answer(readyBody);
+      await rig.pair();
+
+      await expectLater(
+        loginNative(rig.deps),
+        throwsA(isLoginFailure(LoginFailure.cancelledInBrowser)),
+      );
+
+      // start + pending poll + cancelled poll; the queued ready answer is never asked for.
+      expect(rig.http.calls, hasLength(3));
+      expect(rig.store.values.containsKey(pendingLoginKey), isFalse);
+      expect((await rig.stored())?.sessionToken, '');
+    });
+
+    test('a resumed login ends the same way', () async {
+      final rig = Rig()..answer(cancelledBody);
+      await rig.pair();
+      await rig.store.write(pendingLoginKey, 'req_abc');
+
+      await expectLater(
+        resumePendingLogin(rig.deps),
+        throwsA(isLoginFailure(LoginFailure.cancelledInBrowser)),
+      );
+
+      expect(rig.http.calls, hasLength(1));
+      expect(rig.store.values.containsKey(pendingLoginKey), isFalse);
+    });
+
+    test('pending, ready and 404 behave as before', () async {
+      final ready = Rig()
+        ..answer(startedBody)
+        ..answer(pendingBody)
+        ..answer(readyBody);
+      await ready.pair();
+      await loginNative(ready.deps);
+      expect((await ready.stored())?.sessionToken, 'sess_tok');
+
+      final gone = Rig()
+        ..answer(startedBody)
+        ..answer('{}', status: 404);
+      await gone.pair();
+      await expectLater(
+        loginNative(gone.deps),
+        throwsA(isLoginFailure(LoginFailure.expired)),
+      );
+    });
+  });
+
   group('resumePendingLogin', () {
     test('does nothing when there is no pending request', () async {
       final rig = Rig()..answer(readyBody);

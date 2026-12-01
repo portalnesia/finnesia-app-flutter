@@ -90,6 +90,14 @@ class AppServices extends ChangeNotifier {
       if (next == null || next.sessionToken.isNotEmpty) {
         _analyticsSignedOut = false;
       }
+      // Nobody is signed in, so there is no shift at the till to show a detail of or to remind
+      // anyone of. Cleared here, as the session changes, and not by the shift gate as it is torn
+      // down: the screens that stay mounted listen to these, and a write during the tear-down
+      // marks them dirty while the tree is locked.
+      if (next == null || next.sessionToken.isEmpty) {
+        activeShift.value = null;
+        shiftLeaveReminder.value = null;
+      }
       _setAccountMode(
         next == null || _analyticsSignedOut ? null : next.branding?.accountMode,
       );
@@ -348,9 +356,11 @@ Future<bool> _refreshSafely(LoginDeps deps) async {
   }
 }
 
-// Same as the source (`native-login.ts`): a poll every two seconds, for five minutes.
+// A poll every two seconds, as in the source (`native-login.ts`). The wait is the backend's
+// `expires_in` from the start call; this is only the fallback, matching the backend's 15 minute
+// login request lifetime, and what a resume of a killed app uses.
 Future<void> _pollEvery2Seconds() => Future.delayed(const Duration(seconds: 2));
-const _pollFor = Duration(minutes: 5);
+const _pollFor = Duration(minutes: 15);
 
 Duration _osOffset() => DateTime.now().timeZoneOffset;
 

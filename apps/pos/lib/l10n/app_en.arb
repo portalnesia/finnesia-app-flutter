@@ -188,6 +188,7 @@
   "loginUnavailable": "Could not reach the server. Check the connection and try again.",
   "loginExpired": "That login request has expired. Try signing in again.",
   "loginTimeout": "The login timed out. Try signing in again.",
+  "loginCancelledInBrowser": "The login was cancelled in the browser. Please sign in again.",
   "loginRetry": "Try again",
   "loginResetButton": "Reset device",
   "loginResetTitle": "Reset this device?",
@@ -315,6 +316,24 @@
   },
   "printerAutoCutter": "This printer has an automatic cutter",
   "printerAutoCutterHelp": "Turn this off for manual tear-off printers.",
+  "printerTearFeed": "Tear-off margin",
+  "printerTearFeedHelp": "Blank lines after each receipt so its last row clears the tear bar. Increase it if the footer stays inside the printer; check with the test page.",
+  "printerTearFeedOption": "{lines} lines",
+  "@printerTearFeedOption": {
+    "placeholders": {
+      "lines": {
+        "type": "int"
+      }
+    }
+  },
+  "printerTearFeedDefaultOption": "{lines} lines (default)",
+  "@printerTearFeedDefaultOption": {
+    "placeholders": {
+      "lines": {
+        "type": "int"
+      }
+    }
+  },
   "printerFormatLoadFailed": "Could not read the printer formatting settings.",
   "printerFormatSaveFailed": "Could not save the printer formatting settings. Try again.",
   "printerTestPrint": "Print test page",

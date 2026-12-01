@@ -153,7 +153,7 @@ class _Card extends StatelessWidget {
         if (controller.isSigningIn) ...[
           const SizedBox(height: 8),
           // The way out of a login the cashier did not mean to start, or is signed in to the
-          // wrong account for. Without it the only exit is five minutes of waiting, or killing
+          // wrong account for. Without it the only exit is a long wait, or killing
           // the app (`plan/ui/findings.md` F5).
           TextButton(
             onPressed: controller.cancel,
@@ -173,6 +173,7 @@ class _Card extends StatelessWidget {
     LoginProblem.unavailable => l10n.loginUnavailable,
     LoginProblem.expired => l10n.loginExpired,
     LoginProblem.timeout => l10n.loginTimeout,
+    LoginProblem.cancelledInBrowser => l10n.loginCancelledInBrowser,
   };
 }
 

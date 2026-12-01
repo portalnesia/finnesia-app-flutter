@@ -47,6 +47,7 @@ Future<void> printShiftReport(
     footerText: footerText,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
+    tearFeedLines: printerFormat.tearFeedLines,
   );
   await printSelectedDocument(
     bluetoothBytes: bluetoothBytes,
