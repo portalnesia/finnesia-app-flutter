@@ -348,9 +348,11 @@ Future<bool> _refreshSafely(LoginDeps deps) async {
   }
 }
 
-// Same as the source (`native-login.ts`): a poll every two seconds, for five minutes.
+// A poll every two seconds, as in the source (`native-login.ts`). The wait is the backend's
+// `expires_in` from the start call; this is only the fallback, matching the backend's 15 minute
+// login request lifetime, and what a resume of a killed app uses.
 Future<void> _pollEvery2Seconds() => Future.delayed(const Duration(seconds: 2));
-const _pollFor = Duration(minutes: 5);
+const _pollFor = Duration(minutes: 15);
 
 Duration _osOffset() => DateTime.now().timeZoneOffset;
 

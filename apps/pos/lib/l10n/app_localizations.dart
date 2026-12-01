@@ -661,6 +661,12 @@ abstract class L10n {
   /// **'Waktu login habis. Coba masuk lagi.'**
   String get loginTimeout;
 
+  /// No description provided for @loginCancelledInBrowser.
+  ///
+  /// In id, this message translates to:
+  /// **'Login dibatalkan di browser. Silakan masuk lagi.'**
+  String get loginCancelledInBrowser;
+
   /// No description provided for @loginRetry.
   ///
   /// In id, this message translates to:

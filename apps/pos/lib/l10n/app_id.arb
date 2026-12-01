@@ -188,6 +188,7 @@
   "loginUnavailable": "Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.",
   "loginExpired": "Permintaan login sudah kedaluwarsa. Coba masuk lagi.",
   "loginTimeout": "Waktu login habis. Coba masuk lagi.",
+  "loginCancelledInBrowser": "Login dibatalkan di browser. Silakan masuk lagi.",
   "loginRetry": "Coba lagi",
   "loginResetButton": "Reset perangkat",
   "loginResetTitle": "Reset perangkat?",

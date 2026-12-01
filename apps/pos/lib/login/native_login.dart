@@ -38,7 +38,17 @@ const _refreshPath = '/api/auth/refresh';
 ///
 /// `cancelled` is not a failure to report at all: the cashier said so, and the screen they
 /// came from is still there.
-enum LoginFailure { notPaired, unavailable, expired, timeout, cancelled }
+///
+/// `cancelledInBrowser` is the opposite: the cashier chose "another account" on the backend's
+/// confirm page, which the app did not see, so the screen has to say why the wait ended.
+enum LoginFailure {
+  notPaired,
+  unavailable,
+  expired,
+  timeout,
+  cancelled,
+  cancelledInBrowser,
+}
 
 class LoginException implements Exception {
   LoginException(this.reason);
@@ -52,7 +62,7 @@ class LoginException implements Exception {
 /// The way out of a login that is taking too long, and the way back in.
 ///
 /// A cashier who tapped Masuk by mistake, or whose browser is signed in to the wrong account,
-/// otherwise has five minutes of watching a spinner ahead of them, or killing the app
+/// otherwise has a long wait of watching a spinner ahead of them, or killing the app
 /// (`plan/ui/findings.md` F5). This is what the Batal button on the login screen drives.
 ///
 /// It also carries the wake-up that finishing in the browser produces: coming back to the app
@@ -142,7 +152,11 @@ typedef LoginDeps = ({
   DateTime Function() now,
 });
 
-typedef _StartedLogin = ({String requestId, String loginUrl});
+typedef _StartedLogin = ({
+  String requestId,
+  String loginUrl,
+  Duration? lifetime,
+});
 
 /// Signs the cashier in.
 ///
@@ -187,7 +201,13 @@ Future<void> loginNative(LoginDeps deps, {LoginControl? control}) async {
     throw LoginException(LoginFailure.unavailable);
   }
 
-  await _collect(deps, session, started.requestId, control);
+  await _collect(
+    deps,
+    session,
+    started.requestId,
+    control,
+    timeout: started.lifetime,
+  );
 }
 
 /// Picks up a login that was already started, if one was left behind.
@@ -220,7 +240,7 @@ Future<void> _resume(LoginDeps deps, LoginControl? control) async {
 Future<_StartedLogin> _startLogin(LoginDeps deps, PosSession session) async {
   final response = await _send(deps, session.baseUrl, _startPath, {
     'device_name': session.deviceName ?? '',
-  });
+  }, deviceToken: session.deviceToken);
   if (!response.ok) throw LoginException(LoginFailure.unavailable);
 
   final data = readEnvelopeData(response.body);
@@ -230,7 +250,7 @@ Future<_StartedLogin> _startLogin(LoginDeps deps, PosSession session) async {
     throw LoginException(LoginFailure.unavailable);
   }
   // Without a URL there is nothing to open, and polling a request the browser can never
-  // finish would just burn five minutes before timing out.
+  // finish would just burn the whole wait before timing out.
   if (loginUrl is! String || loginUrl.isEmpty) {
     throw LoginException(LoginFailure.unavailable);
   }
@@ -238,7 +258,22 @@ Future<_StartedLogin> _startLogin(LoginDeps deps, PosSession session) async {
   // for (`intent:` starts another app, `file:` reads local storage). Only a web page belongs in
   // the browser. The source hands it over unchecked.
   if (!_isWebUrl(loginUrl)) throw LoginException(LoginFailure.unavailable);
-  return (requestId: requestId, loginUrl: loginUrl);
+  return (
+    requestId: requestId,
+    loginUrl: loginUrl,
+    lifetime: _lifetimeOf(data?['expires_in']),
+  );
+}
+
+/// How long the backend keeps the login request alive, when it says so in a usable way.
+///
+/// The backend's TTL has to hold the whole login, including the account confirmation step that
+/// can sit in between, so the app waits as long as the request lives rather than a number of its
+/// own. Anything that is not a positive number means "not said": the caller falls back to
+/// `LoginDeps.pollTimeout`.
+Duration? _lifetimeOf(Object? expiresIn) {
+  if (expiresIn is! num || !expiresIn.isFinite || expiresIn <= 0) return null;
+  return Duration(milliseconds: (expiresIn * 1000).round());
 }
 
 bool _isWebUrl(String url) {
@@ -251,17 +286,20 @@ Future<TransportResponse> _send(
   LoginDeps deps,
   String baseUrl,
   String path,
-  Map<String, Object?> body,
-) async {
+  Map<String, Object?> body, {
+  String? deviceToken,
+}) async {
   try {
     return await deps.http.send(
       baseUrl,
       TransportRequest(
         method: HttpMethod.post,
         path: path,
-        headers: const {
+        headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
+          if (deviceToken != null && deviceToken.isNotEmpty)
+            'X-Device-Token': deviceToken,
         },
         body: jsonEncode(body),
       ),
@@ -273,18 +311,22 @@ Future<TransportResponse> _send(
 
 /// Polls until the login finishes, the request is gone, or the wait runs out.
 ///
+/// [timeout] is the lifetime the start call reported; a resume does not have it and uses
+/// `LoginDeps.pollTimeout`.
+///
 /// `pending` is the ordinary answer, not a failure — the cashier is still in the browser.
 Future<void> _collect(
   LoginDeps deps,
   PosSession session,
   String requestId,
-  LoginControl? control,
-) async {
+  LoginControl? control, {
+  Duration? timeout,
+}) async {
   // A login nobody can cancel still waits through a control, so there is one wait path rather
   // than two: a branch here would leave the ordinary case (no button, no wake-up) running code
   // that only ever executes when a control is missing.
   final waits = control ?? LoginControl();
-  final deadline = deps.now().add(deps.pollTimeout);
+  final deadline = deps.now().add(timeout ?? deps.pollTimeout);
 
   for (;;) {
     // The device can be reset (or paired elsewhere) while the browser is open. Completing the
@@ -319,8 +361,9 @@ Future<void> _collect(
 ///
 /// Throws for the answers that end the login instead: a request id the backend no longer knows
 /// ([LoginFailure.expired]), a server that answers with something unusable
-/// ([LoginFailure.unavailable]), or a finished login that cannot be used
-/// ([LoginFailure.unavailable]).
+/// ([LoginFailure.unavailable]), a finished login that cannot be used
+/// ([LoginFailure.unavailable]), or a login the cashier cancelled in the browser
+/// ([LoginFailure.cancelledInBrowser]).
 ///
 /// **A dropped connection is not one of those.** It says nothing about the request, which lives
 /// in Redis for its full TTL, so it is reported as "not ready yet" like any other non-answer.
@@ -357,6 +400,12 @@ Future<bool> _pollOnce(
     if (data?['status'] == 'ready') {
       await _finish(deps, session, data!);
       return true;
+    }
+    if (data?['status'] == 'cancelled') {
+      // The cashier chose another account on the confirm page. The backend dropped the request,
+      // so nothing is left to collect, and a marker left behind would be resumed on next launch.
+      await deps.store.remove(pendingLoginKey);
+      throw LoginException(LoginFailure.cancelledInBrowser);
     }
   } else if (response.status != 429) {
     // A throttled poll is worth retrying; anything else is not.
@@ -468,7 +517,7 @@ Future<bool> refreshSession(LoginDeps deps) async {
   try {
     response = await _send(deps, session.baseUrl, _refreshPath, {
       'refresh_token': refreshToken,
-    });
+    }, deviceToken: session.deviceToken);
   } on LoginException {
     return false;
   }

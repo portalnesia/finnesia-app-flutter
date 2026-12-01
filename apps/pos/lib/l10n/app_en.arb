@@ -188,6 +188,7 @@
   "loginUnavailable": "Could not reach the server. Check the connection and try again.",
   "loginExpired": "That login request has expired. Try signing in again.",
   "loginTimeout": "The login timed out. Try signing in again.",
+  "loginCancelledInBrowser": "The login was cancelled in the browser. Please sign in again.",
   "loginRetry": "Try again",
   "loginResetButton": "Reset device",
   "loginResetTitle": "Reset this device?",

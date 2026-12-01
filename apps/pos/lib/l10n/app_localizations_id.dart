@@ -356,6 +356,10 @@ class L10nId extends L10n {
   String get loginTimeout => 'Waktu login habis. Coba masuk lagi.';
 
   @override
+  String get loginCancelledInBrowser =>
+      'Login dibatalkan di browser. Silakan masuk lagi.';
+
+  @override
   String get loginRetry => 'Coba lagi';
 
   @override

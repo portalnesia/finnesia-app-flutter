@@ -13,7 +13,13 @@ import 'package:pos/login/native_login.dart';
 /// Why the last sign-in did not finish, as something the screen can put in a sentence.
 ///
 /// There is no member for the cashier giving up: they decided, so there is nothing to explain.
-enum LoginProblem { notPaired, unavailable, expired, timeout }
+enum LoginProblem {
+  notPaired,
+  unavailable,
+  expired,
+  timeout,
+  cancelledInBrowser,
+}
 
 /// The state behind the login screen: whether a login is running, and why the last one failed.
 ///
@@ -139,6 +145,7 @@ class LoginController extends ChangeNotifier {
     LoginFailure.unavailable => LoginProblem.unavailable,
     LoginFailure.expired => LoginProblem.expired,
     LoginFailure.timeout => LoginProblem.timeout,
+    LoginFailure.cancelledInBrowser => LoginProblem.cancelledInBrowser,
     // Not a failure to report: the cashier tapped Batal, so the screen goes back to the button
     // they started from with nothing said. `_run` checks `isCancelled` before it reaches here,
     // and this member keeps the switch exhaustive so a new failure cannot be added unnoticed.

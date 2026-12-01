@@ -359,6 +359,10 @@ class L10nEn extends L10n {
   String get loginTimeout => 'The login timed out. Try signing in again.';
 
   @override
+  String get loginCancelledInBrowser =>
+      'The login was cancelled in the browser. Please sign in again.';
+
+  @override
   String get loginRetry => 'Try again';
 
   @override

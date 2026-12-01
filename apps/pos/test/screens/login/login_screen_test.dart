@@ -133,8 +133,12 @@ PendingSale _queuedSale() => PendingSale(
 
 const pendingBody = '{"data":{"status":"pending"}}';
 
-String startBody() => jsonEncode({
-  'data': {'request_id': 'req_abc', 'login_url': loginUrl, 'expires_in': 300},
+String startBody({bool withExpiry = true}) => jsonEncode({
+  'data': {
+    'request_id': 'req_abc',
+    'login_url': loginUrl,
+    if (withExpiry) 'expires_in': 300,
+  },
 });
 
 /// A `ready` poll answer, for the held-poll tests that need the login to finish.
@@ -718,7 +722,9 @@ void main() {
 
     testWidgets('says the wait ran out', (tester) async {
       final rig = Rig(pairedButSignedOut())..pollTimeout = Duration.zero;
-      rig.http.respond(TransportResponse(status: 200, body: startBody()));
+      rig.http.respond(
+        TransportResponse(status: 200, body: startBody(withExpiry: false)),
+      );
       rig.http.respond(TransportResponse(status: 200, body: pendingBody));
 
       await pumpScreen(tester, rig);
@@ -726,6 +732,24 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Waktu login habis. Coba masuk lagi.'), findsOneWidget);
+    });
+
+    testWidgets('says the login was cancelled in the browser', (tester) async {
+      final rig = Rig(pairedButSignedOut());
+      rig.http.respond(TransportResponse(status: 200, body: startBody()));
+      rig.http.respond(
+        TransportResponse(status: 200, body: '{"data":{"status":"cancelled"}}'),
+      );
+
+      await pumpScreen(tester, rig);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Login dibatalkan di browser. Silakan masuk lagi.'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Coba lagi'), findsOneWidget);
     });
 
     testWidgets('a storage that cannot be read is not the server to blame', (
