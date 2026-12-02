@@ -59,6 +59,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  // The loop also ends from `exitApplication` (leaving past the open-shift reminder), which
+  // quits with the window still on screen. Nothing pumps its messages from here on, and the
+  // push unregister and the engine shutdown below can take seconds, so Windows marked the
+  // window "Not Responding". Taken off the screen first, as a normal close already does.
+  if (HWND handle = window.GetHandle()) ::ShowWindow(handle, SW_HIDE);
+  window.Destroy();
+
   WindowsWnsPushMessaging::Unregister();
   ::CoUninitialize();
   return EXIT_SUCCESS;
