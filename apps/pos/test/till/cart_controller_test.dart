@@ -633,4 +633,46 @@ void main() {
       expect(cart.canSplit, isTrue);
     });
   });
+
+  group('setLines and the discount of other lines', () {
+    test(
+      'setLines keeps the ids and the bill discount, and tells listeners',
+      () {
+        final cart = CartController(analytics: FakeAnalytics())
+          ..add(product('a'))
+          ..add(product('b'))
+          ..setBillDiscount(const BillDiscount(amount: 500));
+        var told = 0;
+        cart.addListener(() => told++);
+        final kept = [cart.lines.last];
+
+        cart.setLines(kept);
+
+        expect(cart.lines.single.id, kept.single.id);
+        expect(cart.billDiscount.amount, 500);
+        expect(told, 1);
+      },
+    );
+
+    test('an empty list is an empty till: the bill discount goes with it', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'))
+        ..setBillDiscount(const BillDiscount(amount: 500));
+
+      cart.setLines(const []);
+
+      expect(cart.lines, isEmpty);
+      expect(cart.billDiscount, const BillDiscount());
+    });
+
+    test('a flat bill discount is clamped to the lines it is asked about', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a', price: 3000))
+        ..add(product('b', price: 10000))
+        ..setBillDiscount(const BillDiscount(amount: 5000));
+
+      expect(cart.resolvedBillDiscountFor([cart.lines.first]).amount, 3000);
+      expect(cart.resolvedBillDiscountFor(cart.lines.toList()).amount, 5000);
+    });
+  });
 }

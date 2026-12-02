@@ -30,6 +30,7 @@ import 'package:pos/screens/queue/pending_sales_screen.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/held_orders_sheet.dart';
 import 'package:pos/screens/till/hold_dialogs.dart';
+import 'package:pos/screens/till/move_lines_sheet.dart';
 import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/screens/till/quick_product_sheet.dart';
@@ -136,6 +137,13 @@ class _TillScreenState extends State<TillScreen> {
       // cashier's permissions are read the button is not drawn: a control the server refuses is
       // worse than no control (R-26). The owner needs no read and has it from the start.
       canCreateContact: access.canAddCustomer,
+      heldQueueNumbers: () async => [
+        for (final order in await listHeldOrders(
+          services.holdStore,
+          services.session.current?.outletId ?? '',
+        ))
+          order.queueNumber,
+      ],
     );
     access.addListener(_applyAccess);
     // Not awaited: the buttons appear when the answer arrives, and a bug it rethrows stays loud.
@@ -143,6 +151,8 @@ class _TillScreenState extends State<TillScreen> {
     // Not awaited: the row shows "Pelanggan" until the name arrives, and a bug it rethrows stays
     // loud.
     _detail!.loadDefault();
+    // Not awaited either: the row shows "-" until the queue number arrives.
+    _detail!.loadQueueNumber();
 
     _hold = HoldController(
       store: services.holdStore,
@@ -200,6 +210,7 @@ class _TillScreenState extends State<TillScreen> {
     hold: _hold!,
     preferences: widget.preferences,
     onResume: _resumeHeld,
+    onMerge: _mergeHeld,
   );
 
   /// Takes a held basket back onto the till, parking the one that was there.
@@ -212,6 +223,58 @@ class _TillScreenState extends State<TillScreen> {
     }
     // The list has done its job; the basket is on the till.
     Navigator.of(context).pop();
+  }
+
+  /// Merges a held basket into the one on the till. The sheet stays open, refreshed: a cashier
+  /// folding several baskets into one should not have to reopen it each time.
+  Future<void> _mergeHeld(HeldOrder order) async {
+    final outcome = await _hold!.merge(order);
+    if (!mounted) return;
+    final l10n = L10n.of(context);
+    final message = switch (outcome) {
+      MergeOutcome.merged => l10n.tillMergeDone(order.label),
+      MergeOutcome.sourceMissing => l10n.tillMergeGone(order.label),
+      MergeOutcome.notStored => l10n.tillMergeNotStored,
+      // The button is off on an empty till, so there is nothing to say.
+      MergeOutcome.cartEmpty => null,
+    };
+    if (message != null) _report(message);
+  }
+
+  /// Opens the move-items sheet and, when the cashier confirms, moves the picked lines to the
+  /// basket they chose. Nothing changes on the till until the queue has kept the result.
+  Future<void> _moveLines() async {
+    final cart = _cart!;
+    final hold = _hold!;
+    if (cart.lines.isEmpty) return;
+    // Fresh targets: another till tab or a dropped basket may have changed the queue.
+    await hold.refresh();
+    if (!mounted) return;
+    final request = await showMoveLinesSheet(
+      context,
+      lines: cart.lines.toList(),
+      targets: hold.waiting,
+      preferences: widget.preferences,
+    );
+    if (request == null || !mounted) return;
+    final result = await hold.moveLines(
+      request.selection,
+      targetId: request.targetId,
+      newLabel: request.newLabel,
+    );
+    if (!mounted) return;
+    final l10n = L10n.of(context);
+    final message = switch (result.outcome) {
+      MoveOutcome.moved => l10n.tillMoveLinesDone(
+        result.pieces.toInt().toString(),
+        result.targetLabel,
+      ),
+      MoveOutcome.targetMissing => l10n.tillMoveLinesTargetMissing,
+      MoveOutcome.notStored => l10n.tillMoveLinesNotStored,
+      // The sheet refuses to confirm with nothing picked.
+      MoveOutcome.nothingSelected => null,
+    };
+    if (message != null) _report(message);
   }
 
   /// Adds a product the till does not know yet, named from [name], and rings it up.
@@ -461,6 +524,7 @@ class _TillScreenState extends State<TillScreen> {
                   onPay: _pay,
                   onHold: _holdBasket,
                   onSplit: _split,
+                  onMove: _moveLines,
                 ),
               ),
             ],
@@ -474,6 +538,7 @@ class _TillScreenState extends State<TillScreen> {
                 onPay: _pay,
                 onHold: _holdBasket,
                 onSplit: _split,
+                onMove: _moveLines,
               ),
             ],
           );
@@ -668,6 +733,7 @@ class _SummaryBar extends StatelessWidget {
     required this.onPay,
     required this.onHold,
     required this.onSplit,
+    required this.onMove,
   });
 
   final CartController cart;
@@ -675,6 +741,7 @@ class _SummaryBar extends StatelessWidget {
   final VoidCallback onPay;
   final Future<void> Function() onHold;
   final Future<void> Function() onSplit;
+  final Future<void> Function() onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -696,6 +763,13 @@ class _SummaryBar extends StatelessWidget {
               detail: detail,
               onPay: onPay,
               onSplit: onSplit,
+              onMove: () async {
+                await onMove();
+                // Everything moved: the cart is empty, and the sheet has nothing left to show.
+                if (sheetContext.mounted && cart.lines.isEmpty) {
+                  Navigator.of(sheetContext).pop();
+                }
+              },
               onHold: () async {
                 await onHold();
                 // Parked: the cart is empty, and the sheet has nothing left to show.

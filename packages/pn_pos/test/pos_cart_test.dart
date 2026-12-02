@@ -35,6 +35,28 @@ Product product({
     );
 
 void main() {
+  group('newLineId', () {
+    test('never repeats within one run', () {
+      final ids = {for (var i = 0; i < 200; i++) newLineId()};
+      expect(ids, hasLength(200));
+    });
+
+    // A basket held yesterday keeps its old ids while the counter restarts at zero. The
+    // timestamp part is what keeps a fresh id from landing on one of them.
+    test('carries a time part, so a restarted counter cannot reuse an old id',
+        () {
+      expect(newLineId(), matches(RegExp(r'^line_[0-9a-z]+_\d+$')));
+      expect(newLineId().startsWith('line_1_'), isFalse);
+    });
+
+    test('addToCart uses it for new lines', () {
+      final lines =
+          addToCart(addToCart([], product(id: 'a')), product(id: 'b'));
+      expect(lines[0].id, isNot(lines[1].id));
+      expect(lines[0].id, matches(RegExp(r'^line_[0-9a-z]+_\d+$')));
+    });
+  });
+
   group('addToCart', () {
     test('adds a new product as its own line', () {
       final lines = addToCart([], product(id: 'prd_1'));

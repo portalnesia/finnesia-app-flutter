@@ -14,6 +14,7 @@ import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/till/line_qty_picker.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 
 /// Opens the sheet where the cashier picks the menus one customer pays now.
@@ -98,7 +99,8 @@ class _SplitBillSheetState extends State<SplitBillSheet> {
                 ),
               ),
               for (final line in widget.lines)
-                _SplitRow(
+                LineQtyPicker(
+                  keyPrefix: 'split',
                   line: line,
                   qty: _selection[line.id] ?? 0,
                   onChanged: (qty) => _set(line, qty),
@@ -205,95 +207,6 @@ class _FigureRow extends StatelessWidget {
             child: MoneyText(key: valueKey, value, style: theme.bodyMedium),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// One line: what it is on top, the stepper and "All" beneath, so a narrow phone has room for
-/// both the name and the controls.
-class _SplitRow extends StatelessWidget {
-  const _SplitRow({
-    required this.line,
-    required this.qty,
-    required this.onChanged,
-  });
-
-  final CartLine line;
-  final num qty;
-  final ValueChanged<num> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final theme = Theme.of(context).textTheme;
-    final pn = context.pn;
-    final name = line.product.name;
-    final id = line.id;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: pn.border)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(name, style: theme.titleSmall),
-            if (line.note != null)
-              Text(
-                '${l10n.posNote}: ${line.note}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.bodySmall!.copyWith(color: pn.inkMuted),
-              ),
-            Text(
-              formatCurrency(line.product.sellPrice ?? 0),
-              style: theme.bodySmall!.copyWith(color: pn.inkMuted),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  key: Key('split-minus-$id'),
-                  tooltip: l10n.tillSplitBillDecrease(name),
-                  icon: const Icon(Icons.remove),
-                  onPressed: qty <= 0 ? null : () => onChanged(qty - 1),
-                ),
-                SizedBox(
-                  width: 44,
-                  child: Text(
-                    '$qty',
-                    key: Key('split-qty-$id'),
-                    textAlign: TextAlign.center,
-                    style: theme.titleMedium,
-                  ),
-                ),
-                IconButton(
-                  key: Key('split-plus-$id'),
-                  tooltip: l10n.tillSplitBillIncrease(name),
-                  icon: const Icon(Icons.add),
-                  onPressed: qty >= line.qty ? null : () => onChanged(qty + 1),
-                ),
-                const SizedBox(width: 8),
-                Semantics(
-                  label: l10n.tillSplitBillSelectAllLabel(name),
-                  child: TextButton(
-                    key: Key('split-all-$id'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, PnTouch.min),
-                    ),
-                    onPressed: qty >= line.qty
-                        ? null
-                        : () => onChanged(line.qty),
-                    child: Text(l10n.tillSplitBillSelectAll),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }

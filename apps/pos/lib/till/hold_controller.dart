@@ -5,10 +5,15 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/datetime.dart';
+import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
+import 'package:pn_pos/src/pos_merge.dart';
+import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pos/till/cart_controller.dart';
@@ -33,6 +38,37 @@ enum ResumeOutcome {
   /// The basket on the till could not be parked first, so nothing was changed.
   currentNotStored,
 }
+
+/// What merging a held basket into the till came to.
+enum MergeOutcome {
+  merged,
+
+  /// The till was empty: there is nothing to merge into (resuming the basket is the way).
+  cartEmpty,
+
+  /// The basket is gone from the queue, or it is the one on the till.
+  sourceMissing,
+
+  /// The store did not keep the result, so the till and the queue are as they were.
+  notStored,
+}
+
+/// What moving lines to another held basket came to.
+enum MoveOutcome {
+  moved,
+
+  /// Nothing was picked, or the till was empty.
+  nothingSelected,
+
+  /// The basket to move into is gone from the queue, or it is the one on the till.
+  targetMissing,
+
+  /// The store did not keep the result, so the till and the queue are as they were.
+  notStored,
+}
+
+/// How a move ended, with what the toast says: how many pieces went and where.
+typedef MoveResult = ({MoveOutcome outcome, num pieces, String targetLabel});
 
 /// Parks baskets and takes them back: the till's side of `pos-hold`.
 ///
@@ -138,11 +174,15 @@ class HoldController extends ChangeNotifier {
   String _timeLabel() =>
       formatDateTime(now().toIso8601String()).split(', ').last;
 
-  HeldOrderDraft _draft(String label) {
+  /// What is on the till as a basket. [lines] stands in for the cart's own when the till is about to
+  /// change to them (what is left after a move), so the discount is clamped to what will be there.
+  HeldOrderDraft _draft(String label, {List<CartLine>? lines}) {
     final d = detail.detail;
     // A percent is kept as the percent, so a resumed basket takes it of its new total; a flat
     // amount is kept as the clamped figure. The same split the web till writes.
-    final bill = cart.resolvedBillDiscount;
+    final bill = lines == null
+        ? cart.resolvedBillDiscount
+        : cart.resolvedBillDiscountFor(lines);
     return HeldOrderDraft(
       label: label,
       outletId: outletId,
@@ -152,7 +192,7 @@ class HoldController extends ChangeNotifier {
       queueNumber: _orNull(d.queueNumber),
       headerDiscount: bill.percent > 0 ? 0 : bill.amount,
       headerDiscountPercent: bill.percent > 0 ? bill.percent : null,
-      lines: cart.lines.toList(),
+      lines: lines ?? cart.lines.toList(),
     );
   }
 
@@ -191,6 +231,184 @@ class HoldController extends ChangeNotifier {
     );
     if (kept == null) _resumed = null;
     await refresh();
+  }
+
+  /// A queue entry for [draft] under [id]. `heldAt` is a placeholder: `replaceHeldOrders` stamps
+  /// everything it puts.
+  HeldOrder _entry(String id, HeldOrderDraft draft) => HeldOrder(
+    id: id,
+    label: draft.label,
+    outletId: draft.outletId,
+    customerId: draft.customerId,
+    customerMemo: draft.customerMemo,
+    tableNumber: draft.tableNumber,
+    queueNumber: draft.queueNumber,
+    headerDiscount: draft.headerDiscount,
+    headerDiscountPercent: draft.headerDiscountPercent,
+    lines: draft.lines,
+    heldAt: '',
+  );
+
+  /// What merging [source] into the till would drop, for the confirmation: the source's bill
+  /// discount and a customer that would be replaced. The till's own values are kept.
+  MergedHeader previewMerge(HeldOrder source) =>
+      mergeHeldHeader(_draft(resumedLabel ?? ''), source);
+
+  /// Merges the held basket [source] into the basket on the till (`plan/gabung-nota` §3.1).
+  ///
+  /// The till's basket is the one that stays: its lines are joined with the source's, its header
+  /// is filled in from the source where empty, and the source disappears from the queue. All in
+  /// **one write** of the queue, which also makes the till a stored basket (a fresh till gets a
+  /// new slot, named by the time; a resumed one updates its own). Merging only in memory would let
+  /// a restart lose the lines of a source that is already out of the queue.
+  ///
+  /// As with [hold], the till is changed only once the queue is **known** to hold the result.
+  Future<MergeOutcome> merge(HeldOrder source) async {
+    if (cart.lines.isEmpty) return MergeOutcome.cartEmpty;
+    final resumed = _resumed;
+    if (source.id == resumed?.id) return MergeOutcome.sourceMissing;
+    // The stored copy, not the row the list was drawn from: it may have been dropped or changed
+    // since.
+    final stored = (await store.readAll())
+        .where((o) => o.id == source.id)
+        .firstOrNull;
+    if (stored == null) return MergeOutcome.sourceMissing;
+
+    final merged = mergeHeldHeader(_draft(resumed?.label ?? ''), stored);
+    final lines = mergeLines(cart.lines.toList(), stored.lines);
+    final target = _entry(
+      resumed?.id ?? newHeldOrderId(),
+      merged.header.copyWith(
+        label: resumed?.label ?? _timeLabel(),
+        lines: lines,
+      ),
+    );
+
+    await replaceHeldOrders(
+      store,
+      put: [target],
+      drop: [stored.id],
+      now: now(),
+    );
+    final after = await store.readAll();
+    final saved = after.where((o) => o.id == target.id).firstOrNull;
+    if (saved == null || after.any((o) => o.id == stored.id)) {
+      return MergeOutcome.notStored;
+    }
+
+    cart.setLines(lines);
+    final header = merged.header;
+    if ((header.customerId ?? '') != detail.detail.customerId) {
+      // Not awaited: the name is for the row, and the basket is usable without it.
+      unawaited(
+        detail.restore(
+          TransactionDetail(
+            customerId: header.customerId ?? '',
+            customerMemo: header.customerMemo ?? '',
+            tableNumber: header.tableNumber ?? '',
+            queueNumber: header.queueNumber ?? '',
+          ),
+        ),
+      );
+    } else {
+      detail
+        ..setMemo(header.customerMemo ?? '')
+        ..setTableNumber(header.tableNumber ?? '')
+        ..setQueueNumber(header.queueNumber ?? '');
+    }
+    _resumed = saved;
+    await refresh();
+    await _analytics.logEvent('tenant_basket_merged');
+    return MergeOutcome.merged;
+  }
+
+  /// Moves lines from the till to another held basket of this outlet, or to a new one named
+  /// [newLabel] (the time when blank) when [targetId] is null (`plan/gabung-nota` §3.2).
+  ///
+  /// [selection] is units per line id, as for a split bill. The moved lines are added to the
+  /// target the way a merge adds them. What is left stays on the till; the bill discount does not
+  /// follow the lines. Everything is **one write**: the target, and the till's own slot (rewritten
+  /// with what is left, or dropped when nothing is left, in which case the till is emptied).
+  /// A fresh till has no slot to write.
+  ///
+  /// Like [merge], the till is changed only once the queue is known to hold the result.
+  Future<MoveResult> moveLines(
+    SplitSelection selection, {
+    String? targetId,
+    String newLabel = '',
+  }) async {
+    MoveResult refused(MoveOutcome outcome) =>
+        (outcome: outcome, pieces: 0, targetLabel: '');
+
+    if (cart.lines.isEmpty) return refused(MoveOutcome.nothingSelected);
+    final divided = splitLines(cart.lines.toList(), selection);
+    if (divided.picked.isEmpty) return refused(MoveOutcome.nothingSelected);
+
+    final resumed = _resumed;
+    if (targetId != null && targetId == resumed?.id) {
+      return refused(MoveOutcome.targetMissing);
+    }
+    HeldOrder? existing;
+    if (targetId != null) {
+      existing = (await store.readAll())
+          .where((o) => o.id == targetId && o.outletId == outletId)
+          .firstOrNull;
+      if (existing == null) return refused(MoveOutcome.targetMissing);
+    }
+
+    final moved = mergeLines(existing?.lines ?? const [], divided.picked);
+    final named = newLabel.trim();
+    final target = existing != null
+        ? existing.copyWith(lines: moved)
+        : _entry(
+            newHeldOrderId(),
+            HeldOrderDraft(
+              label: named.isNotEmpty ? named : _timeLabel(),
+              outletId: outletId,
+              headerDiscount: 0,
+              lines: moved,
+            ),
+          );
+
+    final remaining = divided.remaining;
+    final put = [target];
+    final drop = <String>[];
+    HeldOrder? leftBehind;
+    if (resumed != null) {
+      if (remaining.isEmpty) {
+        drop.add(resumed.id);
+      } else {
+        leftBehind = _entry(
+          resumed.id,
+          _draft(resumed.label, lines: remaining),
+        );
+        put.add(leftBehind);
+      }
+    }
+
+    await replaceHeldOrders(store, put: put, drop: drop, now: now());
+    final after = {for (final o in await store.readAll()) o.id: o};
+    final landed =
+        after[target.id]?.lines.length == moved.length &&
+        drop.every((id) => !after.containsKey(id)) &&
+        (leftBehind == null ||
+            after[leftBehind.id]?.lines.length == remaining.length);
+    if (!landed) return refused(MoveOutcome.notStored);
+
+    cart.setLines(remaining);
+    if (remaining.isEmpty) {
+      detail.reset();
+      _resumed = null;
+    } else if (leftBehind != null) {
+      _resumed = after[leftBehind.id];
+    }
+    await refresh();
+    await _analytics.logEvent('tenant_basket_lines_moved');
+    return (
+      outcome: MoveOutcome.moved,
+      pieces: divided.picked.fold<num>(0, (sum, l) => sum + l.qty),
+      targetLabel: target.label,
+    );
   }
 
   /// Puts [order] on the till.

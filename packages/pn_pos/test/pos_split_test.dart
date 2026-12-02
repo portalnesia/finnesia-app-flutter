@@ -68,6 +68,69 @@ void main() {
     );
   });
 
+  group('splitLines', () {
+    test('divides a flat line discount without losing a rupiah', () {
+      final r = splitLines(
+        [line('a', 1000, 3, discountAmount: 100)],
+        {'a': 1},
+      );
+
+      expect(r.picked.single.qty, equals(1));
+      expect(r.picked.single.discountAmount, equals(33));
+      expect(r.remaining.single.qty, equals(2));
+      expect(r.remaining.single.discountAmount, equals(67));
+    });
+
+    test('keeps a percent line discount on both halves', () {
+      final r = splitLines([line('a', 1000, 4, discountPercent: 10)], {'a': 1});
+
+      expect(r.picked.single.discountPercent, equals(10));
+      expect(r.remaining.single.discountPercent, equals(10));
+    });
+
+    test('a fully picked line moves whole and leaves nothing behind', () {
+      final r = splitLines([line('a', 1000, 2), line('b', 500, 1)], {'a': 2});
+
+      expect(pairs(r.picked), [
+        ['a', 2]
+      ]);
+      expect(pairs(r.remaining), [
+        ['b', 1]
+      ]);
+    });
+
+    test('nothing picked leaves every line where it was', () {
+      final lines = [line('a', 1000, 2)];
+      final r = splitLines(lines, {});
+
+      expect(r.picked, isEmpty);
+      expect(r.remaining, equals(lines));
+    });
+
+    test('clamps like planSplit: over the quantity, fractions, unknown ids',
+        () {
+      final r = splitLines([line('a', 1000, 2)], {'a': 9, 'zzz': 1});
+
+      expect(pairs(r.picked), [
+        ['a', 2]
+      ]);
+      expect(r.remaining, isEmpty);
+    });
+
+    test('planSplit divides exactly as splitLines does', () {
+      final lines = [
+        line('a', 1000, 3, discountAmount: 100),
+        line('b', 700, 2)
+      ];
+      final sel = {'a': 2, 'b': 1};
+      final r = splitLines(lines, sel);
+      final plan = planSplit(lines, sel, noDiscount, preferences: noTax);
+
+      expect(plan.partLines, equals(r.picked));
+      expect(plan.remainingLines, equals(r.remaining));
+    });
+  });
+
   group('planSplit - lines', () {
     test('splits part of a line and keeps the rest', () {
       final plan = split([line('a', 10000, 3)], {'a': 1});

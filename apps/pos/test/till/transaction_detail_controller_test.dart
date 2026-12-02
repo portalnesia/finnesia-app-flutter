@@ -86,6 +86,7 @@ void opening(
   bool canCreateContact = true,
   String? defaultCustomerId,
   Duration debounce = const Duration(milliseconds: 20),
+  Future<List<String?>> Function()? heldQueueNumbers,
 }) {
   final transport = FakeApiTransport();
   final controller = TransactionDetailController(
@@ -97,6 +98,7 @@ void opening(
     defaultCustomerId: defaultCustomerId,
     queueNumberAuto: queueNumberAuto,
     debounce: debounce,
+    heldQueueNumbers: heldQueueNumbers,
   );
   addTearDown(controller.dispose);
   return (controller: controller, transport: transport);
@@ -507,6 +509,94 @@ void main() {
 
       expect(controller.detail.tableNumber, '12');
       expect(controller.showTableNumber, isFalse);
+    });
+
+    test('the queue number skips the numbers held baskets already carry, '
+        'which the server cannot see', () async {
+      final (:controller, :transport) = rig(
+        showQueueNumber: true,
+        queueNumberAuto: true,
+        heldQueueNumbers: () async => ['7', null, 'A1'],
+      );
+      opening(transport, queueNumber: true);
+
+      await controller.open();
+
+      expect(controller.detail.queueNumber, '8');
+      expect(controller.queuePlaceholder, '8');
+    });
+
+    test('a fresh sale after a hold is offered the next number on the next '
+        'opening', () async {
+      final held = <String?>[];
+      final (:controller, :transport) = rig(
+        showQueueNumber: true,
+        queueNumberAuto: true,
+        heldQueueNumbers: () async => held,
+      );
+      opening(transport, queueNumber: true);
+      await controller.open();
+      expect(controller.detail.queueNumber, '7');
+
+      // The basket carrying 7 is parked; nothing was paid, so the server still says 7.
+      held.add(controller.detail.queueNumber);
+      transport.respond(ok({'next_queue_number': '7'}));
+      controller.reset();
+      await controller.open();
+
+      expect(controller.detail.queueNumber, '8');
+    });
+
+    // The till's summary row shows the queue number from the first frame. Reading it only when
+    // the sheet opened left the row on "Antrian: -" until the cashier opened and closed it.
+    test(
+      'a fresh till is given its queue number without opening the sheet',
+      () async {
+        final (:controller, :transport) = rig(
+          showQueueNumber: true,
+          queueNumberAuto: true,
+          heldQueueNumbers: () async => ['7'],
+        );
+        transport.respond(ok({'next_queue_number': '7'}));
+
+        await controller.loadQueueNumber();
+
+        expect(controller.detail.queueNumber, '8');
+        expect(contactRequests(transport), isEmpty);
+      },
+    );
+
+    test(
+      'the sale after a hold or a payment is given its number at once',
+      () async {
+        final held = <String?>[];
+        final (:controller, :transport) = rig(
+          showQueueNumber: true,
+          queueNumberAuto: true,
+          heldQueueNumbers: () async => held,
+        );
+        transport.respond(ok({'next_queue_number': '7'}));
+        await controller.loadQueueNumber();
+        expect(controller.detail.queueNumber, '7');
+
+        held.add(controller.detail.queueNumber);
+        transport.respond(ok({'next_queue_number': '7'}));
+        controller.reset();
+        await settle();
+
+        expect(controller.detail.queueNumber, '8');
+      },
+    );
+
+    test('nothing is read for a till that does not auto-number', () async {
+      final (:controller, :transport) = rig(showQueueNumber: true);
+
+      await controller.loadQueueNumber();
+      controller.reset();
+      await settle();
+
+      expect(transport.requests, isEmpty);
+      expect(controller.detail.queueNumber, isEmpty);
     });
 
     test('the queue number is pre-filled from the server once', () async {

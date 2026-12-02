@@ -62,11 +62,18 @@ List<CartLine> setLineNote(List<CartLine> lines, String lineId, String? note) {
   ];
 }
 
-/// Line ids only have to be unique within one cart, and the cart never leaves the device.
-/// A counter does that; a timestamp did not — a barcode gun adds several products inside
-/// the same millisecond, and the duplicate keys rendered them as one row.
+/// A line id has to be unique within the cart on screen **and** among the lines of every basket
+/// that can be put into it (resumed, merged, moved). A bare counter was not: it restarts at 0
+/// after a restart, while a basket held yesterday keeps its `line_1`, so resuming it and then
+/// scanning an item produced two rows with one id (changing one quantity changed both).
+///
+/// The time part is what survives a restart; the counter is what separates two ids made in the
+/// same millisecond (a barcode gun adds several products inside one, and the duplicate keys
+/// rendered them as one row).
 int _sequence = 0;
-String _nextLineId() => 'line_${++_sequence}';
+
+String newLineId() =>
+    'line_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}_${++_sequence}';
 
 /// Adds a product to the cart, bumping the existing row instead of stacking a duplicate.
 ///
@@ -81,7 +88,7 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
       .where((l) => l.product.id == product.id && l.note == null)
       .firstOrNull;
   if (existing == null) {
-    return [...lines, CartLine(id: _nextLineId(), product: product, qty: 1)];
+    return [...lines, CartLine(id: newLineId(), product: product, qty: 1)];
   }
   return [
     for (final line in lines)

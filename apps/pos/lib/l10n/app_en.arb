@@ -888,5 +888,75 @@
       }
     }
   },
-  "posContinueRemaining": "Continue with the rest of the bill"
+  "posContinueRemaining": "Continue with the rest of the bill",
+  "tillMoveLines": "Move Items",
+  "tillMoveLinesTitle": "Move Items",
+  "tillMoveLinesDesc": "Pick the items to move. The rest stays in this cart.",
+  "tillMoveLinesTarget": "Move to",
+  "tillMoveLinesNewBasket": "New bill",
+  "tillMoveLinesNewName": "Name of the new bill",
+  "tillMoveLinesNewNameHint": "Leave empty to use the time",
+  "tillMoveLinesNoneHint": "Pick at least one item.",
+  "tillMoveLinesAllHint": "Every item moves, so this cart will be empty.",
+  "tillMoveLinesConfirm": "Move",
+  "tillMoveLinesDone": "{count} items moved to {label}.",
+  "@tillMoveLinesDone": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMoveLinesTargetMissing": "The bill to move into is gone. Open Move Items again and pick another one.",
+  "tillMoveLinesNotStored": "The items could not be moved because the tablet failed to save. The cart is unchanged.",
+  "heldMerge": "Merge",
+  "heldMergeNeedsCart": "Merge is available once the cart has items. To open a basket, use Resume.",
+  "heldMergeTitle": "Merge this basket?",
+  "heldMergeDesc": "The items of basket {label} go into the cart on the screen, and {label} is removed from the held list.",
+  "@heldMergeDesc": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "heldMergeDropsDiscount": "The bill discount of {label} ({discount}) is not carried over. The one on the cart is used.",
+  "@heldMergeDropsDiscount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "String"
+      }
+    }
+  },
+  "heldMergeDropsCustomer": "The customer of {label} is not used. The merged bill keeps the customer on the screen.",
+  "@heldMergeDropsCustomer": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMergeDone": "{label} merged into the cart.",
+  "@tillMergeDone": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMergeGone": "{label} is no longer in the held list, so it was not merged.",
+  "@tillMergeGone": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMergeNotStored": "The baskets could not be merged because the tablet failed to save. The cart and the held basket are unchanged."
 }

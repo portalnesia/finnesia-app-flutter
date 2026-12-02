@@ -466,6 +466,79 @@ void main() {
       expect(find.textContaining('Cetak '), findsOneWidget);
     });
 
+    testWidgets('More holds Move items beside the split, when it is wired', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart.add(product('a'));
+      r.cart.add(product('a'));
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: r.cart,
+              detail: r.detail,
+              onPay: () {},
+              onSplit: () {},
+              onMove: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('cart-more')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('move-lines')), findsOneWidget);
+      expect(find.text('Pindah Barang'), findsOneWidget);
+      expect(find.byKey(const Key('split-bill')), findsOneWidget);
+    });
+
+    testWidgets('Move items is not drawn without a handler, and it works with '
+        'a single piece (unlike the split)', (tester) async {
+      final r = rig();
+      r.cart.add(product('a'));
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: r.cart,
+              detail: r.detail,
+              onPay: () {},
+              onSplit: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cart-more')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cart-more')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('move-lines')), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: r.cart,
+              detail: r.detail,
+              onPay: () {},
+              onMove: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cart-more')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('move-lines')), findsOneWidget);
+    });
+
     testWidgets('a narrow pane keeps only the icons of Hold and More', (
       tester,
     ) async {

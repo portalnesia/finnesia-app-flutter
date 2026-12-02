@@ -195,6 +195,20 @@ void main() {
     );
   });
 
+  group('the login return link', () {
+    // The backend's login landing page sends Windows visitors to `finnesiapos://`, because
+    // Chrome and Edge keep a clicked https link in the tab. A package without the scheme
+    // leaves that button doing nothing, with no error anywhere.
+    test('registers the custom scheme the landing page uses on Windows', () {
+      final schemes = msixScalar(
+        pubspec,
+        'protocol_activation',
+      )?.split(',').map((scheme) => scheme.trim()).toList();
+      expect(schemes, contains('finnesiapos'));
+      expect(schemes, contains('https'));
+    });
+  });
+
   group('the readers', () {
     const bad = '''
 msix_config:

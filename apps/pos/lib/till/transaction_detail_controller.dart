@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
@@ -65,6 +66,12 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     /// keyboard types a letter at a time, and a request per letter is what N+1 looks like from
     /// the UI (`optimization.md` §6.1).
     this.debounce = const Duration(milliseconds: 300),
+
+    /// The queue numbers the held baskets of this outlet already carry.
+    ///
+    /// The server counts only paid sales and never sees a held basket, so without these the next
+    /// sale would be offered the number a parked basket is still waiting under.
+    this.heldQueueNumbers,
   }) {
     _detail = _freshDetail();
   }
@@ -80,6 +87,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   final bool queueNumberAuto;
   final Duration debounce;
   final String? defaultCustomerId;
+  final Future<List<String?>> Function()? heldQueueNumbers;
 
   bool _canCreateContact;
   TransactionDetail _detail = TransactionDetail.empty;
@@ -96,6 +104,9 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   String? _defaultName;
   Timer? _debounceTimer;
   bool _opened = false;
+
+  /// The queue-number read on the wire, if any.
+  Future<void>? _queueRead;
   bool _disposed = false;
   final _creating = QuickCreateRunner<Contact>();
 
@@ -163,28 +174,57 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
-  /// Reads the picker's first page, once.
+  /// Reads the picker's first page, once, and the next queue number when the sale has none.
   ///
-  /// Called when the sheet opens. Opening again does nothing, and a first attempt that failed is
+  /// Called when the sheet opens. The list is read once, and a first attempt that failed is
   /// retried: the flag is set on success, not on the attempt.
+  ///
+  /// The queue number is normally in place before the sheet is ever opened ([loadQueueNumber]
+  /// runs when the till starts and after every [reset]); reading it again here covers a read that
+  /// failed then.
   Future<void> open() async {
-    if (_opened) return;
-    await _readContacts();
-    if (_state is! Ready) return;
-    _opened = true;
+    if (!_opened) {
+      await _readContacts();
+      if (_state is! Ready) return;
+      _opened = true;
+    }
+    await loadQueueNumber();
+  }
 
-    if (!(showQueueNumber && queueNumberAuto)) return;
+  /// Gives the sale on the till its queue number, when the company auto-numbers and the sale has
+  /// none yet.
+  ///
+  /// Called when the till starts and after every [reset], because the till's summary row shows
+  /// the number from the first frame: reading it only when the sheet opened left the row on "-"
+  /// until the cashier opened and closed the sheet.
+  ///
+  /// A read already on the wire is shared rather than repeated: the sheet opened right after a
+  /// hold would otherwise ask a second time for the number the first read is about to bring.
+  Future<void> loadQueueNumber() {
+    if (!(showQueueNumber && queueNumberAuto)) return Future.value();
+    if (_detail.queueNumber.isNotEmpty) return Future.value();
+    return _queueRead ??= _readQueueNumber().whenComplete(
+      () => _queueRead = null,
+    );
+  }
+
+  Future<void> _readQueueNumber() async {
+    String? serverNext;
     try {
-      _queuePlaceholder = await PosApi.queueNext(
+      serverNext = await PosApi.queueNext(
         client,
         query: {'outlet_id': outletId},
       );
     } on Object catch (error) {
       // A queue number that could not be read must not take the customer list with it: the two
       // are separate reads, and attaching a customer is still worth doing without a number.
-      _queuePlaceholder = null;
       if (!isServerOrNetworkFailure(error)) rethrow;
     }
+    _queuePlaceholder = suggestQueueNumber(
+      serverNext,
+      await heldQueueNumbers?.call() ?? const [],
+    );
+    if (_disposed) return;
     _fillQueueNumber();
     notifyListeners();
   }
@@ -247,6 +287,8 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     _applied = '';
     _debounceTimer?.cancel();
     notifyListeners();
+    // Not awaited: the row shows "-" until the number arrives, and a bug it rethrows stays loud.
+    unawaited(loadQueueNumber());
   }
 
   /// Adds a customer from the till, without leaving it, and offers it at the top of the list.

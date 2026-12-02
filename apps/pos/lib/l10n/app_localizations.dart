@@ -3522,6 +3522,138 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Lanjut ke sisa nota'**
   String get posContinueRemaining;
+
+  /// No description provided for @tillMoveLines.
+  ///
+  /// In id, this message translates to:
+  /// **'Pindah Barang'**
+  String get tillMoveLines;
+
+  /// No description provided for @tillMoveLinesTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pindah Barang'**
+  String get tillMoveLinesTitle;
+
+  /// No description provided for @tillMoveLinesDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih barang yang dipindah. Sisanya tetap di keranjang ini.'**
+  String get tillMoveLinesDesc;
+
+  /// No description provided for @tillMoveLinesTarget.
+  ///
+  /// In id, this message translates to:
+  /// **'Pindah ke'**
+  String get tillMoveLinesTarget;
+
+  /// No description provided for @tillMoveLinesNewBasket.
+  ///
+  /// In id, this message translates to:
+  /// **'Nota baru'**
+  String get tillMoveLinesNewBasket;
+
+  /// No description provided for @tillMoveLinesNewName.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama nota baru'**
+  String get tillMoveLinesNewName;
+
+  /// No description provided for @tillMoveLinesNewNameHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Kosongkan untuk memakai jam'**
+  String get tillMoveLinesNewNameHint;
+
+  /// No description provided for @tillMoveLinesNoneHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih minimal satu barang.'**
+  String get tillMoveLinesNoneHint;
+
+  /// No description provided for @tillMoveLinesAllHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua barang dipindah, jadi keranjang ini kosong.'**
+  String get tillMoveLinesAllHint;
+
+  /// No description provided for @tillMoveLinesConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Pindahkan'**
+  String get tillMoveLinesConfirm;
+
+  /// No description provided for @tillMoveLinesDone.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} barang dipindah ke {label}.'**
+  String tillMoveLinesDone(String count, String label);
+
+  /// No description provided for @tillMoveLinesTargetMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Nota tujuan sudah tidak ada. Buka Pindah Barang lagi dan pilih tujuan lain.'**
+  String get tillMoveLinesTargetMissing;
+
+  /// No description provided for @tillMoveLinesNotStored.
+  ///
+  /// In id, this message translates to:
+  /// **'Barang belum bisa dipindah karena tablet gagal menyimpan. Isi keranjang tidak berubah.'**
+  String get tillMoveLinesNotStored;
+
+  /// No description provided for @heldMerge.
+  ///
+  /// In id, this message translates to:
+  /// **'Gabungkan'**
+  String get heldMerge;
+
+  /// No description provided for @heldMergeNeedsCart.
+  ///
+  /// In id, this message translates to:
+  /// **'Gabungkan aktif setelah keranjang berisi barang. Untuk membuka nota, pakai Lanjutkan.'**
+  String get heldMergeNeedsCart;
+
+  /// No description provided for @heldMergeTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Gabungkan nota?'**
+  String get heldMergeTitle;
+
+  /// No description provided for @heldMergeDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Barang nota {label} dimasukkan ke keranjang di layar, lalu nota {label} dihapus dari daftar tahan.'**
+  String heldMergeDesc(String label);
+
+  /// No description provided for @heldMergeDropsDiscount.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon nota {label} ({discount}) tidak ikut. Yang dipakai diskon keranjang di layar.'**
+  String heldMergeDropsDiscount(String label, String discount);
+
+  /// No description provided for @heldMergeDropsCustomer.
+  ///
+  /// In id, this message translates to:
+  /// **'Pelanggan nota {label} tidak dipakai. Nota gabungan tetap atas nama pelanggan di layar.'**
+  String heldMergeDropsCustomer(String label);
+
+  /// No description provided for @tillMergeDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Nota {label} digabung ke keranjang.'**
+  String tillMergeDone(String label);
+
+  /// No description provided for @tillMergeGone.
+  ///
+  /// In id, this message translates to:
+  /// **'Nota {label} sudah tidak ada di daftar tahan, jadi tidak digabung.'**
+  String tillMergeGone(String label);
+
+  /// No description provided for @tillMergeNotStored.
+  ///
+  /// In id, this message translates to:
+  /// **'Nota belum bisa digabung karena tablet gagal menyimpan. Keranjang dan nota tahan tidak berubah.'**
+  String get tillMergeNotStored;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

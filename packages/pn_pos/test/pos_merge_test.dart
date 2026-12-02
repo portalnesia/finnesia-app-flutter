@@ -1,0 +1,357 @@
+/*
+ * Copyright (c) Portalnesia - All Rights Reserved
+ * Unauthorized copying of this file, via any medium is strictly prohibited
+ * Proprietary and confidential
+ * Written by Putu Aditya <aditya@portalnesia.com>
+ */
+
+import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_merge.dart';
+import 'package:pn_types/src/product.dart';
+import 'package:test/test.dart';
+
+// Written new: the contract of `plan/gabung-nota/README.md` §4 (K2-K4). The web twin is
+// `pos-merge.ts`; both sides are written from that spec, so the cases below are the spec's
+// §5 list and have to say the same thing there.
+
+Product product(String id, {String unitId = 'unt_1', num price = 1000}) =>
+    Product(id: id, name: 'Menu $id', unitId: unitId, sellPrice: price);
+
+CartLine line(
+  String id,
+  String productId, {
+  num qty = 1,
+  String unitId = 'unt_1',
+  String? note,
+  num? discountPercent,
+  num? discountAmount,
+}) =>
+    CartLine(
+      id: id,
+      product: product(productId, unitId: unitId),
+      qty: qty,
+      note: note,
+      discountPercent: discountPercent,
+      discountAmount: discountAmount,
+    );
+
+HeldOrderDraft target({
+  String? customerId,
+  String? customerMemo,
+  String? tableNumber,
+  String? queueNumber,
+  num headerDiscount = 0,
+  num? headerDiscountPercent,
+}) =>
+    HeldOrderDraft(
+      label: 'Tujuan',
+      outletId: 'out_1',
+      customerId: customerId,
+      customerMemo: customerMemo,
+      tableNumber: tableNumber,
+      queueNumber: queueNumber,
+      headerDiscount: headerDiscount,
+      headerDiscountPercent: headerDiscountPercent,
+      lines: const [],
+    );
+
+HeldOrder source({
+  String? customerId,
+  String? customerMemo,
+  String? tableNumber,
+  String? queueNumber,
+  num headerDiscount = 0,
+  num? headerDiscountPercent,
+}) =>
+    HeldOrder(
+      id: 'hold_src',
+      label: 'Sumber',
+      outletId: 'out_1',
+      customerId: customerId,
+      customerMemo: customerMemo,
+      tableNumber: tableNumber,
+      queueNumber: queueNumber,
+      headerDiscount: headerDiscount,
+      headerDiscountPercent: headerDiscountPercent,
+      lines: const [],
+      heldAt: '2026-01-01T00:00:00.000Z',
+    );
+
+void main() {
+  group('canFoldLines', () {
+    test('folds the same product with nothing special on either line', () {
+      expect(canFoldLines(line('1', 'a'), line('2', 'a')), isTrue);
+    });
+
+    test('does not fold different products', () {
+      expect(canFoldLines(line('1', 'a'), line('2', 'b')), isFalse);
+    });
+
+    test('does not fold the same product in a different unit', () {
+      expect(
+        canFoldLines(line('1', 'a'), line('2', 'a', unitId: 'unt_2')),
+        isFalse,
+      );
+    });
+
+    test('does not fold when either line has a note', () {
+      expect(
+        canFoldLines(line('1', 'a', note: 'pedas'), line('2', 'a')),
+        isFalse,
+      );
+      expect(
+        canFoldLines(line('1', 'a'), line('2', 'a', note: 'pedas')),
+        isFalse,
+      );
+      expect(
+        canFoldLines(
+          line('1', 'a', note: 'pedas'),
+          line('2', 'a', note: 'pedas'),
+        ),
+        isFalse,
+        reason: 'a note is a specific order, even when both say the same',
+      );
+    });
+
+    test('does not fold when either line has a flat discount', () {
+      expect(
+        canFoldLines(line('1', 'a', discountAmount: 500), line('2', 'a')),
+        isFalse,
+      );
+      expect(
+        canFoldLines(line('1', 'a'), line('2', 'a', discountAmount: 500)),
+        isFalse,
+      );
+    });
+
+    test('a zero flat discount counts as none', () {
+      expect(
+        canFoldLines(line('1', 'a', discountAmount: 0), line('2', 'a')),
+        isTrue,
+      );
+    });
+
+    test('folds equal percent discounts and refuses different ones', () {
+      expect(
+        canFoldLines(
+          line('1', 'a', discountPercent: 10),
+          line('2', 'a', discountPercent: 10),
+        ),
+        isTrue,
+      );
+      expect(
+        canFoldLines(
+          line('1', 'a', discountPercent: 10),
+          line('2', 'a', discountPercent: 5),
+        ),
+        isFalse,
+      );
+      expect(
+        canFoldLines(line('1', 'a', discountPercent: 10), line('2', 'a')),
+        isFalse,
+      );
+    });
+  });
+
+  group('mergeLines', () {
+    test('adds the quantities of lines that fold, keeping the target id', () {
+      final merged = mergeLines(
+        [line('t1', 'a', qty: 2)],
+        [line('s1', 'a', qty: 3)],
+      );
+
+      expect(merged, hasLength(1));
+      expect(merged.single.id, 't1');
+      expect(merged.single.qty, 5);
+    });
+
+    test('target lines come first, then new lines in the source order', () {
+      final merged = mergeLines(
+        [line('t1', 'a'), line('t2', 'b')],
+        [line('s1', 'c'), line('s2', 'd'), line('s3', 'a')],
+      );
+
+      expect(merged.map((l) => l.product.id), ['a', 'b', 'c', 'd']);
+      expect(merged.first.qty, 2);
+    });
+
+    test('a noted line is added beside the plain one, not folded into it', () {
+      final merged = mergeLines(
+        [line('t1', 'a')],
+        [line('s1', 'a', note: 'tidak pedas')],
+      );
+
+      expect(merged, hasLength(2));
+      expect(merged.last.note, 'tidak pedas');
+    });
+
+    test('a flat-discount line stays a line of its own', () {
+      final merged = mergeLines(
+        [line('t1', 'a', discountAmount: 100)],
+        [line('s1', 'a', discountAmount: 100)],
+      );
+
+      expect(merged.map((l) => l.qty), [1, 1]);
+      expect(merged.map((l) => l.discountAmount), [100, 100]);
+    });
+
+    test('two baskets that both hold line_1 end with unique ids', () {
+      final merged = mergeLines(
+        [line('line_1', 'a'), line('line_2', 'b')],
+        [line('line_1', 'c'), line('line_2', 'd')],
+      );
+
+      expect(merged, hasLength(4));
+      expect({for (final l in merged) l.id}, hasLength(4));
+    });
+
+    test('incoming lines that fold into each other are joined too', () {
+      final merged = mergeLines(
+        [],
+        [line('s1', 'a', qty: 1), line('s2', 'a', qty: 2)],
+      );
+
+      expect(merged, hasLength(1));
+      expect(merged.single.qty, 3);
+    });
+
+    test('an empty source returns the target as it is', () {
+      final t = [line('t1', 'a')];
+
+      expect(mergeLines(t, const []), equals(t));
+    });
+
+    test('an empty target takes every source line, with fresh ids', () {
+      final s = [line('line_1', 'a'), line('line_2', 'b')];
+      final merged = mergeLines(const [], s);
+
+      expect(merged.map((l) => l.product.id), ['a', 'b']);
+      expect(merged.map((l) => l.id), isNot(contains('line_1')));
+    });
+
+    test('leaves both inputs untouched', () {
+      final t = [line('t1', 'a')];
+      final s = [line('s1', 'a', qty: 2)];
+
+      mergeLines(t, s);
+
+      expect(t.single.qty, 1);
+      expect(s.single.qty, 2);
+    });
+  });
+
+  group('mergeHeldHeader', () {
+    test('fills what the target left empty from the source', () {
+      final r = mergeHeldHeader(
+        target(),
+        source(
+          customerId: 'c1',
+          customerMemo: 'Alergi kacang',
+          tableNumber: '4',
+          queueNumber: 'A7',
+        ),
+      );
+
+      expect(r.header.customerId, 'c1');
+      expect(r.header.customerMemo, 'Alergi kacang');
+      expect(r.header.tableNumber, '4');
+      expect(r.header.queueNumber, 'A7');
+      expect(r.customerReplaced, isFalse);
+    });
+
+    test('keeps what the target already has', () {
+      final r = mergeHeldHeader(
+        target(tableNumber: '2', queueNumber: 'B1', customerId: 'c1'),
+        source(tableNumber: '9', queueNumber: 'Z9', customerId: 'c1'),
+      );
+
+      expect(r.header.tableNumber, '2');
+      expect(r.header.queueNumber, 'B1');
+      expect(r.header.customerId, 'c1');
+      expect(r.customerReplaced, isFalse);
+    });
+
+    test('treats a blank string like nothing', () {
+      final r = mergeHeldHeader(
+        target(tableNumber: '  '),
+        source(tableNumber: '5'),
+      );
+
+      expect(r.header.tableNumber, '5');
+    });
+
+    test('joins two different memos as target / source', () {
+      final r = mergeHeldHeader(
+        target(customerMemo: 'Bungkus'),
+        source(customerMemo: 'Tanpa es'),
+      );
+
+      expect(r.header.customerMemo, 'Bungkus / Tanpa es');
+    });
+
+    test('does not repeat a memo both baskets share', () {
+      final r = mergeHeldHeader(
+        target(customerMemo: 'Bungkus'),
+        source(customerMemo: ' Bungkus '),
+      );
+
+      expect(r.header.customerMemo, 'Bungkus');
+    });
+
+    test('cuts a joined memo to the checkout limit', () {
+      final long = 'a' * maxMergedMemoLength;
+      final r = mergeHeldHeader(
+        target(customerMemo: long),
+        source(customerMemo: 'b' * 50),
+      );
+
+      expect(r.header.customerMemo!.length, maxMergedMemoLength);
+      expect(r.header.customerMemo, startsWith(long));
+    });
+
+    test('drops the source bill discount and says how much it was', () {
+      final flat = mergeHeldHeader(
+        target(headerDiscount: 1000),
+        source(headerDiscount: 5000),
+      );
+      final percent = mergeHeldHeader(
+        target(),
+        source(headerDiscountPercent: 10),
+      );
+
+      expect(flat.header.headerDiscount, 1000);
+      expect(flat.droppedDiscount, const BillDiscount(amount: 5000));
+      expect(percent.header.headerDiscountPercent, isNull);
+      expect(percent.droppedDiscount, const BillDiscount(percent: 10));
+    });
+
+    test('reports no dropped discount when the source had none', () {
+      final r = mergeHeldHeader(target(), source());
+
+      expect(r.droppedDiscount, const BillDiscount());
+    });
+
+    test('flags a source customer that differs from a filled target', () {
+      final r = mergeHeldHeader(
+        target(customerId: 'c1'),
+        source(customerId: 'c2'),
+      );
+
+      expect(r.header.customerId, 'c1');
+      expect(r.customerReplaced, isTrue);
+    });
+
+    test('does not flag when the target has no customer or the source none',
+        () {
+      expect(
+        mergeHeldHeader(target(), source(customerId: 'c2')).customerReplaced,
+        isFalse,
+      );
+      expect(
+        mergeHeldHeader(target(customerId: 'c1'), source()).customerReplaced,
+        isFalse,
+      );
+    });
+  });
+}
