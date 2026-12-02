@@ -1988,4 +1988,88 @@ class L10nEn extends L10n {
 
   @override
   String get posContinueRemaining => 'Continue with the rest of the bill';
+
+  @override
+  String get tillMoveLines => 'Move Items';
+
+  @override
+  String get tillMoveLinesTitle => 'Move Items';
+
+  @override
+  String get tillMoveLinesDesc =>
+      'Pick the items to move. The rest stays in this cart.';
+
+  @override
+  String get tillMoveLinesTarget => 'Move to';
+
+  @override
+  String get tillMoveLinesNewBasket => 'New bill';
+
+  @override
+  String get tillMoveLinesNewName => 'Name of the new bill';
+
+  @override
+  String get tillMoveLinesNewNameHint => 'Leave empty to use the time';
+
+  @override
+  String get tillMoveLinesNoneHint => 'Pick at least one item.';
+
+  @override
+  String get tillMoveLinesAllHint =>
+      'Every item moves, so this cart will be empty.';
+
+  @override
+  String get tillMoveLinesConfirm => 'Move';
+
+  @override
+  String tillMoveLinesDone(String count, String label) {
+    return '$count items moved to $label.';
+  }
+
+  @override
+  String get tillMoveLinesTargetMissing =>
+      'The bill to move into is gone. Open Move Items again and pick another one.';
+
+  @override
+  String get tillMoveLinesNotStored =>
+      'The items could not be moved because the tablet failed to save. The cart is unchanged.';
+
+  @override
+  String get heldMerge => 'Merge';
+
+  @override
+  String get heldMergeNeedsCart =>
+      'Merge is available once the cart has items. To open a basket, use Resume.';
+
+  @override
+  String get heldMergeTitle => 'Merge this basket?';
+
+  @override
+  String heldMergeDesc(String label) {
+    return 'The items of basket $label go into the cart on the screen, and $label is removed from the held list.';
+  }
+
+  @override
+  String heldMergeDropsDiscount(String label, String discount) {
+    return 'The bill discount of $label ($discount) is not carried over. The one on the cart is used.';
+  }
+
+  @override
+  String heldMergeDropsCustomer(String label) {
+    return 'The customer of $label is not used. The merged bill keeps the customer on the screen.';
+  }
+
+  @override
+  String tillMergeDone(String label) {
+    return '$label merged into the cart.';
+  }
+
+  @override
+  String tillMergeGone(String label) {
+    return '$label is no longer in the held list, so it was not merged.';
+  }
+
+  @override
+  String get tillMergeNotStored =>
+      'The baskets could not be merged because the tablet failed to save. The cart and the held basket are unchanged.';
 }

@@ -327,4 +327,114 @@ void main() {
           equals(const BillDiscount()));
     });
   });
+  group('replaceHeldOrders', () {
+    HeldOrder basket(String id,
+            {String label = 'Meja', String outletId = 'out_1'}) =>
+        HeldOrder(
+          id: id,
+          label: label,
+          outletId: outletId,
+          headerDiscount: 0,
+          lines: lines(1),
+          heldAt: '2026-01-01T00:00:00.000Z',
+        );
+
+    final later = DateTime.utc(2026, 5, 5, 10);
+
+    test('updates one, adds one and drops one in a single read and write',
+        () async {
+      store = FakeHoldOrderStore([basket('a'), basket('b'), basket('c')]);
+
+      final saved = await replaceHeldOrders(
+        store,
+        put: [basket('a', label: 'Baru'), basket('new', label: 'Tambahan')],
+        drop: ['b'],
+        now: later,
+      );
+
+      expect(store.readCount, equals(1));
+      expect(store.writeCount, equals(1));
+      final ids = store.lastWritten!.map((o) => o.id).toList();
+      expect(ids, equals(['a', 'c', 'new']));
+      expect(store.lastWritten![0].label, equals('Baru'));
+      expect(saved.map((o) => o.id), equals(['a', 'new']));
+    });
+
+    test('stamps heldAt of what it put, so it surfaces at the top', () async {
+      store = FakeHoldOrderStore([basket('a')]);
+
+      final saved = await replaceHeldOrders(store,
+          put: [basket('a')], drop: [], now: later);
+
+      expect(saved.single.heldAt, equals(later.toIso8601String()));
+      expect(store.lastWritten!.single.heldAt, equals(later.toIso8601String()));
+    });
+
+    test('dropping an id that is not there is ignored', () async {
+      store = FakeHoldOrderStore([basket('a')]);
+
+      await replaceHeldOrders(store, put: [], drop: ['ghost'], now: later);
+
+      expect(store.lastWritten!.map((o) => o.id), equals(['a']));
+    });
+
+    test('an id both put and dropped ends up dropped', () async {
+      store = FakeHoldOrderStore([basket('a')]);
+
+      await replaceHeldOrders(store,
+          put: [basket('a')], drop: ['a'], now: later);
+
+      expect(store.lastWritten, isEmpty);
+    });
+
+    test('a store that cannot write does not throw', () async {
+      store = FakeHoldOrderStore([basket('a')])..failWrite = true;
+
+      await expectLater(
+        replaceHeldOrders(store, put: [basket('x')], drop: ['a'], now: later),
+        completes,
+      );
+      expect((await store.readAll()).map((o) => o.id), equals(['a']));
+    });
+
+    test('never touches a basket of another outlet', () async {
+      store = FakeHoldOrderStore([basket('a'), basket('z', outletId: 'out_2')]);
+
+      await replaceHeldOrders(store, put: [], drop: ['a'], now: later);
+
+      expect(store.lastWritten!.map((o) => o.id), equals(['z']));
+    });
+  });
+
+  group('suggestQueueNumber', () {
+    List<String?> numbers(List<String?> values) => values;
+
+    test('skips past the numbers already given to held baskets', () {
+      expect(suggestQueueNumber('3', numbers(['3'])), '4');
+      expect(suggestQueueNumber('3', numbers(['5', '3'])), '6');
+    });
+
+    test('keeps the server number when it is past every held basket', () {
+      expect(suggestQueueNumber('7', numbers(['3'])), '7');
+      expect(suggestQueueNumber('3', numbers([])), '3');
+    });
+
+    test(
+        'ignores held baskets with no number or one that is not a plain '
+        'number', () {
+      expect(
+        suggestQueueNumber('3', numbers([null, '', 'A12', ' 9'])),
+        '3',
+      );
+    });
+
+    test('has no suggestion while the server has given none', () {
+      expect(suggestQueueNumber(null, numbers(['3'])), isNull);
+      expect(suggestQueueNumber('', numbers(['3'])), isNull);
+    });
+
+    test('passes a server number that is not a plain number through', () {
+      expect(suggestQueueNumber('A1', numbers(['3'])), 'A1');
+    });
+  });
 }

@@ -1976,4 +1976,88 @@ class L10nId extends L10n {
 
   @override
   String get posContinueRemaining => 'Lanjut ke sisa nota';
+
+  @override
+  String get tillMoveLines => 'Pindah Barang';
+
+  @override
+  String get tillMoveLinesTitle => 'Pindah Barang';
+
+  @override
+  String get tillMoveLinesDesc =>
+      'Pilih barang yang dipindah. Sisanya tetap di keranjang ini.';
+
+  @override
+  String get tillMoveLinesTarget => 'Pindah ke';
+
+  @override
+  String get tillMoveLinesNewBasket => 'Nota baru';
+
+  @override
+  String get tillMoveLinesNewName => 'Nama nota baru';
+
+  @override
+  String get tillMoveLinesNewNameHint => 'Kosongkan untuk memakai jam';
+
+  @override
+  String get tillMoveLinesNoneHint => 'Pilih minimal satu barang.';
+
+  @override
+  String get tillMoveLinesAllHint =>
+      'Semua barang dipindah, jadi keranjang ini kosong.';
+
+  @override
+  String get tillMoveLinesConfirm => 'Pindahkan';
+
+  @override
+  String tillMoveLinesDone(String count, String label) {
+    return '$count barang dipindah ke $label.';
+  }
+
+  @override
+  String get tillMoveLinesTargetMissing =>
+      'Nota tujuan sudah tidak ada. Buka Pindah Barang lagi dan pilih tujuan lain.';
+
+  @override
+  String get tillMoveLinesNotStored =>
+      'Barang belum bisa dipindah karena tablet gagal menyimpan. Isi keranjang tidak berubah.';
+
+  @override
+  String get heldMerge => 'Gabungkan';
+
+  @override
+  String get heldMergeNeedsCart =>
+      'Gabungkan aktif setelah keranjang berisi barang. Untuk membuka nota, pakai Lanjutkan.';
+
+  @override
+  String get heldMergeTitle => 'Gabungkan nota?';
+
+  @override
+  String heldMergeDesc(String label) {
+    return 'Barang nota $label dimasukkan ke keranjang di layar, lalu nota $label dihapus dari daftar tahan.';
+  }
+
+  @override
+  String heldMergeDropsDiscount(String label, String discount) {
+    return 'Diskon nota $label ($discount) tidak ikut. Yang dipakai diskon keranjang di layar.';
+  }
+
+  @override
+  String heldMergeDropsCustomer(String label) {
+    return 'Pelanggan nota $label tidak dipakai. Nota gabungan tetap atas nama pelanggan di layar.';
+  }
+
+  @override
+  String tillMergeDone(String label) {
+    return 'Nota $label digabung ke keranjang.';
+  }
+
+  @override
+  String tillMergeGone(String label) {
+    return 'Nota $label sudah tidak ada di daftar tahan, jadi tidak digabung.';
+  }
+
+  @override
+  String get tillMergeNotStored =>
+      'Nota belum bisa digabung karena tablet gagal menyimpan. Keranjang dan nota tahan tidak berubah.';
 }

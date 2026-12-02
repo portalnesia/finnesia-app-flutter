@@ -11,6 +11,7 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
+import 'package:pn_pos/src/pos_receipt.dart' show formatDiscountPercent;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
@@ -30,11 +31,16 @@ Future<void> showHeldOrdersSheet(
   required HoldController hold,
   POSPreferences? preferences,
   required Future<void> Function(HeldOrder order) onResume,
+  required Future<void> Function(HeldOrder order) onMerge,
 }) => showPosSheet<void>(
   context,
   heightFactor: 0.9,
-  builder: (context) =>
-      HeldOrdersSheet(hold: hold, preferences: preferences, onResume: onResume),
+  builder: (context) => HeldOrdersSheet(
+    hold: hold,
+    preferences: preferences,
+    onResume: onResume,
+    onMerge: onMerge,
+  ),
 );
 
 class HeldOrdersSheet extends StatelessWidget {
@@ -43,11 +49,15 @@ class HeldOrdersSheet extends StatelessWidget {
     required this.hold,
     this.preferences,
     required this.onResume,
+    required this.onMerge,
   });
 
   final HoldController hold;
   final POSPreferences? preferences;
   final Future<void> Function(HeldOrder order) onResume;
+
+  /// Merges the basket into the one on the till, once the cashier has confirmed (the sheet asks).
+  final Future<void> Function(HeldOrder order) onMerge;
 
   /// Throwing a basket away loses a sale in progress, so it asks first. The safe answer is the quiet
   /// one and the destructive one is the filled one, so it is not the easier one to hit.
@@ -73,6 +83,53 @@ class HeldOrdersSheet extends StatelessWidget {
     if (confirmed == true) await hold.drop(order);
   }
 
+  /// Merging deletes the source and drops what it does not share with the till's basket, so it asks
+  /// first and names what is lost: the source's bill discount, and a customer that differs. The
+  /// quiet answer is Cancel and the filled one is the action, as in [_confirmDrop].
+  Future<void> _confirmMerge(BuildContext context, HeldOrder order) async {
+    final l10n = L10n.of(context);
+    final preview = hold.previewMerge(order);
+    final dropped = preview.droppedDiscount;
+    final percent = dropped.percent ?? 0;
+    final amount = dropped.amount ?? 0;
+    final discount = percent > 0
+        ? '${formatDiscountPercent(percent)}%'
+        : formatCurrency(amount);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.heldMergeTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.heldMergeDesc(order.label)),
+            if (percent > 0 || amount > 0) ...[
+              const SizedBox(height: 8),
+              Text(l10n.heldMergeDropsDiscount(order.label, discount)),
+            ],
+            if (preview.customerReplaced) ...[
+              const SizedBox(height: 8),
+              Text(l10n.heldMergeDropsCustomer(order.label)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            key: const Key('held-merge-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.heldMerge),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await onMerge(order);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -81,22 +138,41 @@ class HeldOrdersSheet extends StatelessWidget {
       children: [
         PosSheetHeader(title: l10n.heldTitle),
         Expanded(
+          // The cart too: Merge needs something to merge into, so it follows the cart's lines.
           child: ListenableBuilder(
-            listenable: hold,
+            listenable: Listenable.merge([hold, hold.cart]),
             builder: (context, _) {
               final orders = hold.waiting;
               if (orders.isEmpty) {
                 return StateView(title: l10n.heldEmpty);
               }
+              final canMerge = hold.cart.lines.isNotEmpty;
               return ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: orders.length,
-                itemBuilder: (context, i) => _HeldRow(
-                  order: orders[i],
-                  preferences: preferences,
-                  onResume: () => onResume(orders[i]),
-                  onDrop: () => _confirmDrop(context, orders[i]),
-                ),
+                // One more than the baskets: the hint above them while Merge is off.
+                itemCount: orders.length + (canMerge ? 0 : 1),
+                itemBuilder: (context, i) {
+                  if (!canMerge && i == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        l10n.heldMergeNeedsCart,
+                        style: Theme.of(context).textTheme.bodySmall!
+                            .copyWith(color: context.pn.inkMuted),
+                      ),
+                    );
+                  }
+                  final order = orders[canMerge ? i : i - 1];
+                  return _HeldRow(
+                    order: order,
+                    preferences: preferences,
+                    onResume: () => onResume(order),
+                    onDrop: () => _confirmDrop(context, order),
+                    onMerge: canMerge
+                        ? () => _confirmMerge(context, order)
+                        : null,
+                  );
+                },
               );
             },
           ),
@@ -112,12 +188,16 @@ class _HeldRow extends StatelessWidget {
     required this.preferences,
     required this.onResume,
     required this.onDrop,
+    required this.onMerge,
   });
 
   final HeldOrder order;
   final POSPreferences? preferences;
   final VoidCallback onResume;
   final VoidCallback onDrop;
+
+  /// Null while the till is empty: the button stays, switched off, so the cashier sees it exists.
+  final VoidCallback? onMerge;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +241,14 @@ class _HeldRow extends StatelessWidget {
                     child: TextButton(
                       onPressed: onDrop,
                       child: Text(l10n.heldDrop),
+                    ),
+                  ),
+                  SizedBox(
+                    height: PnTouch.min,
+                    child: TextButton(
+                      key: Key('held-merge-${order.id}'),
+                      onPressed: onMerge,
+                      child: Text(l10n.heldMerge),
                     ),
                   ),
                   SizedBox(

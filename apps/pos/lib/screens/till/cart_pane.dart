@@ -40,6 +40,7 @@ class CartPane extends StatelessWidget {
     this.onPay,
     this.onHold,
     this.onSplit,
+    this.onMove,
   });
 
   final CartController cart;
@@ -58,6 +59,10 @@ class CartPane extends StatelessWidget {
   /// Opens the split-bill sheet. Absent, like Pay, while there is nothing that can be split: a
   /// bill of one piece has no second part (R-26).
   final VoidCallback? onSplit;
+
+  /// Opens the move-items sheet: lines of this cart go to another held basket. Absent, like Pay,
+  /// while the cart is empty. Unlike the split it works for one piece: the whole cart can move.
+  final VoidCallback? onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +169,7 @@ class CartPane extends StatelessWidget {
                         onSplit: onPay != null && cart.canSplit
                             ? onSplit
                             : null,
+                        onMove: onPay == null ? null : onMove,
                         onPay: onPay,
                       ),
                     ],
@@ -212,18 +218,20 @@ const _labelledActionsMinWidth = 520.0;
 /// the rest. All three are one height (`pos-cart-panel.tsx`).
 ///
 /// A control with nothing to do is not drawn (R-26): Hold without [onHold], Pay without [onPay],
-/// the split item without [onSplit], and More when it would hold nothing.
+/// the split item without [onSplit], the move item without [onMove], and More when it would hold nothing.
 class _CartActions extends StatelessWidget {
   const _CartActions({
     required this.printGroups,
     this.onHold,
     this.onSplit,
+    this.onMove,
     this.onPay,
   });
 
   final List<CategoryGroup> printGroups;
   final VoidCallback? onHold;
   final VoidCallback? onSplit;
+  final VoidCallback? onMove;
   final VoidCallback? onPay;
 
   @override
@@ -232,7 +240,7 @@ class _CartActions extends StatelessWidget {
     // The pane's context, not a menu item's: the item is gone once the menu closes, and the print
     // flow reports its outcome after an await.
     final paneContext = context;
-    final hasMore = onSplit != null || printGroups.isNotEmpty;
+    final hasMore = onSplit != null || onMove != null || printGroups.isNotEmpty;
     return LayoutBuilder(
       builder: (context, constraints) {
         final labelled = constraints.maxWidth >= _labelledActionsMinWidth;
@@ -278,7 +286,18 @@ class _CartActions extends StatelessWidget {
                         onPressed: onSplit,
                         child: Text(l10n.tillSplitBill),
                       ),
-                    if (onSplit != null && printGroups.isNotEmpty)
+                    if (onMove != null)
+                      MenuItemButton(
+                        key: const Key('move-lines'),
+                        leadingIcon: const Icon(
+                          Icons.drive_file_move_outline,
+                          size: 18,
+                        ),
+                        onPressed: onMove,
+                        child: Text(l10n.tillMoveLines),
+                      ),
+                    if ((onSplit != null || onMove != null) &&
+                        printGroups.isNotEmpty)
                       const Divider(height: 1),
                     for (final group in printGroups)
                       MenuItemButton(

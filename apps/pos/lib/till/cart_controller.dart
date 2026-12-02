@@ -63,6 +63,15 @@ class CartController extends ChangeNotifier {
   /// What the customer pays: the cart total less the bill discount. Tax is not reduced.
   num get payable => max(0, totals.grandTotal - resolvedBillDiscount.amount);
 
+  /// What the bill discount comes to against [lines] instead of the cart on screen: the figure a
+  /// basket is stored with when its lines are about to change (a flat amount cannot exceed what is
+  /// left to pay, a percent is kept as the percent).
+  ResolvedBillDiscount resolvedBillDiscountFor(List<CartLine> lines) =>
+      resolveBillDiscount(
+        _billDiscount,
+        totalsOfLines(lines, preferences: _preferences).grandTotal,
+      );
+
   /// A split bill needs two units or more to have two parts: one piece cannot be shared.
   bool get canSplit => itemCount >= 2;
 
@@ -74,6 +83,18 @@ class CartController extends ChangeNotifier {
   void applyPaidPart(SplitPlan plan) {
     _lines = List.of(plan.remainingLines);
     _billDiscount = pos_cart.setBillDiscount(plan.remainingDiscount);
+    _removed = null;
+    notifyListeners();
+  }
+
+  /// Puts [lines] on the till as they are: the ids stay (the cashier is looking at these rows) and
+  /// the bill discount stays with the cart, as a flat amount is clamped to the total when it is
+  /// paid. Used when merging another basket in and when lines move out to another one.
+  ///
+  /// An empty list is an empty till, so the discount goes with it.
+  void setLines(List<CartLine> lines) {
+    _lines = List.of(lines);
+    if (_lines.isEmpty) _billDiscount = const BillDiscount();
     _removed = null;
     notifyListeners();
   }

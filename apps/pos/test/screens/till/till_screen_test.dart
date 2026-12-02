@@ -1962,6 +1962,136 @@ void main() {
       );
     });
 
+    group('merging into the till', () {
+      Finder merge(String id) => find.byKey(Key('held-merge-$id'));
+
+      testWidgets('is off while the till is empty, and the list says why', (
+        tester,
+      ) async {
+        await pumpHeld(tester, seed: [held('a', 'Meja 1')]);
+        await tester.tap(heldButton);
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<TextButton>(merge('a')).onPressed, isNull);
+        expect(find.text(l10n.heldMergeNeedsCart), findsOneWidget);
+      });
+
+      testWidgets('asks first, then joins the baskets and removes the source', (
+        tester,
+      ) async {
+        final rig = await pumpHeld(tester, seed: [held('a', 'Meja 1')]);
+        await tapProduct(tester, 'Teh');
+        await tester.tap(heldButton);
+        await tester.pumpAndSettle();
+
+        await tester.tap(merge('a'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.heldMergeTitle), findsOneWidget);
+        expect(await rig.holdStore.readAll(), hasLength(1));
+        await tester.tap(find.byKey(const Key('held-merge-confirm')));
+        await tester.pumpAndSettle();
+
+        final stored = await rig.holdStore.readAll();
+        expect(stored, hasLength(1));
+        expect(stored.single.id, isNot('a'));
+        expect(stored.single.lines.map((l) => l.product.name), ['Teh', 'Kopi']);
+        expect(find.text(l10n.tillMergeDone('Meja 1')), findsOneWidget);
+      });
+
+      testWidgets('names the bill discount that would be dropped', (
+        tester,
+      ) async {
+        await pumpHeld(
+          tester,
+          seed: [held('a', 'Meja 1').copyWith(headerDiscount: 5000)],
+        );
+        await tapProduct(tester, 'Teh');
+        await tester.tap(heldButton);
+        await tester.pumpAndSettle();
+
+        await tester.tap(merge('a'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            l10n.heldMergeDropsDiscount('Meja 1', formatCurrency(5000)),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.heldMergeDropsCustomer('Meja 1')), findsNothing);
+      });
+
+      testWidgets('says nothing about a discount the source never had', (
+        tester,
+      ) async {
+        await pumpHeld(tester, seed: [held('a', 'Meja 1')]);
+        await tapProduct(tester, 'Teh');
+        await tester.tap(heldButton);
+        await tester.pumpAndSettle();
+
+        await tester.tap(merge('a'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Diskon nota Meja 1'), findsNothing);
+      });
+
+      testWidgets('cancelling changes nothing', (tester) async {
+        final rig = await pumpHeld(tester, seed: [held('a', 'Meja 1')]);
+        await tapProduct(tester, 'Teh');
+        await tester.tap(heldButton);
+        await tester.pumpAndSettle();
+        await tester.tap(merge('a'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.commonCancel));
+        await tester.pumpAndSettle();
+
+        expect((await rig.holdStore.readAll()).single.id, 'a');
+      });
+    });
+
+    group('moving items to another basket', () {
+      testWidgets(
+        'takes the picked items to a new basket and leaves the rest',
+        (tester) async {
+          final rig = await pumpHeld(tester);
+          await tapProduct(tester, 'Kopi');
+          await tapProduct(tester, 'Teh');
+
+          await openCartMore(tester);
+          await tester.tap(find.byKey(const Key('move-lines')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip(l10n.tillSplitBillIncrease('Teh')));
+          await tester.pump();
+          await tester.enterText(
+            find.byKey(const Key('move-new-name')),
+            'Meja 7',
+          );
+          await tester.tap(find.byKey(const Key('move-confirm')));
+          await tester.pumpAndSettle();
+
+          final stored = await rig.holdStore.readAll();
+          expect(stored.single.label, 'Meja 7');
+          expect(stored.single.lines.map((l) => l.product.name), ['Teh']);
+          expect(line('Kopi'), findsOneWidget);
+          expect(line('Teh'), findsNothing);
+          expect(
+            find.text(l10n.tillMoveLinesDone('1', 'Meja 7')),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets('is offered for a single piece', (tester) async {
+        await pumpHeld(tester);
+        await tapProduct(tester, 'Kopi');
+
+        await openCartMore(tester);
+
+        expect(find.byKey(const Key('move-lines')), findsOneWidget);
+      });
+    });
+
     testWidgets('discarding asks first, and then the basket is gone', (
       tester,
     ) async {

@@ -76,6 +76,48 @@ SplitSelection normalizeSelection(
   return out;
 }
 
+/// The lines picked by [selection] and what stays, with a flat line discount divided between
+/// the two so no rupiah is lost or invented.
+///
+/// Shared by [planSplit] (a part to pay) and by moving lines to another held basket: both cut a
+/// cart the same way. A line picked whole moves whole, a line picked in part is cut into two
+/// lines that keep its id (the cashier is still looking at the same row; the caller gives the
+/// moved half a fresh id if it needs one), and a percent line discount follows the units as it is.
+({List<CartLine> picked, List<CartLine> remaining}) splitLines(
+  List<CartLine> lines,
+  SplitSelection selection,
+) {
+  final chosen = normalizeSelection(lines, selection);
+  final picked = <CartLine>[];
+  final remaining = <CartLine>[];
+
+  for (final line in lines) {
+    final q = chosen[line.id] ?? 0;
+    if (q == 0) {
+      remaining.add(line);
+      continue;
+    }
+    if (q == line.qty) {
+      picked.add(line);
+      continue;
+    }
+    final amount = line.discountAmount ?? 0;
+    final partAmount = amount > 0 ? (amount * q / line.qty).round() : 0;
+    final restAmount = max(0, amount - partAmount);
+    picked.add(
+      line.copyWith(
+          qty: q, discountAmount: partAmount == 0 ? null : partAmount),
+    );
+    remaining.add(
+      line.copyWith(
+        qty: line.qty - q,
+        discountAmount: restAmount == 0 ? null : restAmount,
+      ),
+    );
+  }
+  return (picked: picked, remaining: remaining);
+}
+
 num _sumBase(List<CartLine> lines, POSPreferences? preferences) =>
     totalsOfLines(lines, preferences: preferences).grandTotal;
 
@@ -95,37 +137,15 @@ SplitPlan planSplit(
   BillDiscount billDiscount, {
   POSPreferences? preferences,
 }) {
+  final divided = splitLines(lines, selection);
+  final partLines = divided.picked;
+  final remainingLines = divided.remaining;
   final picked = normalizeSelection(lines, selection);
-  final partLines = <CartLine>[];
-  final remainingLines = <CartLine>[];
   num selectedQty = 0;
   num totalQty = 0;
-
   for (final line in lines) {
-    final q = picked[line.id] ?? 0;
-    selectedQty += q;
+    selectedQty += picked[line.id] ?? 0;
     totalQty += line.qty;
-    if (q == 0) {
-      remainingLines.add(line);
-      continue;
-    }
-    if (q == line.qty) {
-      partLines.add(line);
-      continue;
-    }
-    final amount = line.discountAmount ?? 0;
-    final partAmount = amount > 0 ? (amount * q / line.qty).round() : 0;
-    final restAmount = max(0, amount - partAmount);
-    partLines.add(
-      line.copyWith(
-          qty: q, discountAmount: partAmount == 0 ? null : partAmount),
-    );
-    remainingLines.add(
-      line.copyWith(
-        qty: line.qty - q,
-        discountAmount: restAmount == 0 ? null : restAmount,
-      ),
-    );
   }
 
   final partBase = _sumBase(partLines, preferences);

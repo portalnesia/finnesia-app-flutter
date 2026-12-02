@@ -86,7 +86,7 @@ BillDiscount heldBillDiscount(HeldOrder order) => setBillDiscount(
 /// `Date.now()` alone and had to add this suffix for the same reason.
 final _random = math.Random();
 
-String _newId() {
+String newHeldOrderId() {
   final suffix = _random.nextInt(2176782336).toRadixString(36).padLeft(6, '0');
   return 'hold_${DateTime.now().millisecondsSinceEpoch}_${suffix.substring(0, 6)}';
 }
@@ -147,7 +147,7 @@ Future<HeldOrder> holdOrder(
   DateTime? now,
 }) async {
   final held = HeldOrder(
-    id: _newId(),
+    id: newHeldOrderId(),
     label: draft.label,
     outletId: draft.outletId,
     customerId: draft.customerId,
@@ -221,4 +221,63 @@ Future<HeldOrder?> updateHeldOrder(
   next[idx] = updated;
   await store.writeAll(next);
   return updated;
+}
+
+/// Updates, adds and drops baskets in **one** read and **one** write.
+///
+/// Merging two baskets or moving lines between them changes two slots at once. Doing it as two
+/// separate writes leaves a window (a restart, a failed second write) where the lines exist in
+/// both baskets or in neither; one write of the whole list has no such window.
+///
+/// A [put] basket whose id is already stored replaces it in place; one that is not is appended.
+/// `heldAt` of everything put is renewed, so the touched baskets surface at the top as
+/// [updateHeldOrder] does. An id in [drop] is removed, and wins over the same id in [put]. Returns
+/// what was put, as stored. Like every write of the port it does not throw when the store cannot
+/// write: the caller reads the queue back to learn whether it landed.
+Future<List<HeldOrder>> replaceHeldOrders(
+  HoldOrderStore store, {
+  required List<HeldOrder> put,
+  required List<String> drop,
+  DateTime? now,
+}) async {
+  final stamp = (now ?? DateTime.now()).toUtc().toIso8601String();
+  final stamped = [for (final o in put) o.copyWith(heldAt: stamp)];
+  final byId = {for (final o in stamped) o.id: o};
+  final dropped = drop.toSet();
+
+  final next = <HeldOrder>[];
+  final placed = <String>{};
+  for (final existing in await store.readAll()) {
+    if (dropped.contains(existing.id)) continue;
+    final replacement = byId[existing.id];
+    next.add(replacement ?? existing);
+    if (replacement != null) placed.add(existing.id);
+  }
+  for (final o in stamped) {
+    if (!placed.contains(o.id) && !dropped.contains(o.id)) next.add(o);
+  }
+  await store.writeAll(next);
+  return stamped;
+}
+
+final _plainNumber = RegExp(r'^[0-9]+$');
+
+/// The queue number to offer a fresh cart, given the server's next number and the numbers the
+/// held baskets of this till already carry.
+///
+/// The server counts only sales that were paid, and a held basket never reaches it, so right
+/// after a basket holding number 3 is parked the server still answers 3: the next customer would
+/// be handed the same number, and both sales would be posted under it. Only plain numbers take
+/// part, the same rule the server's own counter applies; anything else is passed through as it
+/// is. Null while the server has given no number.
+String? suggestQueueNumber(String? serverNext, Iterable<String?> heldNumbers) {
+  if (serverNext == null || serverNext.isEmpty) return null;
+  if (!_plainNumber.hasMatch(serverNext)) return serverNext;
+  var next = int.parse(serverNext);
+  for (final number in heldNumbers) {
+    if (number == null || !_plainNumber.hasMatch(number)) continue;
+    final after = int.parse(number) + 1;
+    if (after > next) next = after;
+  }
+  return '$next';
 }

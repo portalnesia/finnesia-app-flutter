@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
@@ -65,6 +66,12 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     /// keyboard types a letter at a time, and a request per letter is what N+1 looks like from
     /// the UI (`optimization.md` §6.1).
     this.debounce = const Duration(milliseconds: 300),
+
+    /// The queue numbers the held baskets of this outlet already carry.
+    ///
+    /// The server counts only paid sales and never sees a held basket, so without these the next
+    /// sale would be offered the number a parked basket is still waiting under.
+    this.heldQueueNumbers,
   }) {
     _detail = _freshDetail();
   }
@@ -80,6 +87,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   final bool queueNumberAuto;
   final Duration debounce;
   final String? defaultCustomerId;
+  final Future<List<String?>> Function()? heldQueueNumbers;
 
   bool _canCreateContact;
   TransactionDetail _detail = TransactionDetail.empty;
@@ -163,28 +171,40 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
-  /// Reads the picker's first page, once.
+  /// Reads the picker's first page, once, and the next queue number.
   ///
-  /// Called when the sheet opens. Opening again does nothing, and a first attempt that failed is
+  /// Called when the sheet opens. The list is read once, and a first attempt that failed is
   /// retried: the flag is set on success, not on the attempt.
+  ///
+  /// The queue number is read on the first opening and again on any later opening while the sale
+  /// has none: after a sale is held or paid the next one starts empty, and the number offered on
+  /// the first opening belongs to the sale before it.
   Future<void> open() async {
-    if (_opened) return;
-    await _readContacts();
-    if (_state is! Ready) return;
-    _opened = true;
+    final first = !_opened;
+    if (first) {
+      await _readContacts();
+      if (_state is! Ready) return;
+      _opened = true;
+    }
 
     if (!(showQueueNumber && queueNumberAuto)) return;
+    if (!first && _detail.queueNumber.isNotEmpty) return;
+    String? serverNext;
     try {
-      _queuePlaceholder = await PosApi.queueNext(
+      serverNext = await PosApi.queueNext(
         client,
         query: {'outlet_id': outletId},
       );
     } on Object catch (error) {
       // A queue number that could not be read must not take the customer list with it: the two
       // are separate reads, and attaching a customer is still worth doing without a number.
-      _queuePlaceholder = null;
       if (!isServerOrNetworkFailure(error)) rethrow;
     }
+    _queuePlaceholder = suggestQueueNumber(
+      serverNext,
+      await heldQueueNumbers?.call() ?? const [],
+    );
+    if (_disposed) return;
     _fillQueueNumber();
     notifyListeners();
   }

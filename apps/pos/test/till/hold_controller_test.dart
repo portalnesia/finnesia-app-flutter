@@ -254,6 +254,32 @@ void main() {
       expect(r.detail.detail.tableNumber, '4');
     });
 
+    test('brings back its own customer and queue number, not the ones on the '
+        'till before it', () async {
+      final held = table4().copyWith(customerId: 'c-budi', queueNumber: '5');
+      final r = rig(seed: [held]);
+      r.transport.respond(
+        TransportResponse(
+          status: 200,
+          headers: const {'content-type': 'application/json'},
+          body: '{"data":{"id":"c-budi","name":"Budi","type":"CUSTOMER"}}',
+        ),
+      );
+      r.detail
+        ..pickCustomer(
+          const TransactionDetail(customerId: 'c-bayu', customerName: 'Bayu'),
+        )
+        ..setQueueNumber('3');
+
+      await r.hold.resume(held);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(r.detail.detail.customerId, 'c-budi');
+      expect(r.detail.detail.customerName, 'Budi');
+      expect(r.detail.detail.queueNumber, '5');
+      expect(r.detail.detail.tableNumber, '4');
+    });
+
     test(
       'names the customer it carried, without waiting for the name',
       () async {
@@ -697,6 +723,534 @@ void main() {
 
       expect(r.hold.resumedLabel, isNull);
       expect(r.cart.lines, isNotEmpty);
+    });
+  });
+
+  // Written new, from `plan/gabung-nota/README.md` §3. Both operations change two slots at once, so
+  // each one is a single write of the queue, and the cart is only touched once the queue is known
+  // to hold the result.
+  group('merging a held basket into the till', () {
+    HeldOrder basket(
+      String id, {
+      String label = 'Sumber',
+      List<Product>? goods,
+      String? customerId,
+      String? memo,
+      String? table,
+      num discount = 0,
+      num? percent,
+    }) => HeldOrder(
+      id: id,
+      label: label,
+      outletId: 'out_1',
+      customerId: customerId,
+      customerMemo: memo,
+      tableNumber: table,
+      headerDiscount: discount,
+      headerDiscountPercent: percent,
+      lines: [
+        for (final (i, p) in (goods ?? [product('b')]).indexed)
+          CartLine(id: 'line_${i + 1}', product: p, qty: 1),
+      ],
+      heldAt: '2026-09-21T03:00:00.000Z',
+    );
+
+    // The name of a customer the till carries is read by id; a queued answer keeps the fake
+    // transport from refusing the read.
+    void answerName(Rig r, String id) => r.transport.respond(
+      TransportResponse(
+        status: 200,
+        headers: const {'content-type': 'application/json'},
+        body: '{"data":{"id":"$id","name":"Budi","type":"CUSTOMER"}}',
+      ),
+    );
+
+    test('a fresh till becomes a new basket: lines joined, the source gone, '
+        'all in one write, and the till linked to it', () async {
+      final source = basket('src', goods: [product('b'), product('c')]);
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+
+      final outcome = await r.hold.merge(source);
+
+      expect(outcome, MergeOutcome.merged);
+      expect(r.store.writeCount, 1);
+      final stored = await r.store.readAll();
+      expect(stored, hasLength(1));
+      expect(stored.single.id, isNot('src'));
+      expect(stored.single.label, '12.30');
+      expect(stored.single.lines.map((l) => l.product.id), ['a', 'b', 'c']);
+      expect(r.cart.lines.map((l) => l.product.id), ['a', 'b', 'c']);
+      expect(r.hold.resumedLabel, '12.30');
+      expect(r.hold.waiting, isEmpty);
+    });
+
+    test('a resumed till updates its own slot and keeps its name', () async {
+      final target = heldOrder('tgt', label: 'Meja 1');
+      final source = basket('src');
+      final r = rig(seed: [target, source]);
+      await r.hold.refresh();
+      await r.hold.resume(target);
+
+      final outcome = await r.hold.merge(source);
+
+      expect(outcome, MergeOutcome.merged);
+      final stored = await r.store.readAll();
+      expect(stored.map((o) => o.id), ['tgt']);
+      expect(stored.single.label, 'Meja 1');
+      expect(stored.single.lines.map((l) => l.product.id), ['a', 'b']);
+      expect(r.hold.resumedLabel, 'Meja 1');
+    });
+
+    test('lines of the same product add up instead of stacking', () async {
+      final source = basket('src', goods: [product('a')]);
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+
+      await r.hold.merge(source);
+
+      expect(r.cart.lines, hasLength(1));
+      expect(r.cart.lines.single.qty, 2);
+    });
+
+    test('two baskets that both hold line_1 never share a row id', () async {
+      final target = heldOrder('tgt');
+      final source = basket('src');
+      final r = rig(seed: [target, source]);
+      await r.hold.refresh();
+      await r.hold.resume(target);
+
+      await r.hold.merge(source);
+
+      final ids = r.cart.lines.map((l) => l.id).toList();
+      expect(ids.toSet(), hasLength(ids.length));
+      final stored = (await r.store.readAll()).single.lines.map((l) => l.id);
+      expect(stored.toSet(), hasLength(2));
+    });
+
+    test('empty fields are filled from the source, the memos joined, and the '
+        'target bill discount kept', () async {
+      final target = heldOrder('tgt')
+          .copyWith(customerMemo: 'Bungkus', headerDiscount: 1000);
+      final source = basket(
+        'src',
+        customerId: 'c9',
+        memo: 'Tanpa es',
+        table: '4',
+        discount: 5000,
+      );
+      final r = rig(seed: [target, source]);
+      await r.hold.refresh();
+      await r.hold.resume(target);
+      answerName(r, 'c9');
+
+      await r.hold.merge(source);
+      await Future<void>.delayed(Duration.zero);
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.customerId, 'c9');
+      expect(stored.customerMemo, 'Bungkus / Tanpa es');
+      expect(stored.tableNumber, '4');
+      expect(stored.headerDiscount, 1000);
+      expect(r.detail.detail.customerId, 'c9');
+      expect(r.detail.detail.customerName, 'Budi');
+      expect(r.detail.detail.customerMemo, 'Bungkus / Tanpa es');
+      expect(r.detail.detail.tableNumber, '4');
+      expect(r.cart.billDiscount.amount, 1000);
+    });
+
+    test('into a fresh till, the till keeps its own customer and queue number; '
+        'only what it left empty comes from the source', () async {
+      final source = basket(
+        'src',
+        customerId: 'c-budi',
+        table: '1',
+      ).copyWith(queueNumber: '5');
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.detail
+        ..pickCustomer(
+          const TransactionDetail(customerId: 'c-bayu', customerName: 'Bayu'),
+        )
+        ..setQueueNumber('3');
+      r.cart.add(product('a'));
+
+      expect(r.hold.previewMerge(source).customerReplaced, isTrue);
+      await r.hold.merge(source);
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.customerId, 'c-bayu');
+      expect(stored.queueNumber, '3');
+      expect(stored.tableNumber, '1');
+      expect(r.detail.detail.customerId, 'c-bayu');
+      expect(r.detail.detail.customerName, 'Bayu');
+      expect(r.detail.detail.queueNumber, '3');
+      expect(r.detail.detail.tableNumber, '1');
+    });
+
+    test('the preview names the discount that will be dropped and a customer '
+        'that will be replaced', () async {
+      final target = heldOrder('tgt').copyWith(customerId: 'c1');
+      final source = basket('src', customerId: 'c2', percent: 10);
+      final r = rig(seed: [target, source]);
+      await r.hold.refresh();
+      answerName(r, 'c1');
+      await r.hold.resume(target);
+      await Future<void>.delayed(Duration.zero);
+
+      final preview = r.hold.previewMerge(source);
+
+      expect(preview.droppedDiscount.percent, 10);
+      expect(preview.customerReplaced, isTrue);
+    });
+
+    test(
+      'an empty till has nothing to merge into: nothing is written',
+      () async {
+        final source = basket('src');
+        final r = rig(seed: [source]);
+        await r.hold.refresh();
+
+        final outcome = await r.hold.merge(source);
+
+        expect(outcome, MergeOutcome.cartEmpty);
+        expect(r.store.writeCount, 0);
+        expect((await r.store.readAll()).single.id, 'src');
+      },
+    );
+
+    test(
+      'a source that was dropped meanwhile is refused, and nothing changes',
+      () async {
+        final source = basket('src');
+        final r = rig(seed: [source]);
+        await r.hold.refresh();
+        r.cart.add(product('a'));
+        await r.store.writeAll(const []);
+        final writes = r.store.writeCount;
+
+        final outcome = await r.hold.merge(source);
+
+        expect(outcome, MergeOutcome.sourceMissing);
+        expect(r.store.writeCount, writes);
+        expect(r.cart.lines.single.product.id, 'a');
+      },
+    );
+
+    test('the basket on the till cannot be merged into itself', () async {
+      final target = heldOrder('tgt');
+      final r = rig(seed: [target]);
+      await r.hold.resume(target);
+
+      final outcome = await r.hold.merge(target);
+
+      expect(outcome, MergeOutcome.sourceMissing);
+      expect(r.cart.lines, hasLength(1));
+    });
+
+    test('a store that did not keep it leaves the till and the source as they '
+        'were', () async {
+      final source = basket('src');
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.store.failWrite = true;
+
+      final outcome = await r.hold.merge(source);
+
+      expect(outcome, MergeOutcome.notStored);
+      expect(r.cart.lines.map((l) => l.product.id), ['a']);
+      expect((await r.store.readAll()).single.id, 'src');
+      expect(r.hold.resumedLabel, isNull);
+    });
+
+    test('tells analytics, and the list drops the source', () async {
+      final source = basket('src');
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+
+      await r.hold.merge(source);
+
+      expect(
+        r.analytics.logged.map((e) => e.$1),
+        contains('tenant_basket_merged'),
+      );
+      expect(r.hold.waiting, isEmpty);
+    });
+  });
+
+  group('moving lines from the till to another basket', () {
+    SplitSelection select(Rig r, Map<int, num> byIndex) => {
+      for (final e in byIndex.entries) r.cart.lines[e.key].id: e.value,
+    };
+
+    HeldOrder twoLines(String id) => heldOrder(id).copyWith(
+      lines: [
+        CartLine(id: 'line_1', product: product('a'), qty: 1),
+        CartLine(id: 'line_2', product: product('b'), qty: 1),
+      ],
+    );
+
+    test('into a basket that exists: lines join it, what is left stays on the '
+        'till, in one write', () async {
+      final target = heldOrder('tgt', label: 'Meja 2');
+      final r = rig(seed: [target]);
+      await r.hold.refresh();
+      r.cart
+        ..add(product('a'))
+        ..add(product('a'))
+        ..add(product('b'));
+
+      final result = await r.hold.moveLines(
+        select(r, {0: 1, 1: 0}),
+        targetId: 'tgt',
+      );
+
+      expect(result.outcome, MoveOutcome.moved);
+      expect(result.pieces, 1);
+      expect(result.targetLabel, 'Meja 2');
+      expect(r.store.writeCount, 1);
+      final stored = (await r.store.readAll()).single;
+      expect(stored.id, 'tgt');
+      expect(stored.lines.map((l) => (l.product.id, l.qty)), [('a', 2)]);
+      expect(r.cart.lines.map((l) => (l.product.id, l.qty)), [
+        ('a', 1),
+        ('b', 1),
+      ]);
+    });
+
+    test(
+      'into a new basket: created with the name given and no header',
+      () async {
+        final r = rig();
+        r.detail.setMemo('Punya cart');
+        r.cart
+          ..add(product('a'))
+          ..add(product('b'));
+
+        final result = await r.hold.moveLines(
+          select(r, {1: 1}),
+          newLabel: '  Meja 9 ',
+        );
+
+        expect(result.outcome, MoveOutcome.moved);
+        expect(result.targetLabel, 'Meja 9');
+        final stored = (await r.store.readAll()).single;
+        expect(stored.label, 'Meja 9');
+        expect(stored.outletId, 'out_1');
+        expect(stored.lines.map((l) => l.product.id), ['b']);
+        expect(stored.customerMemo, isNull);
+        expect(stored.headerDiscount, 0);
+        expect(r.cart.lines.map((l) => l.product.id), ['a']);
+        expect(r.hold.waiting.single.label, 'Meja 9');
+      },
+    );
+
+    test('a new basket with no name is called by the time', () async {
+      final r = rig();
+      r.cart
+        ..add(product('a'))
+        ..add(product('b'));
+
+      final result = await r.hold.moveLines(select(r, {0: 1}));
+
+      expect(result.targetLabel, '12.30');
+    });
+
+    test(
+      'a resumed till has its own slot rewritten with what is left',
+      () async {
+        final source = twoLines('src');
+        final target = heldOrder('tgt', label: 'Meja 2');
+        final r = rig(seed: [source, target]);
+        await r.hold.refresh();
+        await r.hold.resume(source);
+
+        final result = await r.hold.moveLines(
+          select(r, {0: 1}),
+          targetId: 'tgt',
+        );
+
+        expect(result.outcome, MoveOutcome.moved);
+        expect(r.store.writeCount, 1);
+        final stored = {for (final o in await r.store.readAll()) o.id: o};
+        expect(stored['src']!.lines.map((l) => l.product.id), ['b']);
+        expect(stored['tgt']!.lines.map((l) => (l.product.id, l.qty)), [
+          ('a', 2),
+        ]);
+        expect(r.hold.resumedLabel, isNotNull);
+      },
+    );
+
+    test('moving everything empties the till and drops the source slot, in the '
+        'same write', () async {
+      final source = heldOrder('src');
+      final target = heldOrder('tgt', label: 'Meja 2');
+      final r = rig(seed: [source, target]);
+      await r.hold.refresh();
+      await r.hold.resume(source);
+      r.detail.setMemo('Memo sumber');
+
+      final result = await r.hold.moveLines(select(r, {0: 1}), targetId: 'tgt');
+
+      expect(result.outcome, MoveOutcome.moved);
+      expect(r.store.writeCount, 1);
+      expect((await r.store.readAll()).map((o) => o.id), ['tgt']);
+      expect(r.cart.lines, isEmpty);
+      expect(r.detail.detail.customerMemo, isEmpty);
+      expect(r.hold.resumedLabel, isNull);
+    });
+
+    test(
+      'moving everything from a fresh till writes only the target',
+      () async {
+        final r = rig();
+        r.cart.add(product('a'));
+
+        final result = await r.hold.moveLines(
+          select(r, {0: 1}),
+          newLabel: 'Baru',
+        );
+
+        expect(result.outcome, MoveOutcome.moved);
+        expect((await r.store.readAll()).map((o) => o.label), ['Baru']);
+        expect(r.cart.lines, isEmpty);
+      },
+    );
+
+    test(
+      'a partly moved line divides its flat discount without losing a rupiah',
+      () async {
+        final r = rig();
+        r.cart.add(product('a'));
+        r.cart.setQty(r.cart.lines.single.id, 3);
+        r.cart.setLineDiscount(
+          r.cart.lines.single.id,
+          const CartDiscountAmount(100),
+        );
+
+        await r.hold.moveLines(select(r, {0: 1}), newLabel: 'Baru');
+
+        expect(
+          (await r.store.readAll()).single.lines.single.discountAmount,
+          33,
+        );
+        expect(r.cart.lines.single.discountAmount, 67);
+      },
+    );
+
+    test(
+      'the bill discount stays with the till and does not follow the lines',
+      () async {
+        final source = twoLines('src').copyWith(headerDiscount: 2000);
+        final r = rig(seed: [source]);
+        await r.hold.refresh();
+        await r.hold.resume(source);
+
+        await r.hold.moveLines(select(r, {0: 1}), newLabel: 'Baru');
+
+        expect(r.cart.billDiscount.amount, 2000);
+        final stored = {for (final o in await r.store.readAll()) o.label: o};
+        expect(stored['Baru']!.headerDiscount, 0);
+      },
+    );
+
+    test('nothing selected moves nothing and writes nothing', () async {
+      final r = rig();
+      r.cart.add(product('a'));
+
+      final result = await r.hold.moveLines(const {}, newLabel: 'Baru');
+
+      expect(result.outcome, MoveOutcome.nothingSelected);
+      expect(r.store.writeCount, 0);
+      expect(r.cart.lines, hasLength(1));
+    });
+
+    test('an empty till has nothing to move', () async {
+      final r = rig();
+
+      final result = await r.hold.moveLines(const {'x': 1}, newLabel: 'Baru');
+
+      expect(result.outcome, MoveOutcome.nothingSelected);
+      expect(r.store.writeCount, 0);
+    });
+
+    test(
+      'a target dropped meanwhile is refused and the till is untouched',
+      () async {
+        final r = rig(seed: [heldOrder('tgt')]);
+        await r.hold.refresh();
+        r.cart.add(product('a'));
+        await r.store.writeAll(const []);
+        final writes = r.store.writeCount;
+
+        final result = await r.hold.moveLines(
+          select(r, {0: 1}),
+          targetId: 'tgt',
+        );
+
+        expect(result.outcome, MoveOutcome.targetMissing);
+        expect(r.store.writeCount, writes);
+        expect(r.cart.lines, hasLength(1));
+      },
+    );
+
+    test('the basket on the till is not a target for its own lines', () async {
+      final source = heldOrder('src', goods: [product('a')]);
+      final r = rig(seed: [source]);
+      await r.hold.resume(source);
+
+      final result = await r.hold.moveLines(select(r, {0: 1}), targetId: 'src');
+
+      expect(result.outcome, MoveOutcome.targetMissing);
+      expect(r.cart.lines, hasLength(1));
+    });
+
+    test('a store that did not keep it leaves the till as it was', () async {
+      final r = rig();
+      r.cart
+        ..add(product('a'))
+        ..add(product('b'));
+      r.store.failWrite = true;
+
+      final result = await r.hold.moveLines(
+        select(r, {0: 1}),
+        newLabel: 'Baru',
+      );
+
+      expect(result.outcome, MoveOutcome.notStored);
+      expect(r.cart.lines.map((l) => l.product.id), ['a', 'b']);
+      expect(await r.store.readAll(), isEmpty);
+    });
+
+    test('tells analytics', () async {
+      final r = rig();
+      r.cart.add(product('a'));
+
+      await r.hold.moveLines(select(r, {0: 1}), newLabel: 'Baru');
+
+      expect(
+        r.analytics.logged.map((e) => e.$1),
+        contains('tenant_basket_lines_moved'),
+      );
+    });
+
+    test('the moved half of a cut line gets an id of its own, apart from the '
+        'half left on the till', () async {
+      final target = heldOrder('tgt', goods: [product('z')]);
+      final r = rig(seed: [target]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.cart.setQty(r.cart.lines.single.id, 2);
+
+      await r.hold.moveLines(select(r, {0: 1}), targetId: 'tgt');
+
+      final moved = (await r.store.readAll()).single.lines;
+      final ids = {...moved.map((l) => l.id), ...r.cart.lines.map((l) => l.id)};
+      expect(ids, hasLength(moved.length + r.cart.lines.length));
     });
   });
 }

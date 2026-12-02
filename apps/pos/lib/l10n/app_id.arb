@@ -982,5 +982,75 @@
       }
     }
   },
-  "posContinueRemaining": "Lanjut ke sisa nota"
+  "posContinueRemaining": "Lanjut ke sisa nota",
+  "tillMoveLines": "Pindah Barang",
+  "tillMoveLinesTitle": "Pindah Barang",
+  "tillMoveLinesDesc": "Pilih barang yang dipindah. Sisanya tetap di keranjang ini.",
+  "tillMoveLinesTarget": "Pindah ke",
+  "tillMoveLinesNewBasket": "Nota baru",
+  "tillMoveLinesNewName": "Nama nota baru",
+  "tillMoveLinesNewNameHint": "Kosongkan untuk memakai jam",
+  "tillMoveLinesNoneHint": "Pilih minimal satu barang.",
+  "tillMoveLinesAllHint": "Semua barang dipindah, jadi keranjang ini kosong.",
+  "tillMoveLinesConfirm": "Pindahkan",
+  "tillMoveLinesDone": "{count} barang dipindah ke {label}.",
+  "@tillMoveLinesDone": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMoveLinesTargetMissing": "Nota tujuan sudah tidak ada. Buka Pindah Barang lagi dan pilih tujuan lain.",
+  "tillMoveLinesNotStored": "Barang belum bisa dipindah karena tablet gagal menyimpan. Isi keranjang tidak berubah.",
+  "heldMerge": "Gabungkan",
+  "heldMergeNeedsCart": "Gabungkan aktif setelah keranjang berisi barang. Untuk membuka nota, pakai Lanjutkan.",
+  "heldMergeTitle": "Gabungkan nota?",
+  "heldMergeDesc": "Barang nota {label} dimasukkan ke keranjang di layar, lalu nota {label} dihapus dari daftar tahan.",
+  "@heldMergeDesc": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "heldMergeDropsDiscount": "Diskon nota {label} ({discount}) tidak ikut. Yang dipakai diskon keranjang di layar.",
+  "@heldMergeDropsDiscount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "String"
+      }
+    }
+  },
+  "heldMergeDropsCustomer": "Pelanggan nota {label} tidak dipakai. Nota gabungan tetap atas nama pelanggan di layar.",
+  "@heldMergeDropsCustomer": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMergeDone": "Nota {label} digabung ke keranjang.",
+  "@tillMergeDone": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMergeGone": "Nota {label} sudah tidak ada di daftar tahan, jadi tidak digabung.",
+  "@tillMergeGone": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "tillMergeNotStored": "Nota belum bisa digabung karena tablet gagal menyimpan. Keranjang dan nota tahan tidak berubah."
 }
