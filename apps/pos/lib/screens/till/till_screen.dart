@@ -151,6 +151,8 @@ class _TillScreenState extends State<TillScreen> {
     // Not awaited: the row shows "Pelanggan" until the name arrives, and a bug it rethrows stays
     // loud.
     _detail!.loadDefault();
+    // Not awaited either: the row shows "-" until the queue number arrives.
+    _detail!.loadQueueNumber();
 
     _hold = HoldController(
       store: services.holdStore,

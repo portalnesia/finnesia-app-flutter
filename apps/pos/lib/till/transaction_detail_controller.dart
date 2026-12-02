@@ -104,6 +104,9 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   String? _defaultName;
   Timer? _debounceTimer;
   bool _opened = false;
+
+  /// The queue-number read on the wire, if any.
+  Future<void>? _queueRead;
   bool _disposed = false;
   final _creating = QuickCreateRunner<Contact>();
 
@@ -171,24 +174,41 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
-  /// Reads the picker's first page, once, and the next queue number.
+  /// Reads the picker's first page, once, and the next queue number when the sale has none.
   ///
   /// Called when the sheet opens. The list is read once, and a first attempt that failed is
   /// retried: the flag is set on success, not on the attempt.
   ///
-  /// The queue number is read on the first opening and again on any later opening while the sale
-  /// has none: after a sale is held or paid the next one starts empty, and the number offered on
-  /// the first opening belongs to the sale before it.
+  /// The queue number is normally in place before the sheet is ever opened ([loadQueueNumber]
+  /// runs when the till starts and after every [reset]); reading it again here covers a read that
+  /// failed then.
   Future<void> open() async {
-    final first = !_opened;
-    if (first) {
+    if (!_opened) {
       await _readContacts();
       if (_state is! Ready) return;
       _opened = true;
     }
+    await loadQueueNumber();
+  }
 
-    if (!(showQueueNumber && queueNumberAuto)) return;
-    if (!first && _detail.queueNumber.isNotEmpty) return;
+  /// Gives the sale on the till its queue number, when the company auto-numbers and the sale has
+  /// none yet.
+  ///
+  /// Called when the till starts and after every [reset], because the till's summary row shows
+  /// the number from the first frame: reading it only when the sheet opened left the row on "-"
+  /// until the cashier opened and closed the sheet.
+  ///
+  /// A read already on the wire is shared rather than repeated: the sheet opened right after a
+  /// hold would otherwise ask a second time for the number the first read is about to bring.
+  Future<void> loadQueueNumber() {
+    if (!(showQueueNumber && queueNumberAuto)) return Future.value();
+    if (_detail.queueNumber.isNotEmpty) return Future.value();
+    return _queueRead ??= _readQueueNumber().whenComplete(
+      () => _queueRead = null,
+    );
+  }
+
+  Future<void> _readQueueNumber() async {
     String? serverNext;
     try {
       serverNext = await PosApi.queueNext(
@@ -267,6 +287,8 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     _applied = '';
     _debounceTimer?.cancel();
     notifyListeners();
+    // Not awaited: the row shows "-" until the number arrives, and a bug it rethrows stays loud.
+    unawaited(loadQueueNumber());
   }
 
   /// Adds a customer from the till, without leaving it, and offers it at the top of the list.
