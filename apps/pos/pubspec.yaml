@@ -147,7 +147,12 @@ msix_config:
   # package; production belongs in a release packaging config when that exists.
   # `protocol_activation` registers the scheme(s); `app_uri_handler_hosts` registers the hosts
   # for web-to-app. Hosts cannot use patterns (msix/README).
-  protocol_activation: https
+  #
+  # `finnesiapos` is the one the landing page's button uses on Windows: Chrome and Edge open an
+  # https link clicked on a page in the tab and never hand it to the app, even with the host
+  # verified, but they pass a custom scheme to Windows (after an "Open Finnesia POS?" prompt).
+  # The https hosts stay for links launched from outside the browser.
+  protocol_activation: https, finnesiapos
   app_uri_handler_hosts: apps-dev.finnesia.com, apps.finnesia.com
   # Without this the package ships the tool's own default artwork, and Windows draws the
   # *packaged* icon — not the exe's embedded one — in the taskbar, Start menu and tile.
