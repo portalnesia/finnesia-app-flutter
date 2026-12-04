@@ -14,6 +14,7 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/session.dart';
+import 'package:pn_types/src/tenant.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/printer_service.dart';
@@ -34,6 +35,7 @@ final l10n = lookupL10n(const Locale('id'));
 
 const salePath = '/api/v1/pos/sales/x1';
 const outletPath = '/api/v1/outlets/out_1';
+const permissionsPath = '/api/v1/team/my-permissions';
 
 const kitchen = PrinterDevice(address: 'AA:BB', name: 'Dapur');
 
@@ -162,10 +164,15 @@ Future<Rig> openSheet(
   bool settle = true,
   PrinterDevice? savedPrinter,
   FakePrinter? printer,
+  List<String>? granted = const ['pos.cashier.access', 'pos.sale.reprint'],
+  PosSession? session,
 }) async {
   useSize(tester, size, textScale);
+  // What `team/my-permissions` answers. Null leaves it unanswered, for a test that queues its
+  // own answer (a failure) or expects no question at all.
+  if (granted != null) http.respond(permissionsPath, ok(granted));
   final stored = {
-    ...storedSession(signedIn),
+    ...storedSession(session ?? signedIn),
     if (savedPrinter != null)
       printerKey: jsonEncode({
         'address': savedPrinter.address,
@@ -604,6 +611,73 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('POS-0001'), findsNothing);
+    });
+  });
+
+  // A sale in the shift's list was printed when it went through, so printing it from here is a
+  // reprint: it needs pos.sale.reprint, as on the web (`pos-sale-detail-page.tsx` passes
+  // `reprint`). The server cannot hold this back, because the receipt is drawn on the device.
+  group('who may print the receipt again', () {
+    Finder printButton() =>
+        find.widgetWithText(OutlinedButton, l10n.receiptPrint);
+
+    testWidgets('a cashier holding pos.sale.reprint is offered it', (
+      tester,
+    ) async {
+      final http = RoutedHttp()..respond(salePath, ok(sale()));
+
+      await openSheet(tester, http);
+
+      expect(printButton(), findsOneWidget);
+      expect(http.count(permissionsPath), 1);
+    });
+
+    testWidgets('a cashier without it is not, and still sees the sale', (
+      tester,
+    ) async {
+      final http = RoutedHttp()..respond(salePath, ok(sale()));
+
+      await openSheet(tester, http, granted: const ['pos.cashier.access']);
+
+      expect(printButton(), findsNothing);
+      expect(find.text('POS-0001'), findsOneWidget);
+    });
+
+    testWidgets('nothing is offered when the permissions could not be read', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(salePath, ok(sale()))
+        ..fail(permissionsPath);
+
+      await openSheet(tester, http, granted: null);
+
+      expect(printButton(), findsNothing);
+      expect(find.text('POS-0001'), findsOneWidget);
+    });
+
+    testWidgets('the owner is offered it without asking', (tester) async {
+      final http = RoutedHttp()..respond(salePath, ok(sale()));
+
+      await openSheet(
+        tester,
+        http,
+        granted: null,
+        session: signedIn.copyWith(
+          companies: const [
+            UserCompany(
+              id: 'uc_1',
+              userId: 'user_1',
+              companyId: 'comp_1',
+              isActive: true,
+              role: 'owner',
+            ),
+          ],
+        ),
+      );
+
+      expect(printButton(), findsOneWidget);
+      expect(http.count(permissionsPath), 0);
     });
   });
 

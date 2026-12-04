@@ -10,8 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/js_compat.dart';
+import 'package:pn_pos/src/permission_viewer.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
+import 'package:pn_pos/src/pos_reprint.dart';
 import 'package:pn_pos/src/pos_tender.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/pos.dart';
@@ -26,6 +28,7 @@ import 'package:pos/screens/common/category_ticket_buttons.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/tender_label.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
+import 'package:pos/state/granted_permissions.dart';
 import 'package:pos/state/loadable.dart';
 
 /// S11: one recorded sale, as a sheet over the list it was tapped in.
@@ -58,20 +61,29 @@ class SaleDetailSheet extends StatefulWidget {
 
 class _SaleDetailSheetState extends State<SaleDetailSheet> {
   Loadable<POSSale>? _sale;
+  GrantedPermissions? _access;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_sale != null) return;
-    final client = AppScope.of(context).client;
+    final services = AppScope.of(context);
+    final client = services.client;
     // Not awaited: the sheet reports its own state, and a bug it rethrows stays loud.
     _sale = Loadable(() => PosApi.salesGet(client, (id: widget.saleId)))
       ..load();
+    // Asked alongside the sale: whether its receipt may be printed again.
+    _access = GrantedPermissions(
+      client: client,
+      membership: resolvePermissionViewer(services.session.current)
+          .activeUserCompany,
+    )..load();
   }
 
   @override
   void dispose() {
     _sale?.dispose();
+    _access?.dispose();
     super.dispose();
   }
 
@@ -93,7 +105,13 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
                 actionLabel: l10n.commonRetry,
                 onAction: sale.load,
               ),
-              Ready(:final data) => _SaleBody(sale: data),
+              Ready(:final data) => ListenableBuilder(
+                listenable: _access!,
+                builder: (context, _) => _SaleBody(
+                  sale: data,
+                  canPrintReceipt: canReprintReceipt(_access!.permissions),
+                ),
+              ),
             },
           ),
         ),
@@ -103,9 +121,14 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
 }
 
 class _SaleBody extends StatelessWidget {
-  const _SaleBody({required this.sale});
+  const _SaleBody({required this.sale, required this.canPrintReceipt});
 
   final POSSale sale;
+
+  /// The sale was printed when it went through, so printing it from here is a reprint
+  /// (`pos.sale.reprint`). Without it the kitchen/bar tickets stay: they go to the kitchen, never
+  /// the customer.
+  final bool canPrintReceipt;
 
   Future<void> _print(BuildContext context) {
     final services = AppScope.of(context);
@@ -210,24 +233,26 @@ class _SaleBody extends StatelessWidget {
         const SizedBox(height: 24),
         // The receipt and the kitchen/bar tickets share one row, as on the web.
         CategoryTicketButtons(
-          leading: OutlinedButton(
-            onPressed: () => _print(context),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.print_outlined),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    l10n.receiptPrint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+          leading: !canPrintReceipt
+              ? null
+              : OutlinedButton(
+                  onPressed: () => _print(context),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.print_outlined),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          l10n.receiptPrint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
           lines: receiptLinesWithCategory(
             invoiceItems: sale.invoice?.items.map(toInvoiceItem).toList(),
             fallbackName: l10n.saleDetailUnknownProduct,

@@ -21,11 +21,11 @@ part 'pos_quick_create.freezed.dart';
 /// rather than a list of codes the caller loops over.
 
 /// The same pair the server route `POST /pos/products` accepts: the till's own create-only
-/// permission, or the master permission of whoever already manages products.
-const quickProductPermissions = ['pos.quick_create', 'master.product.manage'];
+/// permission, or the master permission of whoever may already create products.
+const quickProductPermissions = ['pos.quick_create', 'master.product.create'];
 
 /// The same pair the server route `POST /pos/customers` accepts.
-const quickCustomerPermissions = ['pos.quick_create', 'master.contact.manage'];
+const quickCustomerPermissions = ['pos.quick_create', 'master.contact.create'];
 
 /// Whether the till offers "New product". Anyone else would fill the form in and meet a 403.
 bool canQuickAddProduct(Permissions permissions) =>
