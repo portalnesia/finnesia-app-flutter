@@ -1741,6 +1741,24 @@ abstract class L10n {
   /// **'*** TRANSAKSI DIBATALKAN ***'**
   String get receiptVoided;
 
+  /// No description provided for @billPrint.
+  ///
+  /// In id, this message translates to:
+  /// **'Cetak Tagihan'**
+  String get billPrint;
+
+  /// No description provided for @billTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'TAGIHAN - BELUM DIBAYAR'**
+  String get billTitle;
+
+  /// No description provided for @billSent.
+  ///
+  /// In id, this message translates to:
+  /// **'Tagihan terkirim ke printer'**
+  String get billSent;
+
   /// No description provided for @posPrintCategoryTicket.
   ///
   /// In id, this message translates to:
@@ -3391,10 +3409,16 @@ abstract class L10n {
   /// **'Tambah'**
   String get tillBillDiscountAdd;
 
+  /// No description provided for @tillBillDiscountEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah diskon nota'**
+  String get tillBillDiscountEdit;
+
   /// No description provided for @tillMoreActions.
   ///
   /// In id, this message translates to:
-  /// **'Lainnya: pecah nota dan cetak tiket dapur'**
+  /// **'Lainnya: pecah nota, pindah barang, dan cetak tiket dapur'**
   String get tillMoreActions;
 
   /// No description provided for @tillMoreActionsShort.
@@ -3526,19 +3550,19 @@ abstract class L10n {
   /// No description provided for @tillMoveLines.
   ///
   /// In id, this message translates to:
-  /// **'Pindah Barang'**
+  /// **'Pindah barang'**
   String get tillMoveLines;
 
   /// No description provided for @tillMoveLinesTitle.
   ///
   /// In id, this message translates to:
-  /// **'Pindah Barang'**
+  /// **'Pindah barang ke nota lain'**
   String get tillMoveLinesTitle;
 
   /// No description provided for @tillMoveLinesDesc.
   ///
   /// In id, this message translates to:
-  /// **'Pilih barang yang dipindah. Sisanya tetap di keranjang ini.'**
+  /// **'Pilih barang yang dipindah dari keranjang ini. Diskon nota tidak ikut pindah; diskon per barang ikut sesuai jumlahnya.'**
   String get tillMoveLinesDesc;
 
   /// No description provided for @tillMoveLinesTarget.
@@ -3562,7 +3586,7 @@ abstract class L10n {
   /// No description provided for @tillMoveLinesNewNameHint.
   ///
   /// In id, this message translates to:
-  /// **'Kosongkan untuk memakai jam'**
+  /// **'Kosongkan untuk memakai jam sekarang'**
   String get tillMoveLinesNewNameHint;
 
   /// No description provided for @tillMoveLinesNoneHint.
@@ -3586,13 +3610,13 @@ abstract class L10n {
   /// No description provided for @tillMoveLinesDone.
   ///
   /// In id, this message translates to:
-  /// **'{count} barang dipindah ke {label}.'**
+  /// **'{count} barang dipindah ke nota \"{label}\".'**
   String tillMoveLinesDone(String count, String label);
 
   /// No description provided for @tillMoveLinesTargetMissing.
   ///
   /// In id, this message translates to:
-  /// **'Nota tujuan sudah tidak ada. Buka Pindah Barang lagi dan pilih tujuan lain.'**
+  /// **'Nota tujuan sudah tidak ada di daftar ditahan, jadi tidak ada barang yang dipindah.'**
   String get tillMoveLinesTargetMissing;
 
   /// No description provided for @tillMoveLinesNotStored.
@@ -3607,6 +3631,12 @@ abstract class L10n {
   /// **'Gabungkan'**
   String get heldMerge;
 
+  /// No description provided for @heldMergeConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Gabungkan nota'**
+  String get heldMergeConfirm;
+
   /// No description provided for @heldMergeNeedsCart.
   ///
   /// In id, this message translates to:
@@ -3616,37 +3646,37 @@ abstract class L10n {
   /// No description provided for @heldMergeTitle.
   ///
   /// In id, this message translates to:
-  /// **'Gabungkan nota?'**
+  /// **'Gabungkan nota ke keranjang ini?'**
   String get heldMergeTitle;
 
   /// No description provided for @heldMergeDesc.
   ///
   /// In id, this message translates to:
-  /// **'Barang nota {label} dimasukkan ke keranjang di layar, lalu nota {label} dihapus dari daftar tahan.'**
+  /// **'Semua barang di nota \"{label}\" dipindah ke keranjang ini. Nota \"{label}\" lalu dihapus dari daftar ditahan.'**
   String heldMergeDesc(String label);
 
   /// No description provided for @heldMergeDropsDiscount.
   ///
   /// In id, this message translates to:
-  /// **'Diskon nota {label} ({discount}) tidak ikut. Yang dipakai diskon keranjang di layar.'**
+  /// **'Diskon nota \"{label}\" sebesar {discount} tidak ikut. Yang dipakai tetap diskon keranjang ini.'**
   String heldMergeDropsDiscount(String label, String discount);
 
   /// No description provided for @heldMergeDropsCustomer.
   ///
   /// In id, this message translates to:
-  /// **'Pelanggan nota {label} tidak dipakai. Nota gabungan tetap atas nama pelanggan di layar.'**
+  /// **'Pelanggan nota \"{label}\" berbeda dengan pelanggan keranjang ini, jadi pelanggan nota itu tidak dipakai.'**
   String heldMergeDropsCustomer(String label);
 
   /// No description provided for @tillMergeDone.
   ///
   /// In id, this message translates to:
-  /// **'Nota {label} digabung ke keranjang.'**
+  /// **'Nota \"{label}\" sudah digabung ke keranjang ini.'**
   String tillMergeDone(String label);
 
   /// No description provided for @tillMergeGone.
   ///
   /// In id, this message translates to:
-  /// **'Nota {label} sudah tidak ada di daftar tahan, jadi tidak digabung.'**
+  /// **'Nota \"{label}\" sudah tidak ada di daftar ditahan, jadi tidak ada yang digabung.'**
   String tillMergeGone(String label);
 
   /// No description provided for @tillMergeNotStored.
@@ -3654,6 +3684,132 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Nota belum bisa digabung karena tablet gagal menyimpan. Keranjang dan nota tahan tidak berubah.'**
   String get tillMergeNotStored;
+
+  /// No description provided for @receiptTaxIncludedNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Termasuk PPN'**
+  String get receiptTaxIncludedNote;
+
+  /// No description provided for @receiptDiscountDetail.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon ({detail})'**
+  String receiptDiscountDetail(String detail);
+
+  /// No description provided for @receiptInitialDiscountCustomer.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon pelanggan {value}'**
+  String receiptInitialDiscountCustomer(String value);
+
+  /// No description provided for @receiptInitialDiscountProduct.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon barang {value}'**
+  String receiptInitialDiscountProduct(String value);
+
+  /// No description provided for @receiptInitialDiscountCategory.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon {category} {value}'**
+  String receiptInitialDiscountCategory(String category, String value);
+
+  /// No description provided for @tillTotalsDetail.
+  ///
+  /// In id, this message translates to:
+  /// **'Rincian'**
+  String get tillTotalsDetail;
+
+  /// No description provided for @tillTotalsSummaryOpen.
+  ///
+  /// In id, this message translates to:
+  /// **'Lihat rincian total'**
+  String get tillTotalsSummaryOpen;
+
+  /// No description provided for @tillBillDiscountTooLarge.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon nota harus lebih kecil dari total belanja {total}. Untuk memberi gratis, simpan tanpa diskon ini lalu bayar dengan Komplimen.'**
+  String tillBillDiscountTooLarge(String total);
+
+  /// No description provided for @tillBillDiscountRemove.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus diskon'**
+  String get tillBillDiscountRemove;
+
+  /// No description provided for @tillBillDiscountPreview.
+  ///
+  /// In id, this message translates to:
+  /// **'Potongan'**
+  String get tillBillDiscountPreview;
+
+  /// No description provided for @tillBillDiscountAllExclusive.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua barang memakai promo yang tidak bisa digabung dengan diskon lain, jadi nota ini tidak bisa diberi diskon.'**
+  String get tillBillDiscountAllExclusive;
+
+  /// No description provided for @tillPromoShort.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo'**
+  String get tillPromoShort;
+
+  /// No description provided for @tillPromoTransaction.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo Transaksi'**
+  String get tillPromoTransaction;
+
+  /// No description provided for @tillPromoTransactionDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo yang dipakai bila syaratnya terpenuhi. Periksa syaratnya dulu, lalu pilih Gunakan.'**
+  String get tillPromoTransactionDesc;
+
+  /// No description provided for @tillPromoUse.
+  ///
+  /// In id, this message translates to:
+  /// **'Gunakan'**
+  String get tillPromoUse;
+
+  /// No description provided for @tillPromoCancel.
+  ///
+  /// In id, this message translates to:
+  /// **'Batalkan'**
+  String get tillPromoCancel;
+
+  /// No description provided for @tillPromoApplied.
+  ///
+  /// In id, this message translates to:
+  /// **'Dipakai · {amount}'**
+  String tillPromoApplied(String amount);
+
+  /// No description provided for @tillPromoExclusiveLocked.
+  ///
+  /// In id, this message translates to:
+  /// **'{name} tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.'**
+  String tillPromoExclusiveLocked(String name);
+
+  /// No description provided for @tillInitialDiscountChange.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah'**
+  String get tillInitialDiscountChange;
+
+  /// No description provided for @tillInitialDiscountChangeTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah diskon awal'**
+  String get tillInitialDiscountChangeTitle;
+
+  /// No description provided for @tillInitialDiscountChangeDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon awal baru untuk {name}. Perubahan dicatat di riwayat penjualan.'**
+  String tillInitialDiscountChangeDesc(String name);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

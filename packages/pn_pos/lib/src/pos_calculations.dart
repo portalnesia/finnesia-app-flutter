@@ -9,6 +9,7 @@ import 'dart:math' show max;
 
 import 'package:pn_types/src/pos.dart';
 
+import 'discount_formula.dart' as discount_formula;
 import 'pos_cart.dart';
 
 /// Line shape used by the cart maths.
@@ -31,6 +32,7 @@ class CartMathLine {
   const CartMathLine({
     required this.quantity,
     required this.price,
+    this.discountFormula,
     this.discountPercent,
     this.discountAmount,
     this.taxRate,
@@ -39,6 +41,10 @@ class CartMathLine {
 
   final num quantity;
   final num price;
+
+  /// Canonical tiered formula ("2+#500"). When set, [discountPercent] and [discountAmount]
+  /// are ignored.
+  final String? discountFormula;
   final num? discountPercent;
   final num? discountAmount;
   final num? taxRate;
@@ -75,11 +81,19 @@ num calcLineTotal(CartMathLine line) => calcLineAmounts(line).lineTotal;
 ) {
   final gross = line.quantity * line.price;
   final percent = line.discountPercent;
-  // The server and TypeScript use `percent || amount`: 0 and NaN are absent, and a
-  // percentage wins when both discount fields are present.
-  final lineDiscount = percent != null && percent != 0 && !percent.isNaN
-      ? gross * (percent / 100)
-      : (line.discountAmount ?? 0);
+  final formula = line.discountFormula;
+  // A tiered formula replaces the old fields (`discount_formula.lineDiscount`, the
+  // server's rule). Without one, TypeScript's `lineDiscount` takes the percentage only when it is
+  // above zero (so 0, NaN and a negative value fall through to the amount), and a percentage
+  // wins when both discount fields are present.
+  final num lineDiscount = formula != null && formula.trim().isNotEmpty
+      ? discount_formula.lineDiscount(
+          gross: gross,
+          discountFormula: formula,
+        )
+      : percent != null && percent > 0
+          ? gross * (percent / 100)
+          : (line.discountAmount ?? 0);
   var net = max(0, gross - lineDiscount);
   final rate = line.taxRate ?? 0;
   var lineTax = 0.0;
@@ -140,7 +154,8 @@ CartMathLine toCartMathLine(
 }) =>
     CartMathLine(
       quantity: line.qty,
-      price: line.product.sellPrice ?? 0,
+      price: linePrice(line),
+      discountFormula: line.discountFormula,
       discountPercent: line.discountPercent,
       discountAmount: line.discountAmount,
       taxRate: preferences?.taxEnabled == true ? line.product.tax?.rate : null,

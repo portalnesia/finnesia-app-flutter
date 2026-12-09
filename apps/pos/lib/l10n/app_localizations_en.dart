@@ -989,6 +989,15 @@ class L10nEn extends L10n {
   String get receiptVoided => '*** TRANSACTION VOIDED ***';
 
   @override
+  String get billPrint => 'Print Bill';
+
+  @override
+  String get billTitle => 'BILL - NOT PAID';
+
+  @override
+  String get billSent => 'Bill sent to the printer';
+
+  @override
   String posPrintCategoryTicket(String category) {
     return 'Print $category';
   }
@@ -1889,7 +1898,7 @@ class L10nEn extends L10n {
   String get tillLineNoteHint => 'e.g. not spicy, no ice';
 
   @override
-  String get tillBillDiscount => 'Bill discount';
+  String get tillBillDiscount => 'Bill Discount';
 
   @override
   String get tillBillDiscountMode => 'Bill discount type';
@@ -1902,15 +1911,18 @@ class L10nEn extends L10n {
 
   @override
   String tillBillDiscountPercentRow(String percent) {
-    return 'Bill discount ($percent%)';
+    return 'Bill Discount ($percent%)';
   }
 
   @override
   String get tillBillDiscountAdd => 'Add';
 
   @override
+  String get tillBillDiscountEdit => 'Edit bill discount';
+
+  @override
   String get tillMoreActions =>
-      'More: split the bill and print kitchen tickets';
+      'More: split the bill, move items and print kitchen tickets';
 
   @override
   String get tillMoreActionsShort => 'More';
@@ -1990,26 +2002,26 @@ class L10nEn extends L10n {
   String get posContinueRemaining => 'Continue with the rest of the bill';
 
   @override
-  String get tillMoveLines => 'Move Items';
+  String get tillMoveLines => 'Move items';
 
   @override
-  String get tillMoveLinesTitle => 'Move Items';
+  String get tillMoveLinesTitle => 'Move items to another order';
 
   @override
   String get tillMoveLinesDesc =>
-      'Pick the items to move. The rest stays in this cart.';
+      'Pick the items to move out of this cart. The bill discount does not move; a line discount moves in proportion to the units.';
 
   @override
   String get tillMoveLinesTarget => 'Move to';
 
   @override
-  String get tillMoveLinesNewBasket => 'New bill';
+  String get tillMoveLinesNewBasket => 'New order';
 
   @override
-  String get tillMoveLinesNewName => 'Name of the new bill';
+  String get tillMoveLinesNewName => 'Name of the new order';
 
   @override
-  String get tillMoveLinesNewNameHint => 'Leave empty to use the time';
+  String get tillMoveLinesNewNameHint => 'Leave empty to use the current time';
 
   @override
   String get tillMoveLinesNoneHint => 'Pick at least one item.';
@@ -2023,12 +2035,12 @@ class L10nEn extends L10n {
 
   @override
   String tillMoveLinesDone(String count, String label) {
-    return '$count items moved to $label.';
+    return '$count items moved to order \"$label\".';
   }
 
   @override
   String get tillMoveLinesTargetMissing =>
-      'The bill to move into is gone. Open Move Items again and pick another one.';
+      'The destination order is no longer in the held list, so nothing was moved.';
 
   @override
   String get tillMoveLinesNotStored =>
@@ -2038,38 +2050,122 @@ class L10nEn extends L10n {
   String get heldMerge => 'Merge';
 
   @override
+  String get heldMergeConfirm => 'Merge order';
+
+  @override
   String get heldMergeNeedsCart =>
       'Merge is available once the cart has items. To open a basket, use Resume.';
 
   @override
-  String get heldMergeTitle => 'Merge this basket?';
+  String get heldMergeTitle => 'Merge this order into the cart?';
 
   @override
   String heldMergeDesc(String label) {
-    return 'The items of basket $label go into the cart on the screen, and $label is removed from the held list.';
+    return 'Every item on order \"$label\" moves into this cart. Order \"$label\" is then removed from the held list.';
   }
 
   @override
   String heldMergeDropsDiscount(String label, String discount) {
-    return 'The bill discount of $label ($discount) is not carried over. The one on the cart is used.';
+    return 'The bill discount of order \"$label\" ($discount) does not carry over. This cart\'s own discount stays.';
   }
 
   @override
   String heldMergeDropsCustomer(String label) {
-    return 'The customer of $label is not used. The merged bill keeps the customer on the screen.';
+    return 'The customer on order \"$label\" differs from the customer on this cart, so that customer is not kept.';
   }
 
   @override
   String tillMergeDone(String label) {
-    return '$label merged into the cart.';
+    return 'Order \"$label\" is merged into this cart.';
   }
 
   @override
   String tillMergeGone(String label) {
-    return '$label is no longer in the held list, so it was not merged.';
+    return 'Order \"$label\" is no longer in the held list, so nothing was merged.';
   }
 
   @override
   String get tillMergeNotStored =>
       'The baskets could not be merged because the tablet failed to save. The cart and the held basket are unchanged.';
+
+  @override
+  String get receiptTaxIncludedNote => 'Tax included';
+
+  @override
+  String receiptDiscountDetail(String detail) {
+    return 'Discount ($detail)';
+  }
+
+  @override
+  String receiptInitialDiscountCustomer(String value) {
+    return 'Customer discount $value';
+  }
+
+  @override
+  String receiptInitialDiscountProduct(String value) {
+    return 'Item discount $value';
+  }
+
+  @override
+  String receiptInitialDiscountCategory(String category, String value) {
+    return '$category discount $value';
+  }
+
+  @override
+  String get tillTotalsDetail => 'Details';
+
+  @override
+  String get tillTotalsSummaryOpen => 'Show the total in detail';
+
+  @override
+  String tillBillDiscountTooLarge(String total) {
+    return 'The bill discount must be less than the total of $total. To give the sale away, leave this discount out and pay with Complimentary.';
+  }
+
+  @override
+  String get tillBillDiscountRemove => 'Remove discount';
+
+  @override
+  String get tillBillDiscountPreview => 'Deduction';
+
+  @override
+  String get tillBillDiscountAllExclusive =>
+      'Every item has a promotion that cannot be combined with other discounts, so this bill takes no discount.';
+
+  @override
+  String get tillPromoShort => 'Promo';
+
+  @override
+  String get tillPromoTransaction => 'Transaction promotions';
+
+  @override
+  String get tillPromoTransactionDesc =>
+      'Promotions that apply once their condition is met. Check the condition first, then choose Use.';
+
+  @override
+  String get tillPromoUse => 'Use';
+
+  @override
+  String get tillPromoCancel => 'Cancel';
+
+  @override
+  String tillPromoApplied(String amount) {
+    return 'Applied · $amount';
+  }
+
+  @override
+  String tillPromoExclusiveLocked(String name) {
+    return '$name cannot be combined with other discounts, so this line takes no discount.';
+  }
+
+  @override
+  String get tillInitialDiscountChange => 'Change';
+
+  @override
+  String get tillInitialDiscountChangeTitle => 'Change starting discount';
+
+  @override
+  String tillInitialDiscountChangeDesc(String name) {
+    return 'New starting discount for $name. The change is logged with the sale.';
+  }
 }

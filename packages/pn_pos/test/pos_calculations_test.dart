@@ -153,6 +153,28 @@ void main() {
       expect(totals.grandTotal, 9000);
     });
 
+    test('falls to the amount when the percentage is negative', () {
+      // `lineDiscount` in discount-formula.ts: only a percentage above zero counts.
+      final totals = calcCartTotals([
+        _line(
+          quantity: 1,
+          price: 10000,
+          discountPercent: -10,
+          discountAmount: 500,
+        ),
+      ]);
+      expect(totals.discount, 500);
+      expect(totals.grandTotal, 9500);
+    });
+
+    test('takes nothing off for a negative percentage without an amount', () {
+      final totals = calcCartTotals([
+        _line(quantity: 1, price: 10000, discountPercent: -10),
+      ]);
+      expect(totals.discount, 0);
+      expect(totals.grandTotal, 10000);
+    });
+
     test('never lets the grand total go negative', () {
       final totals = calcCartTotals([
         const CartMathLine(
@@ -195,6 +217,81 @@ void main() {
       );
       expect(disabled.tax, 0);
       expect(disabled.grandTotal, 10000);
+    });
+  });
+
+  group('tiered formula on a line', () {
+    // A7: a tiered formula replaces the old percent and amount: 30.000 less 2%, then Rp500,
+    // then 5% leaves 27.455.
+    test(
+        'takes a tiered formula off the line and ignores the old discount fields',
+        () {
+      const line = CartMathLine(
+        quantity: 3,
+        price: 10000,
+        discountFormula: '2+#500+5',
+        discountPercent: 50,
+        discountAmount: 9000,
+      );
+      final totals = calcCartTotals(const [line]);
+      expect(totals.discount, closeTo(2545, 1e-6));
+      expect(totals.subtotal, 30000);
+      expect(totals.grandTotal, closeTo(27455, 1e-6));
+      expect(calcLineTotal(line), closeTo(27455, 1e-6));
+    });
+
+    test('carves an inclusive tax out of the line after the formula', () {
+      const net = 27455;
+      final totals = calcCartTotals(const [
+        CartMathLine(
+          quantity: 3,
+          price: 10000,
+          discountFormula: '2+#500+5',
+          taxRate: 11,
+          isTaxInclusive: true,
+        ),
+      ]);
+      expect(totals.tax, closeTo(net - net / 1.11, 1e-6));
+      expect(totals.grandTotal, closeTo(net, 1e-6));
+    });
+
+    test('adds an exclusive tax on the line after the formula', () {
+      final totals = calcCartTotals(const [
+        CartMathLine(
+          quantity: 1,
+          price: 10000,
+          discountFormula: '10',
+          taxRate: 11,
+        ),
+      ]);
+      expect(totals.tax, closeTo(990, 1e-6));
+      expect(totals.grandTotal, closeTo(9990, 1e-6));
+    });
+
+    test('keeps the old discount when the formula is empty', () {
+      final totals = calcCartTotals(const [
+        CartMathLine(
+          quantity: 1,
+          price: 10000,
+          discountFormula: '',
+          discountPercent: 10,
+          discountAmount: 500,
+        ),
+      ]);
+      expect(totals.discount, 1000);
+    });
+
+    test('takes nothing off when the formula cannot be read', () {
+      final totals = calcCartTotals(const [
+        CartMathLine(
+          quantity: 1,
+          price: 10000,
+          discountFormula: '2*3',
+          discountPercent: 10,
+        ),
+      ]);
+      expect(totals.discount, 0);
+      expect(totals.grandTotal, 10000);
     });
   });
 }

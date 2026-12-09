@@ -88,6 +88,19 @@ abstract class ProductTax with _$ProductTax {
 /// read model, not a lossy copy: a later screen that needs another field adds it here,
 /// and `product_test.dart` fails until the wire name is right.
 ///
+/// The product's unit as a promotion counts it: one sold unit holds [conversionRatio] base
+/// units (a box of 12). The engine reads 0 or less as 1.
+@freezed
+abstract class ProductUnit with _$ProductUnit {
+  const factory ProductUnit({
+    String? id,
+    @JsonKey(name: 'conversion_ratio') @Default(1) num conversionRatio,
+  }) = _ProductUnit;
+
+  factory ProductUnit.fromJson(Map<String, dynamic> json) =>
+      _$ProductUnitFromJson(json);
+}
+
 /// camelCase in Dart, snake_case on the wire (`@JsonKey(name:)`). This is a domain object,
 /// not a payload shape — unlike `CartMathLine` in `pn_pos`, which mirrors the JSON the
 /// backend accepts and therefore keeps the wire spelling. `.claude/rules/style.md` §3.1.
@@ -128,6 +141,20 @@ abstract class Product with _$Product {
     /// Null on rows that predate the field, which the till reads as active
     /// (`p.is_active !== false`).
     @JsonKey(name: 'is_active') bool? isActive,
+
+    /// What promotions target (`plan/promo-diskon/README.md`): the category and brand ids,
+    /// read as they come rather than from [category], which a slim payload may leave out.
+    @JsonKey(name: 'category_id') String? categoryId,
+    @JsonKey(name: 'merek_id') String? merekId,
+
+    /// Quantity-tier prices of a price adjustment apply to this product.
+    @JsonKey(name: 'wholesale_enabled') @Default(false) bool wholesaleEnabled,
+
+    /// The starting discount of this product, as a canonical formula such as "10+5".
+    @JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula,
+
+    /// The product's unit, for how many base units one sold unit holds.
+    ProductUnit? unit,
   }) = _Product;
 
   factory Product.fromJson(Map<String, dynamic> json) =>

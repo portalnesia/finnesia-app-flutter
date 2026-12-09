@@ -18,9 +18,50 @@ library;
 
 import 'dart:math' show max;
 
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/category.dart';
+import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 
+import 'discount_formula.dart';
+import 'discount_formula_text.dart';
+import 'format.dart' show posCurrencyPrefix, posNumberLocale;
 import 'js_compat.dart';
+import 'pos_calculations.dart';
+import 'pos_cart.dart';
+import 'pos_promotion.dart';
+
+part 'pos_receipt.freezed.dart';
+
+/// One discount under a receipt line, in the words the customer reads: a promotion by its name,
+/// the starting discount by where it came from, the cashier's own step as "Diskon" (with its
+/// percent when it is one). Never the formula (T29).
+///
+/// Ported from `ReceiptDiscountRow` in `apps/web/src/lib/pos-receipt.ts`. The words themselves
+/// are the caller's: `pn_pos` has no language context (`.claude/rules/style.md` §7).
+@freezed
+sealed class ReceiptDiscountRow with _$ReceiptDiscountRow {
+  const factory ReceiptDiscountRow.promotion({
+    required String name,
+    required num amount,
+  }) = ReceiptPromotionRow;
+
+  /// [source] is null for a source this build does not know; [label] is the sales category's
+  /// name for ADJUSTMENT, empty otherwise; [text] the starting discount in words ("5%",
+  /// "5% + 2%", "Rp 1.000").
+  const factory ReceiptDiscountRow.initial({
+    required POSInitialDiscountSource? source,
+    required String label,
+    required String text,
+    required num amount,
+  }) = ReceiptInitialDiscountRow;
+
+  /// [percent] is set only when the cashier's step is a single percent ("2", "12.5").
+  const factory ReceiptDiscountRow.manual({
+    String? percent,
+    required num amount,
+  }) = ReceiptManualDiscountRow;
+}
 
 /// One line of a sale's invoice, reduced to what a receipt reads.
 ///
@@ -56,6 +97,19 @@ typedef InvoiceItem = ({
   /// Free text the cashier typed for the kitchen ("tidak pedas"); `null` when the line has
   /// none. Blank is read as none by [posReceiptLines] and `pos_print_category.dart`.
   String? note,
+
+  /// `discount_formula`: the canonical tiered discount; null or empty on an old line.
+  String? discountFormula,
+
+  /// `manual_discount_formula`: the starting discount then the cashier's step. The server
+  /// stores it NULL on a line without promotions.
+  String? manualDiscountFormula,
+
+  /// The line's promotion trail, in any order; [posReceiptLines] sorts it.
+  List<SalesInvoicePromotion>? promotions,
+  String? initialDiscountFormula,
+  POSInitialDiscountSource? initialDiscountSource,
+  String? initialDiscountLabel,
 });
 
 /// One row of the receipt.
@@ -68,6 +122,21 @@ typedef ReceiptLine = ({
   num quantity,
   num price,
   num discount,
+
+  /// The tiered discount as words for the customer ("2,5% + Rp 1.500"); null for a line stored
+  /// without one. Never the "#" syntax (T29).
+  String? discountDetail,
+
+  /// Promotions, starting discount and cashier step, one row each, on a line the till sent with
+  /// promotions or a starting discount; null on an old-style line, which reports [discount].
+  List<ReceiptDiscountRow>? discountRows,
+
+  /// Quantity times the printed price (tax inside it on a tax-inclusive line), before any
+  /// discount: what a printed slip shows at the right of the line, with the discount rows under
+  /// it taking it down to the line's share of the printed subtotal.
+  num gross,
+
+  /// `line_total` from the server: after the discount, tax included. The sale history shows it.
   num total,
 
   /// Trimmed note, or `null` when the line has none.
@@ -106,20 +175,111 @@ List<ReceiptLine> posReceiptLines({
 }) {
   final items = invoiceItems ?? const <InvoiceItem>[];
   return [
-    for (final item in items)
-      (
-        id: item.id,
-        // A product relation is the normal case; description covers a line typed by hand,
-        // and the caller's translated fallback covers a product deleted since the sale.
-        name: firstNonEmpty([item.productName, item.description, fallbackName]),
-        quantity: item.quantity,
-        price: item.price,
-        discount: _receiptDiscount(item),
-        total: item.lineTotal,
-        note: trimmedNote(item.note),
-      ),
+    for (final item in items) _receiptLine(item, fallbackName),
   ];
 }
+
+ReceiptLine _receiptLine(InvoiceItem item, String fallbackName) {
+  final rows = _discountRows(item);
+  return (
+    id: item.id,
+    // A product relation is the normal case; description covers a line typed by hand,
+    // and the caller's translated fallback covers a product deleted since the sale.
+    name: firstNonEmpty([item.productName, item.description, fallbackName]),
+    quantity: item.quantity,
+    price: item.price,
+    // A line told part by part reports nothing here: the rows already say it all.
+    discount: rows == null ? _receiptDiscount(item) : 0,
+    discountDetail: rows == null ? _lineDetail(item) : null,
+    discountRows: rows,
+    gross: item.quantity * item.price,
+    total: item.lineTotal,
+    note: trimmedNote(item.note),
+  );
+}
+
+/// A line the till sent with promotions or a starting discount is told part by part, in the
+/// order the parts were applied: each promotion (its amount is stored), then the starting
+/// discount, then the cashier's step, each taken from what the part before it left. Null for a
+/// line with neither, which keeps the old single discount row.
+List<ReceiptDiscountRow>? _discountRows(InvoiceItem item) {
+  // A copy: the caller's list is not ours to reorder. `List.sort` is not stable, but the
+  // sequence is unique per line, so order among equals never arises.
+  final promotions = [...?item.promotions]
+    ..sort((a, b) => a.sequence.compareTo(b.sequence));
+  final initialText = item.initialDiscountFormula?.trim() ?? '';
+  if (promotions.isEmpty && initialText.isEmpty) return null;
+
+  final rows = <ReceiptDiscountRow>[];
+  num running = item.quantity * item.price;
+  for (final p in promotions) {
+    rows.add(
+      ReceiptDiscountRow.promotion(
+        name: p.promotionName,
+        amount: p.discountAmount,
+      ),
+    );
+    running -= p.discountAmount;
+  }
+  final initial = _parsedOrNull(initialText);
+  if (initial != null && initial.steps.isNotEmpty) {
+    final off = applyDiscountFormula(initial, running).discount;
+    rows.add(
+      ReceiptDiscountRow.initial(
+        source: item.initialDiscountSource,
+        label: item.initialDiscountLabel ?? '',
+        text: readableDiscountFormula(initialText),
+        amount: off,
+      ),
+    );
+    running -= off;
+  }
+  final cashier = _cashierRow(item, promotions.isEmpty, initial, running);
+  if (cashier != null) rows.add(cashier);
+  return rows;
+}
+
+/// The cashier's own step: the manual part less the starting discount's leading steps. A line
+/// without promotions is stored with the manual part NULL and the whole formula in
+/// `discount_formula`, which then starts with the starting discount's steps the same way.
+ReceiptDiscountRow? _cashierRow(
+  InvoiceItem item,
+  bool hasNoPromotions,
+  DiscountFormula? initial,
+  num running,
+) {
+  final manual = _parsedOrNull(item.manualDiscountFormula) ??
+      (hasNoPromotions ? _parsedOrNull(item.discountFormula) : null);
+  final steps = manual?.steps.skip(initial?.steps.length ?? 0).toList() ??
+      const <DiscountStep>[];
+  if (steps.isEmpty) return null;
+  final off = applyDiscountFormula(DiscountFormula(steps), running).discount;
+  final single = steps.length == 1 && !steps.first.isNominal;
+  return ReceiptDiscountRow.manual(
+    percent: single ? formatDiscountPercent(steps.first.amount) : null,
+    amount: off,
+  );
+}
+
+/// The formula in [text], or null when it is blank or cannot be read: a receipt prints what it
+/// can rather than failing over one bad stored value.
+DiscountFormula? _parsedOrNull(String? text) {
+  final trimmed = text?.trim() ?? '';
+  if (trimmed.isEmpty) return null;
+  return switch (parseDiscountFormula(trimmed)) {
+    DiscountFormulaParsed(:final formula) => formula,
+    DiscountFormulaRejected() => null,
+  };
+}
+
+/// A discount formula in words ("5% + Rp 500"), written the way [formatCurrency] writes the
+/// amounts beside it. Used by the receipt and by the till's own line.
+String readableDiscountFormula(String canonical) =>
+    formatDiscountFormulaReadable(
+      canonical,
+      posNumberLocale,
+      posCurrencyPrefix,
+    );
 
 num _receiptDiscount(InvoiceItem item) {
   final percent = item.discountPercent;
@@ -128,6 +288,142 @@ num _receiptDiscount(InvoiceItem item) {
       : item.discountAmount ?? 0;
   // `max` matches JavaScript for NaN and keeps a negative discount from printing as a gain.
   return max(0, discount);
+}
+
+/// A recorded line, reduced to what the receipt reads. Shared by every receipt (screen, paper,
+/// temporary), so none of them can read a line differently.
+InvoiceItem invoiceItemOf(SalesInvoiceItem item) => (
+      id: item.id,
+      productName: item.product?.name,
+      description: item.description,
+      quantity: item.quantity,
+      price: item.price,
+      discountPercent: item.discountPercent,
+      discountAmount: item.discountAmount,
+      lineSubtotal: item.lineSubtotal,
+      lineTotal: item.lineTotal,
+      // The customer receipt ignores the category; the kitchen ticket groups by it.
+      category: item.product?.category,
+      // What the cashier typed for the kitchen; blank is read as none downstream.
+      note: item.note,
+      discountFormula: item.discountFormula,
+      manualDiscountFormula: item.manualDiscountFormula,
+      promotions: item.promotions,
+      initialDiscountFormula: item.initialDiscountFormula,
+      initialDiscountSource: item.initialDiscountSource,
+      initialDiscountLabel: item.initialDiscountLabel,
+    );
+
+/// A cart line in the shape the server stores a sale line, so the cart, an offline receipt and a
+/// posted receipt all tell discounts the same way ([posReceiptLines]).
+///
+/// Ported from `cartReceiptItem` in `pos-receipt.ts`, with the line's money from
+/// [calcLineAmounts] (subtotal, tax and total apart, as the server stores them) rather than the
+/// source's total-only shortcut. A line without promotions and without a starting discount is
+/// written exactly as before: its old percent/amount fields and none of the new keys, so a
+/// queued receipt of either shape reads the same.
+SalesInvoiceItem cartReceiptItem(CartLine line, {POSPreferences? preferences}) {
+  final amounts = calcLineAmounts(
+    toCartMathLine(line, preferences: preferences),
+  );
+  final taxEnabled = preferences?.taxEnabled == true;
+  final head = SalesInvoiceItem(
+    // A line id is unique within one cart and never leaves the device (`pos_cart.dart`), which
+    // is all a receipt row needs.
+    id: line.id,
+    quantity: line.qty,
+    price: linePrice(line),
+    taxId: taxEnabled ? line.product.taxId : null,
+    taxRate: taxEnabled ? line.product.tax?.rate ?? 0 : 0,
+    isTaxInclusive: taxEnabled && preferences?.priceIncludesTax == true,
+    lineSubtotal: amounts.lineSubtotal,
+    lineTax: amounts.lineTax,
+    lineTotal: amounts.lineTotal,
+    note: line.note,
+    // The category too, so a queued sale can still print its kitchen tickets.
+    product: SalesInvoiceItemProduct(
+      id: line.product.id,
+      name: line.product.name,
+      category: line.product.category,
+    ),
+  );
+  if (!sendsDiscountParts(line)) {
+    final formula = line.discountFormula ?? '';
+    return head.copyWith(
+      discountFormula: formula.isEmpty ? null : formula,
+      discountPercent: line.discountPercent,
+      discountAmount: line.discountAmount,
+    );
+  }
+  return _withDiscountParts(head, line);
+}
+
+SalesInvoiceItem _withDiscountParts(SalesInvoiceItem head, CartLine line) {
+  final exclusive = line.excludesHeaderDiscount == true;
+  // An exclusive line has no manual part: the server keeps neither the starting discount nor the
+  // cashier's step on it (`posCheckoutItem`).
+  final manual = exclusive ? '' : lineManualFormula(line);
+  final initial = line.initialDiscount;
+  final label = initial?.label ?? '';
+  final promotions = [
+    for (final p in line.promotions ?? const <AppliedLinePromo>[])
+      SalesInvoicePromotion(
+        id: '${line.id}_${p.sequence}',
+        invoiceItemId: line.id,
+        promotionId: p.promotionId,
+        promotionName: p.name,
+        sequence: p.sequence,
+        formula: p.formula,
+        discountAmount: p.discountAmount,
+      ),
+  ];
+  return head.copyWith(
+    discountFormula: line.discountFormula,
+    manualDiscountFormula: manual.isEmpty ? null : manual,
+    promotions: promotions.isEmpty ? null : promotions,
+    initialDiscountFormula: initial?.formula,
+    initialDiscountSource: initial?.source,
+    initialDiscountLabel: label.isEmpty ? null : label,
+    excludesHeaderDiscount: exclusive,
+  );
+}
+
+/// The discounts on the whole sale: [promotions] are the transaction promotions by name, in
+/// their order; [manualDiscount] the cashier's own bill discount.
+typedef ReceiptBill = ({
+  List<({String name, num amount})> promotions,
+  num manualDiscount,
+});
+
+/// The discounts on the whole sale: named transaction promotions first, then the cashier's bill
+/// discount, which is the sale's `discount_amount` less what the promotions took.
+///
+/// Ported from `posReceiptBill` in `pos-receipt.ts`. [promotionDiscountAmount] is the invoice's
+/// stored total; a sale without it (older, or built on the till) sums the promotions instead.
+/// A promotion that belongs to a line is told under that line, not here.
+ReceiptBill posReceiptBill({
+  required num discountAmount,
+  required num? promotionDiscountAmount,
+  required List<SalesInvoicePromotion>? promotions,
+}) {
+  final trail = [
+    for (final p in promotions ?? const <SalesInvoicePromotion>[])
+      if (p.invoiceItemId == null || p.invoiceItemId == '') p,
+  ]..sort((a, b) => a.sequence.compareTo(b.sequence));
+  final named = [
+    for (final p in trail) (name: p.promotionName, amount: p.discountAmount),
+  ];
+  final promotionTotal =
+      promotionDiscountAmount ?? named.fold<num>(0, (sum, p) => sum + p.amount);
+  return (
+    promotions: named,
+    manualDiscount: max(0, discountAmount - promotionTotal),
+  );
+}
+
+String? _lineDetail(InvoiceItem item) {
+  final canonical = item.discountFormula?.trim() ?? '';
+  return canonical.isEmpty ? null : readableDiscountFormula(canonical);
 }
 
 /// A note with its surrounding whitespace removed, or `null` when nothing is left.

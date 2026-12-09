@@ -20,6 +20,11 @@ mixin _$PendingSaleReceipt {
   String? get outletName;
   String? get cashierName;
   num get subtotal;
+
+  /// The whole sale's discount, as the server's `discount_amount` holds it: the transaction
+  /// promotions plus the cashier's bill discount. The receipt splits it again
+  /// (`posReceiptBill`). An entry queued before promotions holds the bill discount alone, which
+  /// is the same figure.
   num get discountAmount;
 
   /// The percentage the bill discount was, 0 for a flat amount. A receipt queued by an
@@ -30,6 +35,13 @@ mixin _$PendingSaleReceipt {
   num get tenderedAmount;
   num get changeAmount;
   List<SalesInvoiceItem> get items;
+
+  /// What the transaction promotions took off; null on a sale without them and on an entry
+  /// queued by an older build, whose JSON has no such key.
+  num? get promotionDiscountAmount;
+
+  /// The transaction promotions, by name, in their order, for the temporary receipt.
+  List<SalesInvoicePromotion>? get promotions;
 
   /// Create a copy of PendingSaleReceipt
   /// with the given fields replaced by the non-null parameter values.
@@ -66,7 +78,13 @@ mixin _$PendingSaleReceipt {
                 other.tenderedAmount == _this.tenderedAmount) &&
             (identical(other.changeAmount, _this.changeAmount) ||
                 other.changeAmount == _this.changeAmount) &&
-            const DeepCollectionEquality().equals(other.items, _this.items));
+            const DeepCollectionEquality().equals(other.items, _this.items) &&
+            (identical(other.promotionDiscountAmount,
+                    _this.promotionDiscountAmount) ||
+                other.promotionDiscountAmount ==
+                    _this.promotionDiscountAmount) &&
+            const DeepCollectionEquality()
+                .equals(other.promotions, _this.promotions));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -84,13 +102,15 @@ mixin _$PendingSaleReceipt {
         _this.grandTotal,
         _this.tenderedAmount,
         _this.changeAmount,
-        const DeepCollectionEquality().hash(_this.items));
+        const DeepCollectionEquality().hash(_this.items),
+        _this.promotionDiscountAmount,
+        const DeepCollectionEquality().hash(_this.promotions));
   }
 
   @override
   String toString() {
     final _this = this as PendingSaleReceipt;
-    return 'PendingSaleReceipt(outletName: ${_this.outletName}, cashierName: ${_this.cashierName}, subtotal: ${_this.subtotal}, discountAmount: ${_this.discountAmount}, discountPercent: ${_this.discountPercent}, taxAmount: ${_this.taxAmount}, grandTotal: ${_this.grandTotal}, tenderedAmount: ${_this.tenderedAmount}, changeAmount: ${_this.changeAmount}, items: ${_this.items})';
+    return 'PendingSaleReceipt(outletName: ${_this.outletName}, cashierName: ${_this.cashierName}, subtotal: ${_this.subtotal}, discountAmount: ${_this.discountAmount}, discountPercent: ${_this.discountPercent}, taxAmount: ${_this.taxAmount}, grandTotal: ${_this.grandTotal}, tenderedAmount: ${_this.tenderedAmount}, changeAmount: ${_this.changeAmount}, items: ${_this.items}, promotionDiscountAmount: ${_this.promotionDiscountAmount}, promotions: ${_this.promotions})';
   }
 }
 
@@ -110,7 +130,9 @@ abstract mixin class $PendingSaleReceiptCopyWith<$Res> {
       num grandTotal,
       num tenderedAmount,
       num changeAmount,
-      List<SalesInvoiceItem> items});
+      List<SalesInvoiceItem> items,
+      num? promotionDiscountAmount,
+      List<SalesInvoicePromotion>? promotions});
 }
 
 /// @nodoc
@@ -136,6 +158,8 @@ class _$PendingSaleReceiptCopyWithImpl<$Res>
     Object? tenderedAmount = null,
     Object? changeAmount = null,
     Object? items = null,
+    Object? promotionDiscountAmount = freezed,
+    Object? promotions = freezed,
   }) {
     return _then(PendingSaleReceipt(
       outletName: freezed == outletName
@@ -178,6 +202,14 @@ class _$PendingSaleReceiptCopyWithImpl<$Res>
           ? _self.items
           : items // ignore: cast_nullable_to_non_nullable
               as List<SalesInvoiceItem>,
+      promotionDiscountAmount: freezed == promotionDiscountAmount
+          ? _self.promotionDiscountAmount
+          : promotionDiscountAmount // ignore: cast_nullable_to_non_nullable
+              as num?,
+      promotions: freezed == promotions
+          ? _self.promotions
+          : promotions // ignore: cast_nullable_to_non_nullable
+              as List<SalesInvoicePromotion>?,
     ));
   }
 }
@@ -285,7 +317,9 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             num grandTotal,
             num tenderedAmount,
             num changeAmount,
-            List<SalesInvoiceItem> items)?
+            List<SalesInvoiceItem> items,
+            num? promotionDiscountAmount,
+            List<SalesInvoicePromotion>? promotions)?
         $default, {
     required TResult orElse(),
   }) {
@@ -302,7 +336,9 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.grandTotal,
             _that.tenderedAmount,
             _that.changeAmount,
-            _that.items);
+            _that.items,
+            _that.promotionDiscountAmount,
+            _that.promotions);
       case _:
         return orElse();
     }
@@ -333,7 +369,9 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             num grandTotal,
             num tenderedAmount,
             num changeAmount,
-            List<SalesInvoiceItem> items)
+            List<SalesInvoiceItem> items,
+            num? promotionDiscountAmount,
+            List<SalesInvoicePromotion>? promotions)
         $default,
   ) {
     final _that = this;
@@ -349,7 +387,9 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.grandTotal,
             _that.tenderedAmount,
             _that.changeAmount,
-            _that.items);
+            _that.items,
+            _that.promotionDiscountAmount,
+            _that.promotions);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -379,7 +419,9 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             num grandTotal,
             num tenderedAmount,
             num changeAmount,
-            List<SalesInvoiceItem> items)?
+            List<SalesInvoiceItem> items,
+            num? promotionDiscountAmount,
+            List<SalesInvoicePromotion>? promotions)?
         $default,
   ) {
     final _that = this;
@@ -395,7 +437,9 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.grandTotal,
             _that.tenderedAmount,
             _that.changeAmount,
-            _that.items);
+            _that.items,
+            _that.promotionDiscountAmount,
+            _that.promotions);
       case _:
         return null;
     }
@@ -416,8 +460,11 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
       required this.grandTotal,
       required this.tenderedAmount,
       required this.changeAmount,
-      required List<SalesInvoiceItem> items})
-      : _items = items;
+      required List<SalesInvoiceItem> items,
+      this.promotionDiscountAmount,
+      List<SalesInvoicePromotion>? promotions})
+      : _items = items,
+        _promotions = promotions;
   factory _PendingSaleReceipt.fromJson(Map<String, dynamic> json) =>
       _$PendingSaleReceiptFromJson(json);
 
@@ -429,6 +476,11 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
   final String? cashierName;
   @override
   final num subtotal;
+
+  /// The whole sale's discount, as the server's `discount_amount` holds it: the transaction
+  /// promotions plus the cashier's bill discount. The receipt splits it again
+  /// (`posReceiptBill`). An entry queued before promotions holds the bill discount alone, which
+  /// is the same figure.
   @override
   final num discountAmount;
 
@@ -451,6 +503,24 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
     if (_items is EqualUnmodifiableListView) return _items;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(_items);
+  }
+
+  /// What the transaction promotions took off; null on a sale without them and on an entry
+  /// queued by an older build, whose JSON has no such key.
+  @override
+  final num? promotionDiscountAmount;
+
+  /// The transaction promotions, by name, in their order, for the temporary receipt.
+  final List<SalesInvoicePromotion>? _promotions;
+
+  /// The transaction promotions, by name, in their order, for the temporary receipt.
+  @override
+  List<SalesInvoicePromotion>? get promotions {
+    final value = _promotions;
+    if (value == null) return null;
+    if (_promotions is EqualUnmodifiableListView) return _promotions;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
   }
 
   /// Create a copy of PendingSaleReceipt
@@ -491,7 +561,12 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
                 other.tenderedAmount == tenderedAmount) &&
             (identical(other.changeAmount, changeAmount) ||
                 other.changeAmount == changeAmount) &&
-            const DeepCollectionEquality().equals(other.items, _items));
+            const DeepCollectionEquality().equals(other.items, _items) &&
+            (identical(
+                    other.promotionDiscountAmount, promotionDiscountAmount) ||
+                other.promotionDiscountAmount == promotionDiscountAmount) &&
+            const DeepCollectionEquality()
+                .equals(other.promotions, _promotions));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -508,12 +583,14 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
         grandTotal,
         tenderedAmount,
         changeAmount,
-        const DeepCollectionEquality().hash(_items));
+        const DeepCollectionEquality().hash(_items),
+        promotionDiscountAmount,
+        const DeepCollectionEquality().hash(_promotions));
   }
 
   @override
   String toString() {
-    return 'PendingSaleReceipt(outletName: $outletName, cashierName: $cashierName, subtotal: $subtotal, discountAmount: $discountAmount, discountPercent: $discountPercent, taxAmount: $taxAmount, grandTotal: $grandTotal, tenderedAmount: $tenderedAmount, changeAmount: $changeAmount, items: $items)';
+    return 'PendingSaleReceipt(outletName: $outletName, cashierName: $cashierName, subtotal: $subtotal, discountAmount: $discountAmount, discountPercent: $discountPercent, taxAmount: $taxAmount, grandTotal: $grandTotal, tenderedAmount: $tenderedAmount, changeAmount: $changeAmount, items: $items, promotionDiscountAmount: $promotionDiscountAmount, promotions: $promotions)';
   }
 }
 
@@ -535,7 +612,9 @@ abstract mixin class _$PendingSaleReceiptCopyWith<$Res>
       num grandTotal,
       num tenderedAmount,
       num changeAmount,
-      List<SalesInvoiceItem> items});
+      List<SalesInvoiceItem> items,
+      num? promotionDiscountAmount,
+      List<SalesInvoicePromotion>? promotions});
 }
 
 /// @nodoc
@@ -561,6 +640,8 @@ class __$PendingSaleReceiptCopyWithImpl<$Res>
     Object? tenderedAmount = null,
     Object? changeAmount = null,
     Object? items = null,
+    Object? promotionDiscountAmount = freezed,
+    Object? promotions = freezed,
   }) {
     return _then(_PendingSaleReceipt(
       outletName: freezed == outletName
@@ -603,6 +684,14 @@ class __$PendingSaleReceiptCopyWithImpl<$Res>
           ? _self._items
           : items // ignore: cast_nullable_to_non_nullable
               as List<SalesInvoiceItem>,
+      promotionDiscountAmount: freezed == promotionDiscountAmount
+          ? _self.promotionDiscountAmount
+          : promotionDiscountAmount // ignore: cast_nullable_to_non_nullable
+              as num?,
+      promotions: freezed == promotions
+          ? _self._promotions
+          : promotions // ignore: cast_nullable_to_non_nullable
+              as List<SalesInvoicePromotion>?,
     ));
   }
 }

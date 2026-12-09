@@ -47,6 +47,13 @@ abstract class Contact with _$Contact {
     @JsonKey(name: 'company_name') String? companyName,
     String? email,
     String? phone,
+
+    /// Harga & Diskon Pelanggan: the customer's price and discount categories; null is Umum.
+    @JsonKey(name: 'price_category_id') String? priceCategoryId,
+    @JsonKey(name: 'discount_category_id') String? discountCategoryId,
+
+    /// The customer's starting discount, as a canonical formula such as "10+5".
+    @JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula,
   }) = _Contact;
 
   factory Contact.fromJson(Map<String, dynamic> json) =>

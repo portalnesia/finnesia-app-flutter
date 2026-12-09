@@ -12,6 +12,7 @@ import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
+import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/environment.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
@@ -61,6 +62,7 @@ class AppServices extends ChangeNotifier {
     required this.theme,
     LinkPort? link,
     PushMessagingPort? pushMessaging,
+    this.pricingCacheStore,
   }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? ''),
        pushController = pushMessaging == null
            ? null
@@ -171,6 +173,12 @@ class AppServices extends ChangeNotifier {
   /// rather than a new store under this one (`pos_app.dart` `_rebind`).
   final PendingSaleStore pendingSaleStore;
 
+  /// Where the synced promotions and price adjustments are kept for offline pricing
+  /// (`plan/promo-diskon`). Null: the till does not sync them at all and prices from the
+  /// product, which is what a test that boots the app without one wants, since a sync would
+  /// take answers its fake transport queued for other requests.
+  final PricingCacheStore? pricingCacheStore;
+
   /// Drains [pendingSaleStore] in the background (`plan/offline-queue/README.md` §5.2, step Q6).
   late final QueueSync queueSync;
 
@@ -271,6 +279,7 @@ class AppServices extends ChangeNotifier {
     session: session,
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
+    pricingCache: pricingCacheStore,
     analytics: analytics,
   );
 
@@ -385,6 +394,7 @@ Future<BootResult> bootstrap({
   required EnumPreference<ThemeMode> theme,
   LinkPort? link,
   PushMessagingPort? pushMessaging,
+  PricingCacheStore? pricingCacheStore,
   Future<void> Function() delay = _pollEvery2Seconds,
   Duration pollTimeout = _pollFor,
   DateTime Function() now = DateTime.now,
@@ -442,6 +452,7 @@ Future<BootResult> bootstrap({
       theme: theme,
       link: link,
       pushMessaging: pushMessaging,
+      pricingCacheStore: pricingCacheStore,
     ),
   );
 }

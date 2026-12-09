@@ -11,9 +11,11 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos.dart';
 
 import 'js_compat.dart';
+import 'pos_bill.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
 import 'pos_checkout.dart';
+import 'pos_promotion.dart';
 
 part 'pos_pending_sale.freezed.dart';
 part 'pos_pending_sale.g.dart';
@@ -76,6 +78,11 @@ abstract class PendingSaleReceipt with _$PendingSaleReceipt {
     String? outletName,
     String? cashierName,
     required num subtotal,
+
+    /// The whole sale's discount, as the server's `discount_amount` holds it: the transaction
+    /// promotions plus the cashier's bill discount. The receipt splits it again
+    /// (`posReceiptBill`). An entry queued before promotions holds the bill discount alone, which
+    /// is the same figure.
     required num discountAmount,
 
     /// The percentage the bill discount was, 0 for a flat amount. A receipt queued by an
@@ -86,6 +93,13 @@ abstract class PendingSaleReceipt with _$PendingSaleReceipt {
     required num tenderedAmount,
     required num changeAmount,
     required List<SalesInvoiceItem> items,
+
+    /// What the transaction promotions took off; null on a sale without them and on an entry
+    /// queued by an older build, whose JSON has no such key.
+    num? promotionDiscountAmount,
+
+    /// The transaction promotions, by name, in their order, for the temporary receipt.
+    List<SalesInvoicePromotion>? promotions,
   }) = _PendingSaleReceipt;
 
   factory PendingSaleReceipt.fromJson(Map<String, dynamic> json) =>
@@ -270,24 +284,38 @@ PendingSale buildPendingSale({
   String? outletName,
   String? cashierName,
   DateTime? now,
+
+  /// The transaction promotions the cart landed, in order; queued so the replay posts them.
+  List<AppliedTransactionPromo> transactionPromotions = const [],
+
+  /// Promotions taken off and starting discounts changed at the till; queued for the same
+  /// reason.
+  List<CartDiscountOverride> discountOverrides = const [],
 }) {
   final at = (now ?? DateTime.now()).toUtc().toIso8601String();
-  final totals = totalsOfLines(lines, preferences: preferences);
   final tendered = _tendered(payments);
-  // The bill discount comes off the total, exactly as the server computes it
-  // (`pos_service.go:1395`: `grandTotal = subtotal + tax - discount_amount`). The receipt has to
-  // show the figure the customer will be charged, and the goods the cashier is handing over, so
-  // both come from the same maths rather than from a second formula that could drift.
-  final resolved = resolveBillDiscount(
+  // The figures the cart shows, from the same function (`summarizeCart`): the transaction
+  // promotions come off first, the cashier's bill discount after them (a percent from the lines
+  // no exclusive promotion holds, a flat amount capped at what is left), and no bill discount at
+  // all when every line is exclusive. The bill discount comes off the total exactly as the
+  // server computes it (`pos_service.go:1395`); the receipt has to show the figure the customer
+  // will be charged, so it comes from the same maths rather than a second formula.
+  final summary = summarizeCart(
+    lines,
+    transactionPromotions,
     BillDiscount(percent: discountPercent, amount: discountAmount),
-    totals.grandTotal,
+    preferences,
   );
-  final billDiscount = resolved.amount;
-  final payable = totals.grandTotal - billDiscount;
-  final amounts = [
-    for (final line in lines)
-      calcLineAmounts(toCartMathLine(line, preferences: preferences)),
-  ];
+  final bill = summary.bill;
+  final payable = summary.grandTotal;
+  // The slip's figures from the same summary, by the function the bill uses too
+  // (`cartReceiptFigures`): what was sold, what came off and what is owed print alike on both.
+  final figures = cartReceiptFigures(
+    lines: lines,
+    transactionPromotions: transactionPromotions,
+    summary: summary,
+    preferences: preferences,
+  );
 
   return PendingSale(
     clientRef: clientRef,
@@ -308,60 +336,33 @@ PendingSale buildPendingSale({
       notes: notes ?? '',
       tableNumber: tableNumber ?? '',
       queueNumber: queueNumber ?? '',
-      discountAmount: discountAmount,
-      discountPercent: resolved.percent,
+      // What the summary resolved, not what was asked: a flat discount above what the
+      // promotions leave is capped, and an all-exclusive basket sends none.
+      discountAmount: bill.amount,
+      discountPercent: bill.percent,
       transactionDate: transactionDate,
       lines: lines,
       payments: payments,
       preferences: preferences,
+      transactionPromotions: transactionPromotions,
+      discountOverrides: discountOverrides,
     ),
     receipt: PendingSaleReceipt(
       outletName: outletName,
       cashierName: cashierName,
-      // The sum of the **net** line subtotals, not the gross before the line discounts: that is
-      // what the server writes into `sale.subtotal` (`pos_service.go:1318-1321`), and a printed
-      // receipt whose rows do not add up to its own subtotal is one a customer will argue with.
-      subtotal: amounts.fold<num>(0, (sum, a) => sum + a.lineSubtotal),
-      // The bill discount only. A line's own discount is already inside its net subtotal, so
-      // putting it here too would take it off twice.
-      discountAmount: billDiscount,
-      discountPercent: resolved.percent,
-      taxAmount: amounts.fold<num>(0, (sum, a) => sum + a.lineTax),
-      grandTotal: payable,
+      subtotal: figures.subtotal,
+      discountAmount: figures.discountAmount,
+      discountPercent: figures.discountPercent,
+      taxAmount: figures.taxAmount,
+      grandTotal: figures.grandTotal,
       // Across every payment, not the cash row: a split bill's change is still the drawer's.
       tenderedAmount: tendered,
       changeAmount: calcChange(tendered, payable),
       // The goods, with their names. A sale that has not been sent has no server record to
       // print from, so this copy is the only proof the customer gets (README D-Q3).
-      items: [
-        for (final (index, line) in lines.indexed)
-          SalesInvoiceItem(
-            // A line id is unique within one cart and never leaves the device
-            // (`pos_cart.dart`), which is all a receipt row needs.
-            id: line.id,
-            quantity: line.qty,
-            price: line.product.sellPrice ?? 0,
-            discountPercent: line.discountPercent,
-            discountAmount: line.discountAmount,
-            taxId: preferences?.taxEnabled == true ? line.product.taxId : null,
-            taxRate: preferences?.taxEnabled == true
-                ? line.product.tax?.rate ?? 0
-                : 0,
-            isTaxInclusive: preferences?.taxEnabled == true &&
-                preferences?.priceIncludesTax == true,
-            lineSubtotal: amounts[index].lineSubtotal,
-            lineTax: amounts[index].lineTax,
-            lineTotal: amounts[index].lineTotal,
-            description: null,
-            note: line.note,
-            // The category too, so a queued sale can still print its kitchen tickets.
-            product: SalesInvoiceItemProduct(
-              id: line.product.id,
-              name: line.product.name,
-              category: line.product.category,
-            ),
-          ),
-      ],
+      items: figures.items,
+      promotionDiscountAmount: figures.promotionDiscountAmount,
+      promotions: figures.promotions,
     ),
   );
 }

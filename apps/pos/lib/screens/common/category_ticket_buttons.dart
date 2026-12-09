@@ -101,7 +101,11 @@ Future<void> printCategoryGroup(
           outletName ??
           (outletId == null
               ? null
-              : await readOutletName(services.client, outletId)),
+              : await readOutletName(
+                  services.client,
+                  outletId,
+                  services.store,
+                )),
       saleNumber: saleNumber,
       tableNumber: tableNumber,
       queueNumber: queueNumber,

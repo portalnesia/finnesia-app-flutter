@@ -15,6 +15,18 @@ Map<String, dynamic> obj(String json) =>
 
 void main() {
   group('Contact', () {
+    test('reads the price and discount categories and the default discount', () {
+      final c = Contact.fromJson(
+        obj(
+          '{"id":"c1","name":"Budi","price_category_id":"vip","discount_category_id":null,'
+          '"default_discount_formula":"10"}',
+        ),
+      );
+      expect(c.priceCategoryId, 'vip');
+      expect(c.discountCategoryId, isNull);
+      expect(c.defaultDiscountFormula, '10');
+    });
+
     test('reads the fields the customer picker shows', () {
       final c = Contact.fromJson(
         obj(

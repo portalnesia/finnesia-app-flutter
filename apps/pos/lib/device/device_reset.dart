@@ -7,6 +7,7 @@
 
 import 'package:pn_pos/src/pos_hold_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
+import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
@@ -28,6 +29,9 @@ typedef DeviceResetDeps = ({
   SessionHolder session,
   HoldOrderStore holdStore,
   PendingSaleStore pendingSaleStore,
+
+  /// Null when the app runs without the pricing cache (tests that do not wire one).
+  PricingCacheStore? pricingCache,
   AnalyticsPort analytics,
 });
 
@@ -161,4 +165,6 @@ Future<bool> _queueIsEmpty(PendingSaleStore store) async {
 Future<void> _unpair(DeviceResetDeps deps) async {
   await deps.session.clear();
   await deps.holdStore.writeAll(const []);
+  // The cached promotions and customer prices are the tenant's, like the baskets.
+  await deps.pricingCache?.clearAll();
 }

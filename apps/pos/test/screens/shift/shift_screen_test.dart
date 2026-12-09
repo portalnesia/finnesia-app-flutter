@@ -723,6 +723,11 @@ void main() {
           },
         }),
       );
+      // The sheet asks whether this cashier may print the receipt again.
+      http.respond(
+        '/api/v1/team/my-permissions',
+        ok(['pos.cashier.access', 'pos.sale.reprint']),
+      );
       await pumpShift(tester, http);
 
       await tester.tap(find.text('POS-a'));

@@ -10,7 +10,9 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/receipt.dart';
 
@@ -263,6 +265,379 @@ void main() {
             .discountPercent,
         12.5,
       );
+    });
+  });
+
+  // Contract §6 (T29): promotions by name with their rupiah, the starting discount by where it
+  // came from, the cashier's step, and named transaction promotions; never the formula.
+  group('promotions and the starting discount', () {
+    SalesInvoiceItem line({
+      POSInitialDiscountSource source = POSInitialDiscountSource.adjustment,
+      String initial = '5',
+    }) => SalesInvoiceItem(
+      id: 'i1',
+      quantity: 2,
+      price: 25000,
+      lineSubtotal: 41895,
+      lineTotal: 41895,
+      discountFormula: '10+$initial+2',
+      manualDiscountFormula: '$initial+2',
+      initialDiscountFormula: initial,
+      initialDiscountSource: source,
+      initialDiscountLabel: 'Grosir',
+      product: const SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+      promotions: const [
+        SalesInvoicePromotion(
+          id: 't1',
+          invoiceItemId: 'i1',
+          promotionId: 'prm_1',
+          promotionName: 'Promo Kopi',
+          sequence: 1,
+          formula: '10',
+          discountAmount: 5000,
+        ),
+      ],
+    );
+
+    POSSale promoted(SalesInvoiceItem item) =>
+        _sale(discount: 6000, items: [item]).copyWith.invoice!(
+          promotionDiscountAmount: 5000,
+          promotions: const [
+            SalesInvoicePromotion(
+              id: 't2',
+              promotionId: 'prm_t',
+              promotionName: 'Belanja Hemat',
+              sequence: 1,
+              formula: '#5000',
+              discountAmount: 5000,
+            ),
+          ],
+        );
+
+    test('names each part of a line discount in words, never the formula', () {
+      final paper = _paper(promoted(line()));
+
+      expect(paper, contains('Promo Kopi'));
+      expect(paper, contains('-${formatCurrency(5000)}'));
+      expect(paper, contains('Diskon Grosir 5%'));
+      expect(paper, contains('Diskon (2%)'));
+      expect(paper, isNot(contains('10+5+2')));
+      expect(paper, isNot(contains('#')));
+    });
+
+    test(
+      'says whose starting discount it was, in the language of the cashier',
+      () {
+        expect(
+          _paper(promoted(line(source: POSInitialDiscountSource.customer))),
+          contains('Diskon pelanggan 5%'),
+        );
+        expect(
+          _paper(promoted(line(source: POSInitialDiscountSource.product))),
+          contains('Diskon barang 5%'),
+        );
+        expect(
+          _paper(
+            promoted(line(source: POSInitialDiscountSource.customer)),
+            locale: 'en',
+          ),
+          contains('Customer discount 5%'),
+        );
+        // More than one step is told as words, not as a percent.
+        expect(
+          _paper(promoted(line(initial: '5+#1000'))),
+          contains('Diskon Grosir 5% + Rp 1.000'),
+        );
+      },
+    );
+
+    test('names the transaction promotion above the cashier bill discount', () {
+      final paper = _paper(promoted(line()));
+      final promo = paper.indexOf('Belanja Hemat');
+
+      expect(promo, greaterThan(-1));
+      expect(paper.indexOf('-${formatCurrency(1000)}'), greaterThan(promo));
+    });
+
+    // Same as the web print controls: a source this build does not know is told by the label
+    // the server stored, like a price adjustment.
+    test('a starting discount from an unknown source is told by its label', () {
+      final l10n = lookupL10n(const Locale('id'));
+      expect(
+        initialDiscountLabel(l10n, null, 'Grosir', '5%'),
+        'Diskon Grosir 5%',
+      );
+      expect(
+        _paper(promoted(line().copyWith(initialDiscountSource: null))),
+        contains('Diskon Grosir 5%'),
+      );
+      expect(
+        initialDiscountLabel(
+          lookupL10n(const Locale('en')),
+          null,
+          'Grosir',
+          '5%',
+        ),
+        'Grosir discount 5%',
+      );
+    });
+  });
+
+  group('an old line with a tiered discount', () {
+    // A line stored before promotions: one discount, the tiered formula in
+    // `discount_formula` and nothing else.
+    const tiered = SalesInvoiceItem(
+      id: 'i1',
+      quantity: 3,
+      price: 10000,
+      discountAmount: 1100,
+      discountFormula: '2+#1500',
+      lineSubtotal: 28900,
+      lineTotal: 28900,
+      product: SalesInvoiceItemProduct(id: 'p', name: 'Nasi Goreng'),
+    );
+
+    test(
+      'tells the tiered discount in words, in the language of the cashier',
+      () {
+        expect(
+          _paper(_sale(items: const [tiered])),
+          contains('Diskon (2% + Rp 1.500)'),
+        );
+        expect(
+          _paper(_sale(items: const [tiered]), locale: 'en'),
+          contains('Discount (2% + Rp 1.500)'),
+        );
+        expect(_paper(_sale(items: const [tiered])), isNot(contains('#')));
+      },
+    );
+  });
+
+  // The tax already inside a tax-inclusive price is reported as included, never as a "Pajak"
+  // row on top of prices that already hold it (same as the web receipt).
+  group('tax inside the price', () {
+    const inclusive = SalesInvoiceItem(
+      id: 'i1',
+      quantity: 2,
+      price: 25000,
+      isTaxInclusive: true,
+      lineSubtotal: 45045,
+      lineTax: 4955,
+      lineTotal: 50000,
+      product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+    );
+    const exclusive = SalesInvoiceItem(
+      id: 'i2',
+      quantity: 1,
+      price: 10000,
+      lineSubtotal: 10000,
+      lineTax: 1100,
+      lineTotal: 11100,
+      product: SalesInvoiceItemProduct(id: 'p2', name: 'Roti'),
+    );
+
+    test(
+      'a tax-inclusive sale says the tax is included, with no Pajak row',
+      () {
+        final sale = _sale(tax: 4955, items: const [inclusive]);
+        final paper = _paper(sale);
+
+        expect(paper, contains('Termasuk PPN'));
+        expect(paper, contains(formatCurrency(4955)));
+        expect(paper, isNot(contains('Pajak')));
+        expect(_paper(sale, locale: 'en'), contains('Tax included'));
+      },
+    );
+
+    test('a mixed sale adds only the exclusive tax, and reports the rest as included', () {
+      final paper = _paper(
+        _sale(tax: 6055, items: const [inclusive, exclusive]),
+      );
+      final added = paper.indexOf('Pajak');
+      final included = paper.indexOf('Termasuk PPN');
+
+      expect(added, greaterThan(-1));
+      expect(included, greaterThan(added));
+      expect(paper.substring(added, included), contains(formatCurrency(1100)));
+      expect(paper, contains(formatCurrency(4955)));
+    });
+
+    test('a tax-exclusive sale keeps its Pajak row and no included note', () {
+      final paper = _paper(_sale(tax: 1100, items: const [exclusive]));
+
+      expect(paper, contains('Pajak'));
+      expect(paper, isNot(contains('Termasuk PPN')));
+    });
+
+    test('receiptData carries the tax side of every line', () {
+      expect(
+        receiptData(_sale(tax: 6055, items: const [inclusive, exclusive]))
+            .taxItems,
+        [
+          (isTaxInclusive: true, lineTax: 4955),
+          (isTaxInclusive: false, lineTax: 1100),
+        ],
+      );
+    });
+  });
+
+  // A recorded sale, printed or printed again: each line is quantity x printed price with its
+  // discounts under it, and the subtotal is what they come to, in the printed prices.
+  group('line amounts and the subtotal', () {
+    const promoted = SalesInvoiceItem(
+      id: 'i1',
+      quantity: 2,
+      price: 25000,
+      lineSubtotal: 25000,
+      lineTax: 2750,
+      lineTotal: 27750,
+      product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+      promotions: [
+        SalesInvoicePromotion(
+          id: 't1',
+          invoiceItemId: 'i1',
+          promotionId: 'prm_1',
+          promotionName: 'Promo Kopi',
+          sequence: 1,
+          formula: '50',
+          discountAmount: 25000,
+        ),
+      ],
+    );
+    const inclusive = SalesInvoiceItem(
+      id: 'i2',
+      quantity: 2,
+      price: 11100,
+      isTaxInclusive: true,
+      lineSubtotal: 20000,
+      lineTax: 2200,
+      lineTotal: 22200,
+      product: SalesInvoiceItemProduct(id: 'p2', name: 'Teh'),
+    );
+    const cashier = SalesInvoiceItem(
+      id: 'i3',
+      quantity: 2,
+      price: 25000,
+      discountPercent: 10,
+      discountFormula: '10',
+      lineSubtotal: 45000,
+      lineTotal: 45000,
+      product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+    );
+
+    String row(String left, String right) =>
+        left + ' ' * (32 - left.length - right.length) + right;
+
+    /// The rows from the first item to the Total, as they land on paper.
+    List<String> slip(POSSale sale, String firstItem) {
+      final rows = _paper(sale)
+          .split('\n')
+          .map((r) => r.replaceAll(RegExp(r'\x1b@|\x1b[aE][\x00-\x02]'), ''))
+          .toList();
+      final start = rows.indexOf(firstItem);
+      final end = rows.indexWhere((r) => r.startsWith('Total'), start);
+      return rows.sublist(start, end + 1);
+    }
+
+    // No bill discount on these sales: Total is the subtotal plus every tax.
+    POSSale sale(List<SalesInvoiceItem> items, num subtotal, num tax) => _sale(
+      tax: tax,
+      items: items,
+    ).copyWith(subtotal: subtotal, grandTotal: subtotal + tax);
+
+    test('(a) promotion, 11% added', () {
+      expect(slip(sale(const [promoted], 25000, 2750), 'Kopi Susu'), [
+        'Kopi Susu',
+        row('2 x Rp 25.000', 'Rp 50.000'),
+        row('Promo Kopi', '-Rp 25.000'),
+        '-' * 32,
+        row('Subtotal', 'Rp 25.000'),
+        row('Pajak', 'Rp 2.750'),
+        row('Total', 'Rp 27.750'),
+      ]);
+    });
+
+    test('(b) 11% inside the price', () {
+      expect(slip(sale(const [inclusive], 20000, 2200), 'Teh'), [
+        'Teh',
+        row('2 x Rp 11.100', 'Rp 22.200'),
+        '-' * 32,
+        row('Subtotal', 'Rp 22.200'),
+        row('Termasuk PPN', 'Rp 2.200'),
+        row('Total', 'Rp 22.200'),
+      ]);
+    });
+
+    test('(c) both on one sale', () {
+      expect(
+        slip(sale(const [promoted, inclusive], 45000, 4950), 'Kopi Susu'),
+        [
+          'Kopi Susu',
+          row('2 x Rp 25.000', 'Rp 50.000'),
+          row('Promo Kopi', '-Rp 25.000'),
+          'Teh',
+          row('2 x Rp 11.100', 'Rp 22.200'),
+          '-' * 32,
+          row('Subtotal', 'Rp 47.200'),
+          row('Pajak', 'Rp 2.750'),
+          row('Termasuk PPN', 'Rp 2.200'),
+          row('Total', 'Rp 49.950'),
+        ],
+      );
+    });
+
+    test('(d) untaxed, the cashier\'s 10% on the line', () {
+      expect(slip(sale(const [cashier], 45000, 0), 'Kopi Susu'), [
+        'Kopi Susu',
+        row('2 x Rp 25.000', 'Rp 50.000'),
+        row('Diskon (10%)', '-Rp 5.000'),
+        '-' * 32,
+        row('Subtotal', 'Rp 45.000'),
+        row('Total', 'Rp 45.000'),
+      ]);
+    });
+
+    // The unpaid bill prints the same rows as the receipt, (a) to (d).
+    test('the bill prints the same line amounts and subtotal', () {
+      final cases = [
+        sale(const [promoted], 25000, 2750),
+        sale(const [inclusive], 20000, 2200),
+        sale(const [promoted, inclusive], 45000, 4950),
+        sale(const [cashier], 45000, 0),
+      ];
+      for (final recorded in cases) {
+        final data = receiptData(recorded);
+        final BillSale bill = (
+          printedAt: '2026-12-10T10:00:00Z',
+          outletName: null,
+          cashierName: null,
+          customerName: null,
+          tableNumber: null,
+          queueNumber: null,
+          subtotal: data.subtotal,
+          discountAmount: data.discountAmount,
+          discountPercent: data.discountPercent,
+          taxAmount: data.taxAmount,
+          grandTotal: data.grandTotal,
+          invoiceItems: data.invoiceItems,
+          taxItems: data.taxItems,
+          promotionDiscountAmount: data.promotionDiscountAmount,
+          promotions: data.promotions,
+        );
+        final first = data.invoiceItems!.first.productName!;
+        final rows =
+            String.fromCharCodes(
+                  billBytesFor(bill, l10n: lookupL10n(const Locale('id'))),
+                )
+                .split('\n')
+                .map(
+                  (r) => r.replaceAll(RegExp(r'\x1b@|\x1b[aE][\x00-\x02]'), ''),
+                )
+                .toList();
+        final start = rows.indexOf(first);
+        final end = rows.indexWhere((r) => r.startsWith('Total'), start);
+        expect(rows.sublist(start, end + 1), slip(recorded, first));
+      }
     });
   });
 }

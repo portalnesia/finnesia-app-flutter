@@ -17,6 +17,9 @@ _Contact _$ContactFromJson(Map<String, dynamic> json) => _Contact(
   companyName: json['company_name'] as String?,
   email: json['email'] as String?,
   phone: json['phone'] as String?,
+  priceCategoryId: json['price_category_id'] as String?,
+  discountCategoryId: json['discount_category_id'] as String?,
+  defaultDiscountFormula: json['default_discount_formula'] as String?,
 );
 
 Map<String, dynamic> _$ContactToJson(_Contact instance) => <String, dynamic>{
@@ -26,6 +29,9 @@ Map<String, dynamic> _$ContactToJson(_Contact instance) => <String, dynamic>{
   'company_name': instance.companyName,
   'email': instance.email,
   'phone': instance.phone,
+  'price_category_id': instance.priceCategoryId,
+  'discount_category_id': instance.discountCategoryId,
+  'default_discount_formula': instance.defaultDiscountFormula,
 };
 
 const _$ContactTypeEnumMap = {

@@ -10,6 +10,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'category.dart';
+import 'pos_promotion.dart';
 
 part 'pos.freezed.dart';
 part 'pos.g.dart';
@@ -140,6 +141,28 @@ abstract class SalesInvoiceItemProduct with _$SalesInvoiceItemProduct {
       _$SalesInvoiceItemProductFromJson(json);
 }
 
+/// One promotion a sale took off: on a line ([invoiceItemId] set) or on the whole transaction
+/// (null).
+///
+/// Ported from `SalesInvoicePromotion` in `packages/types/src/promotion.ts`. The receipt prints
+/// [promotionName] and [discountAmount]; [formula] is kept so the trail round-trips, and is never
+/// shown (T29). `invoice_id` is left out: nothing on the till reads it.
+@freezed
+abstract class SalesInvoicePromotion with _$SalesInvoicePromotion {
+  const factory SalesInvoicePromotion({
+    required String id,
+    @JsonKey(name: 'invoice_item_id') String? invoiceItemId,
+    @JsonKey(name: 'promotion_id') required String promotionId,
+    @JsonKey(name: 'promotion_name') required String promotionName,
+    required int sequence,
+    required String formula,
+    @JsonKey(name: 'discount_amount') required num discountAmount,
+  }) = _SalesInvoicePromotion;
+
+  factory SalesInvoicePromotion.fromJson(Map<String, dynamic> json) =>
+      _$SalesInvoicePromotionFromJson(json);
+}
+
 /// One line of the goods a sale sold.
 ///
 /// Ported from `SalesInvoiceItem` in `packages/types/src/sales.ts`, partially: what the receipt,
@@ -172,6 +195,45 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
     /// reads back unchanged.
     @JsonKey(includeIfNull: false) String? note,
     SalesInvoiceItemProduct? product,
+
+    // The promotion fields below are all nullable and left out of the JSON when null, so a line
+    // without promotions, and a receipt queued by an older build, read and write exactly as
+    // before.
+
+    /// Canonical tiered discount ("10+5", "2+#500"); empty or null follows [discountPercent] /
+    /// [discountAmount].
+    @JsonKey(name: 'discount_formula', includeIfNull: false)
+    String? discountFormula,
+
+    /// The starting discount then the cashier's step. The server stores it NULL on a line
+    /// without promotions; the whole formula is then in [discountFormula].
+    @JsonKey(name: 'manual_discount_formula', includeIfNull: false)
+    String? manualDiscountFormula,
+
+    /// The promotions on this line, in the order they apply.
+    @JsonKey(includeIfNull: false) List<SalesInvoicePromotion>? promotions,
+
+    /// The starting discount the till put on the line (canonical); part of
+    /// [manualDiscountFormula].
+    @JsonKey(name: 'initial_discount_formula', includeIfNull: false)
+    String? initialDiscountFormula,
+
+    /// A source this build does not know reads as null rather than failing the whole sale.
+    @JsonKey(
+      name: 'initial_discount_source',
+      includeIfNull: false,
+      unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+    )
+    POSInitialDiscountSource? initialDiscountSource,
+
+    /// The name the receipt shows for the starting discount (the sales category's, for
+    /// ADJUSTMENT), as it read at the sale.
+    @JsonKey(name: 'initial_discount_label', includeIfNull: false)
+    String? initialDiscountLabel,
+
+    /// The line holds a promotion that allows no other discount: the bill discount skipped it.
+    @JsonKey(name: 'excludes_header_discount', includeIfNull: false)
+    bool? excludesHeaderDiscount,
   }) = _SalesInvoiceItem;
 
   factory SalesInvoiceItem.fromJson(Map<String, dynamic> json) =>
@@ -180,7 +242,7 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
 
 /// The invoice a sale posted, which is where its goods live: `pos_sales` has no lines of its own.
 ///
-/// Ported from `SalesInvoice`, keeping only [items].
+/// Ported from `SalesInvoice`, keeping [items] and the transaction promotions.
 ///
 /// `explicitToJson` for the same reason as [SalesInvoiceItem]: without it [items] stays a list of
 /// live objects, and the map is not yet JSON.
@@ -190,6 +252,14 @@ abstract class SalesInvoice with _$SalesInvoice {
   const factory SalesInvoice({
     // A Go nil slice marshals to `null`, and a sale with none must still open.
     @Default(<SalesInvoiceItem>[]) List<SalesInvoiceItem> items,
+
+    /// What the transaction promotions took off; part of the sale's `discount_amount`. Null on a
+    /// sale from before promotions, and left out of the JSON then.
+    @JsonKey(name: 'promotion_discount_amount', includeIfNull: false)
+    num? promotionDiscountAmount,
+
+    /// The transaction promotions (the ones on no line), in their order.
+    @JsonKey(includeIfNull: false) List<SalesInvoicePromotion>? promotions,
   }) = _SalesInvoice;
 
   factory SalesInvoice.fromJson(Map<String, dynamic> json) =>
@@ -254,18 +324,42 @@ abstract class POSSale with _$POSSale {
 /// it serializes and the server validates the optional ones (see [POSCheckoutDTO]).
 @freezed
 abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
-  @JsonSerializable(includeIfNull: false)
+  @JsonSerializable(includeIfNull: false, explicitToJson: true)
   const factory POSCheckoutItemDTO({
     @JsonKey(name: 'product_id') required String productId,
     @JsonKey(name: 'unit_id') required String unitId,
     required num quantity,
     required num price,
     @JsonKey(name: 'tax_id') String? taxId,
+
+    /// Canonical tiered formula ("10+5", "2+#500"). Replaces the percent and amount below when
+    /// set.
+    @JsonKey(name: 'discount_formula') String? discountFormula,
     @JsonKey(name: 'discount_percent') num? discountPercent,
     @JsonKey(name: 'discount_amount') num? discountAmount,
 
     /// Free text for the kitchen, at most 200 characters; the server stores blank as none.
     String? note,
+
+    /// The non-promotion part of the line discount: the starting discount, then the cashier's
+    /// own step. Sent with [promotions] (or alone on a line with a starting discount): the
+    /// server then prices the line from the promotion formulas followed by this, and ignores
+    /// the three fields above. A line with neither keeps the old payload.
+    @JsonKey(name: 'manual_discount_formula') String? manualDiscountFormula,
+
+    /// The line promotions, in the order they apply.
+    List<POSAppliedPromotionInput>? promotions,
+
+    /// The starting discount alone (canonical), where it came from and the name the receipt
+    /// shows.
+    @JsonKey(name: 'initial_discount_formula') String? initialDiscountFormula,
+    @JsonKey(name: 'initial_discount_source')
+    POSInitialDiscountSource? initialDiscountSource,
+    @JsonKey(name: 'initial_discount_label') String? initialDiscountLabel,
+
+    /// The line holds a promotion that does not allow other discounts: the bill discount skips
+    /// it.
+    @JsonKey(name: 'excludes_header_discount') bool? excludesHeaderDiscount,
   }) = _POSCheckoutItemDTO;
 
   factory POSCheckoutItemDTO.fromJson(Map<String, dynamic> json) =>
@@ -307,6 +401,14 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     @JsonKey(name: 'queue_number') String? queueNumber,
     @JsonKey(name: 'client_ref') String? clientRef,
     @JsonKey(name: 'paid_at') String? paidAt,
+
+    /// The transaction promotions, in order; the server works out their amounts.
+    List<POSAppliedPromotionInput>? promotions,
+
+    /// Promotions taken off and starting discounts changed at the till, for the sale's activity
+    /// log (at most 50).
+    @JsonKey(name: 'discount_overrides')
+    List<POSDiscountOverride>? discountOverrides,
   }) = _POSCheckoutDTO;
 
   factory POSCheckoutDTO.fromJson(Map<String, dynamic> json) =>

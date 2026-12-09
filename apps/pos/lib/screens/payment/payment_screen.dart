@@ -7,10 +7,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
-import 'package:pn_pos/src/pos_calculations.dart' show totalsOfLines;
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_checkout.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_tender.dart';
@@ -48,6 +48,8 @@ class PaymentScreen extends StatefulWidget {
     required this.submit,
     this.preferences,
     this.billDiscount = const BillDiscount(),
+    this.transactionPromotions = const [],
+    this.discountOverrides = const [],
     this.detail = TransactionDetail.empty,
     this.transactionDate,
     this.outletName,
@@ -63,6 +65,12 @@ class PaymentScreen extends StatefulWidget {
   /// the queued receipt, with the same rule as the till (`resolveBillDiscount`), so the total on
   /// this screen, the sale the server records and the receipt are one figure.
   final BillDiscount billDiscount;
+
+  /// The promotions on the whole sale, as the cart landed them for these lines.
+  final List<AppliedTransactionPromo> transactionPromotions;
+
+  /// Promotions taken off and starting discounts changed at the till, for the server's log.
+  final List<CartDiscountOverride> discountOverrides;
 
   /// The basket, for the payload. The screen does not edit it: by the time money is being
   /// taken, what is being sold is settled.
@@ -229,10 +237,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _controller.setAmount(_editing, amount);
   }
 
-  ResolvedBillDiscount _resolvedBill() => resolveBillDiscount(
+  // The bill discount as the cart works it out: a percent of the lines no exclusive promotion
+  // holds, a flat amount capped at what the promotions leave (`summarizeCart`).
+  ResolvedBillDiscount _resolvedBill() => summarizeCart(
+    widget.lines,
+    widget.transactionPromotions,
     widget.billDiscount,
-    totalsOfLines(widget.lines, preferences: widget.preferences).grandTotal,
-  );
+    widget.preferences,
+  ).bill;
 
   /// Sends the sale.
   ///
@@ -264,6 +276,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       lines: widget.lines,
       payments: built.tenders,
       preferences: widget.preferences,
+      transactionPromotions: widget.transactionPromotions,
+      discountOverrides: widget.discountOverrides,
     );
     widget.onSent?.call(payload);
 
@@ -292,6 +306,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             discountPercent: bill.percent,
             outletName: widget.outletName,
             cashierName: widget.cashierName,
+            transactionPromotions: widget.transactionPromotions,
+            discountOverrides: widget.discountOverrides,
           ),
         ),
         payload: payload,

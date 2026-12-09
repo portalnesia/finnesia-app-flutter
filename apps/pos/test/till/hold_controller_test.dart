@@ -5,17 +5,21 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
+import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/hold_controller.dart';
@@ -45,16 +49,27 @@ typedef Rig = ({
   FakeAnalytics analytics,
 });
 
-Rig rig({List<HeldOrder>? seed, DateTime? now}) {
+/// [clock] is the cart's own: the hour a promotion with hours is read at.
+Rig rig({
+  List<HeldOrder>? seed,
+  DateTime? now,
+  DateTime Function()? clock,
+  String? defaultCustomerId,
+}) {
   final store = FakeHoldOrderStore(seed);
   final analytics = FakeAnalytics();
   // A separate fake: the cart's own events (`item_added_to_cart`, ...) are not what this
   // controller's analytics tests assert on.
-  final cart = CartController(analytics: FakeAnalytics());
+  final cart = CartController(
+    analytics: FakeAnalytics(),
+    outletId: 'out_1',
+    now: clock,
+  );
   final transport = FakeApiTransport();
   final detail = TransactionDetailController(
     client: ApiClient(transport: transport, language: () => 'id'),
     outletId: 'out_1',
+    defaultCustomerId: defaultCustomerId,
   );
   final hold = HoldController(
     store: store,
@@ -278,6 +293,36 @@ void main() {
       expect(r.detail.detail.customerName, 'Budi');
       expect(r.detail.detail.queueNumber, '5');
       expect(r.detail.detail.tableNumber, '4');
+    });
+
+    // Review 15: the customer's pricing is held with the basket, and a basket resumed while the
+    // customer cannot be read prices from it rather than as Umum.
+    test('holds the customer pricing, and resumes with it offline', () async {
+      final r = rig();
+      r.cart.add(product('a'));
+      r.detail.pickCustomer(
+        const TransactionDetail(
+          customerId: 'c1',
+          customerName: 'Budi',
+          customerPriceCategoryId: 'grosir',
+          customerDiscountCategoryId: 'member',
+          customerDiscountFormula: '5',
+        ),
+      );
+      await r.hold.hold(label: 'Meja 4');
+      final held = (await r.store.readAll()).single;
+      expect(held.customerPriceCategoryId, 'grosir');
+      expect(held.customerDiscountCategoryId, 'member');
+      expect(held.customerDiscountFormula, '5');
+
+      r.transport.fail(TransportException('offline'));
+      await r.hold.resume(held);
+      await Future<void>.delayed(Duration.zero);
+
+      final pricing = r.detail.detail.pricingCustomer;
+      expect(pricing.priceCategoryId, 'grosir');
+      expect(pricing.discountCategoryId, 'member');
+      expect(pricing.defaultDiscountFormula, '5');
     });
 
     test(
@@ -595,15 +640,57 @@ void main() {
     );
 
     test(
-      'a flat discount larger than the basket is stored as clamped',
+      'a flat discount larger than the basket is stored as entered; only what '
+      'it comes to is capped',
       () async {
         final r = rig();
         r.cart.add(product('a', price: 1000));
         r.cart.setBillDiscount(const BillDiscount(amount: 9999));
+        expect(r.cart.resolvedBillDiscount.amount, 1000);
 
         await r.hold.hold();
 
-        expect((await r.store.readAll()).single.headerDiscount, 1000);
+        expect((await r.store.readAll()).single.headerDiscount, 9999);
+      },
+    );
+
+    test('holding a resumed basket again keeps the amount entered, not what it '
+        'comes to', () async {
+      final r = rig(
+        seed: [
+          heldOrder(
+            'h1',
+            goods: [product('a', price: 1000)],
+          ).copyWith(headerDiscount: 9999),
+        ],
+      );
+      await r.hold.refresh();
+      await r.hold.resume(r.hold.waiting.single);
+      expect(r.cart.billDiscount, const BillDiscount(amount: 9999));
+      expect(r.cart.payable, 0);
+
+      await r.hold.hold();
+
+      final stored = await r.store.readAll();
+      expect(stored, hasLength(1));
+      expect(stored.single.headerDiscount, 9999);
+    });
+
+    test(
+      'the basket parked when another is resumed keeps the amount entered',
+      () async {
+        final r = rig(seed: [heldOrder('h1')]);
+        await r.hold.refresh();
+        r.cart
+          ..add(product('z', price: 1000))
+          ..setBillDiscount(const BillDiscount(amount: 9999));
+
+        await r.hold.resume(r.hold.waiting.single);
+
+        final parked = (await r.store.readAll()).firstWhere(
+          (o) => o.id != 'h1',
+        );
+        expect(parked.headerDiscount, 9999);
       },
     );
 
@@ -859,6 +946,25 @@ void main() {
       expect(r.detail.detail.customerMemo, 'Bungkus / Tanpa es');
       expect(r.detail.detail.tableNumber, '4');
       expect(r.cart.billDiscount.amount, 1000);
+    });
+
+    test('the till keeps its bill discount as entered, on screen and in the '
+        'slot, even above what the till had before the merge', () async {
+      final target = heldOrder(
+        'tgt',
+        goods: [product('a', price: 1000)],
+      ).copyWith(headerDiscount: 5000);
+      final source = basket('src', goods: [product('b', price: 10000)]);
+      final r = rig(seed: [target, source]);
+      await r.hold.refresh();
+      await r.hold.resume(target);
+
+      await r.hold.merge(source);
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.headerDiscount, 5000);
+      expect(r.cart.billDiscount, const BillDiscount(amount: 5000));
+      expect(r.cart.resolvedBillDiscount.amount, 5000);
     });
 
     test('into a fresh till, the till keeps its own customer and queue number; '
@@ -1251,6 +1357,770 @@ void main() {
       final moved = (await r.store.readAll()).single.lines;
       final ids = {...moved.map((l) => l.id), ...r.cart.lines.map((l) => l.id)};
       expect(ids, hasLength(moved.length + r.cart.lines.length));
+    });
+  });
+
+  group('promotions on a held basket', () {
+    const taken = CartDiscountOverride(
+      kind: POSDiscountOverrideKind.promotion,
+      promotionId: 'prm_1',
+      before: '10',
+    );
+
+    test('a held basket keeps what was picked and taken off, and gets it back when resumed', () async {
+      final r = rig();
+      r.cart.add(product('a'));
+      r.cart.removePromotion('prm_1', '10');
+      await r.hold.hold(label: 'Meja 1');
+      expect(r.cart.promotionHeader, const CartPromotionHeader());
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.promotionHeader.excludedPromotionIds, ['prm_1']);
+      r.transport.respond(
+        TransportResponse(status: 404, headers: const {}, body: '{}'),
+      );
+      await r.hold.resume(stored);
+      expect(r.cart.promotionHeader.excludedPromotionIds, ['prm_1']);
+      expect(r.cart.promotionHeader.discountOverrides, [taken]);
+    });
+
+    test('a resumed starting-discount change still names its line', () async {
+      final order = heldOrder('h1').copyWith(
+        promotionHeader: const CartPromotionHeader(
+          discountOverrides: [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.initialDiscount,
+              lineId: 'line_h1',
+              before: '5',
+            ),
+          ],
+        ),
+      );
+      final r = rig(seed: [order]);
+      await r.hold.resume(order);
+      expect(
+        r.cart.promotionHeader.discountOverrides.single.lineId,
+        r.cart.lines.single.id,
+      );
+    });
+
+    test('merging joins the promotion picks of both baskets', () async {
+      final source = heldOrder('h1', goods: [product('b')]).copyWith(
+        promotionHeader: const CartPromotionHeader(
+          manualPromotionIds: ['prm_m'],
+        ),
+      );
+      final r = rig(seed: [source]);
+      r.cart.add(product('a'));
+      r.cart.removePromotion('prm_1', '10');
+      await r.hold.merge(source);
+      expect(r.cart.promotionHeader.manualPromotionIds, ['prm_m']);
+      expect(r.cart.promotionHeader.excludedPromotionIds, ['prm_1']);
+      final stored = (await r.store.readAll()).single;
+      expect(stored.promotionHeader, r.cart.promotionHeader);
+    });
+  });
+
+  // A merged basket and the rest of a move are written by the controller itself, not by the
+  // `holdOrder`/`updateHeldOrder` of pn_pos: the customer's pricing has to be carried there too.
+  group('customer pricing on a merged or moved basket', () {
+    const priced = TransactionDetail(
+      customerId: 'c1',
+      customerName: 'Toko Maju',
+      customerPriceCategoryId: 'grosir',
+      customerDiscountCategoryId: 'member',
+      customerDiscountFormula: '5',
+    );
+
+    void expectPriced(HeldOrder? order) {
+      expect(order?.customerPriceCategoryId, 'grosir');
+      expect(order?.customerDiscountCategoryId, 'member');
+      expect(order?.customerDiscountFormula, '5');
+    }
+
+    // The customer's own price: 8.000 for grosir, 10.000 for everyone else.
+    const adjustments = PricingSnapshot(
+      priceAdjustments: POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+        priceRows: [
+          POSPriceCandidate(
+            categoryId: 'grosir',
+            adjustmentId: 'adj_1',
+            effectiveDate: '2026-09-01',
+            productId: 'a',
+            price: 8000,
+          ),
+        ],
+      ),
+    );
+
+    /// Opens [order] on a till whose customer cannot be read, wired as the till screen wires it.
+    Future<Rig> resumeOffline(HeldOrder order) async {
+      final r = rig(seed: [order], clock: () => DateTime(2026, 9, 21, 12));
+      r.cart.setPricing(adjustments);
+      r.detail.addListener(
+        () => r.cart.setCustomer(r.detail.detail.pricingCustomer),
+      );
+      r.transport.fail(TransportException('offline'));
+      await r.hold.resume(order);
+      await Future<void>.delayed(Duration.zero);
+      return r;
+    }
+
+    test('a merged basket keeps the customer of the till, priced, and prices '
+        'as that customer when resumed offline', () async {
+      final source = heldOrder('src', goods: [product('b')]);
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.detail.pickCustomer(priced);
+      r.cart.add(product('a'));
+
+      expect(await r.hold.merge(source), MergeOutcome.merged);
+
+      final stored = (await r.store.readAll()).single;
+      expectPriced(stored);
+
+      final reopened = await resumeOffline(stored);
+      expect(reopened.detail.detail.pricingCustomer.priceCategoryId, 'grosir');
+      final a = reopened.cart.lines.firstWhere((l) => l.product.id == 'a');
+      expect(a.unitPrice, 8000);
+    });
+
+    test('a merged basket takes the pricing of the customer that came from the '
+        'source', () async {
+      final source = heldOrder('src', goods: [product('b')]).copyWith(
+        customerId: 'c1',
+        customerPriceCategoryId: 'grosir',
+        customerDiscountCategoryId: 'member',
+        customerDiscountFormula: '5',
+      );
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.transport.fail(TransportException('offline'));
+
+      await r.hold.merge(source);
+
+      expectPriced((await r.store.readAll()).single);
+    });
+
+    test('what is left after a move keeps the customer pricing, and prices as '
+        'that customer when resumed offline', () async {
+      final mine = heldOrder('mine', goods: [product('a'), product('b')])
+          .copyWith(
+            customerId: 'c1',
+            customerPriceCategoryId: 'grosir',
+            customerDiscountCategoryId: 'member',
+            customerDiscountFormula: '5',
+          );
+      final r = rig(seed: [mine]);
+      r.transport.fail(TransportException('offline'));
+      await r.hold.resume(mine);
+      await Future<void>.delayed(Duration.zero);
+      final b = r.cart.lines.firstWhere((l) => l.product.id == 'b');
+
+      final result = await r.hold.moveLines({b.id: 1}, newLabel: 'Meja 9');
+
+      expect(result.outcome, MoveOutcome.moved);
+      final left = (await r.store.readAll())
+          .where((o) => o.id == 'mine')
+          .single;
+      expect(left.lines.map((l) => l.product.id), ['a']);
+      expectPriced(left);
+
+      final reopened = await resumeOffline(left);
+      expect(reopened.cart.lines.single.unitPrice, 8000);
+    });
+  });
+
+  // KONTRAK-POS-FLUTTER §12, as the web (`HeldOrder.customerName`): the customer's name is written
+  // wherever the customer's pricing is, so a held basket's bill names the customer without a read
+  // and a resumed basket shows them offline. A basket held before it behaves as before.
+  group('the customer name on a held basket', () {
+    const andi = TransactionDetail(customerId: 'c1', customerName: 'Andi');
+
+    test(
+      'holding writes the name; a customer not named yet writes none',
+      () async {
+        final r = rig();
+        r.cart.add(product('a'));
+        r.detail.pickCustomer(andi);
+        await r.hold.hold(label: 'Meja 1');
+        expect((await r.store.readAll()).single.customerName, 'Andi');
+
+        final unnamed = rig();
+        unnamed.cart.add(product('a'));
+        unnamed.detail.pickCustomer(
+          const TransactionDetail(customerId: 'c2', customerName: ''),
+        );
+        await unnamed.hold.hold(label: 'Meja 2');
+        final held = (await unnamed.store.readAll()).single;
+        expect(held.customerId, 'c2');
+        expect(held.customerName, isNull);
+      },
+    );
+
+    test(
+      'resuming shows the stored name, even when the customer cannot be read',
+      () async {
+        final order = heldOrder('h1')
+            .copyWith(customerId: 'c1', customerName: 'Andi');
+        final r = rig(seed: [order]);
+        r.transport.fail(TransportException('offline'));
+
+        await r.hold.resume(order);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(r.detail.detail.customerId, 'c1');
+        expect(r.detail.detail.customerName, 'Andi');
+      },
+    );
+
+    test(
+      'a basket held before the name was kept resumes as before, unnamed',
+      () async {
+        final order = heldOrder('h1').copyWith(customerId: 'c1');
+        final r = rig(seed: [order]);
+        r.transport.fail(TransportException('offline'));
+
+        await r.hold.resume(order);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(r.detail.detail.customerName, '');
+      },
+    );
+
+    test('the basket parked when another is resumed keeps its name', () async {
+      final other = heldOrder('h2');
+      final r = rig(seed: [other]);
+      r.cart.add(product('b'));
+      r.detail.pickCustomer(andi);
+
+      await r.hold.resume(other);
+
+      final parked = (await r.store.readAll())
+          .where((o) => o.id != 'h2')
+          .single;
+      expect(parked.customerName, 'Andi');
+    });
+
+    test(
+      'the slot rewritten after a split part is paid keeps the name',
+      () async {
+        final order = heldOrder(
+          'h1',
+          goods: [product('a'), product('b')],
+        ).copyWith(customerId: 'c1', customerName: 'Andi');
+        final r = rig(seed: [order]);
+        r.transport.fail(TransportException('offline'));
+        await r.hold.resume(order);
+        await Future<void>.delayed(Duration.zero);
+
+        await r.hold.keepRemaining();
+
+        expect((await r.store.readAll()).single.customerName, 'Andi');
+      },
+    );
+
+    test('a merge keeps the name of the customer it keeps', () async {
+      final source = heldOrder(
+        'src',
+        goods: [product('b')],
+      ).copyWith(customerId: 'c1', customerName: 'Andi');
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.transport.fail(TransportException('offline'));
+
+      await r.hold.merge(source);
+      await Future<void>.delayed(Duration.zero);
+
+      expect((await r.store.readAll()).single.customerName, 'Andi');
+      expect(r.detail.detail.customerName, 'Andi');
+    });
+
+    test('a move keeps the name of the basket the lines go to', () async {
+      final target = heldOrder(
+        't1',
+        goods: [product('b')],
+      ).copyWith(customerId: 'c9', customerName: 'Sari');
+      final r = rig(seed: [target]);
+      r.cart.add(product('a'));
+      r.detail.pickCustomer(andi);
+
+      await r.hold.moveLines({r.cart.lines.single.id: 1}, targetId: 't1');
+
+      expect((await r.store.readAll()).single.customerName, 'Sari');
+    });
+
+    test(
+      'the bill names the stored name, else the customer on the till when it '
+      'is the same one, else none',
+      () async {
+        final r = rig();
+        r.detail.pickCustomer(andi);
+
+        expect(
+          r.hold.billCustomerName(
+            heldOrder('a').copyWith(customerId: 'c1', customerName: 'Andi W.'),
+          ),
+          'Andi W.',
+        );
+        expect(
+          r.hold.billCustomerName(heldOrder('b').copyWith(customerId: 'c1')),
+          'Andi',
+        );
+        expect(
+          r.hold.billCustomerName(heldOrder('c').copyWith(customerId: 'c7')),
+          isNull,
+        );
+        expect(r.hold.billCustomerName(heldOrder('d')), isNull);
+      },
+    );
+
+    test('an unnamed basket of the company default customer is named by the '
+        'default the till already read', () async {
+      final r = rig(defaultCustomerId: 'c9');
+      r.transport.respond(
+        TransportResponse(
+          status: 200,
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({
+            'data': {'id': 'c9', 'name': 'UMUM', 'type': 'CUSTOMER'},
+          }),
+        ),
+      );
+      await r.detail.loadDefault();
+      r.detail.pickCustomer(andi);
+      final calls = r.transport.requests.length;
+
+      expect(
+        r.hold.billCustomerName(heldOrder('a').copyWith(customerId: 'c9')),
+        'UMUM',
+      );
+      expect(r.transport.requests.length, calls);
+    });
+  });
+
+  // What the cashier entered on a line (a starting discount changed or removed, their own step)
+  // is what a basket is kept with, even while an exclusive promotion keeps it off the line.
+  group('a held basket keeps what the cashier entered', () {
+    final productA = product('a').copyWith(defaultDiscountFormula: '10');
+    var at = DateTime(2026, 9, 21, 10);
+
+    // Three or more of product a, from 09.00 to 11.00: 20% off and no other discount.
+    const snapshot = PricingSnapshot(
+      priceAdjustments: POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+      ),
+      promotions: POSPromotionSyncResponse(
+        enabled: true,
+        promotions: [
+          POSPromotionRule(
+            id: 'excl',
+            name: 'Tiga lebih hemat',
+            conditionType: 'ITEM_QTY',
+            minQty: 3,
+            resultType: 'ITEM_DISCOUNT',
+            formula: '20',
+            allowOtherDiscounts: false,
+            condition: POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+            result: POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+            schedule: POSPromotionSchedule(
+              channelPos: true,
+              timeFrom: '09:00',
+              timeTo: '11:00',
+            ),
+          ),
+        ],
+      ),
+    );
+
+    setUp(() => at = DateTime(2026, 9, 21, 10));
+
+    /// A till with line A held by the exclusive promotion: its starting discount removed by the
+    /// cashier, and 5% of their own on it.
+    Rig heldByPromotion({List<HeldOrder>? seed}) {
+      final r = rig(seed: seed, clock: () => at)..cart.setPricing(snapshot);
+      r.cart.add(productA);
+      final id = r.cart.lines.single.id;
+      r.cart
+        ..changeInitialDiscount(id, null)
+        ..setLineDiscount(id, const CartDiscountPercent(5))
+        ..setQty(id, 3);
+      expect(r.cart.lines.single.excludesHeaderDiscount, isTrue);
+      return r;
+    }
+
+    /// What the cashier entered on line A. In the queue the line may still carry the promotion
+    /// worked out when it was stored; what matters is that the entered parts are next to it.
+    void expectEnteredParts(CartLine? a) {
+      expect(a?.initialDiscount, isNull);
+      expect(a?.initialDiscountOverridden, isTrue);
+      expect(a?.discountPercent, 5);
+    }
+
+    /// Line A on the till once the promotion no longer holds it.
+    void expectAsEntered(CartLine? a) {
+      expect(a?.promotions, isNull);
+      expectEnteredParts(a);
+    }
+
+    test('held while the promotion holds the line, and resumed once its hours '
+        'are over: the removed starting discount stays removed and the '
+        "cashier's step is back", () async {
+      final r = heldByPromotion();
+      await r.hold.hold(label: 'Meja 1');
+      final stored = (await r.store.readAll()).single;
+      expect(stored.lines.single.initialDiscountOverridden, isTrue);
+      expect(stored.lines.single.discountPercent, 5);
+
+      at = DateTime(2026, 9, 21, 11, 30);
+      await r.hold.resume(stored);
+
+      final a = r.cart.lines.single;
+      expectAsEntered(a);
+      expect(
+        r.cart.promotionHeader.discountOverrides.single,
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.initialDiscount,
+          lineId: a.id,
+          before: '10',
+        ),
+      );
+      // 3 x 10.000 less 5%.
+      expect(r.cart.payable, 28500);
+    });
+
+    test('a merged basket keeps it, on the till and in the queue', () async {
+      final source = heldOrder('src', goods: [product('b')]);
+      final r = heldByPromotion(seed: [source]);
+      await r.hold.refresh();
+
+      await r.hold.merge(source);
+      final stored = (await r.store.readAll()).single;
+      final a = r.cart.lines.firstWhere((l) => l.product.id == 'a');
+      r.cart.setQty(a.id, 1);
+
+      expectEnteredParts(stored.lines.firstWhere((l) => l.product.id == 'a'));
+      expectAsEntered(r.cart.lines.firstWhere((l) => l.product.id == 'a'));
+    });
+
+    test(
+      'what stays after a move keeps it, on the till and in its slot',
+      () async {
+        final mine = heldOrder('mine', label: 'Meja 1').copyWith(
+          lines: [
+            CartLine(
+              id: 'line_a',
+              product: productA,
+              qty: 3,
+              discountPercent: 5,
+              initialDiscountOverridden: true,
+            ),
+            CartLine(id: 'line_b', product: product('b'), qty: 1),
+          ],
+        );
+        final r = rig(seed: [mine], clock: () => at)..cart.setPricing(snapshot);
+        await r.hold.resume(mine);
+        expect(r.cart.lines.first.excludesHeaderDiscount, isTrue);
+        final b = r.cart.lines.firstWhere((l) => l.product.id == 'b');
+
+        await r.hold.moveLines({b.id: 1}, newLabel: 'Meja 9');
+
+        final left = (await r.store.readAll())
+            .where((o) => o.id == 'mine')
+            .single;
+        expectEnteredParts(left.lines.single);
+        r.cart.setQty(r.cart.lines.single.id, 1);
+        expectAsEntered(r.cart.lines.single);
+      },
+    );
+
+    // The bill discount the cashier typed is what they entered too: an exclusive promotion that
+    // holds every line only zeroes it for now.
+    const entered = [BillDiscount(percent: 10), BillDiscount(amount: 2000)];
+
+    /// Three of product a with [bill] typed while there was one: the promotion now holds every
+    /// line, so the bill discount comes to nothing.
+    Future<Rig> billUnderPromotion(
+      BillDiscount bill, {
+      List<HeldOrder>? seed,
+    }) async {
+      final r = rig(seed: seed, clock: () => at)..cart.setPricing(snapshot);
+      await r.hold.refresh();
+      r.cart
+        ..add(productA)
+        ..setBillDiscount(bill)
+        ..setQty(r.cart.lines.single.id, 3);
+      expect(r.cart.summary.allLinesExclusive, isTrue);
+      expect(r.cart.resolvedBillDiscount.amount, 0);
+      return r;
+    }
+
+    BillDiscount storedBill(HeldOrder o) => heldBillDiscount(o);
+
+    test('a bill discount held while every line is exclusive comes back once '
+        'the promotion is over', () async {
+      for (final bill in entered) {
+        at = DateTime(2026, 9, 21, 10);
+        final r = await billUnderPromotion(bill);
+        await r.hold.hold(label: 'Meja 1');
+        final stored = (await r.store.readAll()).single;
+        expect(storedBill(stored), bill, reason: '$bill');
+
+        at = DateTime(2026, 9, 21, 11, 30);
+        await r.hold.resume(stored);
+
+        expect(r.cart.billDiscount, bill, reason: '$bill');
+        // 3 x 10.000 less the 10% starting discount: 27.000.
+        expect(
+          r.cart.resolvedBillDiscount.amount,
+          bill.percent != null ? 2700 : 2000,
+          reason: '$bill',
+        );
+      }
+    });
+
+    test('parked when another basket is resumed, it keeps it', () async {
+      for (final bill in entered) {
+        final other = heldOrder('other', goods: [product('b')]);
+        final r = await billUnderPromotion(bill, seed: [other]);
+
+        await r.hold.resume(other);
+
+        final parked = (await r.store.readAll()).firstWhere(
+          (o) => o.id != 'other',
+        );
+        expect(storedBill(parked), bill, reason: '$bill');
+      }
+    });
+
+    test('merged with another basket, the till keeps it', () async {
+      for (final bill in entered) {
+        final source = heldOrder('src', goods: [product('b')]);
+        final r = await billUnderPromotion(bill, seed: [source]);
+
+        await r.hold.merge(source);
+
+        expect(
+          storedBill((await r.store.readAll()).single),
+          bill,
+          reason: '$bill',
+        );
+        expect(r.cart.billDiscount, bill, reason: '$bill');
+      }
+    });
+
+    test('what is left of a split bill keeps it', () async {
+      for (final bill in entered) {
+        final mine = heldOrder('mine').copyWith(
+          headerDiscount: bill.amount ?? 0,
+          headerDiscountPercent: bill.percent,
+          lines: [CartLine(id: 'line_a', product: productA, qty: 4)],
+        );
+        final r = rig(seed: [mine], clock: () => at)..cart.setPricing(snapshot);
+        await r.hold.resume(mine);
+        expect(r.cart.summary.allLinesExclusive, isTrue);
+
+        final plan = r.cart.planPart({r.cart.lines.single.id: 1});
+        // The part is one a, out of the promotion: 10.000 less its 10% starting discount = 9.000.
+        // A percent gives it 10% of that; an amount its share by value of the whole cart
+        // (4 x 10.000 less the 20% promotion = 32.000): round(2.000 x 9.000 / 32.000) = 563.
+        final kept = bill.percent != null
+            ? bill
+            : const BillDiscount(amount: 1437);
+        expect(
+          plan.partDiscountAmount,
+          bill.percent != null ? 900 : 563,
+          reason: '$bill',
+        );
+        r.cart.applyPaidPart(plan);
+        await r.hold.keepRemaining();
+
+        expect(r.cart.billDiscount, kept, reason: '$bill');
+        expect(
+          storedBill((await r.store.readAll()).single),
+          kept,
+          reason: '$bill',
+        );
+      }
+    });
+
+    test(
+      'what is left of a move keeps it when no line left can bear it',
+      () async {
+        for (final bill in entered) {
+          final mine = heldOrder('mine').copyWith(
+            headerDiscount: bill.amount ?? 0,
+            headerDiscountPercent: bill.percent,
+            lines: [
+              CartLine(id: 'line_a', product: productA, qty: 3),
+              CartLine(id: 'line_b', product: product('b'), qty: 1),
+            ],
+          );
+          final r = rig(seed: [mine], clock: () => at)
+            ..cart.setPricing(snapshot);
+          await r.hold.resume(mine);
+          final b = r.cart.lines.firstWhere((l) => l.product.id == 'b');
+
+          await r.hold.moveLines({b.id: 1}, newLabel: 'Meja 9');
+
+          final left = (await r.store.readAll()).firstWhere(
+            (o) => o.id == 'mine',
+          );
+          expect(storedBill(left), bill, reason: '$bill');
+          expect(r.cart.billDiscount, bill, reason: '$bill');
+        }
+      },
+    );
+  });
+
+  group('moving lines takes their promotion state along', () {
+    const onA = CartDiscountOverride(
+      kind: POSDiscountOverrideKind.promotion,
+      lineId: 'x',
+      promotionId: 'prm_a',
+      before: '10',
+    );
+
+    /// A till with a (qty [qtyA]) and b, a promotion taken off each line and one off the sale.
+    Future<Rig> withTakings({List<HeldOrder>? seed, num qtyA = 1}) async {
+      final r = rig(seed: seed);
+      await r.hold.refresh();
+      r.cart
+        ..add(product('a'))
+        ..add(product('b'));
+      final a = r.cart.lines.first.id;
+      final b = r.cart.lines.last.id;
+      r.cart
+        ..setQty(a, qtyA)
+        ..removePromotion('prm_a', '10', lineId: a)
+        ..removePromotion('prm_b', '20', lineId: b)
+        ..removePromotion('prm_t', '#5000');
+      return r;
+    }
+
+    CartDiscountOverride? entryOf(CartPromotionHeader h, String promotionId) =>
+        h.discountOverrides
+            .where((o) => o.promotionId == promotionId)
+            .firstOrNull;
+
+    test('to a new basket: the line takes its log and the promotion taken '
+        'off it; the till keeps only its own', () async {
+      final r = await withTakings();
+      final a = r.cart.lines.first.id;
+
+      await r.hold.moveLines({a: 1}, newLabel: 'Meja 9');
+
+      final moved = (await r.store.readAll()).single;
+      final entry = entryOf(moved.promotionHeader, 'prm_a');
+      expect(entry, onA.copyWith(lineId: moved.lines.single.id));
+      expect(moved.promotionHeader.discountOverrides, hasLength(1));
+      expect(moved.promotionHeader.excludedPromotionIds, ['prm_a']);
+
+      final left = r.cart.promotionHeader;
+      expect(entryOf(left, 'prm_a'), isNull);
+      expect(entryOf(left, 'prm_b')?.lineId, r.cart.lines.single.id);
+      expect(entryOf(left, 'prm_t')?.lineId, isNull);
+    });
+
+    test('to a basket that exists: it keeps its own and adds the line\'s; '
+        'the slot left behind has none of it', () async {
+      final target = heldOrder('tgt', label: 'Meja 2').copyWith(
+        promotionHeader: const CartPromotionHeader(
+          excludedPromotionIds: ['prm_x'],
+          discountOverrides: [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.promotion,
+              promotionId: 'prm_x',
+            ),
+          ],
+        ),
+      );
+      final mine = heldOrder('mine', label: 'Meja 1');
+      final r = rig(seed: [target, mine]);
+      await r.hold.refresh();
+      // The till is the resumed "Meja 1", so what is left is written to its slot.
+      await r.hold.resume(mine);
+      r.cart.add(product('b'));
+      final a = r.cart.lines.first.id;
+      final b = r.cart.lines.last.id;
+      r.cart
+        ..removePromotion('prm_a', '10', lineId: a)
+        ..removePromotion('prm_b', '20', lineId: b);
+
+      await r.hold.moveLines({a: 1}, targetId: 'tgt');
+
+      final stored = {for (final o in await r.store.readAll()) o.id: o};
+      final into = stored['tgt']!;
+      final aThere = into.lines.firstWhere((l) => l.product.id == 'a');
+      expect(into.promotionHeader.excludedPromotionIds, ['prm_x', 'prm_a']);
+      expect(into.promotionHeader.discountOverrides, [
+        const CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          promotionId: 'prm_x',
+        ),
+        onA.copyWith(lineId: aThere.id),
+      ]);
+      final slot = stored['mine']!;
+      expect(entryOf(slot.promotionHeader, 'prm_a'), isNull);
+      expect(entryOf(slot.promotionHeader, 'prm_b'), isNotNull);
+    });
+
+    test('a line moved in part has its log on both sides', () async {
+      final r = await withTakings(qtyA: 2);
+      final a = r.cart.lines.first.id;
+
+      await r.hold.moveLines({a: 1}, newLabel: 'Meja 9');
+
+      final moved = (await r.store.readAll()).single;
+      expect(
+        entryOf(moved.promotionHeader, 'prm_a')?.lineId,
+        moved.lines.single.id,
+      );
+      expect(entryOf(r.cart.promotionHeader, 'prm_a')?.lineId, a);
+    });
+  });
+
+  group('the bill discount on the till after a move', () {
+    test('is the amount entered, on the till and in its slot; only what it '
+        'comes to is capped at what is left', () async {
+      final mine = heldOrder('mine').copyWith(
+        headerDiscount: 5000,
+        lines: [
+          CartLine(id: 'line_a', product: product('a', price: 3000), qty: 1),
+          CartLine(id: 'line_b', product: product('b'), qty: 1),
+        ],
+      );
+      final r = rig(seed: [mine]);
+      await r.hold.resume(mine);
+      final b = r.cart.lines.last.id;
+
+      await r.hold.moveLines({b: 1}, newLabel: 'Meja 9');
+
+      final stored = await r.store.readAll();
+      final slot = stored.firstWhere((o) => o.id == 'mine');
+      expect(slot.headerDiscount, 5000);
+      expect(r.cart.billDiscount, const BillDiscount(amount: 5000));
+      expect(r.cart.resolvedBillDiscount.amount, 3000);
+      expect(stored.firstWhere((o) => o.id != 'mine').headerDiscount, 0);
+    });
+
+    test('on a fresh till too', () async {
+      final r = rig();
+      r.cart
+        ..add(product('a', price: 3000))
+        ..add(product('b'))
+        ..setBillDiscount(const BillDiscount(amount: 5000));
+
+      await r.hold.moveLines({r.cart.lines.last.id: 1}, newLabel: 'Meja 9');
+
+      expect(r.cart.billDiscount, const BillDiscount(amount: 5000));
+      expect(r.cart.resolvedBillDiscount.amount, 3000);
+      expect((await r.store.readAll()).single.headerDiscount, 0);
     });
   });
 }

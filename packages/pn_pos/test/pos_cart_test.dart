@@ -6,6 +6,8 @@
  */
 
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/price_resolver.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -363,6 +365,50 @@ void main() {
           equals(const BillDiscount(percent: 100)));
       expect(setBillDiscount(const BillDiscount(percent: 10, amount: 999)),
           equals(const BillDiscount(percent: 10)));
+    });
+  });
+
+  group('priced and promoted lines', () {
+    final plain = CartLine(id: 'a', product: product(), qty: 1);
+
+    test('sells a line at the resolved unit price, else the product price', () {
+      expect(linePrice(plain.copyWith(unitPrice: 8000)), 8000);
+      expect(linePrice(plain), 10000);
+      expect(
+        linePrice(plain.copyWith(product: product(sellPrice: null))),
+        0,
+      );
+    });
+
+    test('says whether a line went through pricing or promotions', () {
+      expect(hasPricingParts(plain), isFalse);
+      expect(hasPricingParts(plain.copyWith(discountFormula: '10')), isFalse);
+      expect(hasPricingParts(plain.copyWith(unitPrice: 1)), isTrue);
+      expect(
+        hasPricingParts(plain.copyWith(priceSource: PriceSource.product)),
+        isTrue,
+      );
+      expect(
+        hasPricingParts(
+          plain.copyWith(
+            initialDiscount: const LineInitialDiscount(
+              formula: '5',
+              source: POSInitialDiscountSource.product,
+              label: '',
+            ),
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        hasPricingParts(plain.copyWith(initialDiscountOverridden: true)),
+        isTrue,
+      );
+      expect(hasPricingParts(plain.copyWith(promotions: const [])), isTrue);
+      expect(
+        hasPricingParts(plain.copyWith(excludesHeaderDiscount: false)),
+        isTrue,
+      );
     });
   });
 }

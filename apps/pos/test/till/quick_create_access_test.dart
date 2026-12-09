@@ -76,15 +76,18 @@ void main() {
     );
   });
 
-  test('a contact manager may add a customer and not a product', () async {
-    final (:access, :transport) = rig(cashier);
-    transport.respond(granted(['master.contact.manage']));
+  test(
+    'whoever may create contacts may add a customer and not a product',
+    () async {
+      final (:access, :transport) = rig(cashier);
+      transport.respond(granted(['master.contact.create']));
 
-    await access.load();
+      await access.load();
 
-    expect(access.canAddCustomer, isTrue);
-    expect(access.canAddProduct, isFalse);
-  });
+      expect(access.canAddCustomer, isTrue);
+      expect(access.canAddProduct, isFalse);
+    },
+  );
 
   test('a cashier holding neither may add nothing', () async {
     final (:access, :transport) = rig(cashier);

@@ -26,6 +26,7 @@ Future<SplitPlan?> showSplitBillSheet(
   required List<CartLine> lines,
   required BillDiscount billDiscount,
   POSPreferences? preferences,
+  SplitPlan Function(SplitSelection selection)? planner,
 }) => showPosSheet<SplitPlan>(
   context,
   heightFactor: 0.85,
@@ -33,6 +34,7 @@ Future<SplitPlan?> showSplitBillSheet(
     lines: lines,
     billDiscount: billDiscount,
     preferences: preferences,
+    planner: planner,
   ),
 );
 
@@ -47,11 +49,16 @@ class SplitBillSheet extends StatefulWidget {
     required this.lines,
     required this.billDiscount,
     this.preferences,
+    this.planner,
   });
 
   final List<CartLine> lines;
   final BillDiscount billDiscount;
   final POSPreferences? preferences;
+
+  /// Works out the part for a selection; the till's own (`CartController.planPart`) so a promoted
+  /// cart is split with its promotions worked out again. Null: `planSplit`, as before.
+  final SplitPlan Function(SplitSelection selection)? planner;
 
   @override
   State<SplitBillSheet> createState() => _SplitBillSheetState();
@@ -62,12 +69,14 @@ class _SplitBillSheetState extends State<SplitBillSheet> {
   // for by the next one.
   SplitSelection _selection = const {};
 
-  SplitPlan get _plan => planSplit(
-    widget.lines,
-    _selection,
-    widget.billDiscount,
-    preferences: widget.preferences,
-  );
+  SplitPlan get _plan =>
+      widget.planner?.call(_selection) ??
+      planSplit(
+        widget.lines,
+        _selection,
+        widget.billDiscount,
+        preferences: widget.preferences,
+      );
 
   void _set(CartLine line, num qty) => setState(() {
     _selection = normalizeSelection(widget.lines, {

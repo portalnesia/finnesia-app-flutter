@@ -20,6 +20,8 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pos/printer/print_receipt.dart'
+    show readCachedOutletName, saveOutletName;
 import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/payment/done_screen.dart';
 
@@ -315,6 +317,33 @@ void main() {
       expect(find.text('Struk terkirim ke printer'), findsOneWidget);
     });
 
+    // KONTRAK-POS-FLUTTER §12: the outlet's name, once read for a receipt, is kept on the tablet,
+    // so the bill and a receipt printed offline can name the shop without a request.
+    testWidgets('keeps the outlet name it read, for when it cannot be read', (
+      tester,
+    ) async {
+      final (:rig, :http) = await pumpDone(tester);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      expect(paper(rig), contains('Outlet Pusat'));
+      expect(await readCachedOutletName(rig.store, 'out_1'), 'Outlet Pusat');
+      expect(await readCachedOutletName(rig.store, 'out_2'), isNull);
+    });
+
+    testWidgets('an outlet that cannot be read prints the name kept for it', (
+      tester,
+    ) async {
+      final (:rig, :http) = await pumpDone(tester, outletReadable: false);
+      await saveOutletName(rig.store, 'out_1', 'Outlet Pusat');
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      expect(paper(rig), contains('Outlet Pusat'));
+    });
+
     testWidgets('logs receipt_printed', (tester) async {
       final (:rig, :http) = await pumpDone(tester);
 
@@ -366,6 +395,206 @@ void main() {
       expect(text, contains('Kopi Susu\n  Catatan: tidak pedas\n'));
       expect(text, contains('Diskon (10%)'));
     });
+
+    testWidgets('the temporary receipt names the transaction promotion above '
+        'the cashier bill discount', (tester) async {
+      final queued = pendingSale().copyWith(
+        receipt: pendingSale().receipt.copyWith(
+          discountAmount: 6000,
+          grandTotal: 44000,
+          promotionDiscountAmount: 5000,
+          promotions: const [
+            SalesInvoicePromotion(
+              id: 'trx_1',
+              promotionId: 'prm_t',
+              promotionName: 'Belanja Hemat',
+              sequence: 1,
+              formula: '#5000',
+              discountAmount: 5000,
+            ),
+          ],
+        ),
+      );
+      final (:rig, :http) = await pumpDone(tester, pending: queued);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      final text = paper(rig);
+      final promo = text.indexOf('Belanja Hemat');
+      expect(promo, greaterThan(-1));
+      expect(text.indexOf('-Rp 1.000'), greaterThan(promo));
+      expect(text, isNot(contains('#5000')));
+    });
+
+    // The copy taken at payment carries each line's tax side (`cartReceiptItem`), so the
+    // temporary receipt reports a tax-inclusive price's tax as included, like the recorded one.
+    testWidgets('the temporary receipt reports the tax inside the prices as '
+        'included, with no Pajak row', (tester) async {
+      final queued = pendingSale().copyWith(
+        receipt: pendingSale().receipt.copyWith(
+          taxAmount: 4955,
+          items: const [
+            SalesInvoiceItem(
+              id: 'l1',
+              quantity: 2,
+              price: 25000,
+              isTaxInclusive: true,
+              lineSubtotal: 45045,
+              lineTax: 4955,
+              lineTotal: 50000,
+              product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+            ),
+          ],
+        ),
+      );
+      final (:rig, :http) = await pumpDone(tester, pending: queued);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      final text = paper(rig);
+      expect(text, contains('Termasuk PPN'));
+      expect(text, contains('Rp 4.955'));
+      expect(text, isNot(contains('Pajak')));
+    });
+
+    // The temporary receipt prints each line as quantity x printed price with its discounts
+    // under it, and a subtotal of what they come to in the printed prices, like the recorded one.
+    {
+      const promoted = SalesInvoiceItem(
+        id: 'l1',
+        quantity: 2,
+        price: 25000,
+        lineSubtotal: 25000,
+        lineTax: 2750,
+        lineTotal: 27750,
+        product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+        promotions: [
+          SalesInvoicePromotion(
+            id: 'l1_1',
+            invoiceItemId: 'l1',
+            promotionId: 'prm_1',
+            promotionName: 'Promo Kopi',
+            sequence: 1,
+            formula: '50',
+            discountAmount: 25000,
+          ),
+        ],
+      );
+      const inclusive = SalesInvoiceItem(
+        id: 'l2',
+        quantity: 2,
+        price: 11100,
+        isTaxInclusive: true,
+        lineSubtotal: 20000,
+        lineTax: 2200,
+        lineTotal: 22200,
+        product: SalesInvoiceItemProduct(id: 'p2', name: 'Teh'),
+      );
+      const cashier = SalesInvoiceItem(
+        id: 'l3',
+        quantity: 2,
+        price: 25000,
+        discountPercent: 10,
+        discountFormula: '10',
+        lineSubtotal: 45000,
+        lineTotal: 45000,
+        product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+      );
+      String row(String left, String right) =>
+          left + ' ' * (32 - left.length - right.length) + right;
+      final cases = <(String, List<SalesInvoiceItem>, num, num, List<String>)>[
+        (
+          '(a) promotion, 11% added',
+          const [promoted],
+          25000,
+          2750,
+          [
+            'Kopi Susu',
+            row('2 x Rp 25.000', 'Rp 50.000'),
+            row('Promo Kopi', '-Rp 25.000'),
+            '-' * 32,
+            row('Subtotal', 'Rp 25.000'),
+            row('Pajak', 'Rp 2.750'),
+            row('Total', 'Rp 27.750'),
+          ],
+        ),
+        (
+          '(b) 11% inside the price',
+          const [inclusive],
+          20000,
+          2200,
+          [
+            'Teh',
+            row('2 x Rp 11.100', 'Rp 22.200'),
+            '-' * 32,
+            row('Subtotal', 'Rp 22.200'),
+            row('Termasuk PPN', 'Rp 2.200'),
+            row('Total', 'Rp 22.200'),
+          ],
+        ),
+        (
+          '(c) both on one sale',
+          const [promoted, inclusive],
+          45000,
+          4950,
+          [
+            'Kopi Susu',
+            row('2 x Rp 25.000', 'Rp 50.000'),
+            row('Promo Kopi', '-Rp 25.000'),
+            'Teh',
+            row('2 x Rp 11.100', 'Rp 22.200'),
+            '-' * 32,
+            row('Subtotal', 'Rp 47.200'),
+            row('Pajak', 'Rp 2.750'),
+            row('Termasuk PPN', 'Rp 2.200'),
+            row('Total', 'Rp 49.950'),
+          ],
+        ),
+        (
+          '(d) untaxed, the cashier\'s 10% on the line',
+          const [cashier],
+          45000,
+          0,
+          [
+            'Kopi Susu',
+            row('2 x Rp 25.000', 'Rp 50.000'),
+            row('Diskon (10%)', '-Rp 5.000'),
+            '-' * 32,
+            row('Subtotal', 'Rp 45.000'),
+            row('Total', 'Rp 45.000'),
+          ],
+        ),
+      ];
+      for (final (name, items, subtotal, tax, expected) in cases) {
+        testWidgets('the temporary receipt prints the line amounts and the '
+            'subtotal $name', (tester) async {
+          final queued = pendingSale().copyWith(
+            receipt: pendingSale().receipt.copyWith(
+              subtotal: subtotal,
+              taxAmount: tax,
+              grandTotal: subtotal + tax,
+              items: items,
+            ),
+          );
+          final (:rig, :http) = await pumpDone(tester, pending: queued);
+
+          await tester.tap(printButton);
+          await tester.pumpAndSettle();
+
+          final rows = paper(rig)
+              .split('\n')
+              .map(
+                (r) => r.replaceAll(RegExp(r'\x1b@|\x1b[aE][\x00-\x02]'), ''),
+              )
+              .toList();
+          final start = rows.indexOf(expected.first);
+          final end = rows.indexWhere((r) => r.startsWith('Total'), start);
+          expect(rows.sublist(start, end + 1), expected);
+        });
+      }
+    }
 
     windowsTest(
       'first Windows print asks for a printer type and a queue, then sends ESC/POS RAW',

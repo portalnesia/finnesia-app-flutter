@@ -10,9 +10,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pos/state/loadable.dart';
@@ -99,9 +101,13 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   String _applied = '';
   String? _queuePlaceholder;
 
-  /// The default customer's name, once either read has found it. Kept apart from [_detail]
-  /// because [reset] rebuilds that.
-  String? _defaultName;
+  /// The default customer with its name and pricing, once either read has found it. Kept apart
+  /// from [_detail] because [reset] rebuilds that.
+  TransactionDetail? _default;
+
+  /// The default customer's name once a read has found it, else null. For a held basket's bill,
+  /// which names its customer from what the till already knows rather than with a request.
+  String? get defaultCustomerName => _default?.customerName;
   Timer? _debounceTimer;
   bool _opened = false;
 
@@ -147,30 +153,79 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   Future<void> loadDefault() async {
     final id = defaultCustomerId;
     if (id == null || id.isEmpty) return;
-    final name = await _readName(id);
-    if (name == null) return;
-    _defaultName = name;
-    _applyName(id, name);
+    final read = await _readContact(id);
+    _defaultUnread = read.retry;
+    final contact = read.contact;
+    if (contact == null) return;
+    _default = TransactionDetail.fromContact(contact);
+    _applyContact(contact);
   }
 
-  /// The name of customer [id], or null when it could not be read (which is not an error here:
-  /// the id is what the sale carries, and the name is only for the row).
-  Future<String?> _readName(String id) async {
-    final Contact contact;
+  /// The default customer could not be read for want of a connection: [retryUnreadContacts] reads
+  /// it again.
+  bool _defaultUnread = false;
+
+  /// The customer of a resumed basket that could not be read for want of a connection. The sale
+  /// prices from what the basket carried until [retryUnreadContacts] reads it.
+  String? _unreadCustomerId;
+
+  Future<void>? _retrying;
+
+  /// Reads again the customers that could not be read offline: the company's default, and the
+  /// customer of a resumed basket while it is still the one on the sale. Their live name and
+  /// pricing then replace what the sale carried, as on the web, where the contact query is read
+  /// again once the browser is back online.
+  ///
+  /// Called by the till when a sync reached the server. A customer that is read, or that the
+  /// server refused (a 4xx is an answer), is not asked about again; at most two reads, and one
+  /// retry at a time.
+  Future<void> retryUnreadContacts() =>
+      _retrying ??= _retryUnread().whenComplete(() => _retrying = null);
+
+  Future<void> _retryUnread() async {
+    if (_disposed) return;
+    if (_defaultUnread) await loadDefault();
+    final id = _unreadCustomerId;
+    if (id == null || _disposed) return;
+    if (id != _detail.customerId ||
+        (id == defaultCustomerId && _default != null)) {
+      // Another customer is on the sale now, or the default's read above has named it.
+      _unreadCustomerId = null;
+      return;
+    }
+    final read = await _readContact(id);
+    // Only the mark of the customer that was read: the cashier may have resumed another basket
+    // whose customer could not be read while this read was on the wire.
+    if (!read.retry && _unreadCustomerId == id) _unreadCustomerId = null;
+    final contact = read.contact;
+    if (contact != null) _applyContact(contact);
+  }
+
+  /// Customer [id] as the server has it, or null when it could not be read (which is not an
+  /// error here: the id is what the sale carries; the name and the categories only name the row
+  /// and price the cart). [retry] says the read never got an answer (no connection, or a server
+  /// error) and is worth asking again.
+  Future<({Contact? contact, bool retry})> _readContact(String id) async {
     try {
-      contact = await MasterApi.contactsGet(client, (id: id));
+      return (
+        contact: await MasterApi.contactsGet(client, (id: id)),
+        retry: false,
+      );
     } on Object catch (error) {
       if (!isServerOrNetworkFailure(error)) rethrow;
-      return null;
+      final unanswered =
+          error is TransportException ||
+          (error is ApiError && error.status >= 500);
+      return (contact: null, retry: unanswered);
     }
-    return contact.name;
   }
 
-  /// Puts [name] on the sale, only while [id] is still the customer on it: the cashier may have
-  /// picked someone else while the read was on the wire.
-  void _applyName(String id, String name) {
-    if (_disposed || _detail.customerId != id) return;
-    _detail = _detail.copyWith(customerName: name);
+  /// Puts the name and pricing of [contact] on the sale, only while it is still the customer on
+  /// it: the cashier may have picked someone else while the read was on the wire. The rest of the
+  /// detail (memo, table, queue number) stays as it is.
+  void _applyContact(Contact contact) {
+    if (_disposed || _detail.customerId != contact.id) return;
+    _detail = _detail.withCustomerOf(TransactionDetail.fromContact(contact));
     notifyListeners();
   }
 
@@ -244,10 +299,8 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
 
   /// Picks [picked] as the sale's customer, or clears it when its id is empty.
   void pickCustomer(TransactionDetail picked) {
-    _detail = _detail.withCustomer(
-      id: picked.customerId,
-      name: picked.customerName,
-    );
+    // With its pricing: the cart prices for the customer on the sale.
+    _detail = _detail.withCustomerOf(picked);
     notifyListeners();
   }
 
@@ -268,15 +321,29 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
 
   /// Puts back what a held basket carried, and names the customer.
   ///
-  /// The basket holds the customer's id and not their name, so the customer is attached at once
-  /// with the name unknown (`''`, which is not `null`: see [TransactionDetail.shownCustomerName])
-  /// and named when the read by id comes back.
+  /// The customer is attached at once with the name the basket was held with, so it shows offline
+  /// too. A basket held before names were kept has the id alone: its name is unknown (`''`, which
+  /// is not `null`: see [TransactionDetail.shownCustomerName]) until the read by id comes back,
+  /// which also refreshes a kept name.
   Future<void> restore(TransactionDetail held) async {
-    _detail = held.copyWith(customerName: held.customerId.isEmpty ? null : '');
+    final kept = held.customerName?.trim() ?? '';
+    _detail = held.copyWith(
+      customerName: held.customerId.isEmpty
+          ? null
+          : kept.isEmpty
+          ? ''
+          : kept,
+    );
+    _unreadCustomerId = null;
     notifyListeners();
     if (held.customerId.isEmpty) return;
-    final name = await _readName(held.customerId);
-    if (name != null) _applyName(held.customerId, name);
+    final read = await _readContact(held.customerId);
+    // Only while it is still the customer on the sale: the read below is for this sale's row.
+    if (read.retry && _detail.customerId == held.customerId) {
+      _unreadCustomerId = held.customerId;
+    }
+    final contact = read.contact;
+    if (contact != null) _applyContact(contact);
   }
 
   /// Back to nothing filled in, for the next sale. The company's default customer is attached
@@ -316,9 +383,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
       ),
     );
     if (outcome case QuickCreateOk(:final created)) {
-      _offer(
-        TransactionDetail(customerId: created.id, customerName: created.name),
-      );
+      _offer(TransactionDetail.fromContact(created));
     }
     return outcome;
   }
@@ -345,8 +410,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
       );
       if (!isCurrent(request)) return;
       _state = Ready([
-        for (final contact in contacts)
-          TransactionDetail(customerId: contact.id, customerName: contact.name),
+        for (final contact in contacts) TransactionDetail.fromContact(contact),
       ]);
       _fillCustomerName();
     } on Object catch (error) {
@@ -389,10 +453,8 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     };
     for (final row in rows) {
       if (row.customerId == _detail.customerId) {
-        _detail = _detail.copyWith(customerName: row.customerName);
-        if (row.customerId == defaultCustomerId) {
-          _defaultName = row.customerName;
-        }
+        _detail = _detail.withCustomerOf(row);
+        if (row.customerId == defaultCustomerId) _default = row;
         return;
       }
     }
@@ -410,9 +472,9 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   TransactionDetail _freshDetail() {
     final id = defaultCustomerId;
     if (id == null || id.isEmpty) return TransactionDetail.empty;
-    // The name once it is known, so the sale after this one starts with it and the row does not
-    // go back to "Pelanggan" for want of a second request.
-    return TransactionDetail(customerId: id, customerName: _defaultName);
+    // The name and pricing once they are known, so the sale after this one starts with them and
+    // the row does not go back to "Pelanggan" for want of a second request.
+    return _default ?? TransactionDetail(customerId: id);
   }
 
   @override

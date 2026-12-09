@@ -27,9 +27,8 @@ class CompanyAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     // The same membership the permission checks ask about, so the avatar cannot name a different
     // company than the one whose role is being enforced.
-    final company = resolvePermissionViewer(
-      AppScope.of(context).session.current,
-    ).activeUserCompany?.company;
+    final session = AppScope.of(context).session.current;
+    final company = resolvePermissionViewer(session).activeUserCompany?.company;
 
     // Nothing to identify: no membership for the company pairing locked. An empty slot beats a
     // placeholder that claims a company this device is not on.
@@ -37,7 +36,8 @@ class CompanyAvatar extends StatelessWidget {
 
     final initials = _initials(company.name);
     final fallback = CircleAvatar(child: Text(initials));
-    final url = company.logo?.renderableUrl;
+    // Signed as a `/static/...` path, loaded from the paired server (`renderableUrlOn`).
+    final url = company.logo?.renderableUrlOn(session?.baseUrl);
 
     return SizedBox(
       width: size,

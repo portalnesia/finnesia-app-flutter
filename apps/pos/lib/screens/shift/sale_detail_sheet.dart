@@ -10,9 +10,14 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/js_compat.dart';
+import 'package:pn_pos/src/permission_viewer.dart';
+import 'package:pn_pos/src/pos_escpos_format.dart'
+    show ReceiptEscPosLabels, receiptDiscountRowLabel;
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
+import 'package:pn_pos/src/pos_reprint.dart';
 import 'package:pn_pos/src/pos_tender.dart';
+import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
@@ -21,11 +26,13 @@ import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_receipt.dart';
+import 'package:pos/printer/receipt.dart';
 import 'package:pos/sale/invoice_item.dart';
 import 'package:pos/screens/common/category_ticket_buttons.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/tender_label.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
+import 'package:pos/state/granted_permissions.dart';
 import 'package:pos/state/loadable.dart';
 
 /// S11: one recorded sale, as a sheet over the list it was tapped in.
@@ -58,20 +65,29 @@ class SaleDetailSheet extends StatefulWidget {
 
 class _SaleDetailSheetState extends State<SaleDetailSheet> {
   Loadable<POSSale>? _sale;
+  GrantedPermissions? _access;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_sale != null) return;
-    final client = AppScope.of(context).client;
+    final services = AppScope.of(context);
+    final client = services.client;
     // Not awaited: the sheet reports its own state, and a bug it rethrows stays loud.
     _sale = Loadable(() => PosApi.salesGet(client, (id: widget.saleId)))
       ..load();
+    // Asked alongside the sale: whether its receipt may be printed again.
+    _access = GrantedPermissions(
+      client: client,
+      membership: resolvePermissionViewer(services.session.current)
+          .activeUserCompany,
+    )..load();
   }
 
   @override
   void dispose() {
     _sale?.dispose();
+    _access?.dispose();
     super.dispose();
   }
 
@@ -93,7 +109,13 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
                 actionLabel: l10n.commonRetry,
                 onAction: sale.load,
               ),
-              Ready(:final data) => _SaleBody(sale: data),
+              Ready(:final data) => ListenableBuilder(
+                listenable: _access!,
+                builder: (context, _) => _SaleBody(
+                  sale: data,
+                  canPrintReceipt: canReprintReceipt(_access!.permissions),
+                ),
+              ),
             },
           ),
         ),
@@ -103,9 +125,14 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
 }
 
 class _SaleBody extends StatelessWidget {
-  const _SaleBody({required this.sale});
+  const _SaleBody({required this.sale, required this.canPrintReceipt});
 
   final POSSale sale;
+
+  /// The sale was printed when it went through, so printing it from here is a reprint
+  /// (`pos.sale.reprint`). Without it the kitchen/bar tickets stay: they go to the kitchen, never
+  /// the customer.
+  final bool canPrintReceipt;
 
   Future<void> _print(BuildContext context) {
     final services = AppScope.of(context);
@@ -140,6 +167,17 @@ class _SaleBody extends StatelessWidget {
       invoiceItems: sale.invoice?.items.map(toInvoiceItem).toList(),
       fallbackName: l10n.saleDetailUnknownProduct,
     );
+    // The words the printed receipt uses, so the sheet and the paper name a discount the same.
+    final labels = receiptLabels(l10n);
+    final bill = posReceiptBill(
+      discountAmount: sale.discountAmount,
+      promotionDiscountAmount: sale.invoice?.promotionDiscountAmount,
+      promotions: sale.invoice?.promotions,
+    );
+    final tax = taxInclusivePresentation(
+      sale.invoice?.items.map(taxPresentationItemOf),
+      sale.taxAmount,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -173,7 +211,7 @@ class _SaleBody extends StatelessWidget {
           for (final line in lines)
             LedgerRow(
               label: line.name,
-              detail: _lineDetail(l10n, line),
+              detail: _lineDetail(l10n, labels, line),
               value: formatCurrency(line.total),
             ),
         const SizedBox(height: 16),
@@ -181,19 +219,33 @@ class _SaleBody extends StatelessWidget {
           label: l10n.tillSubtotal,
           value: formatCurrency(sale.subtotal),
         ),
-        if (sale.discountAmount > 0)
+        // Transaction promotions by name, above what is left of the discount: the cashier's own.
+        for (final promo in bill.promotions)
+          if (promo.amount > 0)
+            LedgerRow(
+              label: promo.name,
+              value: '-${formatCurrency(promo.amount)}',
+            ),
+        if (bill.manualDiscount > 0)
           LedgerRow(
             label: sale.discountPercent > 0
                 ? l10n.posDiscountPercent(
                     formatDiscountPercent(sale.discountPercent),
                   )
                 : l10n.tillDiscount,
-            value: '-${formatCurrency(sale.discountAmount)}',
+            value: '-${formatCurrency(bill.manualDiscount)}',
           ),
-        if (sale.taxAmount > 0)
+        // The receipt's rule: only the tax added to the prices is a tax row; the tax already
+        // inside a tax-inclusive price is reported as included, so it never reads as charged twice.
+        if (tax.addedTax > 0)
           LedgerRow(
             label: l10n.saleDetailTax,
-            value: formatCurrency(sale.taxAmount),
+            value: formatCurrency(tax.addedTax),
+          ),
+        if (tax.hasIncludedTax)
+          LedgerRow(
+            label: l10n.receiptTaxIncludedNote,
+            value: formatCurrency(tax.includedTax),
           ),
         LedgerRow(
           label: l10n.tillTotal,
@@ -210,24 +262,26 @@ class _SaleBody extends StatelessWidget {
         const SizedBox(height: 24),
         // The receipt and the kitchen/bar tickets share one row, as on the web.
         CategoryTicketButtons(
-          leading: OutlinedButton(
-            onPressed: () => _print(context),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.print_outlined),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    l10n.receiptPrint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+          leading: !canPrintReceipt
+              ? null
+              : OutlinedButton(
+                  onPressed: () => _print(context),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.print_outlined),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          l10n.receiptPrint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
           lines: receiptLinesWithCategory(
             invoiceItems: sale.invoice?.items.map(toInvoiceItem).toList(),
             fallbackName: l10n.saleDetailUnknownProduct,
@@ -281,11 +335,26 @@ class _SaleBody extends StatelessWidget {
   }
 }
 
-/// `quantity x price`, and the discount the customer got on the line when there is one.
-String _lineDetail(L10n l10n, ReceiptLine line) {
+/// `quantity x price`, and the discount the customer got on the line when there is one: each
+/// promotion, the starting discount and the cashier's step on a line that carries them, or the
+/// single discount (in words when it was tiered) on an old-style line. Never the formula (T29).
+String _lineDetail(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
   final base = '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}';
   final note = line.note;
-  final withNote = note == null ? base : '$base\n${l10n.posNote}: $note';
-  if (line.discount <= 0) return withNote;
-  return '$withNote\n${l10n.tillDiscount} -${formatCurrency(line.discount)}';
+  final rows = [
+    note == null ? base : '$base\n${l10n.posNote}: $note',
+    for (final row in line.discountRows ?? const <ReceiptDiscountRow>[])
+      if (row.amount > 0)
+        '${receiptDiscountRowLabel(row, labels)} -${formatCurrency(row.amount)}',
+    if (line.discount > 0) _oldStyleDiscount(l10n, line),
+  ];
+  return rows.join('\n');
+}
+
+String _oldStyleDiscount(L10n l10n, ReceiptLine line) {
+  final detail = line.discountDetail;
+  final label = detail == null
+      ? l10n.tillDiscount
+      : l10n.receiptDiscountDetail(detail);
+  return '$label -${formatCurrency(line.discount)}';
 }

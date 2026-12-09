@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:test/test.dart';
 
 // Every input here is a string the API really sends, run through `jsonDecode` the way
@@ -574,6 +575,185 @@ void main() {
         ).toJson(),
         {'name': 'Sari', 'phone': '0812', 'email': 'sari@contoh.id'},
       );
+    });
+  });
+
+  // What `GET /pos/sales/:id` answers for a sale with promotions (`packages/types/src/sales.ts`
+  // and `SalesInvoicePromotion` in `promotion.ts`).
+  group('sale promotion fields', () {
+    const promotedLine = '''
+      {"id":"itm_1","quantity":2,"price":10000,"line_subtotal":16758,
+       "line_total":16758,"discount_formula":"10+5+2",
+       "manual_discount_formula":"5+2","initial_discount_formula":"5",
+       "initial_discount_source":"ADJUSTMENT","initial_discount_label":"Grosir",
+       "excludes_header_discount":false,
+       "promotions":[{"id":"t1","invoice_id":"inv_1","invoice_item_id":"itm_1",
+         "promotion_id":"prm_1","promotion_name":"Promo Kopi","sequence":1,
+         "formula":"10","discount_amount":2000}]}''';
+
+    test('a line reads its formula, its parts and its promotion trail', () {
+      final item = SalesInvoiceItem.fromJson(
+        jsonDecode(promotedLine) as Map<String, dynamic>,
+      );
+      expect(item.discountFormula, '10+5+2');
+      expect(item.manualDiscountFormula, '5+2');
+      expect(item.initialDiscountFormula, '5');
+      expect(item.initialDiscountSource, POSInitialDiscountSource.adjustment);
+      expect(item.initialDiscountLabel, 'Grosir');
+      expect(item.excludesHeaderDiscount, isFalse);
+      expect(item.promotions, [
+        const SalesInvoicePromotion(
+          id: 't1',
+          invoiceItemId: 'itm_1',
+          promotionId: 'prm_1',
+          promotionName: 'Promo Kopi',
+          sequence: 1,
+          formula: '10',
+          discountAmount: 2000,
+        ),
+      ]);
+      // The offline queue writes the line back out and reads it again.
+      expect(
+        SalesInvoiceItem.fromJson(
+          jsonDecode(jsonEncode(item.toJson())) as Map<String, dynamic>,
+        ),
+        item,
+      );
+    });
+
+    test('a source this build does not know reads as none, not a crash', () {
+      final item = SalesInvoiceItem.fromJson(
+        jsonDecode(promotedLine.replaceFirst('"ADJUSTMENT"', '"LOYALTY"'))
+            as Map<String, dynamic>,
+      );
+      expect(item.initialDiscountSource, isNull);
+      expect(item.initialDiscountFormula, '5');
+    });
+
+    test('a line the server stored with nulls and no trail still opens', () {
+      final item = SalesInvoiceItem.fromJson(
+        jsonDecode('''
+          {"id":"i1","quantity":1,"price":10000,"line_subtotal":10000,
+           "line_total":10000,"discount_formula":null,
+           "manual_discount_formula":null,"initial_discount_formula":null,
+           "initial_discount_source":null,"initial_discount_label":null,
+           "promotions":null}''')
+            as Map<String, dynamic>,
+      );
+      expect(item.promotions, isNull);
+      expect(item.initialDiscountSource, isNull);
+      expect(item.excludesHeaderDiscount, isNull);
+    });
+
+    test('the invoice reads its transaction promotions and their total', () {
+      final invoice = SalesInvoice.fromJson(
+        jsonDecode('''
+          {"items":[],"promotion_discount_amount":5000,
+           "promotions":[{"id":"t2","invoice_id":"inv_1","invoice_item_id":null,
+             "promotion_id":"prm_t","promotion_name":"Belanja Hemat","sequence":1,
+             "formula":"#5000","discount_amount":5000}]}''')
+            as Map<String, dynamic>,
+      );
+      expect(invoice.promotionDiscountAmount, 5000);
+      expect(invoice.promotions?.single.promotionName, 'Belanja Hemat');
+      expect(invoice.promotions?.single.invoiceItemId, isNull);
+      expect(
+        SalesInvoice.fromJson(
+          jsonDecode(jsonEncode(invoice.toJson())) as Map<String, dynamic>,
+        ),
+        invoice,
+      );
+    });
+
+    test('an invoice without promotions writes none of the new keys', () {
+      // A queued receipt of an older shape must read back, and a new one without promotions
+      // must look exactly like it.
+      expect(const SalesInvoice().toJson().keys, ['items']);
+    });
+  });
+
+  group('checkout promotion fields', () {
+    test('a line with promotion parts writes them, false included', () {
+      const item = POSCheckoutItemDTO(
+        productId: 'p',
+        unitId: 'u',
+        quantity: 1,
+        price: 15000,
+        discountFormula: '10+5',
+        manualDiscountFormula: '5',
+        promotions: [
+          POSAppliedPromotionInput(promotionId: 'prm', formula: '10'),
+        ],
+        initialDiscountFormula: '5',
+        initialDiscountSource: POSInitialDiscountSource.adjustment,
+        initialDiscountLabel: 'Grosir',
+        excludesHeaderDiscount: false,
+      );
+      final json =
+          jsonDecode(jsonEncode(item.toJson())) as Map<String, dynamic>;
+      expect(json['discount_formula'], '10+5');
+      expect(json['manual_discount_formula'], '5');
+      expect(json['promotions'], [
+        {'promotion_id': 'prm', 'formula': '10'},
+      ]);
+      expect(json['initial_discount_source'], 'ADJUSTMENT');
+      expect(json['initial_discount_label'], 'Grosir');
+      expect(json['excludes_header_discount'], false);
+      expect(POSCheckoutItemDTO.fromJson(json), item);
+    });
+
+    test('a plain line writes none of them', () {
+      const item = POSCheckoutItemDTO(
+        productId: 'p',
+        unitId: 'u',
+        quantity: 1,
+        price: 15000,
+        discountPercent: 10,
+      );
+      expect(item.toJson().keys.toSet(), {
+        'product_id',
+        'unit_id',
+        'quantity',
+        'price',
+        'discount_percent',
+      });
+    });
+
+    test('the sale carries transaction promotions and the override log', () {
+      const dto = POSCheckoutDTO(
+        outletId: 'o',
+        transactionDate: '2026-12-09',
+        items: [],
+        payments: [],
+        promotions: [POSAppliedPromotionInput(promotionId: 't', formula: '5')],
+        discountOverrides: [
+          POSDiscountOverride(
+            kind: POSDiscountOverrideKind.promotion,
+            promotionId: 'p',
+            before: '10',
+          ),
+        ],
+      );
+      final json = jsonDecode(jsonEncode(dto.toJson())) as Map<String, dynamic>;
+      expect(json['promotions'], [
+        {'promotion_id': 't', 'formula': '5'},
+      ]);
+      expect((json['discount_overrides'] as List).single, {
+        'kind': 'PROMOTION',
+        'line_no': null,
+        'promotion_id': 'p',
+        'before': '10',
+        'after': null,
+      });
+      expect(POSCheckoutDTO.fromJson(json), dto);
+      const plain = POSCheckoutDTO(
+        outletId: 'o',
+        transactionDate: '2026-12-09',
+        items: [],
+        payments: [],
+      );
+      expect(plain.toJson().containsKey('promotions'), isFalse);
+      expect(plain.toJson().containsKey('discount_overrides'), isFalse);
     });
   });
 }

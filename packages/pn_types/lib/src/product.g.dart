@@ -12,6 +12,17 @@ _ProductTax _$ProductTaxFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$ProductTaxToJson(_ProductTax instance) =>
     <String, dynamic>{'id': instance.id, 'rate': instance.rate};
 
+_ProductUnit _$ProductUnitFromJson(Map<String, dynamic> json) => _ProductUnit(
+  id: json['id'] as String?,
+  conversionRatio: json['conversion_ratio'] as num? ?? 1,
+);
+
+Map<String, dynamic> _$ProductUnitToJson(_ProductUnit instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'conversion_ratio': instance.conversionRatio,
+    };
+
 _Product _$ProductFromJson(Map<String, dynamic> json) => _Product(
   id: json['id'] as String,
   name: json['name'] as String,
@@ -35,6 +46,13 @@ _Product _$ProductFromJson(Map<String, dynamic> json) => _Product(
       ? null
       : ProductTax.fromJson(json['tax'] as Map<String, dynamic>),
   isActive: json['is_active'] as bool?,
+  categoryId: json['category_id'] as String?,
+  merekId: json['merek_id'] as String?,
+  wholesaleEnabled: json['wholesale_enabled'] as bool? ?? false,
+  defaultDiscountFormula: json['default_discount_formula'] as String?,
+  unit: json['unit'] == null
+      ? null
+      : ProductUnit.fromJson(json['unit'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
@@ -50,6 +68,11 @@ Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
   'tax_id': instance.taxId,
   'tax': instance.tax,
   'is_active': instance.isActive,
+  'category_id': instance.categoryId,
+  'merek_id': instance.merekId,
+  'wholesale_enabled': instance.wholesaleEnabled,
+  'default_discount_formula': instance.defaultDiscountFormula,
+  'unit': instance.unit,
 };
 
 const _$ProductTypeEnumMap = {

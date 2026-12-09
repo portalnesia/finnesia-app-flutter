@@ -10,6 +10,9 @@ import 'dart:convert';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
+import 'package:pn_pos/src/price_resolver.dart';
+import 'package:pn_types/src/pos_promotion.dart'
+    show POSDiscountOverrideKind, POSInitialDiscountSource;
 import 'package:pn_types/src/product.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -116,11 +119,98 @@ Map<String, Object?> _toRow(HeldOrder o) => {
           'discount_percent': l.discountPercent,
           'discount_amount': l.discountAmount,
           'note': l.note,
+          // The pricing parts (`plan/promo-diskon`): the price, the starting discount and whether
+          // the cashier changed it, and the promotions worked out when the basket was held.
+          // Absent on a basket held before promotions, which then reads as a plain line.
+          'discount_formula': l.discountFormula,
+          'unit_price': l.unitPrice,
+          'price_source': l.priceSource?.wire,
+          'initial_discount': l.initialDiscount?.toJson(),
+          'initial_discount_overridden': l.initialDiscountOverridden,
+          'promotions': l.promotions?.map((p) => p.toJson()).toList(),
+          'excludes_header_discount': l.excludesHeaderDiscount,
         },
     ],
     'header_discount_percent': o.headerDiscountPercent,
+    // The customer's pricing, for a basket resumed while the customer cannot be read. In the JSON
+    // for the reason the percent is.
+    'customer_pricing': {
+      'price_category_id': o.customerPriceCategoryId,
+      'discount_category_id': o.customerDiscountCategoryId,
+      'default_discount_formula': o.customerDiscountFormula,
+    },
+    // The customer's name, for the basket's bill and for the resumed basket offline; in the JSON
+    // for the reason the pricing is. Absent on a basket held before it, which reads as none.
+    'customer_name': o.customerName,
+    // In the same JSON for the reason the percent is: a column would need a schema step, and it
+    // is only ever read together with the lines.
+    'promotion_header': {
+      'manual_promotion_ids': o.promotionHeader.manualPromotionIds,
+      'excluded_promotion_ids': o.promotionHeader.excludedPromotionIds,
+      'discount_overrides': [
+        for (final d in o.promotionHeader.discountOverrides) d.toJson(),
+      ],
+    },
   }),
 };
+
+CartPromotionHeader _readPromotionHeader(Object? stored) {
+  if (stored is! Map<String, Object?>) return const CartPromotionHeader();
+  List<String> ids(Object? list) => [
+    for (final id in (list as List<Object?>?) ?? const []) id! as String,
+  ];
+  return CartPromotionHeader(
+    manualPromotionIds: ids(stored['manual_promotion_ids']),
+    excludedPromotionIds: ids(stored['excluded_promotion_ids']),
+    discountOverrides: [
+      for (final d
+          in (stored['discount_overrides'] as List<Object?>?) ?? const [])
+        if (_knownOverride(d! as Map<String, dynamic>))
+          CartDiscountOverride.fromJson(d),
+    ],
+  );
+}
+
+/// An override of a kind this build does not know is left out rather than read: reading it
+/// throws, and a throw costs the whole basket.
+bool _knownOverride(Map<String, dynamic> stored) =>
+    POSDiscountOverrideKind.values.any((k) => k.wire == stored['kind']);
+
+CartLine _readLine(Map<String, Object?> l) {
+  final source = l['price_source'] as String?;
+  final initial = l['initial_discount'] as Map<String, dynamic>?;
+  final promotions = l['promotions'] as List<Object?>?;
+  return CartLine(
+    id: l['id']! as String,
+    product: Product.fromJson(l['product']! as Map<String, dynamic>),
+    qty: l['qty']! as num,
+    discountPercent: l['discount_percent'] as num?,
+    discountAmount: l['discount_amount'] as num?,
+    note: l['note'] as String?,
+    discountFormula: l['discount_formula'] as String?,
+    unitPrice: l['unit_price'] as num?,
+    // A value a newer build wrote reads as none: an unknown name must not cost the cashier the
+    // whole basket, which is what a throw here does (`readAll` leaves the row out).
+    priceSource: PriceSource.values.where((v) => v.wire == source).firstOrNull,
+    initialDiscount: _readInitialDiscount(initial),
+    initialDiscountOverridden: l['initial_discount_overridden'] as bool?,
+    promotions: promotions == null
+        ? null
+        : [
+            for (final p in promotions)
+              AppliedLinePromo.fromJson(p! as Map<String, dynamic>),
+          ],
+    excludesHeaderDiscount: l['excludes_header_discount'] as bool?,
+  );
+}
+
+LineInitialDiscount? _readInitialDiscount(Map<String, dynamic>? stored) {
+  if (stored == null) return null;
+  if (POSInitialDiscountSource.tryParse(stored['source'] as String?) == null) {
+    return null;
+  }
+  return LineInitialDiscount.fromJson(stored);
+}
 
 HeldOrder _fromRow(Map<String, Object?> row) {
   // A row written before notes and percents existed holds the bare list of lines.
@@ -131,29 +221,29 @@ HeldOrder _fromRow(Map<String, Object?> row) {
   final percent = stored is Map<String, Object?>
       ? stored['header_discount_percent'] as num?
       : null;
+  final pricing = stored is Map<String, Object?>
+      ? stored['customer_pricing'] as Map<String, Object?>?
+      : null;
   return HeldOrder(
     id: row['id']! as String,
     label: row['label']! as String,
     outletId: row['outlet_id']! as String,
     customerId: row['customer_id'] as String?,
+    customerPriceCategoryId: pricing?['price_category_id'] as String?,
+    customerDiscountCategoryId: pricing?['discount_category_id'] as String?,
+    customerDiscountFormula: pricing?['default_discount_formula'] as String?,
+    customerName: stored is Map<String, Object?>
+        ? stored['customer_name'] as String?
+        : null,
     customerMemo: row['customer_memo'] as String?,
     tableNumber: row['table_number'] as String?,
     queueNumber: row['queue_number'] as String?,
     headerDiscount: row['header_discount']! as num,
     headerDiscountPercent: percent,
     heldAt: row['held_at']! as String,
-    lines: [
-      for (final l in lines)
-        CartLine(
-          id: (l! as Map<String, Object?>)['id']! as String,
-          product: Product.fromJson(
-            (l as Map<String, Object?>)['product']! as Map<String, dynamic>,
-          ),
-          qty: l['qty']! as num,
-          discountPercent: l['discount_percent'] as num?,
-          discountAmount: l['discount_amount'] as num?,
-          note: l['note'] as String?,
-        ),
-    ],
+    lines: [for (final l in lines) _readLine(l! as Map<String, Object?>)],
+    promotionHeader: _readPromotionHeader(
+      stored is Map<String, Object?> ? stored['promotion_header'] : null,
+    ),
   );
 }

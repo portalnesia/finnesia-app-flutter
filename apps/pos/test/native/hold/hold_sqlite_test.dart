@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_types/src/category.dart';
+import 'package:pn_pos/src/price_resolver.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/native/db/app_database.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
@@ -270,6 +272,134 @@ void main() {
       expect(back.lines.single.qty, 2);
       expect(back.lines.single.note, isNull);
     });
+  });
+  group('promotions', () {
+    test('a priced and promoted line and the promotion header come back as they went in', () async {
+      final s = await store();
+      final line = const CartLine(id: 'l1', product: kopi, qty: 2).copyWith(
+        discountFormula: '10+5',
+        unitPrice: 14000,
+        priceSource: PriceSource.adjustment,
+        initialDiscount: const LineInitialDiscount(
+          formula: '5',
+          source: POSInitialDiscountSource.adjustment,
+          label: 'Member',
+        ),
+        initialDiscountOverridden: true,
+        promotions: const [
+          AppliedLinePromo(
+            promotionId: 'prm_1',
+            name: 'Hemat',
+            formula: '10',
+            sequence: 1,
+            discountAmount: 2800,
+            allowOtherDiscounts: false,
+          ),
+        ],
+        excludesHeaderDiscount: true,
+      );
+      const header = CartPromotionHeader(
+        manualPromotionIds: ['prm_m'],
+        excludedPromotionIds: ['prm_x'],
+        discountOverrides: [
+          CartDiscountOverride(
+            kind: POSDiscountOverrideKind.initialDiscount,
+            lineId: 'l1',
+            before: '5',
+          ),
+        ],
+      );
+      final held = order('o1', lines: [line]).copyWith(
+        promotionHeader: header,
+        customerId: 'c1',
+        customerPriceCategoryId: 'grosir',
+        customerDiscountCategoryId: 'member',
+        customerDiscountFormula: '5',
+      );
+      await s.writeAll([held]);
+      expect((await s.readAll()).single, held);
+    });
+
+    // Review 10: a value a newer build wrote (an unknown price source or starting-discount
+    // source) reads as absent; it must not cost the cashier the whole held basket.
+    test('an unknown price or starting-discount source reads as none, and the basket stays', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      await sqlite.insert('held_orders', {
+        'id': 'newer',
+        'label': 'Baru',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines':
+            '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1,'
+            '"unit_price":14000,"price_source":"FUTURE_SOURCE",'
+            '"initial_discount":{"formula":"5","source":"FUTURE_SOURCE","label":"x"}}]}',
+      });
+
+      final back = (await s.readAll()).single;
+
+      expect(back.id, 'newer');
+      expect(back.lines.single.unitPrice, 14000);
+      expect(back.lines.single.priceSource, isNull);
+      expect(back.lines.single.initialDiscount, isNull);
+    });
+
+    // KONTRAK-POS-FLUTTER §12: the customer's name is kept with the basket for its bill, in the
+    // lines JSON for the reason the pricing is; a basket held before it reads without a name.
+    test(
+      'keeps the customer name, and an older basket reads without one',
+      () async {
+        final sqlite = await _database();
+        final s = SqliteHoldOrderStore(() async => sqlite);
+        final named = order('o1')
+            .copyWith(customerId: 'c1', customerName: 'Andi');
+        await s.writeAll([named]);
+        expect((await s.readAll()).single.customerName, 'Andi');
+
+        await sqlite.delete('held_orders');
+        await sqlite.insert('held_orders', {
+          'id': 'old',
+          'label': 'Lama',
+          'outlet_id': 'out_1',
+          'customer_id': 'c1',
+          'header_discount': 0,
+          'held_at': '2026-09-21T03:00:00.000Z',
+          'lines':
+              '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}],'
+              '"customer_pricing":{"price_category_id":"grosir"}}',
+        });
+        final old = (await s.readAll()).single;
+        expect(old.customerId, 'c1');
+        expect(old.customerPriceCategoryId, 'grosir');
+        expect(old.customerName, isNull);
+      },
+    );
+
+    test(
+      'an override of an unknown kind is left out, and the basket stays',
+      () async {
+        final sqlite = await _database();
+        final s = SqliteHoldOrderStore(() async => sqlite);
+        await sqlite.insert('held_orders', {
+          'id': 'newer',
+          'label': 'Baru',
+          'outlet_id': 'out_1',
+          'header_discount': 0,
+          'held_at': '2026-09-21T03:00:00.000Z',
+          'lines':
+              '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}],'
+              '"promotion_header":{"manual_promotion_ids":[],"excluded_promotion_ids":["p1"],'
+              '"discount_overrides":[{"kind":"FUTURE_KIND","line_id":"l1"},'
+              '{"kind":"PROMOTION","promotion_id":"p1","before":"10"}]}}',
+        });
+
+        final back = (await s.readAll()).single;
+
+        expect(back.promotionHeader.excludedPromotionIds, ['p1']);
+        expect(back.promotionHeader.discountOverrides, hasLength(1));
+      },
+    );
   });
 }
 

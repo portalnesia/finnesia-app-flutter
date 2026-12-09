@@ -8,6 +8,7 @@
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_merge.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -260,6 +261,62 @@ void main() {
       expect(r.customerReplaced, isFalse);
     });
 
+    // Review 15: the customer and the pricing they bring travel together.
+    test('a customer taken from the source brings its pricing', () {
+      final r = mergeHeldHeader(
+        target(),
+        source(customerId: 'c1').copyWith(
+          customerPriceCategoryId: 'grosir',
+          customerDiscountCategoryId: 'member',
+          customerDiscountFormula: '5',
+        ),
+      );
+
+      expect(r.header.customerId, 'c1');
+      expect(r.header.customerPriceCategoryId, 'grosir');
+      expect(r.header.customerDiscountCategoryId, 'member');
+      expect(r.header.customerDiscountFormula, '5');
+    });
+
+    // KONTRAK-POS-FLUTTER §12 (web `mergeHeldHeader`): the stored name belongs to its customer,
+    // so it follows whichever customer the merged basket keeps.
+    test('a customer taken from the source brings its name', () {
+      final r = mergeHeldHeader(
+        target(),
+        source(customerId: 'c1').copyWith(customerName: 'Andi'),
+      );
+
+      expect(r.header.customerName, 'Andi');
+    });
+
+    test('the target keeps its own customer name, not the source\'s', () {
+      final r = mergeHeldHeader(
+        target(customerId: 'c1').copyWith(customerName: 'Budi'),
+        source(customerId: 'c2').copyWith(customerName: 'Andi'),
+      );
+
+      expect(r.header.customerName, 'Budi');
+    });
+
+    test('a merged basket without a customer carries no name', () {
+      final r = mergeHeldHeader(
+        target().copyWith(customerName: 'Sisa'),
+        source().copyWith(customerName: 'Lain'),
+      );
+
+      expect(r.header.customerId, isNull);
+      expect(r.header.customerName, isNull);
+    });
+
+    test('the target keeps its own customer pricing', () {
+      final r = mergeHeldHeader(
+        target(customerId: 'c1').copyWith(customerPriceCategoryId: 'vip'),
+        source(customerId: 'c2').copyWith(customerPriceCategoryId: 'grosir'),
+      );
+
+      expect(r.header.customerPriceCategoryId, 'vip');
+    });
+
     test('keeps what the target already has', () {
       final r = mergeHeldHeader(
         target(tableNumber: '2', queueNumber: 'B1', customerId: 'c1'),
@@ -352,6 +409,317 @@ void main() {
         mergeHeldHeader(target(customerId: 'c1'), source()).customerReplaced,
         isFalse,
       );
+    });
+  });
+
+  group('canFoldLines - lines that carry a formula', () {
+    CartLine f(String id, String formula, {num qty = 1}) =>
+        line(id, 'p1', qty: qty).copyWith(discountFormula: formula);
+
+    test('folds two lines with the same percent-only formula', () {
+      expect(canFoldLines(f('a', '10+5'), f('b', '10+5', qty: 2)), isTrue);
+    });
+
+    test('does not fold formulas that differ, even when they total the same',
+        () {
+      expect(canFoldLines(f('a', '10+5'), f('b', '5+10')), isFalse);
+    });
+
+    test('does not fold a formula line with a plain line or a percent line',
+        () {
+      expect(canFoldLines(f('a', '10'), line('b', 'p1')), isFalse);
+      expect(
+        canFoldLines(f('a', '10'), line('b', 'p1', discountPercent: 10)),
+        isFalse,
+      );
+    });
+
+    // A rupiah step is for the whole line, so folding would spread it over units it was not
+    // given for.
+    test('never folds a formula with a rupiah step, even when both are equal',
+        () {
+      expect(canFoldLines(f('a', '2+#500'), f('b', '2+#500')), isFalse);
+    });
+
+    test('mergeLines keeps rupiah-step formula lines apart', () {
+      expect(mergeLines([f('a', '2+#500')], [f('b', '2+#500')]), hasLength(2));
+    });
+  });
+
+  group('priced and promoted lines fold by their parts', () {
+    List<AppliedLinePromo> promo(String formula) => [
+          AppliedLinePromo(
+            promotionId: 'p',
+            name: 'P',
+            formula: formula,
+            sequence: 1,
+            discountAmount: 1,
+            allowOtherDiscounts: true,
+          ),
+        ];
+    LineInitialDiscount initial(String formula) => LineInitialDiscount(
+          formula: formula,
+          source: POSInitialDiscountSource.product,
+          label: '',
+        );
+    CartLine priced(String id, {num qty = 1}) =>
+        line(id, 'p1', qty: qty).copyWith(unitPrice: 900);
+
+    test(
+        'folds two lines with the same starting discount whatever their promotions came to',
+        () {
+      final a = priced('a').copyWith(
+        initialDiscount: initial('5'),
+        promotions: promo('#900'),
+        discountFormula: '#900+5',
+      );
+      final b = priced('b', qty: 2).copyWith(
+        initialDiscount: initial('5'),
+        discountFormula: '5',
+      );
+      expect(canFoldLines(a, b), isTrue);
+    });
+
+    test('keeps apart a different, a flat or a changed starting discount', () {
+      expect(
+        canFoldLines(
+          priced('a').copyWith(initialDiscount: initial('5')),
+          priced('b').copyWith(initialDiscount: initial('3')),
+        ),
+        isFalse,
+      );
+      expect(
+        canFoldLines(
+          priced('a').copyWith(initialDiscount: initial('#500')),
+          priced('b').copyWith(initialDiscount: initial('#500')),
+        ),
+        isFalse,
+      );
+      expect(
+        canFoldLines(
+          priced('a').copyWith(
+            initialDiscount: initial('5'),
+            initialDiscountOverridden: true,
+          ),
+          priced('b').copyWith(initialDiscount: initial('5')),
+        ),
+        isFalse,
+      );
+    });
+
+    test('mergeLinesTracked says where every incoming line went', () {
+      final r = mergeLinesTracked(
+        [line('t1', 'p1')],
+        [line('s1', 'p1', qty: 2), line('s2', 'p2')],
+      );
+      expect(r.lines, hasLength(2));
+      expect(r.idMap['s1'], 't1');
+      expect(r.idMap['s2'], r.lines[1].id);
+    });
+
+    test(
+        'mergePromotionHeader joins the picks and the takings-off and follows the moved lines',
+        () {
+      final merged = mergePromotionHeader(
+        const CartPromotionHeader(
+          manualPromotionIds: ['m1'],
+          excludedPromotionIds: ['x1'],
+          discountOverrides: [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.promotion,
+              promotionId: 'x1',
+              before: '5',
+            ),
+          ],
+        ),
+        const CartPromotionHeader(
+          manualPromotionIds: ['m1', 'm2'],
+          excludedPromotionIds: ['x2'],
+          discountOverrides: [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.initialDiscount,
+              lineId: 's1',
+              before: '5',
+            ),
+          ],
+        ),
+        {'s1': 't1'},
+      );
+      expect(merged.manualPromotionIds, ['m1', 'm2']);
+      expect(merged.excludedPromotionIds, ['x1', 'x2']);
+      expect(merged.discountOverrides, const [
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          promotionId: 'x1',
+          before: '5',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.initialDiscount,
+          lineId: 't1',
+          before: '5',
+        ),
+      ]);
+    });
+
+    test(
+        'mergePromotionHeader keeps one of an entry both logs hold (a line '
+        'moved in part and merged back)', () {
+      const onA = CartDiscountOverride(
+        kind: POSDiscountOverrideKind.promotion,
+        lineId: 'a',
+        promotionId: 'prm_a',
+        before: '10',
+      );
+      const onSale = CartDiscountOverride(
+        kind: POSDiscountOverrideKind.promotion,
+        promotionId: 'prm_t',
+        before: '#5000',
+      );
+      const changedOnA = CartDiscountOverride(
+        kind: POSDiscountOverrideKind.initialDiscount,
+        lineId: 'a',
+        before: '5',
+        after: '2',
+      );
+      final merged = mergePromotionHeader(
+        const CartPromotionHeader(discountOverrides: [onA, onSale]),
+        CartPromotionHeader(
+          discountOverrides: [
+            onA.copyWith(lineId: 'n1'),
+            onSale,
+            changedOnA.copyWith(lineId: 'n1'),
+          ],
+        ),
+        {'n1': 'a'},
+      );
+      expect(merged.discountOverrides, const [onA, onSale, changedOnA]);
+    });
+  });
+
+  // Moving lines to another basket takes their override log and the promotions taken off them
+  // along, as a merge does; what stays keeps only what is still about its own lines.
+  group('movePromotionHeader', () {
+    const onA = CartDiscountOverride(
+      kind: POSDiscountOverrideKind.promotion,
+      lineId: 'a',
+      promotionId: 'prm_a',
+      before: '10',
+    );
+    const initialOnA = CartDiscountOverride(
+      kind: POSDiscountOverrideKind.initialDiscount,
+      lineId: 'a',
+      before: '5',
+    );
+    const onB = CartDiscountOverride(
+      kind: POSDiscountOverrideKind.promotion,
+      lineId: 'b',
+      promotionId: 'prm_b',
+      before: '20',
+    );
+    const onSale = CartDiscountOverride(
+      kind: POSDiscountOverrideKind.promotion,
+      promotionId: 'prm_t',
+      before: '#5000',
+    );
+    const source = CartPromotionHeader(
+      manualPromotionIds: ['m1'],
+      excludedPromotionIds: ['prm_a', 'prm_b', 'prm_t'],
+      discountOverrides: [onA, initialOnA, onB, onSale],
+    );
+
+    test(
+        'a line moved whole takes its log to its new id, and leaves none '
+        'behind', () {
+      final moved = movePromotionHeader(
+        source: source,
+        staying: {'b'},
+        idMap: {'a': 'n1'},
+      );
+      expect(moved.target.manualPromotionIds, isEmpty);
+      expect(moved.target.excludedPromotionIds, ['prm_a']);
+      expect(moved.target.discountOverrides, [
+        onA.copyWith(lineId: 'n1'),
+        initialOnA.copyWith(lineId: 'n1'),
+      ]);
+      expect(moved.left.manualPromotionIds, ['m1']);
+      expect(moved.left.excludedPromotionIds, ['prm_a', 'prm_b', 'prm_t']);
+      expect(moved.left.discountOverrides, [onB, onSale]);
+    });
+
+    test('only a promotion this basket still takes off goes along', () {
+      final moved = movePromotionHeader(
+        source: source.copyWith(excludedPromotionIds: ['prm_b', 'prm_t']),
+        staying: {'b'},
+        idMap: {'a': 'n1'},
+      );
+      expect(moved.target.excludedPromotionIds, isEmpty);
+      expect(moved.target.discountOverrides, hasLength(2));
+    });
+
+    test('a line moved in part has its log on both sides', () {
+      final moved = movePromotionHeader(
+        source: source,
+        staying: {'a', 'b'},
+        idMap: {'a': 'n1'},
+      );
+      expect(moved.target.discountOverrides, [
+        onA.copyWith(lineId: 'n1'),
+        initialOnA.copyWith(lineId: 'n1'),
+      ]);
+      expect(moved.left.discountOverrides, source.discountOverrides);
+    });
+
+    test("a basket moved into keeps its own state and adds the lines' own", () {
+      final moved = movePromotionHeader(
+        source: source,
+        target: const CartPromotionHeader(
+          manualPromotionIds: ['m9'],
+          excludedPromotionIds: ['prm_a', 'prm_x'],
+          discountOverrides: [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.promotion,
+              promotionId: 'prm_x',
+            ),
+          ],
+        ),
+        staying: {'a'},
+        idMap: {'b': 't1'},
+      );
+      expect(moved.target.manualPromotionIds, ['m9']);
+      expect(moved.target.excludedPromotionIds, ['prm_a', 'prm_x', 'prm_b']);
+      expect(moved.target.discountOverrides, const [
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          promotionId: 'prm_x',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          lineId: 't1',
+          promotionId: 'prm_b',
+          before: '20',
+        ),
+      ]);
+      expect(moved.left.discountOverrides, [onA, initialOnA, onSale]);
+    });
+
+    test(
+        'a line moved in part twice into the same basket does not log twice '
+        'there', () {
+      final first = movePromotionHeader(
+        source: source,
+        staying: {'a', 'b'},
+        idMap: {'a': 'n1'},
+      );
+      final second = movePromotionHeader(
+        source: first.left,
+        target: first.target,
+        staying: {'a', 'b'},
+        idMap: {'a': 'n1'},
+      );
+      expect(second.target.discountOverrides, [
+        onA.copyWith(lineId: 'n1'),
+        initialOnA.copyWith(lineId: 'n1'),
+      ]);
     });
   });
 }

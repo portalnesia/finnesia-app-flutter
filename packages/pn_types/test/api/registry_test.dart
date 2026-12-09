@@ -25,7 +25,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:test/test.dart';
 
-// The table is the contract: the 31 endpoints the POS uses, with the method and path the
+// The table is the contract: the 33 endpoints the POS uses, with the method and path the
 // monorepo's own registry (`packages/shared/src/api/all-endpoints/`) declares. Each
 // `path` below was copied from that registry's output, and `plan/api-client/findings.md`
 // records the comparison of this table against it. `:id` marks a path parameter.
@@ -197,6 +197,12 @@ void main() {
       PosApi.shiftsRecordCashMovement,
     ),
     read('pos.stock', '/api/v1/pos/stock', PosApi.stock),
+    read('pos.promotions', '/api/v1/pos/promotions', PosApi.promotions),
+    read(
+      'pos.priceAdjustments',
+      '/api/v1/pos/price-adjustments',
+      PosApi.priceAdjustments,
+    ),
     paged('products.list', '/api/v1/products', ProductsApi.list),
     readP('tenant.outlets.get', '/api/v1/outlets/:id', TenantApi.outletsGet),
     read(
@@ -237,8 +243,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 31 endpoints the POS uses', () {
-      expect(rows, hasLength(31));
+    test('has the 33 endpoints the POS uses', () {
+      expect(rows, hasLength(33));
     });
 
     test(

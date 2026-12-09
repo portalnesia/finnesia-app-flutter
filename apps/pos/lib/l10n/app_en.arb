@@ -434,6 +434,9 @@
   "receiptLoadFailed": "The receipt could not be loaded. Try again.",
   "receiptPaymentMethod": "Payment Method",
   "receiptVoided": "*** TRANSACTION VOIDED ***",
+  "billPrint": "Print Bill",
+  "billTitle": "BILL - NOT PAID",
+  "billSent": "Bill sent to the printer",
   "posPrintCategoryTicket": "Print {category}",
   "@posPrintCategoryTicket": {
     "placeholders": {
@@ -506,7 +509,7 @@
   "posQty": "Qty",
   "posSubtotal": "Subtotal",
   "posDiscount": "Discount",
-  "posDiscountPercent": "Discount (%)",
+  "posDiscountPercent": "Discount ({percent}%)",
   "posDiscountAmount": "Discount (Rp)",
   "posLineDiscount": "Line Discount",
   "posBillDiscount": "Bill Discount",
@@ -793,7 +796,6 @@
   "quickCustomerSave": "Save & Select Customer",
   "quickNameRequired": "Name is required",
   "posNote": "Note",
-  "posDiscountPercent": "Discount ({percent}%)",
   "@posDiscountPercent": {
     "placeholders": {
       "percent": {
@@ -812,11 +814,11 @@
   },
   "tillLineNoteLabel": "Note",
   "tillLineNoteHint": "e.g. not spicy, no ice",
-  "tillBillDiscount": "Bill discount",
+  "tillBillDiscount": "Bill Discount",
   "tillBillDiscountMode": "Bill discount type",
   "tillBillDiscountAmount": "Rp",
   "tillBillDiscountPercent": "%",
-  "tillBillDiscountPercentRow": "Bill discount ({percent}%)",
+  "tillBillDiscountPercentRow": "Bill Discount ({percent}%)",
   "@tillBillDiscountPercentRow": {
     "placeholders": {
       "percent": {
@@ -825,7 +827,8 @@
     }
   },
   "tillBillDiscountAdd": "Add",
-  "tillMoreActions":"More: split the bill and print kitchen tickets",
+  "tillBillDiscountEdit": "Edit bill discount",
+  "tillMoreActions": "More: split the bill, move items and print kitchen tickets",
   "tillMoreActionsShort": "More",
   "tillLineDiscount": "Line Discount",
   "tillLineDiscountFor": "Discount for {name}",
@@ -889,17 +892,17 @@
     }
   },
   "posContinueRemaining": "Continue with the rest of the bill",
-  "tillMoveLines": "Move Items",
-  "tillMoveLinesTitle": "Move Items",
-  "tillMoveLinesDesc": "Pick the items to move. The rest stays in this cart.",
+  "tillMoveLines": "Move items",
+  "tillMoveLinesTitle": "Move items to another order",
+  "tillMoveLinesDesc": "Pick the items to move out of this cart. The bill discount does not move; a line discount moves in proportion to the units.",
   "tillMoveLinesTarget": "Move to",
-  "tillMoveLinesNewBasket": "New bill",
-  "tillMoveLinesNewName": "Name of the new bill",
-  "tillMoveLinesNewNameHint": "Leave empty to use the time",
+  "tillMoveLinesNewBasket": "New order",
+  "tillMoveLinesNewName": "Name of the new order",
+  "tillMoveLinesNewNameHint": "Leave empty to use the current time",
   "tillMoveLinesNoneHint": "Pick at least one item.",
   "tillMoveLinesAllHint": "Every item moves, so this cart will be empty.",
   "tillMoveLinesConfirm": "Move",
-  "tillMoveLinesDone": "{count} items moved to {label}.",
+  "tillMoveLinesDone": "{count} items moved to order \"{label}\".",
   "@tillMoveLinesDone": {
     "placeholders": {
       "count": {
@@ -910,12 +913,13 @@
       }
     }
   },
-  "tillMoveLinesTargetMissing": "The bill to move into is gone. Open Move Items again and pick another one.",
+  "tillMoveLinesTargetMissing": "The destination order is no longer in the held list, so nothing was moved.",
   "tillMoveLinesNotStored": "The items could not be moved because the tablet failed to save. The cart is unchanged.",
   "heldMerge": "Merge",
+  "heldMergeConfirm": "Merge order",
   "heldMergeNeedsCart": "Merge is available once the cart has items. To open a basket, use Resume.",
-  "heldMergeTitle": "Merge this basket?",
-  "heldMergeDesc": "The items of basket {label} go into the cart on the screen, and {label} is removed from the held list.",
+  "heldMergeTitle": "Merge this order into the cart?",
+  "heldMergeDesc": "Every item on order \"{label}\" moves into this cart. Order \"{label}\" is then removed from the held list.",
   "@heldMergeDesc": {
     "placeholders": {
       "label": {
@@ -923,7 +927,7 @@
       }
     }
   },
-  "heldMergeDropsDiscount": "The bill discount of {label} ({discount}) is not carried over. The one on the cart is used.",
+  "heldMergeDropsDiscount": "The bill discount of order \"{label}\" ({discount}) does not carry over. This cart's own discount stays.",
   "@heldMergeDropsDiscount": {
     "placeholders": {
       "label": {
@@ -934,7 +938,7 @@
       }
     }
   },
-  "heldMergeDropsCustomer": "The customer of {label} is not used. The merged bill keeps the customer on the screen.",
+  "heldMergeDropsCustomer": "The customer on order \"{label}\" differs from the customer on this cart, so that customer is not kept.",
   "@heldMergeDropsCustomer": {
     "placeholders": {
       "label": {
@@ -942,7 +946,7 @@
       }
     }
   },
-  "tillMergeDone": "{label} merged into the cart.",
+  "tillMergeDone": "Order \"{label}\" is merged into this cart.",
   "@tillMergeDone": {
     "placeholders": {
       "label": {
@@ -950,7 +954,7 @@
       }
     }
   },
-  "tillMergeGone": "{label} is no longer in the held list, so it was not merged.",
+  "tillMergeGone": "Order \"{label}\" is no longer in the held list, so nothing was merged.",
   "@tillMergeGone": {
     "placeholders": {
       "label": {
@@ -958,5 +962,57 @@
       }
     }
   },
-  "tillMergeNotStored": "The baskets could not be merged because the tablet failed to save. The cart and the held basket are unchanged."
+  "tillMergeNotStored": "The baskets could not be merged because the tablet failed to save. The cart and the held basket are unchanged.",
+  "receiptTaxIncludedNote": "Tax included",
+  "receiptDiscountDetail": "Discount ({detail})",
+  "@receiptDiscountDetail": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInitialDiscountCustomer": "Customer discount {value}",
+  "@receiptInitialDiscountCustomer": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInitialDiscountProduct": "Item discount {value}",
+  "@receiptInitialDiscountProduct": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInitialDiscountCategory": "{category} discount {value}",
+  "@receiptInitialDiscountCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "tillTotalsDetail": "Details",
+  "tillTotalsSummaryOpen": "Show the total in detail",
+  "tillBillDiscountTooLarge": "The bill discount must be less than the total of {total}. To give the sale away, leave this discount out and pay with Complimentary.",
+  "tillBillDiscountRemove": "Remove discount",
+  "tillBillDiscountPreview": "Deduction",
+  "tillBillDiscountAllExclusive": "Every item has a promotion that cannot be combined with other discounts, so this bill takes no discount.",
+  "tillPromoShort": "Promo",
+  "tillPromoTransaction": "Transaction promotions",
+  "tillPromoTransactionDesc": "Promotions that apply once their condition is met. Check the condition first, then choose Use.",
+  "tillPromoUse": "Use",
+  "tillPromoCancel": "Cancel",
+  "tillPromoApplied": "Applied · {amount}",
+  "tillPromoExclusiveLocked": "{name} cannot be combined with other discounts, so this line takes no discount.",
+  "tillInitialDiscountChange": "Change",
+  "tillInitialDiscountChangeTitle": "Change starting discount",
+  "tillInitialDiscountChangeDesc": "New starting discount for {name}. The change is logged with the sale."
 }

@@ -6,6 +6,9 @@
  */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_pricing_cache_fake.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
@@ -53,6 +56,7 @@ class Rig {
 
   final holdStore = FakeHoldOrderStore();
   final pendingSaleStore = FakePendingSaleStore();
+  final pricingCache = FakePricingCacheStore();
   final analytics = FakeAnalytics();
 
   DeviceResetDeps get deps => (
@@ -60,6 +64,7 @@ class Rig {
     session: session,
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
+    pricingCache: pricingCache,
     analytics: analytics,
   );
 
@@ -160,6 +165,27 @@ void main() {
         expect(await rig.holdStore.readAll(), isEmpty);
       },
     );
+
+    // Review 11: the cached promotions and customer prices are the tenant's too.
+    test('the cached promotions and prices go with them', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.pricingCache.write(
+        'comp_1',
+        'out_1',
+        const PricingSnapshot(
+          promotions: POSPromotionSyncResponse(enabled: true),
+        ),
+      );
+
+      await resetDevice(rig.deps);
+
+      expect(
+        await rig.pricingCache.read('comp_1', 'out_1'),
+        const PricingSnapshot(),
+      );
+      expect(rig.pricingCache.clears, 1);
+    });
 
     test('and they go from a tablet that was never paired', () async {
       final rig = Rig();

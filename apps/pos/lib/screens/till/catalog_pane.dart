@@ -31,10 +31,15 @@ class CatalogPane extends StatelessWidget {
     required this.catalog,
     required this.onPick,
     this.onCreateProduct,
+    this.serverBase,
   });
 
   final CatalogController catalog;
   final ValueChanged<Product> onPick;
+
+  /// The server this device is paired with: product photos come signed as `/static/...` paths,
+  /// which the web loads from its own origin and the till from here.
+  final String? serverBase;
 
   /// Offered when a search finds nothing, with what was typed as the new product's name. Null for
   /// anyone without the permission to add products from the till.
@@ -49,6 +54,7 @@ class CatalogPane extends StatelessWidget {
           catalog: catalog,
           onPick: onPick,
           onCreateProduct: onCreateProduct,
+          serverBase: serverBase,
         ),
       ),
     ],
@@ -137,11 +143,13 @@ class _Grid extends StatelessWidget {
     required this.catalog,
     required this.onPick,
     required this.onCreateProduct,
+    required this.serverBase,
   });
 
   final CatalogController catalog;
   final ValueChanged<Product> onPick;
   final ValueChanged<String>? onCreateProduct;
+  final String? serverBase;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +226,7 @@ class _Grid extends StatelessWidget {
           stockKnown: stock != null,
           stock: stock?[products[i].id],
           onPick: onPick,
+          serverBase: serverBase,
         ),
       ),
     );
@@ -232,9 +241,13 @@ class ProductCard extends StatelessWidget {
     required this.stockKnown,
     required this.stock,
     required this.onPick,
+    this.serverBase,
   });
 
   final Product product;
+
+  /// The paired server the photo's signed path is resolved against ([FileRef.renderableUrlOn]).
+  final String? serverBase;
 
   /// Whether the stock was read at all. Without it there is no badge, not a badge saying zero.
   final bool stockKnown;
@@ -339,7 +352,7 @@ class ProductCard extends StatelessWidget {
         child: Icon(Icons.inventory_2_outlined, size: 32, color: pn.inkMuted),
       ),
     );
-    final url = product.image?.renderableUrl;
+    final url = product.image?.renderableUrlOn(serverBase);
 
     // `cover`, not `contain`: a product photo of any ratio fills the square and loses its edges,
     // rather than the goods shrinking to a stamp in the middle of an empty tile.

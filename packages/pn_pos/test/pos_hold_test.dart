@@ -7,6 +7,7 @@
 
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
@@ -435,6 +436,93 @@ void main() {
 
     test('passes a server number that is not a plain number through', () {
       expect(suggestQueueNumber('A1', numbers(['3'])), 'A1');
+    });
+  });
+
+  group('held promotion header', () {
+    const header = CartPromotionHeader(
+      manualPromotionIds: ['prm_ig'],
+      excludedPromotionIds: ['prm_auto'],
+      discountOverrides: [
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          promotionId: 'prm_auto',
+          before: '10',
+        ),
+      ],
+    );
+
+    test(
+        'keeps the picked and removed promotions and the override log with the basket',
+        () async {
+      await holdOrder(store, draft().copyWith(promotionHeader: header));
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.promotionHeader,
+        header,
+      );
+    });
+
+    test('keeps them when the basket is held again', () async {
+      final held = await holdOrder(store, draft());
+      await updateHeldOrder(
+        store,
+        held.id,
+        draft().copyWith(promotionHeader: header),
+      );
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.promotionHeader,
+        header,
+      );
+    });
+
+    // Review 15: a basket resumed offline cannot read its customer again; it prices from what
+    // it was held with, not as Umum.
+    test('keeps the customer pricing with the basket, held and held again',
+        () async {
+      final priced = draft(customerId: 'c1').copyWith(
+        customerPriceCategoryId: 'grosir',
+        customerDiscountCategoryId: 'member',
+        customerDiscountFormula: '5',
+      );
+      final held = await holdOrder(store, priced);
+      expect(held.customerPriceCategoryId, 'grosir');
+      expect(held.customerDiscountCategoryId, 'member');
+      expect(held.customerDiscountFormula, '5');
+
+      await updateHeldOrder(
+        store,
+        held.id,
+        priced.copyWith(customerPriceCategoryId: 'vip'),
+      );
+      final again = (await listHeldOrders(store, 'out_1')).single;
+      expect(again.customerPriceCategoryId, 'vip');
+      expect(again.customerDiscountFormula, '5');
+    });
+
+    // KONTRAK-POS-FLUTTER §12: the bill of a held basket names its customer without a read.
+    test('keeps the customer name with the basket, held and held again',
+        () async {
+      final named = draft(customerId: 'c1').copyWith(customerName: 'Andi');
+      final held = await holdOrder(store, named);
+      expect(held.customerName, 'Andi');
+
+      await updateHeldOrder(
+        store,
+        held.id,
+        named.copyWith(customerName: 'Andi Wijaya'),
+      );
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.customerName,
+        'Andi Wijaya',
+      );
+    });
+
+    test('reads a basket held before promotions as an empty header', () async {
+      await holdOrder(store, draft());
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.promotionHeader,
+        const CartPromotionHeader(),
+      );
     });
   });
 }

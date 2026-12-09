@@ -9,11 +9,16 @@ import 'dart:typed_data';
 
 import 'package:pn_pos/src/pos_escpos_format.dart'
     show
+        BillEscPosLabels,
+        BillSale,
         ReceiptEscPosLabels,
         ReceiptSale,
         defaultTearFeedLines,
+        formatBillEscPos,
         formatReceiptEscPos;
+import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/sale/invoice_item.dart';
 import 'package:pos/screens/common/tender_label.dart';
@@ -66,10 +71,13 @@ ReceiptSale receiptData(POSSale sale, {String? outletName}) => (
   // The wire value, so a status this build does not know still prints as itself.
   status: sale.status?.wire ?? '',
   invoiceItems: sale.invoice?.items.map(toInvoiceItem).toList(),
+  taxItems: sale.invoice?.items.map(taxPresentationItemOf).toList(),
   payments: [
     for (final p in sale.payments ?? const <POSSalePayment>[])
       (method: p.method, amount: p.amount),
   ],
+  promotionDiscountAmount: sale.invoice?.promotionDiscountAmount,
+  promotions: sale.invoice?.promotions,
 );
 
 /// The same ESC/POS bytes, for a caller that has receipt fields but not a [POSSale].
@@ -95,6 +103,32 @@ Uint8List receiptBytesFor(
   tearFeedLines,
 );
 
+/// The bill of a basket not paid yet, as the bytes for the printer (KONTRAK-POS-FLUTTER §12).
+///
+/// `formatBillEscPos` prints the receipt's rows with the receipt's words ([receiptLabels]) under
+/// its own title; the shop's [footerText] and the Finnesia branding follow, as on the receipt.
+Uint8List billBytesFor(
+  BillSale bill, {
+  required L10n l10n,
+  String? footerText,
+  int columns = 32,
+  bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
+}) => formatBillEscPos(
+  bill,
+  l10n.saleDetailUnknownProduct,
+  BillEscPosLabels(
+    title: l10n.billTitle,
+    customer: l10n.posCustomer,
+    receipt: receiptLabels(l10n),
+  ),
+  footerText: footerText,
+  showBranding: true,
+  columns: columns,
+  autoCutter: autoCutter,
+  tearFeedLines: tearFeedLines,
+);
+
 /// Translated labels shared by ESC/POS and PDF receipt renderers.
 ReceiptEscPosLabels receiptLabels(L10n l10n) => ReceiptEscPosLabels(
   title: l10n.receiptTitle,
@@ -112,8 +146,30 @@ ReceiptEscPosLabels receiptLabels(L10n l10n) => ReceiptEscPosLabels(
   noItems: l10n.receiptNoItems,
   tenderMethod: (wire) => tenderMethodLabel(l10n, wire),
   paidByMethod: (wire) => l10n.receiptPaidBy(tenderMethodLabel(l10n, wire)),
+  taxIncludedNote: l10n.receiptTaxIncludedNote,
   note: l10n.posNote,
   discountPercent: (percent) => l10n.posDiscountPercent(percent),
+  discountDetail: (detail) => l10n.receiptDiscountDetail(detail),
+  initialDiscount: (source, label, value) =>
+      initialDiscountLabel(l10n, source, label, value),
   // The footer is unconditional for Flutter customer receipts, regardless of tenant plan.
   finnesiaBranding: receiptBrandingText,
 );
+
+/// The starting discount under a line, by where it came from (contract §6): the customer's or
+/// the item's own default, or the sales category's name for a price adjustment. [value] is
+/// already words ("5%", "5% + 2%"). A source this build does not know is told by its label, the
+/// same way as an adjustment: the label is what the server stored for the receipt.
+String initialDiscountLabel(
+  L10n l10n,
+  POSInitialDiscountSource? source,
+  String label,
+  String value,
+) => switch (source) {
+  POSInitialDiscountSource.customer => l10n.receiptInitialDiscountCustomer(
+    value,
+  ),
+  POSInitialDiscountSource.product => l10n.receiptInitialDiscountProduct(value),
+  POSInitialDiscountSource.adjustment ||
+  null => l10n.receiptInitialDiscountCategory(label, value),
+};

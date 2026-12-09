@@ -1,0 +1,712 @@
+{
+  "comment": "Shared discount-formula cases. Go (apps/api/internal/service/shared), TypeScript (packages/shared, packages/ui) and Dart (POS Flutter) tests all read this file, so the three implementations cannot drift. Add a case here before changing any implementation. Money compares with a tolerance of 1e-6.",
+  "apply": [
+    { "formula": "2+3+5", "gross": 100000, "net": 90307, "discount": 9693 },
+    { "formula": "2+#500+5", "gross": 30000, "net": 27455, "discount": 2545 },
+    { "formula": "#500+2", "gross": 30000, "net": 28910, "discount": 1090 },
+    { "formula": "10", "gross": 50000, "net": 45000, "discount": 5000 },
+    { "formula": "#1500", "gross": 1000, "net": 0, "discount": 1000 },
+    { "formula": "#500+10", "gross": 300, "net": 0, "discount": 300 },
+    { "formula": "100", "gross": 20000, "net": 0, "discount": 20000 },
+    { "formula": "2.5+#1500", "gross": 100000, "net": 96000, "discount": 4000 },
+    { "formula": "#1500.75", "gross": 10000, "net": 8499.25, "discount": 1500.75 },
+    { "formula": "", "gross": 12500, "net": 12500, "discount": 0 },
+    { "formula": "10", "gross": 0, "net": 0, "discount": 0 }
+  ],
+  "parse_typed": [
+    { "input": "2+3+5", "locale": "id-ID", "canonical": "2+3+5" },
+    { "input": " 2 + 3 + 5 ", "locale": "id-ID", "canonical": "2+3+5" },
+    { "input": "2,5+#1.500", "locale": "id-ID", "canonical": "2.5+#1500" },
+    { "input": "2,5+#1500", "locale": "id-ID", "canonical": "2.5+#1500" },
+    { "input": "#1.500,75", "locale": "id-ID", "canonical": "#1500.75" },
+    { "input": "#1.250.000", "locale": "id-ID", "canonical": "#1250000" },
+    { "input": "2.5+#1,500", "locale": "en-US", "canonical": "2.5+#1500" },
+    { "input": "2.5+#1500", "locale": "en-US", "canonical": "2.5+#1500" },
+    { "input": "#1,500.75", "locale": "en-US", "canonical": "#1500.75" },
+    { "input": "", "locale": "id-ID", "canonical": "" },
+    { "input": "   ", "locale": "en-US", "canonical": "" },
+    { "input": "2.5", "locale": "id-ID", "error": "invalid_number" },
+    { "input": "2,5", "locale": "en-US", "error": "invalid_number" },
+    { "input": "#1.50", "locale": "id-ID", "error": "invalid_number" },
+    { "input": "2,12345", "locale": "id-ID", "error": "invalid_number" },
+    { "input": "2*3", "locale": "id-ID", "error": "invalid_step" },
+    { "input": "2;3", "locale": "id-ID", "error": "invalid_step" },
+    { "input": "-5", "locale": "id-ID", "error": "invalid_step" },
+    { "input": "abc", "locale": "en-US", "error": "invalid_step" },
+    { "input": "5%", "locale": "id-ID", "error": "invalid_step" },
+    { "input": "##500", "locale": "id-ID", "error": "invalid_step" },
+    { "input": "2++3", "locale": "id-ID", "error": "empty_step" },
+    { "input": "+2", "locale": "id-ID", "error": "empty_step" },
+    { "input": "2+", "locale": "id-ID", "error": "empty_step" },
+    { "input": "#", "locale": "id-ID", "error": "empty_step" },
+    { "input": "0", "locale": "id-ID", "error": "percent_out_of_range" },
+    { "input": "101", "locale": "id-ID", "error": "percent_out_of_range" },
+    { "input": "100,5", "locale": "id-ID", "error": "percent_out_of_range" },
+    { "input": "#0", "locale": "id-ID", "error": "amount_out_of_range" },
+    { "input": "1+1+1+1+1+1+1+1+1+1+1", "locale": "id-ID", "error": "too_many_steps" },
+    { "input": "#1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "locale": "id-ID", "error": "too_long" }
+  ],
+  "parse_canonical": [
+    { "input": "2+3+5", "canonical": "2+3+5" },
+    { "input": " 2 + #1500.5 ", "canonical": "2+#1500.5" },
+    { "input": "2.50+#1500.00", "canonical": "2.5+#1500" },
+    { "input": "", "canonical": "" },
+    { "input": "012+#0500", "canonical": "12+#500" },
+    { "input": ".", "error": "invalid_number" },
+    { "input": "#,", "error": "invalid_number" },
+    { "input": "#1,500", "error": "invalid_number" },
+    { "input": "2,5", "error": "invalid_number" },
+    { "input": "2.12345", "error": "invalid_number" },
+    { "input": "2*3", "error": "invalid_step" },
+    { "input": "2++3", "error": "empty_step" },
+    { "input": "0", "error": "percent_out_of_range" },
+    { "input": "100.0001", "error": "percent_out_of_range" },
+    { "input": "#0", "error": "amount_out_of_range" },
+    { "input": "1+1+1+1+1+1+1+1+1+1+1", "error": "too_many_steps" }
+  ],
+  "format": [
+    { "canonical": "2.5+#1500", "locale": "id-ID", "display": "2,5+#1.500" },
+    { "canonical": "2.5+#1500", "locale": "en-US", "display": "2.5+#1,500" },
+    { "canonical": "#1500.75", "locale": "id-ID", "display": "#1.500,75" },
+    { "canonical": "#1250000", "locale": "en-US", "display": "#1,250,000" },
+    { "canonical": "2+3+5", "locale": "id-ID", "display": "2+3+5" },
+    { "canonical": "", "locale": "id-ID", "display": "" }
+  ],
+  "readable": [
+    { "canonical": "2.5+#1500", "locale": "id-ID", "currency_prefix": "Rp ", "text": "2,5% + Rp 1.500" },
+    { "canonical": "2.5+#1500", "locale": "en-US", "currency_prefix": "Rp ", "text": "2.5% + Rp 1,500" },
+    { "canonical": "10+5", "locale": "id-ID", "currency_prefix": "Rp ", "text": "10% + 5%" },
+    { "canonical": "#1500.75", "locale": "id-ID", "currency_prefix": "Rp ", "text": "Rp 1.500,75" },
+    { "canonical": "#500", "locale": "en-US", "currency_prefix": "$", "text": "$500" },
+    { "canonical": "", "locale": "id-ID", "currency_prefix": "Rp ", "text": "" }
+  ],
+  "legacy": [
+    { "discount_percent": 10, "discount_amount": 0, "formula": "10" },
+    { "discount_percent": 12.5, "discount_amount": 0, "formula": "12.5" },
+    { "discount_percent": 0, "discount_amount": 5000, "formula": "#5000" },
+    { "discount_percent": 10, "discount_amount": 5000, "formula": "10" },
+    { "discount_percent": 0, "discount_amount": 0, "formula": "" }
+  ],
+  "promotions": {
+    "comment": "Promotion engine cases. evaluate: lines + rules in, per-line applied promotions and the transaction promotions out. A missing field is its zero value; base_ratio 0 or missing reads as 1; a target set lists include ids (products, categories, brands; categories already expanded to their descendants) and exclude ids (ex_products, ex_categories, ex_brands). Applied discount_amount on a line is what that step takes off, in order, starting from quantity x price. schedule: one promotion schedule against a date (YYYY-MM-DD), clock ('' for a back-office document), channel (POS or SALES), branch and outlet ('' for none).",
+    "evaluate": [
+      {
+        "name": "buy 2 get 1 of the same item: quantity 2 does not qualify",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 2, "price": 10000, "base_ratio": 1 }],
+        "rules": [{ "id": "BOGO", "code": "BOGO", "name": "Beli 2 gratis 1", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["kopi"] }, "result": { "scope": "SELECTED", "products": ["kopi"] } }],
+        "expect": { "lines": [{ "key": "L1", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "buy 2 get 1 of the same item: quantity 3 frees one unit",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 3, "price": 10000, "base_ratio": 1 }],
+        "rules": [{ "id": "BOGO", "code": "BOGO", "name": "Beli 2 gratis 1", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["kopi"] }, "result": { "scope": "SELECTED", "products": ["kopi"] } }],
+        "expect": { "lines": [{ "key": "L1", "formula": "#10000", "applied": [{ "promotion_id": "BOGO", "formula": "#10000", "sequence": 1, "discount_amount": 10000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "buy 2 get 1 of the same item: quantity 6 with multiples frees two units",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 6, "price": 10000, "base_ratio": 1 }],
+        "rules": [{ "id": "BOGO", "code": "BOGO", "name": "Beli 2 gratis 1", "condition_type": "ITEM_QTY", "min_qty": 2, "is_multiple": true, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["kopi"] }, "result": { "scope": "SELECTED", "products": ["kopi"] } }],
+        "expect": { "lines": [{ "key": "L1", "formula": "#20000", "applied": [{ "promotion_id": "BOGO", "formula": "#20000", "sequence": 1, "discount_amount": 20000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "buy 2 get 1 of the same item: quantity 6 without multiples frees one unit",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 6, "price": 10000, "base_ratio": 1 }],
+        "rules": [{ "id": "BOGO", "code": "BOGO", "name": "Beli 2 gratis 1", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["kopi"] }, "result": { "scope": "SELECTED", "products": ["kopi"] } }],
+        "expect": { "lines": [{ "key": "L1", "formula": "#10000", "applied": [{ "promotion_id": "BOGO", "formula": "#10000", "sequence": 1, "discount_amount": 10000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "buy 2 bracelets, the earring is free",
+        "lines": [
+          { "key": "G", "product_id": "gelang", "quantity": 2, "price": 50000, "base_ratio": 1 },
+          { "key": "A", "product_id": "anting", "quantity": 1, "price": 30000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "GA", "code": "GELANG", "name": "Gelang dapat anting", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["gelang"] }, "result": { "scope": "SELECTED", "products": ["anting"] } }],
+        "expect": {
+          "lines": [
+            { "key": "G", "formula": "", "applied": [] },
+            { "key": "A", "formula": "100", "applied": [{ "promotion_id": "GA", "formula": "100", "sequence": 1, "discount_amount": 30000 }] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "buy 1 bracelet: the earring stays full price",
+        "lines": [
+          { "key": "G", "product_id": "gelang", "quantity": 1, "price": 50000, "base_ratio": 1 },
+          { "key": "A", "product_id": "anting", "quantity": 1, "price": 30000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "GA", "code": "GELANG", "name": "Gelang dapat anting", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["gelang"] }, "result": { "scope": "SELECTED", "products": ["anting"] } }],
+        "expect": { "lines": [{ "key": "G", "formula": "", "applied": [] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "redeem offer: 30000 of shopping plus the tumbler does not reach 100000",
+        "lines": [
+          { "key": "B", "product_id": "baju", "quantity": 1, "price": 30000, "base_ratio": 1 },
+          { "key": "T", "product_id": "tumbler", "quantity": 1, "price": 75000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "TEBUS", "code": "TEBUS", "name": "Tebus murah tumbler", "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "ITEM_DISCOUNT", "formula": "50", "max_discounted_qty": 1, "result": { "scope": "SELECTED", "products": ["tumbler"] } }],
+        "expect": { "lines": [{ "key": "B", "formula": "", "applied": [] }, { "key": "T", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "redeem offer: 100000 of shopping plus the tumbler qualifies",
+        "lines": [
+          { "key": "B", "product_id": "baju", "quantity": 1, "price": 100000, "base_ratio": 1 },
+          { "key": "T", "product_id": "tumbler", "quantity": 1, "price": 75000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "TEBUS", "code": "TEBUS", "name": "Tebus murah tumbler", "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "ITEM_DISCOUNT", "formula": "50", "max_discounted_qty": 1, "result": { "scope": "SELECTED", "products": ["tumbler"] } }],
+        "expect": {
+          "lines": [
+            { "key": "B", "formula": "", "applied": [] },
+            { "key": "T", "formula": "50", "applied": [{ "promotion_id": "TEBUS", "formula": "50", "sequence": 1, "discount_amount": 37500 }] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "amount condition counts tax on top of an exclusive price",
+        "tax_inclusive": false,
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 95000, "base_ratio": 1, "tax_rate": 11 }],
+        "rules": [{ "id": "NOM", "code": "NOM", "name": "Belanja 100 ribu", "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#10000" }],
+        "expect": { "lines": [{ "key": "L1", "formula": "", "applied": [] }], "transaction": [{ "promotion_id": "NOM", "formula": "#10000", "sequence": 1, "discount_amount": 10000 }], "transaction_discount": 10000 }
+      },
+      {
+        "name": "amount condition with an inclusive price does not add the tax again",
+        "tax_inclusive": true,
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 95000, "base_ratio": 1, "tax_rate": 11 }],
+        "rules": [{ "id": "NOM", "code": "NOM", "name": "Belanja 100 ribu", "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#10000" }],
+        "expect": { "lines": [{ "key": "L1", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "amount condition is measured after the manual line discount",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 110000, "base_ratio": 1, "manual_formula": "10" }],
+        "rules": [{ "id": "NOM", "code": "NOM", "name": "Belanja 100 ribu", "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#10000" }],
+        "expect": { "lines": [{ "key": "L1", "formula": "10", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a parent category covers its children; the manual part follows the promotion even when it should not combine",
+        "lines": [
+          { "key": "K", "product_id": "kopi", "category_id": "cat-kopi", "quantity": 2, "price": 10000, "base_ratio": 1, "manual_formula": "5" },
+          { "key": "R", "product_id": "roti", "category_id": "cat-roti", "quantity": 1, "price": 8000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "MIN", "code": "MINUMAN", "name": "Minuman 10%", "allow_other_discounts": false, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "categories": ["cat-minuman", "cat-kopi"] }, "result": { "scope": "SELECTED", "categories": ["cat-minuman", "cat-kopi"] } }],
+        "expect": {
+          "lines": [
+            { "key": "K", "formula": "10+5", "applied": [{ "promotion_id": "MIN", "formula": "10", "sequence": 1, "discount_amount": 2000 }] },
+            { "key": "R", "formula": "", "applied": [] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "an exclusion wins over an included category",
+        "lines": [
+          { "key": "K", "product_id": "kopi", "category_id": "cat-minuman", "quantity": 1, "price": 10000, "base_ratio": 1 },
+          { "key": "T", "product_id": "teh", "category_id": "cat-minuman", "quantity": 1, "price": 5000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "EX", "code": "EX", "name": "Minuman kecuali teh", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "SELECTED", "categories": ["cat-minuman"], "ex_products": ["teh"] } }],
+        "expect": {
+          "lines": [
+            { "key": "K", "formula": "10", "applied": [{ "promotion_id": "EX", "formula": "10", "sequence": 1, "discount_amount": 1000 }] },
+            { "key": "T", "formula": "", "applied": [] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "brand and category together mean both",
+        "lines": [
+          { "key": "MI", "product_id": "mie-indo", "category_id": "mie", "brand_id": "indofood", "quantity": 1, "price": 3000, "base_ratio": 1 },
+          { "key": "MS", "product_id": "mie-sedaap", "category_id": "mie", "brand_id": "wings", "quantity": 1, "price": 3000, "base_ratio": 1 },
+          { "key": "SI", "product_id": "snack-indo", "category_id": "snack", "brand_id": "indofood", "quantity": 1, "price": 5000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "BM", "code": "BM", "name": "Mie Indofood", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "ALL" }, "result": { "scope": "SELECTED", "brands": ["indofood"], "categories": ["mie"] } }],
+        "expect": {
+          "lines": [
+            { "key": "MI", "formula": "5", "applied": [{ "promotion_id": "BM", "formula": "5", "sequence": 1, "discount_amount": 150 }] },
+            { "key": "MS", "formula": "", "applied": [] },
+            { "key": "SI", "formula": "", "applied": [] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "a capped result takes the cheapest units first; a line partly covered gets one nominal step",
+        "lines": [
+          { "key": "BESAR", "product_id": "kopi-besar", "quantity": 2, "price": 20000, "base_ratio": 1 },
+          { "key": "KECIL", "product_id": "kopi-kecil", "quantity": 3, "price": 12000, "base_ratio": 1 }
+        ],
+        "rules": [{ "id": "MURAH", "code": "MURAH", "name": "4 kopi termurah 50%", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "50", "max_discounted_qty": 4, "condition": { "scope": "SELECTED", "products": ["kopi-besar", "kopi-kecil"] }, "result": { "scope": "SELECTED", "products": ["kopi-besar", "kopi-kecil"] } }],
+        "expect": {
+          "lines": [
+            { "key": "BESAR", "formula": "#10000", "applied": [{ "promotion_id": "MURAH", "formula": "#10000", "sequence": 1, "discount_amount": 10000 }] },
+            { "key": "KECIL", "formula": "50", "applied": [{ "promotion_id": "MURAH", "formula": "50", "sequence": 1, "discount_amount": 18000 }] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "the cheapest unit is compared by base-unit price",
+        "lines": [
+          { "key": "PCS", "product_id": "mie", "quantity": 1, "price": 11000, "base_ratio": 1 },
+          { "key": "DUS", "product_id": "mie", "quantity": 1, "price": 120000, "base_ratio": 12 }
+        ],
+        "rules": [{ "id": "FREE", "code": "FREE", "name": "Gratis 1 mie", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["mie"] }, "result": { "scope": "SELECTED", "products": ["mie"] } }],
+        "expect": {
+          "lines": [
+            { "key": "PCS", "formula": "", "applied": [] },
+            { "key": "DUS", "formula": "#10000", "applied": [{ "promotion_id": "FREE", "formula": "#10000", "sequence": 1, "discount_amount": 10000 }] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "a nominal step is per base unit: 2 boxes of 12 at #500 is #12000",
+        "lines": [{ "key": "DUS", "product_id": "mie", "quantity": 2, "price": 120000, "base_ratio": 12 }],
+        "rules": [{ "id": "DUS500", "code": "DUS500", "name": "Potong 500 per pcs", "condition_type": "ITEM_QTY", "min_qty": 12, "result_type": "ITEM_DISCOUNT", "formula": "#500", "condition": { "scope": "SELECTED", "products": ["mie"] }, "result": { "scope": "SELECTED", "products": ["mie"] } }],
+        "expect": { "lines": [{ "key": "DUS", "formula": "#12000", "applied": [{ "promotion_id": "DUS500", "formula": "#12000", "sequence": 1, "discount_amount": 12000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a capped nominal step on boxes covers only the capped base units",
+        "lines": [{ "key": "DUS", "product_id": "mie", "quantity": 2, "price": 120000, "base_ratio": 12 }],
+        "rules": [{ "id": "DUS6", "code": "DUS6", "name": "Potong 500 untuk 6 pcs", "condition_type": "ITEM_QTY", "min_qty": 12, "result_type": "ITEM_DISCOUNT", "formula": "#500", "max_discounted_qty": 6, "condition": { "scope": "SELECTED", "products": ["mie"] }, "result": { "scope": "SELECTED", "products": ["mie"] } }],
+        "expect": { "lines": [{ "key": "DUS", "formula": "#3000", "applied": [{ "promotion_id": "DUS6", "formula": "#3000", "sequence": 1, "discount_amount": 3000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "two stackable promotions both land, in order",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "A", "code": "A", "name": "Promo A", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": {
+          "lines": [{ "key": "L1", "formula": "10+5", "applied": [
+            { "promotion_id": "A", "formula": "10", "sequence": 1, "discount_amount": 1000 },
+            { "promotion_id": "B", "formula": "5", "sequence": 2, "discount_amount": 450 }
+          ] }],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "a promotion that does not combine keeps its line to itself",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "A", "code": "A", "name": "Promo A", "priority": 10, "is_stackable": false, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "10", "applied": [{ "promotion_id": "A", "formula": "10", "sequence": 1, "discount_amount": 1000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a promotion that does not combine skips a line that already holds one",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "A", "code": "A", "name": "Promo A", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 5, "is_stackable": false, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "10", "applied": [{ "promotion_id": "A", "formula": "10", "sequence": 1, "discount_amount": 1000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "order: priority, then quantity condition, then the largest minimum amount",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 200000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "T1", "code": "T1", "name": "Belanja 50 ribu", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 50000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#1000" },
+          { "id": "T2", "code": "T2", "name": "Belanja 100 ribu", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#2000" },
+          { "id": "Q", "code": "Q", "name": "Beli 1 barang", "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" } },
+          { "id": "P", "code": "P", "name": "Prioritas", "priority": 5, "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1, "result_type": "TRANSACTION_DISCOUNT", "formula": "5" }
+        ],
+        "expect": {
+          "lines": [{ "key": "L1", "formula": "", "applied": [] }],
+          "transaction": [
+            { "promotion_id": "P", "formula": "5", "sequence": 1, "discount_amount": 10000 },
+            { "promotion_id": "Q", "formula": "10", "sequence": 2, "discount_amount": 19000 },
+            { "promotion_id": "T2", "formula": "#2000", "sequence": 3, "discount_amount": 2000 },
+            { "promotion_id": "T1", "formula": "#1000", "sequence": 4, "discount_amount": 1000 }
+          ],
+          "transaction_discount": 32000
+        }
+      },
+      {
+        "name": "transaction discount: a nominal step in multiples, then a percent on what is left",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 250000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "N", "code": "N", "name": "Tiap 100 ribu potong 10 ribu", "priority": 1, "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "is_multiple": true, "result_type": "TRANSACTION_DISCOUNT", "formula": "#10000" },
+          { "id": "PCT", "code": "PCT", "name": "Belanja 100 ribu 5%", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "TRANSACTION_DISCOUNT", "formula": "5" }
+        ],
+        "expect": {
+          "lines": [{ "key": "L1", "formula": "", "applied": [] }],
+          "transaction": [
+            { "promotion_id": "N", "formula": "#20000", "sequence": 1, "discount_amount": 20000 },
+            { "promotion_id": "PCT", "formula": "5", "sequence": 2, "discount_amount": 11500 }
+          ],
+          "transaction_discount": 31500
+        }
+      },
+      {
+        "name": "an amount condition is measured before transaction promotions; the discount still works on what is left",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 100000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "T1", "code": "T1", "name": "Potong 10 ribu", "priority": 1, "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1, "result_type": "TRANSACTION_DISCOUNT", "formula": "#10000" },
+          { "id": "T2", "code": "T2", "name": "Belanja 100 ribu", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10" }
+        ],
+        "expect": {
+          "lines": [{ "key": "L1", "formula": "", "applied": [] }],
+          "transaction": [
+            { "promotion_id": "T1", "formula": "#10000", "sequence": 1, "discount_amount": 10000 },
+            { "promotion_id": "T2", "formula": "10", "sequence": 2, "discount_amount": 9000 }
+          ],
+          "transaction_discount": 19000
+        }
+      },
+      {
+        "name": "a transaction promotion that does not combine blocks the next one",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 100000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "T1", "code": "T1", "name": "Sendiri", "priority": 1, "is_stackable": false, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1, "result_type": "TRANSACTION_DISCOUNT", "formula": "#1000" },
+          { "id": "T2", "code": "T2", "name": "Gabung", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1, "result_type": "TRANSACTION_DISCOUNT", "formula": "#500" }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "", "applied": [] }], "transaction": [{ "promotion_id": "T1", "formula": "#1000", "sequence": 1, "discount_amount": 1000 }], "transaction_discount": 1000 }
+      },
+      {
+        "name": "a manual promotion lands only when the user picked it",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 100000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "M1", "code": "M1", "name": "Tanpa syarat, tidak dipilih", "is_manual": false, "condition_type": "NONE", "result_type": "TRANSACTION_DISCOUNT", "formula": "10" },
+          { "id": "M2", "code": "M2", "name": "Follow Instagram", "is_manual": true, "condition_type": "OTHER", "result_type": "TRANSACTION_DISCOUNT", "formula": "#5000" }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "", "applied": [] }], "transaction": [{ "promotion_id": "M2", "formula": "#5000", "sequence": 1, "discount_amount": 5000 }], "transaction_discount": 5000 }
+      },
+      {
+        "name": "a promotion that would take the line past 10 steps is not attached",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1, "manual_formula": "1+1+1+1+1+1+1+1+1" }],
+        "rules": [
+          { "id": "A", "code": "A", "name": "Promo A", "priority": 2, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 1, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "10+1+1+1+1+1+1+1+1+1", "applied": [{ "promotion_id": "A", "formula": "10", "sequence": 1, "discount_amount": 1000 }] }], "transaction": [], "transaction_discount": 0 }
+      }
+    ],
+    "schedule": [
+      { "name": "no limits", "schedule": { "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "last day of the period", "schedule": { "start_at": "2026-12-01", "end_at": "2026-12-31", "channel_pos": true, "channel_sales": true }, "date": "2026-12-31", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "first day of the period", "schedule": { "start_at": "2026-12-01", "end_at": "2026-12-31", "channel_pos": true, "channel_sales": true }, "date": "2026-12-01", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "after the period", "schedule": { "start_at": "2026-12-01", "end_at": "2026-12-31", "channel_pos": true, "channel_sales": true }, "date": "2027-01-01", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
+      { "name": "before the period", "schedule": { "start_at": "2026-12-01", "channel_pos": true, "channel_sales": true }, "date": "2026-11-30", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
+      { "name": "ISO Monday on a Monday", "schedule": { "days_of_week": [1], "channel_pos": true, "channel_sales": true }, "date": "2026-12-07", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "ISO Sunday is 7", "schedule": { "days_of_week": [7], "channel_pos": true, "channel_sales": true }, "date": "2026-12-13", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "weekdays only on a Sunday", "schedule": { "days_of_week": [1, 2, 3, 4, 5, 6], "channel_pos": true, "channel_sales": true }, "date": "2026-12-13", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
+      { "name": "days 25-31 reach the 28th of a short February", "schedule": { "month_day_ranges": [{ "from": 25, "to": 31 }], "channel_pos": true, "channel_sales": true }, "date": "2026-02-28", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "days 25-31 reach the 29th of a leap February", "schedule": { "month_day_ranges": [{ "from": 25, "to": 31 }], "channel_pos": true, "channel_sales": true }, "date": "2028-02-29", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "days 25-31 reach the 30th of a 30-day month", "schedule": { "month_day_ranges": [{ "from": 25, "to": 31 }], "channel_pos": true, "channel_sales": true }, "date": "2026-04-30", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "days 25-31 do not cover the 24th", "schedule": { "month_day_ranges": [{ "from": 25, "to": 31 }], "channel_pos": true, "channel_sales": true }, "date": "2026-02-24", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
+      { "name": "second of two day ranges", "schedule": { "month_day_ranges": [{ "from": 1, "to": 5 }, { "from": 10, "to": 20 }], "channel_pos": true, "channel_sales": true }, "date": "2026-12-15", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "hours past midnight: late evening", "schedule": { "time_from": "22:00:00", "time_to": "02:00:00", "channel_pos": true }, "date": "2026-12-08", "clock": "23:30", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": true },
+      { "name": "hours past midnight: early morning", "schedule": { "time_from": "22:00", "time_to": "02:00", "channel_pos": true }, "date": "2026-12-08", "clock": "01:59:59", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": true },
+      { "name": "hours past midnight: both ends are included", "schedule": { "time_from": "22:00:00", "time_to": "02:00:00", "channel_pos": true }, "date": "2026-12-08", "clock": "02:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": true },
+      { "name": "hours past midnight: midday is outside", "schedule": { "time_from": "22:00:00", "time_to": "02:00:00", "channel_pos": true }, "date": "2026-12-08", "clock": "12:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": false },
+      { "name": "hours within one day", "schedule": { "time_from": "10:00", "time_to": "14:00", "channel_pos": true }, "date": "2026-12-08", "clock": "14:00:01", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": false },
+      { "name": "a promotion with hours never lands on a back-office document", "schedule": { "time_from": "00:00", "time_to": "23:59", "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
+      { "name": "cashier only promotion on a sales document", "schedule": { "channel_pos": true, "channel_sales": false }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
+      { "name": "cashier only promotion at the cashier", "schedule": { "channel_pos": true, "channel_sales": false }, "date": "2026-12-08", "clock": "09:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": true },
+      { "name": "sales only promotion at the cashier", "schedule": { "channel_pos": false, "channel_sales": true }, "date": "2026-12-08", "clock": "09:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": false },
+      { "name": "branch in scope", "schedule": { "branch_ids": ["b1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": true },
+      { "name": "branch out of scope", "schedule": { "branch_ids": ["b1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b2", "outlet_id": "", "match": false },
+      { "name": "outlet in scope", "schedule": { "outlet_ids": ["o1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "09:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": true },
+      { "name": "a document without an outlet misses an outlet-scoped promotion", "schedule": { "outlet_ids": ["o1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
+      { "name": "branch and outlet scope both have to match", "schedule": { "branch_ids": ["b2"], "outlet_ids": ["o1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "09:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": false }
+    ]
+  },
+  "price_resolution": {
+    "comment": "Price and starting discount of one sales line (Harga & Diskon Pelanggan). input is the line (quantity in the product's unit) with the customer's price and discount categories ('' = none, read as Umum) and the id of Umum; price_rows and discount_rows are the adjustment lines a lookup returned (already effective on the date, at the branch, in IDR). Per category and tier (min_qty, null = base) the newest adjustment wins: effective_date, then created_at, then number. A tier min_qty = m applies only when wholesale_enabled and quantity > m; the highest applying tier is used. Price: the customer's price category, then Umum, then sell_price (min_price null). Starting discount: the customer's discount category (no fallback to Umum unless that category is Umum), then the customer's default, then the product's default; the first found, never summed.",
+    "cases": [
+      {
+        "name": "no adjustment: the product's own selling price",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "base price of the customer's price category",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": 13000, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": 13000, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "wholesale: a quantity above the threshold takes the tier price",
+        "input": { "product_id": "p1", "quantity": 15, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": 13000, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": 12000, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 12500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": 12000, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "wholesale: a quantity equal to the threshold is not above it",
+        "input": { "product_id": "p1", "quantity": 10, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": 13000, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": 12000, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": 13000, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "wholesale off on the product: tiers never apply",
+        "input": { "product_id": "p1", "quantity": 15, "sell_price": 15000, "wholesale_enabled": false, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": 13000, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": 12000, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": 13000, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "wholesale: the highest threshold passed wins",
+        "input": { "product_id": "p1", "quantity": 60, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 50, "price": 11000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 11000, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "wholesale: a threshold not passed gives way to the lower one",
+        "input": { "product_id": "p1", "quantity": 30, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 50, "price": 11000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 12500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "newest: the later effective date wins within a tier",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A2", "number": "PHD/0002", "effective_date": "2026-12-01", "created_at": "2026-11-20T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13800, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-11-01", "created_at": "2026-11-25T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13800, "price_source": "ADJUSTMENT", "adjustment_id": "A2", "adjustment_number": "PHD/0002", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "newest: on the same effective date the one made later wins",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0009", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A2", "number": "PHD/0002", "effective_date": "2026-12-01", "created_at": "2026-12-01T09:00:00Z", "product_id": "p1", "min_qty": null, "price": 13800, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13800, "price_source": "ADJUSTMENT", "adjustment_id": "A2", "adjustment_number": "PHD/0002", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "newest: same date and time, the larger number wins",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A2", "number": "PHD/0002", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13800, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13800, "price_source": "ADJUSTMENT", "adjustment_id": "A2", "adjustment_number": "PHD/0002", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "newest per tier: an older tier still applies under a newer base price",
+        "input": { "product_id": "p1", "quantity": 15, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A2", "number": "PHD/0002", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13800, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-11-01", "created_at": "2026-11-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-11-01", "created_at": "2026-11-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 12500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "the customer's price category has nothing: Umum",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "adjustment_id": "U1", "number": "PHD/0003", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 14000, "min_price": 13500, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 14000, "price_source": "GENERAL", "adjustment_id": "U1", "adjustment_number": "PHD/0003", "min_price": 13500, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "a customer without a price category reads Umum as its own",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "adjustment_id": "U1", "number": "PHD/0003", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 14000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 14000, "price_source": "ADJUSTMENT", "adjustment_id": "U1", "adjustment_number": "PHD/0003", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "the customer's only tier is not reached: Umum",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "adjustment_id": "U1", "number": "PHD/0003", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 14000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 14000, "price_source": "GENERAL", "adjustment_id": "U1", "adjustment_number": "PHD/0003", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "rows of another product are not this line's",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p2", "min_qty": null, "price": 9000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "adjustment_id": "U1", "number": "PHD/0003", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p2", "min_qty": null, "price": 9500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [
+          { "category_id": "grosir", "adjustment_id": "D1", "number": "PHD/0004", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p2", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "the minimum price is the chosen row's, not the base row's",
+        "input": { "product_id": "p1", "quantity": 15, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": 13000, "discount_formula": null },
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 12500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "the customer's category is Umum itself: nothing found gives the selling price",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "umum", "discount_category_id": "umum", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "starting discount: the discount category's adjustment comes first",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "grosir", "adjustment_id": "D1", "number": "PHD/0004", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5+2" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "5+2", "discount_source": "ADJUSTMENT" }
+      },
+      {
+        "name": "starting discount: the customer's default when no adjustment",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "3", "discount_source": "CUSTOMER" }
+      },
+      {
+        "name": "starting discount: the product's default last",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "1", "discount_source": "PRODUCT" }
+      },
+      {
+        "name": "starting discount: a customer with a discount category does not fall back to Umum",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "adjustment_id": "D2", "number": "PHD/0005", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "10" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "starting discount: a customer without a discount category takes Umum's",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": "3", "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "adjustment_id": "D2", "number": "PHD/0005", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "10" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "10", "discount_source": "ADJUSTMENT" }
+      },
+      {
+        "name": "starting discount: tiers follow the wholesale rule too",
+        "input": { "product_id": "p1", "quantity": 12, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "grosir", "adjustment_id": "D1", "number": "PHD/0004", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" },
+          { "category_id": "grosir", "adjustment_id": "D1", "number": "PHD/0004", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": null, "min_price": null, "discount_formula": "7.5" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "7.5", "discount_source": "ADJUSTMENT" }
+      },
+      {
+        "name": "starting discount: the newest adjustment wins",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "grosir", "adjustment_id": "D1", "number": "PHD/0004", "effective_date": "2026-11-01", "created_at": "2026-11-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" },
+          { "category_id": "grosir", "adjustment_id": "D3", "number": "PHD/0006", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "8" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "8", "discount_source": "ADJUSTMENT" }
+      },
+      {
+        "name": "nothing gives a starting discount",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": "", "customer_discount_formula": "", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "price and discount together: wholesale price with the customer's default discount",
+        "input": { "product_id": "p1", "quantity": 20, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "retail", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "adjustment_id": "A1", "number": "PHD/0001", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": 12000, "discount_formula": null }
+        ],
+        "discount_rows": [
+          { "category_id": "grosir", "adjustment_id": "D1", "number": "PHD/0004", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" }
+        ],
+        "expect": { "price": 12500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": 12000, "discount_formula": "3", "discount_source": "CUSTOMER" }
+      }
+    ]
+  },
+  "approval_discount": {
+    "comment": "Minimum discount condition of an approval rule (Syarat Minimal Diskon). Per line: (the line's discount given by hand + its share of the document discount given by hand) / (quantity x price - the line's promotion discount) x 100, rounded to 2 decimals; the result is the largest line. Promotions, on a line or on the whole document, never count. The document discount is spread over the lines by their subtotal, the largest line taking the rounding (Go AllocateHeaderDiscount). discount_amount is the whole line discount, promotions included; header_manual_discount is the document discount without its transaction promotions.",
+    "max_manual_discount_percent": [
+      { "name": "spec example: one line at 20% and one without discount", "header_manual_discount": 0, "lines": [
+        { "quantity": 1, "price": 1000000, "discount_amount": 200000, "promotion_discount_amount": 0, "subtotal": 800000 },
+        { "quantity": 1, "price": 9000000, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 9000000 }
+      ], "percent": 20 },
+      { "name": "no lines", "header_manual_discount": 0, "lines": [], "percent": 0 },
+      { "name": "document discount only, spread by subtotal", "header_manual_discount": 100000, "lines": [
+        { "quantity": 1, "price": 600000, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 600000 },
+        { "quantity": 2, "price": 200000, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 400000 }
+      ], "percent": 10 },
+      { "name": "line discount plus its share of the document discount", "header_manual_discount": 195000, "lines": [
+        { "quantity": 1, "price": 1000000, "discount_amount": 50000, "promotion_discount_amount": 0, "subtotal": 950000 },
+        { "quantity": 1, "price": 1000000, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 1000000 }
+      ], "percent": 14.5 },
+      { "name": "promotion part of a line does not count, the hand-typed part after it does", "header_manual_discount": 0, "lines": [
+        { "quantity": 1, "price": 1000000, "discount_amount": 190000, "promotion_discount_amount": 100000, "subtotal": 810000 }
+      ], "percent": 10 },
+      { "name": "a line with only a promotion is 0", "header_manual_discount": 0, "lines": [
+        { "quantity": 1, "price": 1000000, "discount_amount": 100000, "promotion_discount_amount": 100000, "subtotal": 900000 }
+      ], "percent": 0 },
+      { "name": "document discount on a promoted line is measured after the promotion", "header_manual_discount": 90000, "lines": [
+        { "quantity": 1, "price": 1000000, "discount_amount": 100000, "promotion_discount_amount": 100000, "subtotal": 900000 }
+      ], "percent": 10 },
+      { "name": "rounded to 2 decimals", "header_manual_discount": 0, "lines": [
+        { "quantity": 3, "price": 100, "discount_amount": 100, "promotion_discount_amount": 0, "subtotal": 200 }
+      ], "percent": 33.33 },
+      { "name": "the rounding of the spread goes to the largest line", "header_manual_discount": 100, "lines": [
+        { "quantity": 1, "price": 100, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 100 },
+        { "quantity": 1, "price": 100, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 100 },
+        { "quantity": 1, "price": 100, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 100 }
+      ], "percent": 33.34 },
+      { "name": "a line worth nothing is skipped", "header_manual_discount": 0, "lines": [
+        { "quantity": 0, "price": 1000, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 0 },
+        { "quantity": 1, "price": 1000, "discount_amount": 50, "promotion_discount_amount": 0, "subtotal": 950 }
+      ], "percent": 5 },
+      { "name": "a document discount above the document takes the whole line", "header_manual_discount": 1000, "lines": [
+        { "quantity": 1, "price": 500, "discount_amount": 0, "promotion_discount_amount": 0, "subtotal": 500 }
+      ], "percent": 100 },
+      { "name": "tax-inclusive price: measured on the price as typed", "header_manual_discount": 0, "lines": [
+        { "quantity": 1, "price": 111000, "discount_amount": 11100, "promotion_discount_amount": 0, "subtotal": 90000 }
+      ], "percent": 10 }
+    ]
+  }
+}

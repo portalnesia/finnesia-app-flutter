@@ -47,4 +47,37 @@ abstract class FileRef with _$FileRef {
   /// and only an attached file with a url reaches an `Image.network`.
   String? get renderableUrl =>
       status == 'attached' && url.isNotEmpty ? url : null;
+
+  /// [renderableUrl] as something an `Image.network` can load on this device.
+  ///
+  /// The API signs a file as `/static/<object>?signature=…`, which the web page loads from its
+  /// own origin. The till has no page origin, so the path is resolved against [serverBase], the
+  /// server the device is paired with. Passing the bare path to `Image.network` fails, and the
+  /// tile's fallback icon hides the failure.
+  String? renderableUrlOn(String? serverBase) {
+    final url = renderableUrl;
+    if (url == null) return null;
+    return resolveServerMedia(url, serverBase)?.toString();
+  }
+}
+
+/// Resolves an image the server sent the way an `<img>` on the web page does: a root-relative
+/// path against [serverBase], an absolute `http`/`https` URL as it is. Anything else (a
+/// protocol-relative `//host`, a `/\host`, another scheme, a page-relative path) returns null.
+Uri? resolveServerMedia(String value, String? serverBase) {
+  final raw = value.trim();
+  if (raw.startsWith('/')) {
+    if (raw.startsWith('//') || raw.contains(r'\')) return null;
+    final base = Uri.tryParse(serverBase?.trim() ?? '');
+    if (base == null || !_isWebScheme(base) || base.host.isEmpty) return null;
+    return base.resolve(raw);
+  }
+  final uri = Uri.tryParse(raw);
+  if (uri == null || !_isWebScheme(uri) || uri.host.isEmpty) return null;
+  return uri;
+}
+
+bool _isWebScheme(Uri uri) {
+  final scheme = uri.scheme.toLowerCase();
+  return scheme == 'https' || scheme == 'http';
 }

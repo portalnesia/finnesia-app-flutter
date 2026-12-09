@@ -370,6 +370,33 @@ void main() {
       );
     });
 
+    testWidgets('a logo signed as a path loads from the paired server', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        rigWith(
+          const FileRef(
+            id: 'f1',
+            status: 'attached',
+            url: '/static/b/logo.png?signature=s&expired=1',
+          ),
+        ),
+      );
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is NetworkImage &&
+              (widget.image as NetworkImage).url ==
+                  '${paired.baseUrl}/static/b/logo.png?signature=s&expired=1',
+          description: 'the tenant logo from the paired server',
+        ),
+        findsOneWidget,
+      );
+    });
+
     // A detached or half-uploaded file must not reach an Image.network at all: `renderableUrl`
     // is null, so the banner is the fallback rather than a broken image.
     testWidgets('a logo that is not attached yet falls back', (tester) async {

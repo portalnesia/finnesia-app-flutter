@@ -103,4 +103,70 @@ void main() {
       );
     });
   });
+
+  // The API signs a stored file as `/static/<object>?signature=…`, a path the web page loads
+  // from its own origin. The till has no page origin: it loads from the server it is paired with.
+  group('resolveServerMedia', () {
+    test('resolves a root-relative path against the paired server', () {
+      expect(
+        resolveServerMedia(
+          '/static/a.png?signature=s&expired=1',
+          'https://erp.perusahaan.com',
+        ),
+        Uri.parse(
+          'https://erp.perusahaan.com/static/a.png?signature=s&expired=1',
+        ),
+      );
+      expect(
+        resolveServerMedia('/static/a.png', 'http://localhost:4000'),
+        Uri.parse('http://localhost:4000/static/a.png'),
+      );
+    });
+
+    test('keeps an absolute http or https url as it is', () {
+      expect(
+        resolveServerMedia('https://cdn.example/a.png', null),
+        Uri.parse('https://cdn.example/a.png'),
+      );
+    });
+
+    test('refuses what does not name the server or a web host', () {
+      for (final value in [
+        '',
+        '//cdn.example/a.png',
+        r'/\cdn.example/a.png',
+        'data:image/png;base64,x',
+        'a.png',
+      ]) {
+        expect(
+          resolveServerMedia(value, 'https://erp.perusahaan.com'),
+          isNull,
+          reason: value,
+        );
+      }
+      // No paired server to resolve against.
+      expect(resolveServerMedia('/static/a.png', null), isNull);
+      expect(resolveServerMedia('/static/a.png', 'ftp://x'), isNull);
+    });
+  });
+
+  group('FileRef.renderableUrlOn', () {
+    test('an attached file signed as a path loads from the paired server', () {
+      expect(
+        parse(
+          '{"status":"attached","url":"/static/p/kopi.png?signature=s&expired=1"}',
+        ).renderableUrlOn('https://erp.perusahaan.com'),
+        'https://erp.perusahaan.com/static/p/kopi.png?signature=s&expired=1',
+      );
+    });
+
+    test('a file that is not attached is still not rendered', () {
+      expect(
+        parse(
+          '{"status":"pending","url":"/static/p/kopi.png"}',
+        ).renderableUrlOn('https://erp.perusahaan.com'),
+        isNull,
+      );
+    });
+  });
 }

@@ -5,8 +5,12 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
@@ -49,7 +53,7 @@ Future<void> printReceipt(
       : await PosApi.salesGet(client, (id: sale.id));
   final (settings, outletName) = await (
     readPrintSettings(client),
-    readOutletName(client, sale.outletId),
+    readOutletName(client, sale.outletId, store),
   ).wait;
   final printerFormat = await readPrinterFormatSettings(store);
   final receipt = receiptData(complete, outletName: outletName);
@@ -78,14 +82,107 @@ Future<void> printReceipt(
 
 /// The outlet's name for a printed header, or null when it cannot be read: a missing name is no
 /// reason to hold back the slip.
-Future<String?> readOutletName(ApiClient client, String outletId) async {
+///
+/// A name that was read is kept on the tablet ([saveOutletName]), and one that cannot be read
+/// falls back to the kept one: the bill and the receipt of a sale queued offline print it without
+/// a request (KONTRAK-POS-FLUTTER §12).
+Future<String?> readOutletName(
+  ApiClient client,
+  String outletId,
+  StorePort store,
+) async {
+  final String name;
   try {
-    return (await TenantApi.outletsGet(client, (id: outletId))).name;
+    name = (await TenantApi.outletsGet(client, (id: outletId))).name;
   } on ApiError {
-    return null;
+    return readCachedOutletName(store, outletId);
   } on TransportException {
+    return readCachedOutletName(store, outletId);
+  }
+  if (name.isNotEmpty) {
+    await saveOutletName(store, outletId, name);
+  }
+  return name;
+}
+
+/// Where the outlet's name is kept, with the id it belongs to: a tablet paired to another outlet
+/// must not print this one's name.
+const outletNameKey = 'outlet_name';
+
+/// Keeps [name] as the name of [outletId]. A store that cannot write is not a reason to hold back
+/// the slip being printed: the name is only missing from a later one.
+Future<void> saveOutletName(
+  StorePort store,
+  String outletId,
+  String name,
+) async {
+  try {
+    await store.write(
+      outletNameKey,
+      jsonEncode({'outlet_id': outletId, 'name': name}),
+    );
+  } on StoreException {
+    return;
+  }
+}
+
+/// The name kept for [outletId], or null when none is kept for it (never read, another outlet's,
+/// or unreadable). Reads the tablet only.
+Future<String?> readCachedOutletName(StorePort store, String outletId) async {
+  try {
+    final raw = await store.read(outletNameKey);
+    if (raw == null) return null;
+    final kept = jsonDecode(raw);
+    if (kept is! Map<String, dynamic> || kept['outlet_id'] != outletId) {
+      return null;
+    }
+    final name = kept['name'];
+    return name is String && name.isNotEmpty ? name : null;
+  } on StoreException {
+    return null;
+  } on FormatException {
     return null;
   }
+}
+
+/// Prints the bill of a basket that is not paid yet (KONTRAK-POS-FLUTTER §12) to the printer the
+/// receipt goes to, with the receipt's paper width, cutter and tear feed.
+///
+/// Nothing here reaches the network: a guest asks for the bill whether or not the till is online,
+/// and the bill has no record to read. [footerText] is the shop's receipt footer when the till
+/// already holds its settings. Failures are the printer's, reported by the caller exactly as for a
+/// receipt (`runPrint`).
+Future<void> printBill(
+  BillSale bill, {
+  String? footerText,
+  required PrinterPort printer,
+  required PrintQueuePort printQueue,
+  required StorePort store,
+  required L10n l10n,
+  required TargetPlatform platform,
+}) async {
+  final printerFormat = await readPrinterFormatSettings(store);
+  final bluetoothBytes = billBytesFor(
+    bill,
+    l10n: l10n,
+    footerText: footerText,
+    columns: printerFormat.columns,
+    autoCutter: printerFormat.autoCutter,
+    tearFeedLines: printerFormat.tearFeedLines,
+  );
+  await printSelectedDocument(
+    bluetoothBytes: bluetoothBytes,
+    buildWindowsPdf: (pageSize) => renderReceiptPdf(
+      escPosBytes: bluetoothBytes,
+      columns: printerFormat.columns,
+      pageFormat: windowsQueuePageFormat(pageSize),
+    ),
+    documentName: l10n.billPrint,
+    bluetooth: printer,
+    printQueue: printQueue,
+    store: store,
+    platform: platform,
+  );
 }
 
 /// The last six characters of a `client_ref`, which is what ties a temporary receipt to its sale.
@@ -133,10 +230,13 @@ Future<void> printPendingReceipt(
     changeAmount: entry.receipt.changeAmount,
     status: '',
     invoiceItems: entry.receipt.items.map(toInvoiceItem).toList(),
+    taxItems: entry.receipt.items.map(taxPresentationItemOf).toList(),
     payments: [
       for (final payment in entry.payload.payments)
         (method: payment.method.wire, amount: payment.amount),
     ],
+    promotionDiscountAmount: entry.receipt.promotionDiscountAmount,
+    promotions: entry.receipt.promotions,
   );
   final bluetoothBytes = receiptBytesFor(
     receipt,

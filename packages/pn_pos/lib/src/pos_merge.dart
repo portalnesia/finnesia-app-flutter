@@ -5,6 +5,8 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_types/src/pos_promotion.dart';
+
 import 'pos_cart.dart';
 import 'pos_hold.dart';
 
@@ -19,12 +21,33 @@ const int maxMergedMemoLength = 500;
 
 bool _hasFlatDiscount(CartLine line) => (line.discountAmount ?? 0) > 0;
 
+bool _discountPartsFold(CartLine a, CartLine b) {
+  if (hasPricingParts(a) || hasPricingParts(b)) {
+    final ia = a.initialDiscount?.formula ?? '';
+    final ib = b.initialDiscount?.formula ?? '';
+    if (ia != ib || ia.contains('#')) return false;
+    return (a.initialDiscountOverridden ?? false) ==
+        (b.initialDiscountOverridden ?? false);
+  }
+  final fa = a.discountFormula ?? '';
+  final fb = b.discountFormula ?? '';
+  if (fa.isEmpty && fb.isEmpty) return true;
+  return fa == fb && !fa.contains('#');
+}
+
 /// Whether [b] can be added into [a] as one more of the same row (`plan/gabung-nota` K4).
 ///
 /// Same product **and** unit, no note on either, no flat discount on either, and the same percent
 /// discount. A noted line is a specific order and a flat discount belongs to one row's quantity
 /// (dividing it back out later would invent or lose rupiah), so neither is ever folded.
+///
+/// A line that carries a formula folds only with a line carrying the same one, and never when it
+/// has a rupiah step (#): that step is for the whole line, like a flat discount. A priced or
+/// promoted line folds by its parts, not by its formula: the promotions come from the quantity
+/// and are worked out again once the lines are joined. The starting discount has to be the same
+/// and changed (or not) by the cashier alike, and a rupiah step in it is for the whole line.
 bool canFoldLines(CartLine a, CartLine b) =>
+    _discountPartsFold(a, b) &&
     a.product.id == b.product.id &&
     a.product.unitId == b.product.unitId &&
     a.note == null &&
@@ -39,17 +62,109 @@ bool canFoldLines(CartLine a, CartLine b) =>
 /// Order: the target's rows first, then the new ones in the order of the source. A line that folds
 /// keeps the target's id. The fresh id for the rest matters: two baskets each hold a `line_1`, and
 /// putting both in one cart would otherwise give two rows one id. Neither input is changed.
-List<CartLine> mergeLines(List<CartLine> target, List<CartLine> incoming) {
+List<CartLine> mergeLines(List<CartLine> target, List<CartLine> incoming) =>
+    mergeLinesTracked(target, incoming).lines;
+
+/// [mergeLines], also saying which line each incoming line ended up in (incoming id → merged id).
+({List<CartLine> lines, Map<String, String> idMap}) mergeLinesTracked(
+  List<CartLine> target,
+  List<CartLine> incoming,
+) {
   final merged = [...target];
+  final idMap = <String, String>{};
   for (final line in incoming) {
     final at = merged.indexWhere((m) => canFoldLines(m, line));
     if (at == -1) {
-      merged.add(line.copyWith(id: newLineId()));
+      final id = newLineId();
+      merged.add(line.copyWith(id: id));
+      idMap[line.id] = id;
     } else {
       merged[at] = merged[at].copyWith(qty: merged[at].qty + line.qty);
+      idMap[line.id] = merged[at].id;
     }
   }
-  return merged;
+  return (lines: merged, idMap: idMap);
+}
+
+/// [overrides] without an entry that is equal in every field to one before it. Two logs joined can
+/// hold the same entry twice (a line moved in part has its entries on both sides, and moving it
+/// back joins them): the sale is logged once.
+List<CartDiscountOverride> _withoutRepeats(
+  Iterable<CartDiscountOverride> overrides,
+) =>
+    overrides.toSet().toList();
+
+/// The promotion state of a merged basket: the promotions picked or taken off in either basket
+/// stay so, and the source's override log follows its lines to where they were merged, without an
+/// entry the target already holds.
+CartPromotionHeader mergePromotionHeader(
+  CartPromotionHeader target,
+  CartPromotionHeader source,
+  Map<String, String> idMap,
+) =>
+    CartPromotionHeader(
+      manualPromotionIds: {
+        ...target.manualPromotionIds,
+        ...source.manualPromotionIds,
+      }.toList(),
+      excludedPromotionIds: {
+        ...target.excludedPromotionIds,
+        ...source.excludedPromotionIds,
+      }.toList(),
+      discountOverrides: _withoutRepeats([
+        ...target.discountOverrides,
+        for (final o in source.discountOverrides)
+          o.lineId == null
+              ? o
+              : o.copyWith(lineId: idMap[o.lineId] ?? o.lineId),
+      ]),
+    );
+
+/// The promotion state of both baskets when lines move from the basket [source] belongs to into
+/// another ([target], empty for a new basket), the way [mergePromotionHeader] follows a merge.
+///
+/// [idMap] is what [mergeLinesTracked] says of the moved lines (moved id → id in the basket moved
+/// into); [staying] are the ids of the lines left behind, a line moved in part among them.
+///
+/// The override log entries of a moved line go with it, under its new id, and so do the
+/// promotions taken off it (an id of [source]'s taken-off promotions that a promotion entry on the
+/// line names). What stays keeps every entry that is still
+/// about one of its own lines, and the ones on the whole sale; an entry of a line moved whole is
+/// gone from it. A line moved in part has its entries on both sides. The picks of hand-picked
+/// promotions and the promotions taken off stay with [source]'s basket: they are its own choices.
+({CartPromotionHeader target, CartPromotionHeader left}) movePromotionHeader({
+  required CartPromotionHeader source,
+  CartPromotionHeader target = const CartPromotionHeader(),
+  required Set<String> staying,
+  required Map<String, String> idMap,
+}) {
+  bool moved(CartDiscountOverride o) =>
+      o.lineId != null && idMap.containsKey(o.lineId);
+  final carried = [
+    for (final o in source.discountOverrides)
+      if (moved(o)) o.copyWith(lineId: idMap[o.lineId]),
+  ];
+  return (
+    target: target.copyWith(
+      excludedPromotionIds: {
+        ...target.excludedPromotionIds,
+        for (final o in carried)
+          if (o.kind == POSDiscountOverrideKind.promotion &&
+              source.excludedPromotionIds.contains(o.promotionId))
+            o.promotionId!,
+      }.toList(),
+      discountOverrides: _withoutRepeats([
+        ...target.discountOverrides,
+        ...carried,
+      ]),
+    ),
+    left: source.copyWith(
+      discountOverrides: [
+        for (final o in source.discountOverrides)
+          if (!moved(o) || staying.contains(o.lineId)) o,
+      ],
+    ),
+  );
 }
 
 /// What merging the header of one basket into another came to.
@@ -103,9 +218,24 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
     }
   }
 
+  final keptCustomer = targetCustomer ?? sourceCustomer;
   return MergedHeader(
-    header: target.copyWith(
-      customerId: targetCustomer ?? sourceCustomer,
+    // The pricing and the name travel with the customer they belong to.
+    header: (targetCustomer == null && sourceCustomer != null
+            ? target.copyWith(
+                customerPriceCategoryId: source.customerPriceCategoryId,
+                customerDiscountCategoryId: source.customerDiscountCategoryId,
+                customerDiscountFormula: source.customerDiscountFormula,
+              )
+            : target)
+        .copyWith(
+      customerId: keptCustomer,
+      // No customer kept, no name: a stray one would name nobody on the bill.
+      customerName: keptCustomer == null
+          ? null
+          : (targetCustomer == null
+              ? source.customerName
+              : target.customerName),
       customerMemo: memo,
       tableNumber: _filled(target.tableNumber) ?? _filled(source.tableNumber),
       queueNumber: _filled(target.queueNumber) ?? _filled(source.queueNumber),

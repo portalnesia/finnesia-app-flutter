@@ -13,6 +13,7 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
 import 'package:pn_pos/src/pos_merge.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
@@ -174,25 +175,39 @@ class HoldController extends ChangeNotifier {
   String _timeLabel() =>
       formatDateTime(now().toIso8601String()).split(', ').last;
 
-  /// What is on the till as a basket. [lines] stands in for the cart's own when the till is about to
-  /// change to them (what is left after a move), so the discount is clamped to what will be there.
-  HeldOrderDraft _draft(String label, {List<CartLine>? lines}) {
+  /// What is on the till as a basket. [lines] and [header] stand in for the cart's own when the
+  /// till is about to change to them (what is left after a move).
+  ///
+  /// The lines are kept as entered ([CartController.inputLines]), and so is the bill discount
+  /// ([CartController.billDiscount], never what it comes to): a basket resumed after an exclusive
+  /// promotion has gone, or with other lines, must get back what the cashier changed or typed on
+  /// its lines and on the bill. What it comes to is worked out whenever the basket is on the till.
+  HeldOrderDraft _draft(
+    String label, {
+    List<CartLine>? lines,
+    CartPromotionHeader? header,
+  }) {
     final d = detail.detail;
-    // A percent is kept as the percent, so a resumed basket takes it of its new total; a flat
-    // amount is kept as the clamped figure. The same split the web till writes.
-    final bill = lines == null
-        ? cart.resolvedBillDiscount
-        : cart.resolvedBillDiscountFor(lines);
+    // A percent is kept as the percent and a flat amount as the amount, the same split the web
+    // till writes.
+    final bill = cart.billDiscount;
+    final percent = bill.percent ?? 0;
     return HeldOrderDraft(
       label: label,
       outletId: outletId,
       customerId: d.customerId.isEmpty ? null : d.customerId,
+      customerPriceCategoryId: _orNull(d.customerPriceCategoryId),
+      customerDiscountCategoryId: _orNull(d.customerDiscountCategoryId),
+      customerDiscountFormula: _orNull(d.customerDiscountFormula ?? ''),
+      // Only while a customer is attached and named, as the web's `heldCustomerName`.
+      customerName: d.customerId.isEmpty ? null : _orNull(d.customerName ?? ''),
       customerMemo: _orNull(d.customerMemo),
       tableNumber: _orNull(d.tableNumber),
       queueNumber: _orNull(d.queueNumber),
-      headerDiscount: bill.percent > 0 ? 0 : bill.amount,
-      headerDiscountPercent: bill.percent > 0 ? bill.percent : null,
-      lines: lines ?? cart.lines.toList(),
+      headerDiscount: percent > 0 ? 0 : bill.amount ?? 0,
+      headerDiscountPercent: percent > 0 ? percent : null,
+      lines: lines ?? cart.inputLines.toList(),
+      promotionHeader: header ?? cart.promotionHeader,
     );
   }
 
@@ -240,12 +255,17 @@ class HoldController extends ChangeNotifier {
     label: draft.label,
     outletId: draft.outletId,
     customerId: draft.customerId,
+    customerPriceCategoryId: draft.customerPriceCategoryId,
+    customerDiscountCategoryId: draft.customerDiscountCategoryId,
+    customerDiscountFormula: draft.customerDiscountFormula,
+    customerName: draft.customerName,
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
+    promotionHeader: draft.promotionHeader,
     heldAt: '',
   );
 
@@ -275,12 +295,25 @@ class HoldController extends ChangeNotifier {
     if (stored == null) return MergeOutcome.sourceMissing;
 
     final merged = mergeHeldHeader(_draft(resumed?.label ?? ''), stored);
-    final lines = mergeLines(cart.lines.toList(), stored.lines);
+    // Lines fold by their parts; the source's promotion picks and override log follow its lines,
+    // and the joined basket's promotions are worked out again before it is stored, keeping what
+    // was entered on each line.
+    final joined = mergeLinesTracked(cart.inputLines.toList(), stored.lines);
+    final promotionHeader = mergePromotionHeader(
+      cart.promotionHeader,
+      stored.promotionHeader,
+      joined.idMap,
+    );
+    final lines = cartInputLines(
+      cart.evaluate(joined.lines, promotionHeader).lines,
+      joined.lines,
+    );
     final target = _entry(
       resumed?.id ?? newHeldOrderId(),
       merged.header.copyWith(
         label: resumed?.label ?? _timeLabel(),
         lines: lines,
+        promotionHeader: promotionHeader,
       ),
     );
 
@@ -296,7 +329,7 @@ class HoldController extends ChangeNotifier {
       return MergeOutcome.notStored;
     }
 
-    cart.setLines(lines);
+    cart.setLines(lines, promotionHeader: promotionHeader);
     final header = merged.header;
     if ((header.customerId ?? '') != detail.detail.customerId) {
       // Not awaited: the name is for the row, and the basket is usable without it.
@@ -304,6 +337,10 @@ class HoldController extends ChangeNotifier {
         detail.restore(
           TransactionDetail(
             customerId: header.customerId ?? '',
+            customerPriceCategoryId: header.customerPriceCategoryId ?? '',
+            customerDiscountCategoryId: header.customerDiscountCategoryId ?? '',
+            customerDiscountFormula: header.customerDiscountFormula,
+            customerName: header.customerName,
             customerMemo: header.customerMemo ?? '',
             tableNumber: header.tableNumber ?? '',
             queueNumber: header.queueNumber ?? '',
@@ -326,9 +363,12 @@ class HoldController extends ChangeNotifier {
   /// [newLabel] (the time when blank) when [targetId] is null (`plan/gabung-nota` §3.2).
   ///
   /// [selection] is units per line id, as for a split bill. The moved lines are added to the
-  /// target the way a merge adds them. What is left stays on the till; the bill discount does not
-  /// follow the lines. Everything is **one write**: the target, and the till's own slot (rewritten
-  /// with what is left, or dropped when nothing is left, in which case the till is emptied).
+  /// target the way a merge adds them, with their override log and the promotions taken off them
+  /// ([movePromotionHeader]). What is left stays on the till; the bill discount does not follow the
+  /// lines and stays as entered, on the till and in its slot (what it comes to on what is left is
+  /// worked out on the till). Everything is **one write**: the target, and the till's own slot
+  /// (rewritten with what is left, or dropped when nothing is left, in which case the till is
+  /// emptied).
   /// A fresh till has no slot to write.
   ///
   /// Like [merge], the till is changed only once the queue is known to hold the result.
@@ -341,7 +381,7 @@ class HoldController extends ChangeNotifier {
         (outcome: outcome, pieces: 0, targetLabel: '');
 
     if (cart.lines.isEmpty) return refused(MoveOutcome.nothingSelected);
-    final divided = splitLines(cart.lines.toList(), selection);
+    final divided = splitLines(cart.inputLines.toList(), selection);
     if (divided.picked.isEmpty) return refused(MoveOutcome.nothingSelected);
 
     final resumed = _resumed;
@@ -356,10 +396,22 @@ class HoldController extends ChangeNotifier {
       if (existing == null) return refused(MoveOutcome.targetMissing);
     }
 
-    final moved = mergeLines(existing?.lines ?? const [], divided.picked);
+    final joined = mergeLinesTracked(
+      existing?.lines ?? const [],
+      divided.picked,
+    );
+    final moved = joined.lines;
+    final remaining = divided.remaining;
+    // The override log and the promotions taken off the moved lines follow them, as in a merge.
+    final headers = movePromotionHeader(
+      source: cart.promotionHeader,
+      target: existing?.promotionHeader ?? const CartPromotionHeader(),
+      staying: {for (final l in remaining) l.id},
+      idMap: joined.idMap,
+    );
     final named = newLabel.trim();
     final target = existing != null
-        ? existing.copyWith(lines: moved)
+        ? existing.copyWith(lines: moved, promotionHeader: headers.target)
         : _entry(
             newHeldOrderId(),
             HeldOrderDraft(
@@ -367,10 +419,10 @@ class HoldController extends ChangeNotifier {
               outletId: outletId,
               headerDiscount: 0,
               lines: moved,
+              promotionHeader: headers.target,
             ),
           );
 
-    final remaining = divided.remaining;
     final put = [target];
     final drop = <String>[];
     HeldOrder? leftBehind;
@@ -380,7 +432,7 @@ class HoldController extends ChangeNotifier {
       } else {
         leftBehind = _entry(
           resumed.id,
-          _draft(resumed.label, lines: remaining),
+          _draft(resumed.label, lines: remaining, header: headers.left),
         );
         put.add(leftBehind);
       }
@@ -395,7 +447,7 @@ class HoldController extends ChangeNotifier {
             after[leftBehind.id]?.lines.length == remaining.length);
     if (!landed) return refused(MoveOutcome.notStored);
 
-    cart.setLines(remaining);
+    cart.setLines(remaining, promotionHeader: headers.left);
     if (remaining.isEmpty) {
       detail.reset();
       _resumed = null;
@@ -411,6 +463,38 @@ class HoldController extends ChangeNotifier {
     );
   }
 
+  /// What [order] comes to on this till now, as resuming it would show it: its lines priced for
+  /// the customer it was held with, its promotions and its bill discount. The list's figure and
+  /// the basket's bill both read this, so they print the total the till will ask for.
+  ({
+    List<CartLine> lines,
+    List<AppliedTransactionPromo> transactionPromotions,
+    CartSummary summary,
+  })
+  summarize(HeldOrder order) => cart.summarizeBasket(
+    order.lines,
+    billDiscount: heldBillDiscount(order),
+    header: order.promotionHeader,
+    customer: heldTransactionDetail(order).pricingCustomer,
+  );
+
+  /// The customer named on [order]'s bill: the name it was held with; for a basket held before
+  /// names were kept, the name this till already knows for that customer (the one on the till,
+  /// or the company's default). Never a request: the bill prints offline. Null for a basket
+  /// without a customer or one this till cannot name.
+  String? billCustomerName(HeldOrder order) {
+    final id = order.customerId ?? '';
+    if (id.isEmpty) return null;
+    final stored = _orNull(order.customerName ?? '');
+    if (stored != null) return stored;
+    final live = detail.detail;
+    if (live.customerId == id) return _orNull(live.customerName ?? '');
+    if (detail.defaultCustomerId == id) {
+      return _orNull(detail.defaultCustomerName ?? '');
+    }
+    return null;
+  }
+
   /// Puts [order] on the till.
   ///
   /// It stays in the queue: it is only removed once it is paid for.
@@ -423,22 +507,34 @@ class HoldController extends ChangeNotifier {
         !await _saveCurrent(_resumed?.label ?? _timeLabel())) {
       return ResumeOutcome.currentNotStored;
     }
-    cart.replaceAll(order.lines, billDiscount: heldBillDiscount(order));
-    // Not awaited: the name is for the row, and the basket is usable without it.
-    detail.restore(
-      TransactionDetail(
-        customerId: order.customerId ?? '',
-        customerMemo: order.customerMemo ?? '',
-        tableNumber: order.tableNumber ?? '',
-        queueNumber: order.queueNumber ?? '',
-      ),
+    // The promotions are worked out again for the hour the basket is resumed at.
+    cart.replaceAll(
+      order.lines,
+      billDiscount: heldBillDiscount(order),
+      promotionHeader: order.promotionHeader,
     );
+    // Not awaited: the name is for the row, and the basket is usable without it.
+    detail.restore(heldTransactionDetail(order));
     _resumed = order;
     await refresh();
     await _analytics.logEvent('tenant_basket_resumed');
     return ResumeOutcome.resumed;
   }
 }
+
+/// The sale detail [order] was held with, as resuming it puts it back: with the pricing it was
+/// held with, since offline the customer cannot be read again and the basket must not fall back
+/// to Umum prices. Its bill, printed without resuming it, is priced from the same.
+TransactionDetail heldTransactionDetail(HeldOrder order) => TransactionDetail(
+  customerId: order.customerId ?? '',
+  customerPriceCategoryId: order.customerPriceCategoryId ?? '',
+  customerDiscountCategoryId: order.customerDiscountCategoryId ?? '',
+  customerDiscountFormula: order.customerDiscountFormula,
+  customerName: order.customerName,
+  customerMemo: order.customerMemo ?? '',
+  tableNumber: order.tableNumber ?? '',
+  queueNumber: order.queueNumber ?? '',
+);
 
 String? _orNull(String text) {
   final trimmed = text.trim();

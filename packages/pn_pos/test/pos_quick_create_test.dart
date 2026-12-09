@@ -28,12 +28,17 @@ void main() {
       expect(canQuickAddProduct(granted(['pos.quick_create'])), isTrue);
     });
 
-    test('whoever already manages products', () {
-      expect(canQuickAddProduct(granted(['master.product.manage'])), isTrue);
+    test('whoever may create products', () {
+      expect(canQuickAddProduct(granted(['master.product.create'])), isTrue);
     });
 
-    test('not someone who only manages contacts', () {
-      expect(canQuickAddProduct(granted(['master.contact.manage'])), isFalse);
+    test('not someone who may only create contacts', () {
+      expect(canQuickAddProduct(granted(['master.contact.create'])), isFalse);
+    });
+
+    test('not by the retired manage code, which the server no longer accepts',
+        () {
+      expect(canQuickAddProduct(granted(['master.product.manage'])), isFalse);
     });
 
     test('not anyone before the permission list has loaded', () {
@@ -58,12 +63,17 @@ void main() {
       expect(canQuickAddCustomer(granted(['pos.quick_create'])), isTrue);
     });
 
-    test('whoever already manages contacts', () {
-      expect(canQuickAddCustomer(granted(['master.contact.manage'])), isTrue);
+    test('whoever may create contacts', () {
+      expect(canQuickAddCustomer(granted(['master.contact.create'])), isTrue);
     });
 
-    test('not someone who only manages products', () {
-      expect(canQuickAddCustomer(granted(['master.product.manage'])), isFalse);
+    test('not someone who may only create products', () {
+      expect(canQuickAddCustomer(granted(['master.product.create'])), isFalse);
+    });
+
+    test('not by the retired manage code, which the server no longer accepts',
+        () {
+      expect(canQuickAddCustomer(granted(['master.contact.manage'])), isFalse);
     });
 
     test('anyone granted the wildcard', () {

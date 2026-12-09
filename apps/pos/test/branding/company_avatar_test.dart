@@ -142,6 +142,37 @@ void main() {
       expect(find.byType(ClipOval), findsOneWidget);
     });
 
+    // The API signs a file as a path; the web loads it from its own origin, the till from the
+    // server it is paired with.
+    testWidgets('loads a logo signed as a path from the paired server', (
+      tester,
+    ) async {
+      await pumpAvatar(
+        tester,
+        signedIn.copyWith(
+          companies: [
+            membership(
+              'Toko Budi',
+              logo: const FileRef(
+                id: 'f1',
+                status: 'attached',
+                url: '/static/c/logo.png?signature=s&expired=1',
+              ),
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        tester.widget<Image>(find.byType(Image)).image,
+        isA<NetworkImage>().having(
+          (image) => image.url,
+          'url',
+          'https://erp.perusahaan.com/static/c/logo.png?signature=s&expired=1',
+        ),
+      );
+    });
+
     // A file that is not attached must not reach the network at all, so the initials stand in.
     testWidgets('falls back to the initials for a detached logo', (
       tester,

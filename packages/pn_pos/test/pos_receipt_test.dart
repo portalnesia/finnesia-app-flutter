@@ -5,8 +5,12 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_types/src/category.dart';
+import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-receipt.test.ts`.
@@ -31,6 +35,12 @@ InvoiceItem invoiceItem({
   num lineTotal = 10000,
   Category? category,
   String? note,
+  String? discountFormula,
+  String? manualDiscountFormula,
+  List<SalesInvoicePromotion>? promotions,
+  String? initialDiscountFormula,
+  POSInitialDiscountSource? initialDiscountSource,
+  String? initialDiscountLabel,
 }) =>
     (
       id: id,
@@ -44,9 +54,269 @@ InvoiceItem invoiceItem({
       lineTotal: lineTotal,
       category: category,
       note: note,
+      discountFormula: discountFormula,
+      manualDiscountFormula: manualDiscountFormula,
+      promotions: promotions,
+      initialDiscountFormula: initialDiscountFormula,
+      initialDiscountSource: initialDiscountSource,
+      initialDiscountLabel: initialDiscountLabel,
+    );
+
+SalesInvoicePromotion trail({
+  int sequence = 1,
+  String name = 'Promo Kopi',
+  num discountAmount = 2000,
+  String? invoiceItemId = 'itm_1',
+}) =>
+    SalesInvoicePromotion(
+      id: 'trl_$sequence',
+      invoiceItemId: invoiceItemId,
+      promotionId: 'prm_$sequence',
+      promotionName: name,
+      sequence: sequence,
+      formula: '10',
+      discountAmount: discountAmount,
     );
 
 void main() {
+  // Port of `describe('posReceiptLines - promotions and starting discount')`.
+  group('posReceiptLines - promotions and starting discount', () {
+    test('names every promotion, in its order, with what it took off', () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            discountFormula: '10+5',
+            promotions: [
+              trail(sequence: 2, name: 'B', discountAmount: 1),
+              trail(sequence: 1, name: 'A'),
+            ],
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discount, 0);
+      expect(line.discountDetail, isNull);
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.promotion(name: 'A', amount: 2000),
+        ReceiptDiscountRow.promotion(name: 'B', amount: 1),
+      ]);
+    });
+
+    test(
+        'names the starting discount after the promotions, from what they left',
+        () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            quantity: 2,
+            price: 10000,
+            discountFormula: '10+5',
+            manualDiscountFormula: '5',
+            initialDiscountFormula: '5',
+            initialDiscountSource: POSInitialDiscountSource.adjustment,
+            initialDiscountLabel: 'Grosir',
+            promotions: [trail()],
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.promotion(name: 'Promo Kopi', amount: 2000),
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.adjustment,
+          label: 'Grosir',
+          text: '5%',
+          amount: 900,
+        ),
+      ]);
+    });
+
+    test('a starting discount alone, in rupiah, is told in words', () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            discountFormula: '#1000',
+            initialDiscountFormula: '#1000',
+            initialDiscountSource: POSInitialDiscountSource.customer,
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.customer,
+          label: '',
+          text: 'Rp 1.000',
+          amount: 1000,
+        ),
+      ]);
+    });
+
+    test('names the cashier step last, with its percent when it is one', () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            quantity: 2,
+            price: 10000,
+            discountFormula: '10+5+2',
+            manualDiscountFormula: '5+2',
+            initialDiscountFormula: '5',
+            initialDiscountSource: POSInitialDiscountSource.adjustment,
+            initialDiscountLabel: 'Grosir',
+            promotions: [trail()],
+            lineTotal: 16758,
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.promotion(name: 'Promo Kopi', amount: 2000),
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.adjustment,
+          label: 'Grosir',
+          text: '5%',
+          amount: 900,
+        ),
+        ReceiptDiscountRow.manual(percent: '2', amount: 342),
+      ]);
+      expect(line.total, 16758);
+    });
+
+    test('shows a flat cashier step without a percent', () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            manualDiscountFormula: '#1000+#500',
+            initialDiscountFormula: '#1000',
+            initialDiscountSource: POSInitialDiscountSource.customer,
+            lineTotal: 8500,
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.customer,
+          label: '',
+          text: 'Rp 1.000',
+          amount: 1000,
+        ),
+        ReceiptDiscountRow.manual(amount: 500),
+      ]);
+    });
+
+    test('leaves an exclusive line with its promotion only', () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(promotions: [trail(discountAmount: 1000)]),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.promotion(name: 'Promo Kopi', amount: 1000),
+      ]);
+    });
+
+    // A line without promotions keeps manual_discount_formula NULL on the server; the whole
+    // formula is in discount_formula, starting with the starting discount's steps.
+    test(
+        'finds the cashier step in the line formula when no manual part is stored',
+        () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            discountFormula: '5+10',
+            initialDiscountFormula: '5',
+            initialDiscountSource: POSInitialDiscountSource.customer,
+            lineTotal: 8550,
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.customer,
+          label: '',
+          text: '5%',
+          amount: 500,
+        ),
+        ReceiptDiscountRow.manual(percent: '10', amount: 950),
+      ]);
+    });
+
+    // With promotions, discount_formula starts with the promotion steps, so it cannot stand in
+    // for a missing manual part: reading it would print a promotion twice.
+    test(
+        'does not read the line formula as the cashier step on a promoted line',
+        () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+              discountFormula: '10', promotions: [trail(discountAmount: 1000)]),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, hasLength(1));
+    });
+
+    test('an old-style line has no rows', () {
+      final line = posReceiptLines(
+        invoiceItems: [invoiceItem(discountPercent: 10)],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, isNull);
+      expect(line.discount, 1000);
+    });
+  });
+
+  // Port of `describe('posReceiptLines - discount formula')` in `pos-receipt.test.ts`.
+  group('posReceiptLines - discount formula', () {
+    InvoiceItem withFormula(String? formula,
+            {num? discountPercent, num? discountAmount}) =>
+        invoiceItem(
+          quantity: 3,
+          price: 10000,
+          discountFormula: formula,
+          discountPercent: discountPercent,
+          discountAmount: discountAmount,
+        );
+
+    test('carries the discount as words in the company number format', () {
+      final lines = posReceiptLines(
+        invoiceItems: [withFormula('2.5+#1500')],
+        fallbackName: 'Barang',
+      );
+      expect(lines.single.discountDetail, '2,5% + Rp 1.500');
+    });
+
+    test('has no formula for a line without one, old or new', () {
+      for (final item in [
+        withFormula(null),
+        withFormula(''),
+        invoiceItem(discountPercent: 10),
+      ]) {
+        expect(
+          posReceiptLines(invoiceItems: [item], fallbackName: 'Barang')
+              .single
+              .discountDetail,
+          isNull,
+        );
+      }
+    });
+
+    // The server stores the rupiah the formula came to in discount_amount and zero in the
+    // percent.
+    test('reports the stored amount as the line discount', () {
+      final lines = posReceiptLines(
+        invoiceItems: [
+          withFormula('2+#500', discountPercent: 0, discountAmount: 1100),
+        ],
+        fallbackName: 'Barang',
+      );
+      expect(lines.single.discount, 1100);
+    });
+  });
+
   group('posReceiptLines', () {
     test('reads the lines off the invoice, where the server actually puts them',
         () {
@@ -122,6 +392,45 @@ void main() {
       );
 
       expect(lines.single.discount, 1000);
+    });
+
+    // The right of a receipt line is quantity x printed price, before the discounts under it;
+    // [ReceiptLine.total] stays the server's line total, which the sale history reads.
+    test('prints quantity x price at the right, the line total kept apart', () {
+      final lines = posReceiptLines(
+        invoiceItems: [
+          // (a) 2 x 25.000, a 25.000 promotion, 11% added on top.
+          invoiceItem(
+            quantity: 2,
+            price: 25000,
+            lineSubtotal: 25000,
+            lineTotal: 27750,
+            promotions: [trail(discountAmount: 25000)],
+          ),
+          // (b) 2 x 11.100 with 11% inside the price.
+          invoiceItem(
+            id: 'itm_2',
+            quantity: 2,
+            price: 11100,
+            lineSubtotal: 20000,
+            lineTotal: 22200,
+          ),
+          // (d) untaxed, the cashier's 10%.
+          invoiceItem(
+            id: 'itm_3',
+            quantity: 2,
+            price: 25000,
+            discountPercent: 10,
+            discountFormula: '10',
+            lineSubtotal: 45000,
+            lineTotal: 45000,
+          ),
+        ],
+        fallbackName: 'Barang',
+      );
+
+      expect(lines.map((l) => l.gross), [50000, 22200, 50000]);
+      expect(lines.map((l) => l.total), [27750, 22200, 45000]);
     });
 
     test('does not treat inclusive tax carved from the line as a discount', () {
@@ -220,6 +529,201 @@ void main() {
       );
       expect(lines[0].note, isNull);
       expect(lines[1].note, isNull);
+    });
+  });
+
+  group('invoiceItemOf', () {
+    test('reads the promotion parts off a recorded line', () {
+      final item = invoiceItemOf(
+        SalesInvoiceItem(
+          id: 'itm_1',
+          quantity: 2,
+          price: 10000,
+          lineSubtotal: 16758,
+          lineTotal: 16758,
+          discountFormula: '10+5+2',
+          manualDiscountFormula: '5+2',
+          initialDiscountFormula: '5',
+          initialDiscountSource: POSInitialDiscountSource.adjustment,
+          initialDiscountLabel: 'Grosir',
+          promotions: [trail()],
+          product: const SalesInvoiceItemProduct(id: 'p1', name: 'Kopi'),
+        ),
+      );
+      expect(item.productName, 'Kopi');
+      expect(item.discountFormula, '10+5+2');
+      expect(item.manualDiscountFormula, '5+2');
+      expect(item.initialDiscountFormula, '5');
+      expect(item.initialDiscountSource, POSInitialDiscountSource.adjustment);
+      expect(item.initialDiscountLabel, 'Grosir');
+      expect(item.promotions, [trail()]);
+    });
+  });
+
+  // Port of `describe('cart lines in the receipt shape')`: the cart, an offline receipt and a
+  // posted receipt tell discounts the same way.
+  group('cartReceiptItem', () {
+    const kopi =
+        Product(id: 'prd_1', name: 'Kopi', unitId: 'unt_1', sellPrice: 10000);
+    List<ReceiptLine> told(CartLine line) => posReceiptLines(
+          invoiceItems: [invoiceItemOf(cartReceiptItem(line))],
+          fallbackName: 'Barang',
+        );
+
+    test('tells a promoted cart line the same way the posted sale will', () {
+      final line = told(
+        const CartLine(
+          id: 'line_1',
+          product: kopi,
+          qty: 2,
+          discountPercent: 2,
+          discountFormula: '10+5+2',
+          initialDiscount: LineInitialDiscount(
+            formula: '5',
+            source: POSInitialDiscountSource.adjustment,
+            label: 'Grosir',
+          ),
+          promotions: [
+            AppliedLinePromo(
+              promotionId: 'prm_1',
+              name: 'Promo Kopi',
+              formula: '10',
+              sequence: 1,
+              discountAmount: 2000,
+              allowOtherDiscounts: true,
+            ),
+          ],
+        ),
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.promotion(name: 'Promo Kopi', amount: 2000),
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.adjustment,
+          label: 'Grosir',
+          text: '5%',
+          amount: 900,
+        ),
+        ReceiptDiscountRow.manual(percent: '2', amount: 342),
+      ]);
+      expect(line.total, closeTo(16758, 1e-6));
+    });
+
+    test('an exclusive line keeps its promotion and drops the manual part', () {
+      final item = cartReceiptItem(
+        const CartLine(
+          id: 'line_1',
+          product: kopi,
+          qty: 1,
+          discountFormula: '10',
+          excludesHeaderDiscount: true,
+          initialDiscount: LineInitialDiscount(
+            formula: '5',
+            source: POSInitialDiscountSource.customer,
+            label: '',
+          ),
+          promotions: [
+            AppliedLinePromo(
+              promotionId: 'prm_1',
+              name: 'Promo Kopi',
+              formula: '10',
+              sequence: 1,
+              discountAmount: 1000,
+              allowOtherDiscounts: false,
+            ),
+          ],
+        ),
+      );
+      expect(item.manualDiscountFormula, isNull);
+      expect(item.excludesHeaderDiscount, isTrue);
+      expect(item.initialDiscountLabel, isNull);
+      expect(item.promotions?.single.invoiceItemId, 'line_1');
+    });
+
+    test('keeps an old-style line as before', () {
+      final item = cartReceiptItem(
+        const CartLine(
+          id: 'line_1',
+          product: kopi,
+          qty: 2,
+          discountAmount: 1000,
+          unitPrice: 9000,
+        ),
+      );
+      final line = posReceiptLines(
+        invoiceItems: [invoiceItemOf(item)],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.price, 9000);
+      expect(line.discount, 1000);
+      expect(line.discountRows, isNull);
+      expect(line.total, 17000);
+      // Nothing new is written for it, so its queued JSON looks exactly as it did.
+      expect(
+        item.toJson().keys,
+        isNot(anyOf(
+          contains('promotions'),
+          contains('manual_discount_formula'),
+          contains('initial_discount_formula'),
+          contains('excludes_header_discount'),
+          contains('discount_formula'),
+        )),
+      );
+    });
+  });
+
+  group('posReceiptBill', () {
+    test(
+        'lists the transaction promotions and leaves the cashier bill discount on its own',
+        () {
+      final bill = posReceiptBill(
+        discountAmount: 6500,
+        promotionDiscountAmount: 5000,
+        promotions: [
+          trail(
+              invoiceItemId: null, name: 'Belanja 100rb', discountAmount: 5000),
+        ],
+      );
+      expect(bill.promotions, [(name: 'Belanja 100rb', amount: 5000)]);
+      expect(bill.manualDiscount, 1500);
+    });
+
+    test('reads the promotions in their order and skips a line promotion', () {
+      final bill = posReceiptBill(
+        discountAmount: 3000,
+        promotionDiscountAmount: null,
+        promotions: [
+          trail(
+              sequence: 2,
+              invoiceItemId: null,
+              name: 'B',
+              discountAmount: 1000),
+          trail(sequence: 3, name: 'Baris', discountAmount: 999),
+          trail(
+              sequence: 1, invoiceItemId: null, name: 'A', discountAmount: 500),
+        ],
+      );
+      expect(bill.promotions.map((p) => p.name), ['A', 'B']);
+      // Without a stored total the promotions' own amounts are summed.
+      expect(bill.manualDiscount, 1500);
+    });
+
+    test('reads an old sale as a bill discount alone', () {
+      final bill = posReceiptBill(
+        discountAmount: 1000,
+        promotionDiscountAmount: null,
+        promotions: null,
+      );
+      expect(bill.promotions, isEmpty);
+      expect(bill.manualDiscount, 1000);
+    });
+
+    test('never reports a negative cashier discount', () {
+      final bill = posReceiptBill(
+        discountAmount: 0,
+        promotionDiscountAmount: 500,
+        promotions: [trail(invoiceItemId: null, discountAmount: 500)],
+      );
+      expect(bill.manualDiscount, 0);
     });
   });
 
