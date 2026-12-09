@@ -6,20 +6,24 @@
  */
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_cart.dart';
-import 'package:pn_pos/src/pos_receipt.dart' show formatDiscountPercent;
+import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_escpos_format.dart' show receiptDiscountRowLabel;
+import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/printer/receipt.dart' show receiptLabels;
 import 'package:pos/screens/common/category_ticket_buttons.dart';
+import 'package:pos/screens/till/discount_input.dart';
 import 'package:pos/screens/till/line_discount_dialog.dart';
 import 'package:pos/screens/till/line_note_dialog.dart';
+import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -41,9 +45,15 @@ class CartPane extends StatelessWidget {
     this.onHold,
     this.onSplit,
     this.onMove,
+    this.permissions = PromotionPermissions.none,
   });
 
   final CartController cart;
+
+  /// "Lepas promo" (`promotion.override`) and changing or removing a starting discount
+  /// (`sales.initial_discount.override`): without them the actions are not drawn. Read live, in
+  /// the pane and in the dialogs it opens.
+  final PromotionPermissions permissions;
 
   /// Who the sale is for. Drawn as one row above the lines, always the same height, so the
   /// cashier can see a customer is attached without the fields pushing the goods off the
@@ -70,10 +80,9 @@ class CartPane extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([cart, detail]),
+      listenable: Listenable.merge([cart, detail, ?permissions.changes]),
       builder: (context, _) {
         final lines = cart.lines;
-        final totals = cart.totals;
         return Column(
           children: [
             Padding(
@@ -114,12 +123,16 @@ class CartPane extends StatelessWidget {
                         key: ValueKey(lines[i].id),
                         line: lines[i],
                         cart: cart,
+                        permissions: permissions,
                       ),
                     ),
             ),
             // The totals and the actions, kept compact (the web's cart footer): every row here is
-            // a row of basket lines the cashier cannot see on a tablet.
+            // a row of basket lines the cashier cannot see on a tablet. One summary row stands for
+            // subtotal, discounts, tax and every transaction promotion, however many there are
+            // (KONTRAK-POS-FLUTTER §10); the Rincian dialog names them.
             DecoratedBox(
+              key: const Key('cart-footer'),
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: context.pn.border)),
               ),
@@ -127,21 +140,19 @@ class CartPane extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Column(
                   children: [
-                    _TotalsRow(
-                      label: l10n.tillSubtotal,
-                      value: formatCurrency(totals.subtotal),
-                    ),
-                    if (totals.discount > 0)
-                      _TotalsRow(
-                        label: l10n.tillDiscount,
-                        value: '-${formatCurrency(totals.discount)}',
+                    _TotalsSummaryRow(cart: cart),
+                    if (lines.isNotEmpty)
+                      _BillDiscountRow(cart: cart, permissions: permissions),
+                    if (lines.isNotEmpty && cart.summary.allLinesExclusive)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          l10n.tillBillDiscountAllExclusive,
+                          style: theme.bodySmall!.copyWith(
+                            color: context.pn.inkMuted,
+                          ),
+                        ),
                       ),
-                    if (totals.tax > 0)
-                      _TotalsRow(
-                        label: l10n.posTax,
-                        value: formatCurrency(totals.tax),
-                      ),
-                    if (lines.isNotEmpty) _BillDiscountRow(cart: cart),
                     const SizedBox(height: 4),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -393,26 +404,30 @@ bool _isDefaultCustomer(TransactionDetailController controller) {
 /// what is rebuilt is what is visible. The catalogue, which is the expensive part, is not
 /// (`plan/ui/findings.md` F32).
 class CartLineTile extends StatelessWidget {
-  const CartLineTile({super.key, required this.line, required this.cart});
+  const CartLineTile({
+    super.key,
+    required this.line,
+    required this.cart,
+    this.permissions = PromotionPermissions.none,
+  });
 
   final CartLine line;
   final CartController cart;
+  final PromotionPermissions permissions;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
+    final primary = Theme.of(context).colorScheme.primary;
     final name = line.product.name;
-    final price = line.product.sellPrice ?? 0;
+    // The unit price the line is sold at: an adjustment's when one applies.
+    final price = linePrice(line);
     final muted = theme.bodySmall!.copyWith(color: pn.inkMuted);
-    final percent = line.discountPercent;
-    final amount = line.discountAmount;
-    final discount = amount != null && amount > 0
-        ? formatCurrency(amount)
-        : (percent != null && percent > 0
-              ? '${formatDiscountPercent(percent)}%'
-              : null);
+    final rows = lineDiscountRows(line);
+    final discount = rows != null ? null : _plainDiscount(line);
+    final exclusive = exclusivePromotion(line);
     // Before tax, as the web's `lineTotal`: the tax is its own row below.
     final total = calcLineTotal(toCartMathLine(line));
 
@@ -442,10 +457,30 @@ class CartLineTile extends StatelessWidget {
             if (discount != null)
               Text(
                 l10n.tillLineDiscountValue(discount),
-                style: theme.bodySmall!.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                style: theme.bodySmall!.copyWith(color: primary),
               ),
+            // Each promotion by name, the starting discount by where it came from, then the
+            // cashier's own step: what the receipt will print, never the formula.
+            for (final row in rows ?? const <ReceiptDiscountRow>[])
+              if (row.amount > 0)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        receiptDiscountRowLabel(row, receiptLabels(l10n)),
+                        style: theme.bodySmall!.copyWith(color: primary),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    MoneyText(
+                      '-${formatCurrency(row.amount)}',
+                      style: theme.bodySmall!.copyWith(color: primary),
+                    ),
+                  ],
+                ),
+            if (exclusive != null)
+              Text(l10n.tillPromoExclusiveLocked(exclusive.name), style: muted),
             Row(
               children: [
                 Expanded(child: Text(formatCurrency(price), style: muted)),
@@ -468,7 +503,11 @@ class CartLineTile extends StatelessWidget {
                   onPressed: () => cart.setQty(line.id, line.qty + 1),
                 ),
                 _NoteButton(line: line, cart: cart),
-                _DiscountButton(line: line, cart: cart),
+                _DiscountButton(
+                  line: line,
+                  cart: cart,
+                  permissions: permissions,
+                ),
                 IconButton(
                   tooltip: l10n.tillRemoveLine(name),
                   icon: const Icon(Icons.delete_outline),
@@ -481,33 +520,89 @@ class CartLineTile extends StatelessWidget {
       ),
     );
   }
+
+  // The discount of a line without pricing parts, as it has always been shown.
+  static String? _plainDiscount(CartLine line) {
+    final formula = line.discountFormula;
+    if (formula != null && formula.isNotEmpty) {
+      return readableDiscountFormula(formula);
+    }
+    final percent = line.discountPercent;
+    final amount = line.discountAmount;
+    if (amount != null && amount > 0) return formatCurrency(amount);
+    if (percent != null && percent > 0) {
+      return '${formatDiscountPercent(percent)}%';
+    }
+    return null;
+  }
+}
+
+/// The discounts of a priced or promoted line, told the way the receipt tells them; null for any
+/// other line, which shows its discount as before.
+List<ReceiptDiscountRow>? lineDiscountRows(CartLine line) {
+  if (!hasPricingParts(line)) return null;
+  return posReceiptLines(
+    invoiceItems: [invoiceItemOf(cartReceiptItem(line))],
+    fallbackName: '',
+  ).first.discountRows;
+}
+
+/// The promotion that keeps other discounts off [line], if one does.
+AppliedLinePromo? exclusivePromotion(CartLine line) {
+  if (line.excludesHeaderDiscount != true) return null;
+  for (final p in line.promotions ?? const <AppliedLinePromo>[]) {
+    if (!p.allowOtherDiscounts) return p;
+  }
+  return null;
 }
 
 /// Opens the line discount dialog. Filled once the line has a discount, like the note button.
+/// Locked on a line held by an exclusive promotion, unless the cashier may take it off.
 class _DiscountButton extends StatelessWidget {
-  const _DiscountButton({required this.line, required this.cart});
+  const _DiscountButton({
+    required this.line,
+    required this.cart,
+    required this.permissions,
+  });
 
   final CartLine line;
   final CartController cart;
+  final PromotionPermissions permissions;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final has =
-        (line.discountPercent ?? 0) > 0 || (line.discountAmount ?? 0) > 0;
+        (line.discountPercent ?? 0) > 0 ||
+        (line.discountAmount ?? 0) > 0 ||
+        (line.discountFormula ?? '').isNotEmpty;
     final key = Key('line-discount-${line.id}');
-    final tooltip = l10n.tillLineDiscountFor(line.product.name);
+    final exclusive = exclusivePromotion(line);
+    final tooltip = exclusive != null
+        ? l10n.tillPromoExclusiveLocked(exclusive.name)
+        : l10n.tillLineDiscountFor(line.product.name);
     const icon = Icon(Icons.percent);
-    void open() => showLineDiscountDialog(context, cart: cart, line: line);
+    final locked = exclusive != null && !permissions.canOverridePromotion;
+    void open() => showLineDiscountDialog(
+      context,
+      cart: cart,
+      line: line,
+      permissions: permissions,
+    );
     return has
         ? IconButton.filledTonal(
             key: key,
             tooltip: tooltip,
             isSelected: true,
             icon: icon,
-            onPressed: open,
+            onPressed: locked ? null : open,
           )
-        : IconButton(key: key, tooltip: tooltip, icon: icon, onPressed: open);
+        : IconButton(
+            key: key,
+            tooltip: tooltip,
+            icon: icon,
+            onPressed: locked ? null : open,
+          );
   }
 }
 
@@ -572,220 +667,661 @@ class _NoteButton extends StatelessWidget {
   }
 }
 
-/// A line of the totals: a quiet label and its amount, as compact as the web's cart footer so the
-/// lines above keep the room. [onTap] makes it the way into what the line sums up, with a chevron
-/// to say so.
+/// A line of the totals: a quiet label and its amount, as compact as the web's cart footer.
 class _TotalsRow extends StatelessWidget {
-  const _TotalsRow({
-    super.key,
-    required this.label,
-    required this.value,
-    this.valueColor,
-    this.onTap,
-  });
+  const _TotalsRow({required this.label, required this.value});
 
   final String label;
   final String value;
-  final Color? valueColor;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
-    final pn = context.pn;
-    final row = Padding(
-      padding: EdgeInsets.symmetric(vertical: onTap == null ? 4 : 10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: MergeSemantics(
         child: Row(
           children: [
             Expanded(
               child: Text(
                 label,
-                style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
+                style: theme.bodyMedium!.copyWith(color: context.pn.inkMuted),
               ),
             ),
-            MoneyText(
-              value,
-              style: theme.bodyMedium!.copyWith(color: valueColor),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 18, color: pn.inkMuted),
-            ],
+            MoneyText(value, style: theme.bodyMedium),
           ],
         ),
       ),
     );
-    return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 }
 
-/// The whole-bill discount as one line of the totals. Tapping it opens the field and the Rp / %
-/// pair in a dialog, so the basket lines keep the room a field would take.
-class _BillDiscountRow extends StatelessWidget {
-  const _BillDiscountRow({required this.cart});
+/// The one summary row of the totals: the discounts first (on a narrow pane the end is what gets
+/// cut, and the subtotal is the figure the cashier needs least), then the subtotal, then the tax
+/// when there is any. Tapping it opens Rincian.
+class _TotalsSummaryRow extends StatelessWidget {
+  const _TotalsSummaryRow({required this.cart});
 
   final CartController cart;
-
-  void _open(BuildContext context) {
-    final l10n = L10n.of(context);
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.tillBillDiscount),
-        content: SizedBox(
-          width: 320,
-          child: _BillDiscountEditor(cart: cart, discount: cart.billDiscount),
-        ),
-        actions: [
-          FilledButton(
-            key: const Key('bill-discount-close'),
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.commonClose),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final bill = cart.resolvedBillDiscount;
-    final set = bill.amount > 0;
-    return _TotalsRow(
-      key: const Key('bill-discount'),
-      label: set && bill.percent > 0
-          ? l10n.tillBillDiscountPercentRow(formatDiscountPercent(bill.percent))
-          : l10n.tillBillDiscount,
-      value: set ? '-${formatCurrency(bill.amount)}' : l10n.tillBillDiscountAdd,
-      valueColor: Theme.of(context).colorScheme.primary,
-      onTap: () => _open(context),
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final summary = cart.summary;
+    final totals = summary.totals;
+    final discount = totals.discount + summary.promotionDiscount;
+    // The web's order: the discount, the tax, then the subtotal, the figure needed least.
+    final text = [
+      if (discount > 0) '${l10n.tillDiscount} -${formatCurrency(discount)}',
+      if (totals.tax > 0) '${l10n.posTax} ${formatCurrency(totals.tax)}',
+      '${l10n.tillSubtotal} ${formatCurrency(totals.subtotal)}',
+    ].join(' · ');
+    return Semantics(
+      button: true,
+      label: l10n.tillTotalsSummaryOpen,
+      child: InkWell(
+        key: const Key('totals-summary'),
+        onTap: () => _showTotalsDetail(context, cart),
+        // 24, not the bill row's 32: it stands for a single text line.
+        child: SizedBox(
+          height: 24,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 14, color: pn.inkMuted),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// The bill discount's field and the Rp / % pair that says what the number means, one height.
-/// What is typed goes into the cart at once. The cart is the source of truth; this keeps only what
-/// it cannot: the text as it is being typed, and which mode the pair is on while the field is
-/// still empty.
-class _BillDiscountEditor extends StatefulWidget {
-  const _BillDiscountEditor({required this.cart, required this.discount});
+/// Rincian: every figure behind the total, read only. Drawn from the cart as it is now, so the
+/// minute's clock or a sync that changes a promotion shows in a dialog already open.
+void _showTotalsDetail(BuildContext context, CartController cart) {
+  final l10n = L10n.of(context);
+  showDialog<void>(
+    context: context,
+    builder: (context) => ListenableBuilder(
+      listenable: cart,
+      builder: (context, _) => _totalsDetail(context, l10n, cart),
+    ),
+  );
+}
+
+Widget _totalsDetail(BuildContext context, L10n l10n, CartController cart) {
+  final summary = cart.summary;
+  final totals = summary.totals;
+  final bill = summary.bill;
+  final theme = Theme.of(context).textTheme;
+  return AlertDialog(
+    title: Text(l10n.tillTotalsDetail),
+    content: SizedBox(
+      width: 360,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _TotalsRow(
+            label: l10n.tillSubtotal,
+            value: formatCurrency(totals.subtotal),
+          ),
+          if (totals.discount > 0)
+            _TotalsRow(
+              label: l10n.tillDiscount,
+              value: '-${formatCurrency(totals.discount)}',
+            ),
+          if (totals.tax > 0)
+            _TotalsRow(label: l10n.posTax, value: formatCurrency(totals.tax)),
+          for (final promo in cart.transactionPromotions)
+            if (promo.discountAmount > 0)
+              _TotalsRow(
+                label: promo.name,
+                value: '-${formatCurrency(promo.discountAmount)}',
+              ),
+          if (bill.amount > 0)
+            _TotalsRow(
+              label: bill.percent > 0
+                  ? l10n.tillBillDiscountPercentRow(
+                      formatDiscountPercent(bill.percent),
+                    )
+                  : l10n.tillBillDiscount,
+              value: '-${formatCurrency(bill.amount)}',
+            ),
+          const Divider(),
+          Row(
+            children: [
+              Expanded(child: Text(l10n.tillTotal, style: theme.titleSmall)),
+              MoneyText(
+                formatCurrency(summary.grandTotal),
+                style: theme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(l10n.commonClose),
+      ),
+    ],
+  );
+}
+
+/// The bill discount and, beside it, the way into Promo Transaksi: one row the height of a total
+/// line, so the promotions take no row of their own (KONTRAK-POS-FLUTTER §10.2).
+class _BillDiscountRow extends StatelessWidget {
+  const _BillDiscountRow({required this.cart, required this.permissions});
+
+  final CartController cart;
+  final PromotionPermissions permissions;
+
+  static const _height = 32.0;
+
+  /// The web's `@[22rem]`: below it (the phone sheet) Promo keeps only its icon.
+  static const _promoLabelMinWidth = 352.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final primary = Theme.of(context).colorScheme.primary;
+    final summary = cart.summary;
+    final bill = summary.bill;
+    // What the cashier saved, not what it comes to: a saved discount nothing is left to take
+    // from still reads as set, at Rp 0 (the web's `hasBillDiscount`).
+    final set = _hasBillDiscount(cart.billDiscount);
+    final disabled = summary.allLinesExclusive;
+    final showPromo =
+        cart.manualPromotions.isNotEmpty ||
+        _removableTransaction(
+          cart,
+          permissions.canOverridePromotion,
+        ).isNotEmpty;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final labelled = constraints.maxWidth >= _promoLabelMinWidth;
+        return SizedBox(
+          height: _height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: l10n.tillBillDiscountEdit,
+                  child: InkWell(
+                    key: const Key('bill-discount'),
+                    onTap: disabled
+                        ? null
+                        : () => _openBillDiscount(context, cart),
+                    child: Row(
+                      children: [
+                        Icon(Icons.percent, size: 16, color: pn.inkMuted),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            l10n.tillBillDiscount,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.bodyMedium!.copyWith(
+                              color: pn.inkMuted,
+                            ),
+                          ),
+                        ),
+                        // The percent sits with the amount, which never truncates: beside the label
+                        // it was the first thing a narrow pane cut off.
+                        if (set) ...[
+                          if (bill.percent > 0) ...[
+                            Text(
+                              '${formatDiscountPercent(bill.percent)}%',
+                              style: theme.bodyMedium!.copyWith(
+                                color: pn.inkMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          MoneyText(
+                            '-${formatCurrency(bill.amount)}',
+                            style: theme.bodyMedium,
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 14,
+                            color: pn.inkMuted,
+                          ),
+                        ] else ...[
+                          Icon(
+                            Icons.add,
+                            size: 14,
+                            color: disabled ? pn.inkMuted : primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            l10n.tillBillDiscountAdd,
+                            style: theme.bodyMedium!.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: disabled ? pn.inkMuted : primary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (showPromo) ...[
+                Center(
+                  child: SizedBox(
+                    height: 16,
+                    child: VerticalDivider(width: 12, color: pn.border),
+                  ),
+                ),
+                Tooltip(
+                  message: l10n.tillPromoTransaction,
+                  child: InkWell(
+                    key: const Key('promo-transaction-open'),
+                    onTap: () => _showPromoTransaction(
+                      context,
+                      cart,
+                      permissions: permissions,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.sell_outlined,
+                            size: 16,
+                            color: pn.inkMuted,
+                          ),
+                          // Icon only on a narrow pane, so the bill discount keeps its label.
+                          if (labelled) ...[
+                            const SizedBox(width: 4),
+                            Text(
+                              l10n.tillPromoShort,
+                              style: theme.bodyMedium!.copyWith(
+                                color: pn.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+bool _hasBillDiscount(BillDiscount discount) =>
+    (discount.percent ?? 0) > 0 || (discount.amount ?? 0) > 0;
+
+/// The transaction promotions the cashier may take off: automatic ones, with the permission (a
+/// hand-picked one is put back with Batalkan instead).
+List<AppliedTransactionPromo> _removableTransaction(
+  CartController cart,
+  bool canOverridePromotion,
+) {
+  if (!canOverridePromotion) return const [];
+  final manual = cart.promotionHeader.manualPromotionIds.toSet();
+  return [
+    for (final p in cart.transactionPromotions)
+      if (!manual.contains(p.promotionId)) p,
+  ];
+}
+
+void _openBillDiscount(BuildContext context, CartController cart) {
+  showDialog<void>(
+    context: context,
+    builder: (context) => _BillDiscountDialog(cart: cart),
+  );
+}
+
+/// Asks before a promotion is taken off; true when the cashier confirmed.
+Future<bool> confirmPromotionRemoval(BuildContext context, String name) async {
+  final l10n = L10n.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l10n.tillPromoRemoveTitle(name)),
+      content: Text(l10n.tillPromoRemoveDesc),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          key: const Key('promo-remove-confirm'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.tillPromoRemove),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
+/// Promo Transaksi: the hand-picked promotions that apply here and now, each with Gunakan or
+/// Batalkan and the condition the cashier checks, and the automatic ones on the sale that a
+/// cashier with the permission may take off. The permission is read live, like the cart.
+void _showPromoTransaction(
+  BuildContext context,
+  CartController cart, {
+  required PromotionPermissions permissions,
+}) {
+  final l10n = L10n.of(context);
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => ListenableBuilder(
+      listenable: Listenable.merge([cart, ?permissions.changes]),
+      builder: (dialogContext, _) {
+        final theme = Theme.of(dialogContext).textTheme;
+        final pn = dialogContext.pn;
+        final picked = cart.promotionHeader.manualPromotionIds.toSet();
+        final removable = _removableTransaction(
+          cart,
+          permissions.canOverridePromotion,
+        );
+        Widget row({
+          required String title,
+          String? subtitle,
+          required Widget action,
+        }) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.titleSmall),
+                    if (subtitle != null && subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              action,
+            ],
+          ),
+        );
+        return AlertDialog(
+          title: Text(l10n.tillPromoTransaction),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.tillPromoTransactionDesc,
+                    style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
+                  ),
+                  for (final promo in cart.manualPromotions)
+                    row(
+                      title: promo.name,
+                      subtitle: promo.conditionNote,
+                      action: picked.contains(promo.id)
+                          ? OutlinedButton(
+                              key: Key('promo-use-${promo.id}'),
+                              onPressed: () => cart.setPromotionPicked(
+                                promo.id,
+                                picked: false,
+                              ),
+                              child: Text(l10n.tillPromoCancel),
+                            )
+                          : FilledButton(
+                              key: Key('promo-use-${promo.id}'),
+                              onPressed: () => cart.setPromotionPicked(
+                                promo.id,
+                                picked: true,
+                              ),
+                              child: Text(l10n.tillPromoUse),
+                            ),
+                    ),
+                  for (final promo in removable)
+                    row(
+                      title: promo.name,
+                      subtitle: l10n.tillPromoApplied(
+                        '-${formatCurrency(promo.discountAmount)}',
+                      ),
+                      action: OutlinedButton(
+                        key: Key('promo-remove-${promo.promotionId}'),
+                        onPressed: () async {
+                          if (!await confirmPromotionRemoval(
+                            dialogContext,
+                            promo.name,
+                          )) {
+                            return;
+                          }
+                          cart.removePromotion(
+                            promo.promotionId,
+                            promo.formula,
+                          );
+                        },
+                        child: Text(l10n.tillPromoRemove),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.commonClose),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// The bill discount's dialog: a draft the cashier types, applied only by Simpan.
+///
+/// A draft that would bring the sale to zero or below is refused, never trimmed: Simpan is off and
+/// the reason shows under the field and the Rp / % pair, not as the field's helper text, so the
+/// pair stays level with the field (KONTRAK-POS-FLUTTER §9.1). A free sale is paid with Komplimen.
+class _BillDiscountDialog extends StatefulWidget {
+  const _BillDiscountDialog({required this.cart});
 
   final CartController cart;
 
-  /// What the cart holds. When it differs from what this editor last sent, the cart changed under
-  /// it and the field follows.
-  final BillDiscount discount;
-
   @override
-  State<_BillDiscountEditor> createState() => _BillDiscountEditorState();
+  State<_BillDiscountDialog> createState() => _BillDiscountDialogState();
 }
 
-class _BillDiscountEditorState extends State<_BillDiscountEditor> {
+class _BillDiscountDialogState extends State<_BillDiscountDialog> {
   static const _height = 40.0;
 
   late final _text = TextEditingController();
-  late BillDiscount _sent = widget.discount;
-  var _percent = false;
+  final _focus = FocusNode();
+  late bool _percent;
 
   @override
   void initState() {
     super.initState();
-    _adopt(widget.discount);
-  }
-
-  @override
-  void didUpdateWidget(_BillDiscountEditor old) {
-    super.didUpdateWidget(old);
-    if (widget.discount != _sent) _adopt(widget.discount);
+    final discount = widget.cart.billDiscount;
+    final percent = discount.percent;
+    final amount = discount.amount;
+    _percent = percent != null && percent > 0;
+    _text.text = formatDiscountInput(_percent ? percent : amount);
+    selectAllOnFocus(_focus, _text);
+    tidyOnBlur(_focus, _text, () => _percent);
   }
 
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  void _adopt(BillDiscount discount) {
-    _sent = discount;
-    final percent = discount.percent;
-    final amount = discount.amount;
-    _percent = percent != null && percent > 0;
-    _text.text = _percent
-        ? formatDiscountPercent(percent!)
-        : (amount != null && amount > 0 ? '${amount.round()}' : '');
-  }
-
-  void _send() {
-    final typed = num.tryParse(_text.text.trim().replaceAll(',', '.')) ?? 0;
-    final next = _percent
+  BillDiscount get _draft {
+    final typed = parseDiscountInput(_text.text, percent: _percent);
+    return _percent
         ? BillDiscount(percent: typed)
         : BillDiscount(amount: typed);
-    // The same normalisation the cart applies, so what is compared above is what it holds.
-    _sent = setBillDiscount(next);
-    widget.cart.setBillDiscount(next);
   }
 
+  void _save() {
+    widget.cart.setBillDiscount(_draft);
+    Navigator.of(context).pop();
+  }
+
+  // The limit, the preview and Simpan are worked out from the cart as it is now: the minute's
+  // clock or a sync can change the total under a dialog already open (the web renders it again).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.cart,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final l10n = L10n.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: _height,
-              child: TextField(
-                key: const Key('bill-discount-field'),
-                controller: _text,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(
-                    _percent ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
-                  ),
-                ],
-                textAlign: TextAlign.end,
-                decoration: InputDecoration(
-                  isDense: true,
-                  labelText: l10n.tillBillDiscount,
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged: (_) => _send(),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Two buttons rather than a select, as the web: the cashier flips between them
-          // mid-sale, and the pressed one has to be readable at a glance. Switching drops the
-          // value, since 10 meant something else a moment ago.
-          Semantics(
-            label: l10n.tillBillDiscountMode,
-            container: true,
-            child: Row(
-              key: const Key('bill-discount-mode'),
-              mainAxisSize: MainAxisSize.min,
+    final theme = Theme.of(context).textTheme;
+    final cart = widget.cart;
+    final summary = cart.summary;
+    final draft = _draft;
+    final tooLarge = billDiscountTooLarge(draft, summary);
+    final preview = draft.percent != null && draft.percent! > 0
+        ? resolveBillDiscount(draft, summary.billBasis).amount
+        : resolveBillDiscount(draft, billDiscountCeiling(summary)).amount;
+    final saved = cart.billDiscount;
+    final hasSaved = _hasBillDiscount(saved);
+    return AlertDialog(
+      title: Text(l10n.tillBillDiscount),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                _modeButton(
-                  percent: false,
-                  label: l10n.tillBillDiscountAmount,
-                  key: const Key('bill-discount-amount'),
+                Expanded(
+                  child: SizedBox(
+                    height: _height,
+                    child: TextField(
+                      key: const Key('bill-discount-field'),
+                      controller: _text,
+                      focusNode: _focus,
+                      autofocus: true,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        _percent
+                            ? percentInputFormatter
+                            : discountInputFormatter,
+                      ],
+                      textAlign: TextAlign.end,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: l10n.tillBillDiscount,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 4),
-                _modeButton(
-                  percent: true,
-                  label: l10n.tillBillDiscountPercent,
-                  key: const Key('bill-discount-percent'),
+                const SizedBox(width: 8),
+                // Two buttons rather than a select: the cashier flips between them mid-sale, and
+                // the pressed one has to read at a glance. Switching clears the value, since 10 as
+                // rupiah and 10 as percent are different discounts.
+                Semantics(
+                  label: l10n.tillBillDiscountMode,
+                  container: true,
+                  child: Row(
+                    key: const Key('bill-discount-mode'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _modeButton(
+                        percent: false,
+                        label: l10n.tillBillDiscountAmount,
+                        key: const Key('bill-discount-amount'),
+                      ),
+                      const SizedBox(width: 4),
+                      _modeButton(
+                        percent: true,
+                        label: l10n.tillBillDiscountPercent,
+                        key: const Key('bill-discount-percent'),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+            if (tooLarge)
+              Padding(
+                key: const Key('bill-discount-too-large'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l10n.tillBillDiscountTooLarge(
+                      formatCurrency(billDiscountCeiling(summary)),
+                    ),
+                    style: theme.bodySmall!.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
+            _TotalsRow(
+              label: l10n.tillBillDiscountPreview,
+              value: '-${formatCurrency(preview)}',
+            ),
+          ],
+        ),
       ),
+      actions: [
+        if (hasSaved)
+          TextButton(
+            key: const Key('bill-discount-remove'),
+            onPressed: () {
+              cart.setBillDiscount(const BillDiscount());
+              Navigator.of(context).pop();
+            },
+            child: Text(l10n.tillBillDiscountRemove),
+          ),
+        TextButton(
+          key: const Key('bill-discount-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          key: const Key('bill-discount-save'),
+          onPressed: tooLarge ? null : _save,
+          child: Text(l10n.commonSave),
+        ),
+      ],
     );
   }
 
@@ -797,9 +1333,10 @@ class _BillDiscountEditorState extends State<_BillDiscountEditor> {
     final pressed = _percent == percent;
     void select() {
       if (pressed) return;
-      setState(() => _percent = percent);
-      _text.clear();
-      _send();
+      setState(() {
+        _percent = percent;
+        _text.clear();
+      });
     }
 
     final style = ButtonStyle(

@@ -166,5 +166,33 @@ void main() {
       expect(wire, contains('"tax_id":"tax_1"'));
       expect(wire, contains('"rate":11'));
     });
+    test('reads what promotions and customer prices key on', () {
+      final p = parse(
+        '''
+        {"id":"p1","name":"Kopi","unit_id":"u1","sell_price":10000,
+         "category_id":"cat1","merek_id":"m1","wholesale_enabled":true,
+         "default_discount_formula":"5+2","unit":{"id":"u1","conversion_ratio":12}}''',
+      );
+
+      expect(p.categoryId, 'cat1');
+      expect(p.merekId, 'm1');
+      expect(p.wholesaleEnabled, isTrue);
+      expect(p.defaultDiscountFormula, '5+2');
+      expect(p.unit?.conversionRatio, 12);
+      // A held basket and the offline queue store the product as JSON; the fields come back.
+      expect(
+        Product.fromJson(jsonDecode(jsonEncode(p)) as Map<String, dynamic>),
+        p,
+      );
+    });
+
+    test('reads a product without those fields as no pricing data', () {
+      final p = parse('{"id":"p1","name":"Kopi","unit_id":"u1"}');
+      expect(p.categoryId, isNull);
+      expect(p.merekId, isNull);
+      expect(p.wholesaleEnabled, isFalse);
+      expect(p.defaultDiscountFormula, isNull);
+      expect(p.unit, isNull);
+    });
   });
 }

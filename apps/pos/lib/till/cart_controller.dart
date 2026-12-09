@@ -7,15 +7,17 @@
 
 import 'dart:async';
 import 'dart:collection';
-import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_cart.dart' as pos_cart;
+import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 
 /// The basket on the till.
@@ -24,13 +26,48 @@ import 'package:pn_types/src/product.dart';
 /// `removeLine`); this only holds the list, says when it changed, and remembers one more thing:
 /// the line that was just removed, so a slipped thumb costs a tap and not a re-scan
 /// (`plan/ui/README.md` §3.5).
+///
+/// ## Prices and promotions (`plan/promo-diskon`)
+///
+/// The basket the cashier built is kept as typed ([_entered]); what the till shows and posts is
+/// that basket priced from the synced adjustments and with the synced promotions landed on it,
+/// for the device's own date and clock ([lines]). It is worked out again after every change, when
+/// the customer or the sync changes, and when [refreshClock] reads the minute again. With both
+/// add-ons off and no line priced earlier, the lines pass through untouched, so the cart is
+/// exactly what it was before promotions existed.
 class CartController extends ChangeNotifier {
-  CartController({required this._analytics, this._preferences});
+  CartController({
+    required this._analytics,
+    this._preferences,
+    this.outletId = '',
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   final AnalyticsPort _analytics;
   final POSPreferences? _preferences;
 
+  /// The outlet this till sells from: a promotion may be limited to some outlets.
+  final String outletId;
+
+  // The device's clock. A promotion with hours is the till's own business, offline included.
+  final DateTime Function() _now;
+
+  // What the cashier rang up, as typed: the cashier's own discounts stay here even while an
+  // exclusive promotion keeps them off the line, and come back when it goes.
+  List<CartLine> _entered = const [];
+
+  // [_entered] priced and promoted; see the class comment.
   List<CartLine> _lines = const [];
+  CartPromotionResult _evaluated = const CartPromotionResult(
+    lines: [],
+    transactionPromotions: [],
+    manualPromotions: [],
+  );
+
+  PricingSnapshot _pricing = const PricingSnapshot();
+  CartPricing? _cartPricing;
+  PricingCustomer _customer = const PricingCustomer();
+  CartPromotionHeader _header = const CartPromotionHeader();
 
   // The last removal only, with the place it sat. One level, on purpose: a cashier who removed
   // three lines by mistake is looking at the cart, and the line they meant is the last one.
@@ -40,37 +77,211 @@ class CartController extends ChangeNotifier {
   /// the methods below, which is where listeners are told.
   List<CartLine> get lines => UnmodifiableListView(_lines);
 
+  /// [lines] with what the cashier entered kept on the lines an exclusive promotion holds
+  /// ([cartInputLines]): the basket as it is stored or carried on (held, merged, moved, split, or
+  /// changed on another line). [lines] is what is shown, posted and printed; an exclusive promotion
+  /// strips the cashier's parts from it, and writing it back would lose them for good.
+  List<CartLine> get inputLines =>
+      UnmodifiableListView(cartInputLines(_lines, _entered));
+
   /// How many pieces, not how many rows: two of one product is two.
   num get itemCount => _lines.fold<num>(0, (sum, line) => sum + line.qty);
 
-  /// The lines are priced at `sell_price`, and a product with none counts as free, as
-  /// `pos-page.tsx` does (`p.sell_price ?? 0`): the server is what refuses a sale it cannot price.
-  CartTotals get totals => totalsOfLines(_lines, preferences: _preferences);
+  /// The lines are priced at their unit price (`sell_price` without an adjustment), and a product
+  /// with none counts as free, as `pos-page.tsx` does (`p.sell_price ?? 0`): the server is what
+  /// refuses a sale it cannot price.
+  CartTotals get totals => summary.totals;
+
+  /// The cart's figures: line totals, the transaction promotions, the bill discount and what is
+  /// left to pay (`summarizeCart`).
+  ///
+  /// Worked out once per change and kept: the footer, the bar and Pay all read it on every build.
+  CartSummary get summary => _summary ??= summarizeCart(
+    _lines,
+    _evaluated.transactionPromotions,
+    _billDiscount,
+    _preferences,
+  );
+  CartSummary? _summary;
+
+  /// Every change to the basket tells listeners, so this is where the kept [summary] goes stale.
+  @override
+  void notifyListeners() {
+    _summary = null;
+    super.notifyListeners();
+  }
+
+  /// The promotions on the whole sale, in the order they were applied.
+  List<AppliedTransactionPromo> get transactionPromotions =>
+      _evaluated.transactionPromotions;
+
+  /// Hand-picked promotions that apply here and now, picked or not ("Promo Transaksi").
+  List<POSPromotionRule> get manualPromotions => _evaluated.manualPromotions;
+
+  /// What was picked, taken off and logged for promotions in this basket.
+  CartPromotionHeader get promotionHeader => _header;
 
   bool get canUndoRemove => _removed != null;
 
   BillDiscount _billDiscount = const BillDiscount();
 
-  /// The whole-bill discount the cashier typed: a percentage or a flat amount, never both.
+  /// The whole-bill discount the cashier typed: a percentage or a flat amount, never both. It is
+  /// what the till shows and what a stored basket keeps, never capped; what it comes to is
+  /// [resolvedBillDiscount].
   BillDiscount get billDiscount => _billDiscount;
 
-  /// What [billDiscount] comes to against the cart total after line discounts and line tax,
-  /// the figure the flat amount has always been taken from. A percent is rounded to a whole
-  /// rupiah as the server rounds it, so the total shown is the total posted.
-  ResolvedBillDiscount get resolvedBillDiscount =>
-      resolveBillDiscount(_billDiscount, totals.grandTotal);
+  /// What [billDiscount] comes to: a percent of the lines not held by an exclusive promotion,
+  /// rounded to a whole rupiah as the server rounds it, or a flat amount capped at what the
+  /// promotions leave. Without promotions this is the old figure against the cart total.
+  ResolvedBillDiscount get resolvedBillDiscount => summary.bill;
 
-  /// What the customer pays: the cart total less the bill discount. Tax is not reduced.
-  num get payable => max(0, totals.grandTotal - resolvedBillDiscount.amount);
+  /// What the customer pays: the cart total less the transaction promotions and the bill
+  /// discount. Tax is not reduced.
+  num get payable => summary.grandTotal;
 
-  /// What the bill discount comes to against [lines] instead of the cart on screen: the figure a
-  /// basket is stored with when its lines are about to change (a flat amount cannot exceed what is
-  /// left to pay, a percent is kept as the percent).
-  ResolvedBillDiscount resolvedBillDiscountFor(List<CartLine> lines) =>
-      resolveBillDiscount(
-        _billDiscount,
-        totalsOfLines(lines, preferences: _preferences).grandTotal,
+  /// [lines] priced and promoted as this cart would be, now: for a basket about to be stored or
+  /// a part of a split bill. [header] defaults to this basket's picks.
+  CartPromotionResult evaluate(
+    List<CartLine> lines, [
+    CartPromotionHeader? header,
+  ]) {
+    final rules = _pricing.promotions?.promotions;
+    final pricing = _cartPricing;
+    if (rules == null && pricing == null && !lines.any(hasPricingParts)) {
+      return CartPromotionResult(
+        lines: lines,
+        transactionPromotions: const [],
+        manualPromotions: const [],
       );
+    }
+    final at = _now();
+    final date = _isoDate(at);
+    final picks = header ?? _header;
+    return applyCartPromotions(
+      priceCart(lines, date: date, pricing: pricing, customer: _customer),
+      rules,
+      PromotionContext(
+        date: date,
+        clock: _clock(at),
+        branchId: _branchId,
+        outletId: outletId,
+        taxEnabled: _preferences?.taxEnabled == true,
+        taxInclusive: _preferences?.priceIncludesTax == true,
+        manualPromotionIds: picks.manualPromotionIds,
+        excludedPromotionIds: picks.excludedPromotionIds,
+      ),
+    );
+  }
+
+  // The outlet's branch as either sync names it (`branch_id || ...`: an empty one is none).
+  String get _branchId {
+    final fromPromotions = _pricing.promotions?.branchId ?? '';
+    if (fromPromotions.isNotEmpty) return fromPromotions;
+    return _pricing.priceAdjustments?.branchId ?? '';
+  }
+
+  /// Works the basket out again and tells listeners.
+  void _changed() {
+    _evaluated = evaluate(_entered);
+    _lines = _evaluated.lines;
+    notifyListeners();
+  }
+
+  /// The synced promotions and adjustments changed (a sync came back, or an add-on was switched
+  /// off): the cart is priced from them at once.
+  void setPricing(PricingSnapshot snapshot) {
+    if (snapshot == _pricing) return;
+    _pricing = snapshot;
+    _cartPricing = cartPricingFromSync(snapshot.priceAdjustments);
+    _changed();
+  }
+
+  /// The customer on the sale changed: their categories price the lines.
+  void setCustomer(PricingCustomer customer) {
+    final same =
+        customer.priceCategoryId == _customer.priceCategoryId &&
+        customer.discountCategoryId == _customer.discountCategoryId &&
+        customer.defaultDiscountFormula == _customer.defaultDiscountFormula;
+    if (same) return;
+    _customer = customer;
+    _changed();
+  }
+
+  /// Reads the device's clock again: a promotion with hours starts or stops on its own. The till
+  /// calls this every minute while it is open.
+  void refreshClock() {
+    if (_entered.isEmpty) return;
+    _changed();
+  }
+
+  /// "Gunakan" / "Batalkan" on a hand-picked promotion.
+  void setPromotionPicked(String promotionId, {required bool picked}) {
+    final ids = _header.manualPromotionIds.where((id) => id != promotionId);
+    _header = _header.copyWith(
+      manualPromotionIds: [...ids, if (picked) promotionId],
+    );
+    _changed();
+  }
+
+  /// "Lepas promo": the promotion stays off for this basket, and the taking-off is logged for
+  /// the server ([lineId] for a line's promotion, none for one on the whole sale).
+  void removePromotion(String promotionId, String formula, {String? lineId}) {
+    _header = CartPromotionHeader(
+      manualPromotionIds: [
+        for (final id in _header.manualPromotionIds)
+          if (id != promotionId) id,
+      ],
+      excludedPromotionIds: {
+        ..._header.excludedPromotionIds,
+        promotionId,
+      }.toList(),
+      discountOverrides: [
+        ..._header.discountOverrides,
+        promotionOverride(promotionId, formula, lineId: lineId),
+      ],
+    );
+    _changed();
+  }
+
+  /// Changes ([formula]) or removes (null) the starting discount of a line, and logs it.
+  ///
+  /// Worked on [inputLines], not [lines]: the other lines go back as the cashier left them, so a
+  /// line an exclusive promotion holds keeps its own changes for when the promotion goes.
+  void changeInitialDiscount(String lineId, String? formula) {
+    final result = overrideInitialDiscount(inputLines, lineId, formula);
+    final override = result.override;
+    if (override == null) return;
+    _entered = result.lines;
+    _header = _header.copyWith(
+      discountOverrides: [..._header.discountOverrides, override],
+    );
+    _changed();
+  }
+
+  /// The plan of a part of a split bill for [selection]. A priced or promoted cart works each side
+  /// out again on its own lines (`repricedSplit`), from what was entered; any other splits exactly
+  /// as before.
+  SplitPlan planPart(SplitSelection selection) {
+    final priced =
+        _pricing.promotions != null ||
+        _cartPricing != null ||
+        _lines.any(hasPricingParts);
+    if (!priced) {
+      return planSplit(
+        _lines,
+        selection,
+        _billDiscount,
+        preferences: _preferences,
+      );
+    }
+    return repricedSplit(
+      inputLines,
+      selection,
+      _billDiscount,
+      _preferences,
+      evaluate,
+    );
+  }
 
   /// A split bill needs two units or more to have two parts: one piece cannot be shared.
   bool get canSplit => itemCount >= 2;
@@ -81,27 +292,38 @@ class CartController extends ChangeNotifier {
   /// The lines keep their ids (the cashier is still looking at the same rows), and a removal
   /// remembered from before is forgotten: the basket it belonged to has changed under it.
   void applyPaidPart(SplitPlan plan) {
-    _lines = List.of(plan.remainingLines);
+    _entered = List.of(plan.remainingLines);
     _billDiscount = pos_cart.setBillDiscount(plan.remainingDiscount);
     _removed = null;
-    notifyListeners();
+    _changed();
   }
 
   /// Puts [lines] on the till as they are: the ids stay (the cashier is looking at these rows) and
   /// the bill discount stays with the cart, as a flat amount is clamped to the total when it is
   /// paid. Used when merging another basket in and when lines move out to another one.
   ///
+  /// [lines] is a basket as entered ([inputLines], or a held basket's lines), never [lines] of a
+  /// cart: those lost the cashier's parts on a line an exclusive promotion holds.
+  ///
   /// An empty list is an empty till, so the discount goes with it.
-  void setLines(List<CartLine> lines) {
-    _lines = List.of(lines);
-    if (_lines.isEmpty) _billDiscount = const BillDiscount();
+  ///
+  /// [promotionHeader] replaces the basket's promotion state when given (a merge joins both, a
+  /// move keeps what is about the lines that stay). The bill discount stays as entered; what it
+  /// comes to on the new lines is worked out with them ([summary]).
+  void setLines(List<CartLine> lines, {CartPromotionHeader? promotionHeader}) {
+    _entered = List.of(lines);
+    if (promotionHeader != null) _header = promotionHeader;
+    if (_entered.isEmpty) {
+      _billDiscount = const BillDiscount();
+      _header = const CartPromotionHeader();
+    }
     _removed = null;
-    notifyListeners();
+    _changed();
   }
 
   void setBillDiscount(BillDiscount discount) {
     _billDiscount = pos_cart.setBillDiscount(discount);
-    notifyListeners();
+    _changed();
   }
 
   /// Takes a whole basket in place of the one there: what a resumed held basket is.
@@ -112,50 +334,59 @@ class CartController extends ChangeNotifier {
   void replaceAll(
     List<CartLine> lines, {
     BillDiscount billDiscount = const BillDiscount(),
+    CartPromotionHeader promotionHeader = const CartPromotionHeader(),
   }) {
     _billDiscount = pos_cart.setBillDiscount(billDiscount);
-    _lines = [
+    final ids = <String, String>{};
+    _entered = [
       for (final line in lines)
-        line.copyWith(id: 'resumed_${++_resumedSequence}'),
+        line.copyWith(id: ids[line.id] = 'resumed_${++_resumedSequence}'),
     ];
+    // The override log names lines by id, so it follows them to their new ones.
+    _header = promotionHeader.copyWith(
+      discountOverrides: [
+        for (final o in promotionHeader.discountOverrides)
+          o.lineId == null ? o : o.copyWith(lineId: ids[o.lineId] ?? o.lineId),
+      ],
+    );
     _removed = null;
-    notifyListeners();
+    _changed();
   }
 
   int _resumedSequence = 0;
 
   void add(Product product) {
-    _lines = addToCart(_lines, product);
-    notifyListeners();
+    _entered = addToCart(_entered, product);
+    _changed();
     unawaited(_analytics.logEvent('tenant_item_added_to_cart'));
   }
 
   void setQty(String lineId, num qty) {
-    if (!_lines.any((line) => line.id == lineId)) return;
-    _lines = setLineQty(_lines, lineId, qty);
-    notifyListeners();
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = setLineQty(_entered, lineId, qty);
+    _changed();
   }
 
   void setLineNote(String lineId, String? note) {
-    if (!_lines.any((line) => line.id == lineId)) return;
-    _lines = pos_cart.setLineNote(_lines, lineId, note);
-    notifyListeners();
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = pos_cart.setLineNote(_entered, lineId, note);
+    _changed();
   }
 
   /// Percent or amount, never both: the server applies the amount when it is present and ignores
   /// the percentage, so the other kind is cleared.
   void setLineDiscount(String lineId, CartDiscount discount) {
-    if (!_lines.any((line) => line.id == lineId)) return;
-    _lines = pos_cart.setLineDiscount(_lines, lineId, discount);
-    notifyListeners();
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = pos_cart.setLineDiscount(_entered, lineId, discount);
+    _changed();
   }
 
   void remove(String lineId) {
-    final index = _lines.indexWhere((line) => line.id == lineId);
+    final index = _entered.indexWhere((line) => line.id == lineId);
     if (index < 0) return;
-    _removed = (line: _lines[index], index: index);
-    _lines = removeLine(_lines, lineId);
-    notifyListeners();
+    _removed = (line: _entered[index], index: index);
+    _entered = removeLine(_entered, lineId);
+    _changed();
     unawaited(_analytics.logEvent('tenant_item_removed_from_cart'));
   }
 
@@ -168,7 +399,7 @@ class CartController extends ChangeNotifier {
 
     // Only a line that carries the same note: a noted line is a specific order, and folding it
     // into a plain one (or the other way round) would hand the kitchen the wrong dish.
-    final same = _lines
+    final same = _entered
         .where(
           (line) =>
               line.product.id == removed.line.product.id &&
@@ -178,22 +409,34 @@ class CartController extends ChangeNotifier {
     if (same != null) {
       // The product was rung up again in the meantime. A second row for one product would
       // print twice on the receipt, so the quantities are joined into the row that is there.
-      _lines = setLineQty(_lines, same.id, same.qty + removed.line.qty);
+      _entered = setLineQty(_entered, same.id, same.qty + removed.line.qty);
     } else {
-      final at = removed.index.clamp(0, _lines.length);
-      _lines = [..._lines.take(at), removed.line, ..._lines.skip(at)];
+      final at = removed.index.clamp(0, _entered.length);
+      _entered = [..._entered.take(at), removed.line, ..._entered.skip(at)];
     }
-    notifyListeners();
+    _changed();
   }
 
   /// Empties the basket. The screen asks first, so there is no undo for this one.
   void clear() {
-    final hadLines = _lines.isNotEmpty;
-    if (!hadLines && _billDiscount == const BillDiscount()) return;
-    _lines = const [];
+    final hadLines = _entered.isNotEmpty;
+    if (!hadLines &&
+        _billDiscount == const BillDiscount() &&
+        _header == const CartPromotionHeader()) {
+      return;
+    }
+    _entered = const [];
     _billDiscount = const BillDiscount();
+    _header = const CartPromotionHeader();
     _removed = null;
-    notifyListeners();
+    _changed();
     if (hadLines) unawaited(_analytics.logEvent('tenant_cart_cleared'));
   }
 }
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+// The device's local date and clock, as the promotion schedule reads them.
+String _isoDate(DateTime at) => '${at.year}-${_two(at.month)}-${_two(at.day)}';
+String _clock(DateTime at) =>
+    '${_two(at.hour)}:${_two(at.minute)}:${_two(at.second)}';

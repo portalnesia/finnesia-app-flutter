@@ -45,6 +45,7 @@ Future<void> pumpCard(
   Product p, {
   double textScale = 1,
   Size size = tile,
+  String? serverBase,
 }) async {
   await tester.pumpWidget(
     harness(
@@ -57,6 +58,7 @@ Future<void> pumpCard(
             stockKnown: false,
             stock: null,
             onPick: (_) {},
+            serverBase: serverBase,
           ),
         ),
       ),
@@ -99,6 +101,33 @@ void main() {
           (image) => image.url,
           'url',
           'https://cdn.example.com/teh.png',
+        ),
+      );
+    });
+
+    // What the API actually sends: a signed path that the web page loads from its own origin.
+    // Handed to Image.network as it is, it fails, and the fallback icon hides the failure.
+    testWidgets('loads a photo signed as a path from the paired server', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        product(
+          image: const FileRef(
+            id: 'f1',
+            status: 'attached',
+            url: '/static/p/teh.png?signature=s&expired=1',
+          ),
+        ),
+        serverBase: 'https://erp.perusahaan.com',
+      );
+
+      expect(
+        tester.widget<Image>(find.byType(Image)).image,
+        isA<NetworkImage>().having(
+          (image) => image.url,
+          'url',
+          'https://erp.perusahaan.com/static/p/teh.png?signature=s&expired=1',
         ),
       );
     });

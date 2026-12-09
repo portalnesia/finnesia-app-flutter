@@ -6,6 +6,7 @@
  */
 
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_types/src/master_data.dart';
 import 'package:test/test.dart';
 
 // Written new: there is no module to port and no `.test.ts` to be an oracle. The behaviours
@@ -46,10 +47,7 @@ void main() {
 
   group('picking a customer', () {
     test('carries the name as well as the id', () {
-      final detail = TransactionDetail.empty.withCustomer(
-        id: 'c1',
-        name: 'Budi',
-      );
+      final detail = TransactionDetail.empty.withCustomerOf(_budi);
 
       expect(detail.customerId, 'c1');
       expect(detail.customerName, 'Budi');
@@ -58,9 +56,8 @@ void main() {
     test('an unknown id leaves no name behind', () {
       // The picker offers a free-text "create this customer" option, and the source clears the
       // name when the id it sends matches nothing in the list it holds.
-      final detail = TransactionDetail.empty.withCustomer(
-        id: 'gone',
-        name: null,
+      final detail = _budi.withCustomerOf(
+        const TransactionDetail(customerId: 'gone'),
       );
 
       expect(detail.customerId, 'gone');
@@ -68,14 +65,37 @@ void main() {
     });
 
     test('replacing a customer does not keep the old name', () {
-      final detail = _budi.withCustomer(id: 'c2', name: 'Siti');
+      final detail = _budi.withCustomerOf(
+        const TransactionDetail(customerId: 'c2', customerName: 'Siti'),
+      );
 
       expect(detail.customerId, 'c2');
       expect(detail.customerName, 'Siti');
     });
 
+    test('replacing a priced customer leaves none of the old pricing behind',
+        () {
+      // Siti's pricing is not known here: the sale must price as Umum, never as Budi's
+      // wholesale category under Siti's name.
+      const pricedBudi = TransactionDetail(
+        customerId: 'c1',
+        customerName: 'Budi',
+        customerPriceCategoryId: 'grosir',
+        customerDiscountCategoryId: 'member',
+        customerDiscountFormula: '5',
+      );
+
+      final detail = pricedBudi.withCustomerOf(
+        const TransactionDetail(customerId: 'c2', customerName: 'Siti'),
+      );
+
+      expect(detail.customerPriceCategoryId, '');
+      expect(detail.customerDiscountCategoryId, '');
+      expect(detail.customerDiscountFormula, isNull);
+    });
+
     test('clearing the customer clears the name with it', () {
-      final detail = _budi.withCustomer(id: '', name: null);
+      final detail = _budi.withCustomerOf(TransactionDetail.empty);
 
       expect(detail.customerId, isEmpty);
       expect(detail.customerName, isNull);
@@ -89,7 +109,9 @@ void main() {
         customerMemo: 'tanpa gula',
       );
 
-      final next = detail.withCustomer(id: 'c2', name: 'Siti');
+      final next = detail.withCustomerOf(
+        const TransactionDetail(customerId: 'c2', customerName: 'Siti'),
+      );
 
       expect(next.tableNumber, '12');
       expect(next.customerMemo, 'tanpa gula');
@@ -240,6 +262,46 @@ void main() {
 
     test('a changed field makes a different detail', () {
       expect(_budi, isNot(_budi.copyWith(tableNumber: '12')));
+    });
+  });
+
+  group('customer pricing', () {
+    const contact = Contact(
+      id: 'c1',
+      name: 'Toko Maju',
+      priceCategoryId: 'grosir',
+      discountCategoryId: 'member',
+      defaultDiscountFormula: '5',
+    );
+
+    test(
+        'a customer read from a contact carries its price and discount categories',
+        () {
+      final detail = TransactionDetail.fromContact(contact);
+      expect(detail.customerId, 'c1');
+      expect(detail.customerName, 'Toko Maju');
+      final pricing = detail.pricingCustomer;
+      expect(pricing.priceCategoryId, 'grosir');
+      expect(pricing.discountCategoryId, 'member');
+      expect(pricing.defaultDiscountFormula, '5');
+    });
+
+    test(
+        'picking another customer takes the categories of that one, and clearing takes them off',
+        () {
+      final picked = TransactionDetail.empty.withCustomerOf(
+        TransactionDetail.fromContact(contact),
+      );
+      expect(picked.pricingCustomer.priceCategoryId, 'grosir');
+      final cleared = picked.withCustomerOf(TransactionDetail.empty);
+      expect(cleared.customerId, '');
+      expect(cleared.pricingCustomer.priceCategoryId, '');
+      expect(cleared.pricingCustomer.defaultDiscountFormula, isNull);
+    });
+
+    test('a walk-in sale prices as Umum', () {
+      expect(TransactionDetail.empty.pricingCustomer.priceCategoryId, '');
+      expect(TransactionDetail.empty.pricingCustomer.discountCategoryId, '');
     });
   });
 }

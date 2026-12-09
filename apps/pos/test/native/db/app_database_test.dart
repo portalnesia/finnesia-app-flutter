@@ -102,7 +102,7 @@ void main() {
 
       expect(
         await _tableNames(db),
-        containsAll(['held_orders', 'pending_sales']),
+        containsAll(['held_orders', 'pending_sales', 'pricing_cache']),
       );
     });
 
@@ -283,29 +283,34 @@ void main() {
       expect(await db.query('pending_sales'), hasLength(1));
     });
 
-    test('a database made before the queue keeps its version and does not '
-        'silently gain the table', () async {
-      // A development tablet holds a version 1 file with only the held orders in it. There is no
-      // migration before the first release (`plan/offline-queue` §4.2), so the version stays 1 and
-      // the missing table fails loudly rather than appearing empty.
-      final before = await databaseFactoryFfi.openDatabase(
-        '${support.path}/finnesia_pos.db',
-        options: OpenDatabaseOptions(
-          version: 1,
-          onCreate: (db, version) => SqliteHoldOrderStore.createTable(db),
-        ),
-      );
-      await before.close();
+    test(
+      'a database made before the queue is upgraded without silently gaining '
+      'the queue table',
+      () async {
+        // A development tablet holds a version 1 file with only the held orders in it. The queue
+        // table came before migrations existed (`plan/offline-queue` §4.2), so the upgrade to
+        // version 2 adds only what version 2 brought (the pricing cache), and the missing queue
+        // table still fails loudly rather than appearing empty.
+        final before = await databaseFactoryFfi.openDatabase(
+          '${support.path}/finnesia_pos.db',
+          options: OpenDatabaseOptions(
+            version: 1,
+            onCreate: (db, version) => SqliteHoldOrderStore.createTable(db),
+          ),
+        );
+        await before.close();
 
-      final after = await openAppDatabase(
-        factory: databaseFactoryFfi,
-        supportDirectory: () async => support,
-      );
-      addTearDown(after.close);
+        final after = await openAppDatabase(
+          factory: databaseFactoryFfi,
+          supportDirectory: () async => support,
+        );
+        addTearDown(after.close);
 
-      expect(await after.getVersion(), 1);
-      expect(await _tableNames(after), isNot(contains('pending_sales')));
-    });
+        expect(await after.getVersion(), 2);
+        expect(await _tableNames(after), isNot(contains('pending_sales')));
+        expect(await _tableNames(after), contains('pricing_cache'));
+      },
+    );
   });
 }
 

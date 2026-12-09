@@ -24,6 +24,14 @@ import 'package:intl/intl.dart';
 
 NumberFormat? _decimal;
 
+/// The locale every amount on the till is written in, whatever the cashier's language: rupiah
+/// is read the Indonesian way. A discount formula beside an amount uses it too, so the two never
+/// disagree about separators.
+const posNumberLocale = 'id_ID';
+
+/// What [formatCurrency] puts before the number.
+const posCurrencyPrefix = 'Rp ';
+
 /// Loads the `id_ID` number symbols.
 ///
 /// **Must be called once before either formatter.** Same reason as
@@ -33,7 +41,7 @@ NumberFormat? _decimal;
 /// Kept separate from `initializePosDateTime` because this needs no timezone database —
 /// pulling in the IANA zones to format a price would be work for nothing.
 void initializePosNumberFormat() {
-  _decimal ??= NumberFormat.decimalPattern('id_ID');
+  _decimal ??= NumberFormat.decimalPattern(posNumberLocale);
 }
 
 NumberFormat get _formatter {
@@ -58,7 +66,7 @@ NumberFormat get _formatter {
 /// would mean fixing it in the source first — `.claude/rules/cross-repo.md` §4.
 String formatCurrency(num? value) {
   if (value == null) return '-';
-  return 'Rp ${_formatter.format(value)}';
+  return '$posCurrencyPrefix${_formatter.format(value)}';
 }
 
 /// Signed currency — used for report balances that can be negative.

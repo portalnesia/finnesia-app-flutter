@@ -6,6 +6,9 @@
  */
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pn_types/src/master_data.dart';
+
+import 'pos_promotion.dart' show PricingCustomer;
 
 part 'pos_transaction_detail.freezed.dart';
 
@@ -47,9 +50,31 @@ abstract class TransactionDetail with _$TransactionDetail {
 
     /// Only shown when the outlet asks for it (`POSPreferences.showQueueNumber`).
     @Default('') String queueNumber,
+
+    /// The customer's sales categories and own discount, read from the contact when it is
+    /// picked, so the till can price for them offline (`plan/promo-diskon`). `''` is Umum.
+    @Default('') String customerPriceCategoryId,
+    @Default('') String customerDiscountCategoryId,
+    String? customerDiscountFormula,
   }) = _TransactionDetail;
 
   const TransactionDetail._();
+
+  /// The customer [contact] as a picker row: its id, name and pricing.
+  factory TransactionDetail.fromContact(Contact contact) => TransactionDetail(
+        customerId: contact.id,
+        customerName: contact.name,
+        customerPriceCategoryId: contact.priceCategoryId ?? '',
+        customerDiscountCategoryId: contact.discountCategoryId ?? '',
+        customerDiscountFormula: contact.defaultDiscountFormula,
+      );
+
+  /// What the price resolver needs of the customer; a walk-in sale prices as Umum.
+  PricingCustomer get pricingCustomer => PricingCustomer(
+        priceCategoryId: customerPriceCategoryId,
+        discountCategoryId: customerDiscountCategoryId,
+        defaultDiscountFormula: customerDiscountFormula,
+      );
 
   /// Nothing filled in. What a fresh transaction starts from, and what `resetCart` writes back.
   static const empty = TransactionDetail();
@@ -118,11 +143,17 @@ abstract class TransactionDetail with _$TransactionDetail {
     return (customer: name, memo: memo);
   }
 
-  /// Picks [id] as the customer, with the [name] the picker knows.
+  /// Puts the customer of [picked] on the sale, with its pricing: another customer's categories
+  /// never stay behind on a sale that changed hands.
   ///
-  /// [name] is null when the id is not in the list the picker holds, and the name is then
-  /// cleared rather than kept: the source clears it for the same reason, so a stale name can
-  /// never sit next to a different customer's id.
-  TransactionDetail withCustomer({required String id, required String? name}) =>
-      copyWith(customerId: id, customerName: name);
+  /// The name comes with it, null when the picker does not know the id, so a stale name can
+  /// never sit next to a different customer's id. This is the only way to change the customer:
+  /// a setter that took the id and name alone would leave the old customer's pricing behind.
+  TransactionDetail withCustomerOf(TransactionDetail picked) => copyWith(
+        customerId: picked.customerId,
+        customerName: picked.customerName,
+        customerPriceCategoryId: picked.customerPriceCategoryId,
+        customerDiscountCategoryId: picked.customerDiscountCategoryId,
+        customerDiscountFormula: picked.customerDiscountFormula,
+      );
 }

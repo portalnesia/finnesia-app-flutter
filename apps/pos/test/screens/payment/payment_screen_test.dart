@@ -14,6 +14,7 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/checkout/checkout_service.dart';
 import 'package:pos/screens/payment/done_screen.dart';
@@ -95,8 +96,12 @@ Widget paymentScreen({
   submit,
   void Function(POSCheckoutDTO payload)? onSent,
   void Function(CheckoutOutcome outcome)? onDone,
+  List<AppliedTransactionPromo> transactionPromotions = const [],
+  List<CartDiscountOverride> discountOverrides = const [],
 }) => harness(
   PaymentScreen(
+    transactionPromotions: transactionPromotions,
+    discountOverrides: discountOverrides,
     grandTotal: total,
     lines: basket ?? lines,
     billDiscount: billDiscount,
@@ -650,5 +655,146 @@ void main() {
       expect(r.payload.discountAmount, isNull);
       expect(r.payload.discountPercent, isNull);
     });
+  });
+
+  group('promotions', () {
+    testWidgets('sends the transaction promotions and the override log, and takes the bill '
+        'discount after the promotions', (tester) async {
+      late POSCheckoutDTO sent;
+      await tester.pumpWidget(
+        paymentScreen(
+          total: 10000,
+          basket: [
+            CartLine(
+              id: 'l1',
+              product: const Product(
+                id: 'p1',
+                name: 'Kopi',
+                unitId: 'u1',
+                sellPrice: 15000,
+              ),
+              qty: 1,
+            ),
+          ],
+          billDiscount: const BillDiscount(amount: 20000),
+          transactionPromotions: const [
+            AppliedTransactionPromo(
+              promotionId: 'prm_t',
+              name: 'Hemat',
+              formula: '#5000',
+              sequence: 1,
+              discountAmount: 5000,
+            ),
+          ],
+          discountOverrides: const [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.promotion,
+              promotionId: 'prm_x',
+              before: '10',
+            ),
+          ],
+          onSent: (p) => sent = p,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(sent.promotions, const [
+        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#5000'),
+      ]);
+      expect(sent.discountOverrides?.single.promotionId, 'prm_x');
+      // A flat bill discount is capped at what the promotions leave: 15000 - 5000.
+      expect(sent.discountAmount, 10000);
+    });
+
+    // Offline, the queue sends what it wrote down: the promotions and the log go with it.
+    testWidgets('the queued copy carries the transaction promotions and the '
+        'override log', (tester) async {
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          total: 10000,
+          basket: [
+            CartLine(
+              id: 'l1',
+              product: const Product(
+                id: 'p1',
+                name: 'Kopi',
+                unitId: 'u1',
+                sellPrice: 15000,
+              ),
+              qty: 1,
+            ),
+          ],
+          transactionPromotions: const [
+            AppliedTransactionPromo(
+              promotionId: 'prm_t',
+              name: 'Hemat',
+              formula: '#5000',
+              sequence: 1,
+              discountAmount: 5000,
+            ),
+          ],
+          discountOverrides: const [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.promotion,
+              promotionId: 'prm_x',
+              before: '10',
+            ),
+          ],
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(queued.payload.promotions, const [
+        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#5000'),
+      ]);
+      expect(queued.payload.discountOverrides?.single.promotionId, 'prm_x');
+    });
+  });
+
+  // KONTRAK-POS-FLUTTER §9.2: the cashier cannot fix a promotion account, so the server's
+  // sentence is shown whole, and the basket stays as it was.
+  group('a promotion the server refuses', () {
+    for (final code in const [
+      'biz_promotion_account_not_found',
+      'biz_promotion_account_header',
+      'biz_promotion_account_inactive',
+      'pos_discount_exceeds_total',
+      'pos_total_must_be_positive',
+    ]) {
+      testWidgets(
+        'shows the server message for $code in full, and does not finish',
+        (tester) async {
+          final message =
+              'Akun Promo untuk promo "Jam Ngopi Pagi Sampai Siang" belum diatur ($code). '
+              'Minta admin mengaturnya di menu Promo sebelum transaksi ini dibayar.';
+          CheckoutOutcome? done;
+          await tester.pumpWidget(
+            paymentScreen(
+              submit: (_, {required entry}) async =>
+                  CheckoutRejected(message, 422),
+              onDone: (o) => done = o,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('confirm-payment')));
+          await tester.pumpAndSettle();
+
+          expect(find.text(message), findsOneWidget);
+          final shown = tester.widget<Text>(find.text(message));
+          expect(shown.maxLines, isNull);
+          expect(shown.overflow, isNot(TextOverflow.ellipsis));
+          expect(done, isNull);
+        },
+      );
+    }
   });
 }

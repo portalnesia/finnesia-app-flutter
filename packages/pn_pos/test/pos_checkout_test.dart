@@ -7,6 +7,7 @@
 
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_checkout.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
@@ -261,6 +262,90 @@ void main() {
     test('a zero or NaN percent is absent, like a zero amount', () {
       expect(build(discountPercent: 0).discountPercent, isNull);
       expect(build(discountPercent: double.nan).discountPercent, isNull);
+    });
+  });
+
+  group('buildCheckoutPayload promotions', () {
+    test('sends a priced or promoted line by its parts', () {
+      final promoted = line.copyWith(
+        unitPrice: 9000,
+        discountFormula: '10+5',
+        promotions: const [
+          AppliedLinePromo(
+            promotionId: 'prm_1',
+            name: 'Promo',
+            formula: '10',
+            sequence: 1,
+            discountAmount: 900,
+            allowOtherDiscounts: true,
+          ),
+        ],
+        initialDiscount: const LineInitialDiscount(
+          formula: '5',
+          source: POSInitialDiscountSource.product,
+          label: '',
+        ),
+      );
+      final item = build(lines: [promoted]).items.single;
+      expect(item.price, 9000);
+      expect(item.discountFormula, '10+5');
+      expect(item.manualDiscountFormula, '5');
+      expect(item.promotions, const [
+        POSAppliedPromotionInput(promotionId: 'prm_1', formula: '10'),
+      ]);
+      expect(item.excludesHeaderDiscount, isFalse);
+    });
+
+    test('carries the transaction promotions and the override log', () {
+      final dto = buildCheckoutPayload(
+        shiftId: 'shift_1',
+        outletId: 'out_1',
+        customerId: '',
+        notes: '',
+        tableNumber: '',
+        queueNumber: '',
+        discountAmount: 0,
+        transactionDate: '2026-09-18',
+        lines: const [line],
+        payments: const [cash],
+        transactionPromotions: const [
+          AppliedTransactionPromo(
+            promotionId: 'prm_t',
+            name: 'T',
+            formula: '5',
+            sequence: 1,
+            discountAmount: 500,
+          ),
+        ],
+        discountOverrides: const [
+          CartDiscountOverride(
+            kind: POSDiscountOverrideKind.initialDiscount,
+            lineId: 'gone',
+            before: '5',
+          ),
+          CartDiscountOverride(
+            kind: POSDiscountOverrideKind.promotion,
+            promotionId: 'prm_x',
+            before: '10',
+          ),
+        ],
+      );
+      expect(dto.promotions, const [
+        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '5'),
+      ]);
+      expect(dto.discountOverrides, const [
+        POSDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          promotionId: 'prm_x',
+          before: '10',
+        ),
+      ]);
+    });
+
+    test('adds no promotion keys to a sale without promotions', () {
+      final json = build().toJson();
+      expect(json.containsKey('promotions'), isFalse);
+      expect(json.containsKey('discount_overrides'), isFalse);
     });
   });
 }

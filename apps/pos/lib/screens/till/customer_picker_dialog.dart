@@ -283,9 +283,7 @@ class _NewCustomerState extends State<_NewCustomer> {
       case QuickCreateOk(:final created):
         // Picked straight away: the cashier made this customer to use them, and making them find
         // the name they just typed would be a strange way to finish.
-        widget.controller.pickCustomer(
-          TransactionDetail(customerId: created.id, customerName: created.name),
-        );
+        widget.controller.pickCustomer(TransactionDetail.fromContact(created));
         widget.onCreated();
       case QuickCreateInvalid():
         setState(() {

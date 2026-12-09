@@ -7,6 +7,7 @@
 
 import '../../master_data.dart';
 import '../../pos.dart';
+import '../../pos_promotion.dart';
 import '../../product.dart';
 import '../../pos_shift.dart';
 import '../endpoint.dart';
@@ -16,7 +17,7 @@ import '../parsers.dart';
 String _nextQueueNumber(Object? data) =>
     (data as Map<String, dynamic>)['next_queue_number'] as String;
 
-/// `finnesia-monorepo/packages/shared/src/api/all-endpoints/pos.ts` — only the 15
+/// `finnesia-monorepo/packages/shared/src/api/all-endpoints/pos.ts` — only the 17
 /// endpoints the POS uses; device, void and settings-update are the web app's.
 ///
 /// Every entry carries its own request and response types, so a payload of the wrong shape
@@ -116,6 +117,19 @@ abstract final class PosApi {
     '/api/v1/pos/customers',
     parseObject(Contact.fromJson),
     (dto) => dto.toJson(),
+  );
+
+  // What the till keeps to price offline, per outlet (`?outlet_id=`): the promotions that may
+  // apply there (upcoming ones included) and the price adjustments of the outlet's branch.
+  // `enabled: false` is the add-on switched off: the till drops its cache.
+  static final promotions = ReadEndpoint<POSPromotionSyncResponse>(
+    '/api/v1/pos/promotions',
+    parseObject(POSPromotionSyncResponse.fromJson),
+  );
+
+  static final priceAdjustments = ReadEndpoint<POSPriceAdjustmentSyncResponse>(
+    '/api/v1/pos/price-adjustments',
+    parseObject(POSPriceAdjustmentSyncResponse.fromJson),
   );
 
   static final stock = ReadEndpoint<Map<String, num>>(

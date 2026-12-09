@@ -6,7 +6,9 @@
  */
 
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
@@ -25,6 +27,7 @@ CartLine line(
   num? discountPercent,
   num? discountAmount,
   ProductTax? tax,
+  String? discountFormula,
 }) =>
     CartLine(
       id: id,
@@ -39,6 +42,7 @@ CartLine line(
       note: note,
       discountPercent: discountPercent,
       discountAmount: discountAmount,
+      discountFormula: discountFormula,
     );
 
 List<List<Object>> pairs(List<CartLine> lines) => [
@@ -394,6 +398,110 @@ void main() {
       );
 
       expect(plan.isAll, isFalse);
+    });
+  });
+
+  group('splitLines - lines that carry a formula', () {
+    test('keeps a percent-only formula as it is on both sides', () {
+      final r = splitLines(
+        [line('a', 10000, 4, discountFormula: '10+5')],
+        {'a': 1},
+      );
+      expect(r.picked.single.discountFormula, '10+5');
+      expect(r.remaining.single.discountFormula, '10+5');
+    });
+
+    // 3 x 10000 = 30000, "2+#500" takes 600 then 500 = 1100, shared like a flat discount.
+    test(
+        'shares the computed discount of a rupiah-step formula like a flat discount',
+        () {
+      final r = splitLines(
+        [line('a', 10000, 3, discountFormula: '2+#500')],
+        {'a': 1},
+      );
+      expect(r.picked.single.discountFormula, isNull);
+      expect(r.remaining.single.discountFormula, isNull);
+      expect(r.picked.single.discountAmount, 367);
+      expect(r.remaining.single.discountAmount, 733);
+    });
+
+    test('loses and invents no rupiah when sharing a rupiah-step formula', () {
+      for (var q = 1; q <= 6; q++) {
+        final r = splitLines(
+          [line('a', 7000, 7, discountFormula: '3+#1001')],
+          {'a': q},
+        );
+        expect(
+          (r.picked.single.discountAmount ?? 0) +
+              (r.remaining.single.discountAmount ?? 0),
+          closeTo(1470 + 1001, 1e-6),
+        );
+      }
+    });
+
+    test('moves a whole formula line untouched', () {
+      expect(
+        splitLines(
+          [line('a', 10000, 3, discountFormula: '2+#500')],
+          {'a': 3},
+        ).picked.single.discountFormula,
+        '2+#500',
+      );
+    });
+  });
+
+  group('planSplit - line that carries a formula', () {
+    test('prices the part from the formula', () {
+      // 2 x 10000 = 20000, "10+#500" -> 17500; the part is half: 8750.
+      final plan = split(
+        [line('a', 10000, 2, discountFormula: '10+#500')],
+        {'a': 1},
+      );
+      expect(plan.partBase, closeTo(8750, 1e-6));
+    });
+  });
+
+  group('priced and promoted lines', () {
+    test('prices a line at the resolved unit price', () {
+      expect(
+        toCartMathLine(line('a', 10000, 2).copyWith(unitPrice: 8000)).price,
+        8000,
+      );
+      expect(toCartMathLine(line('a', 10000, 2)).price, 10000);
+    });
+
+    test(
+        'splits the parts of a promoted line and leaves the promotions to be worked out again',
+        () {
+      final promoted = line('a', 10000, 4, discountAmount: 2000).copyWith(
+        unitPrice: 9000,
+        initialDiscount: const LineInitialDiscount(
+          formula: '5',
+          source: POSInitialDiscountSource.product,
+          label: '',
+        ),
+        promotions: const [
+          AppliedLinePromo(
+            promotionId: 'p',
+            name: 'P',
+            formula: '#9000',
+            sequence: 1,
+            discountAmount: 9000,
+            allowOtherDiscounts: true,
+          ),
+        ],
+        discountFormula: '#9000+5+#2000',
+      );
+      final r = splitLines([promoted], {'a': 1});
+      for (final side in [r.picked.single, r.remaining.single]) {
+        expect(side.promotions, isNull);
+        expect(side.discountFormula, isNull);
+        expect(side.initialDiscount?.formula, '5');
+        expect(side.unitPrice, 9000);
+      }
+      // The cashier's flat amount is shared by units, as on a plain line.
+      expect(r.picked.single.discountAmount, 500);
+      expect(r.remaining.single.discountAmount, 1500);
     });
   });
 }

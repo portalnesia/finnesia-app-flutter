@@ -7,6 +7,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
@@ -133,10 +134,13 @@ Future<void> printPendingReceipt(
     changeAmount: entry.receipt.changeAmount,
     status: '',
     invoiceItems: entry.receipt.items.map(toInvoiceItem).toList(),
+    taxItems: entry.receipt.items.map(taxPresentationItemOf).toList(),
     payments: [
       for (final payment in entry.payload.payments)
         (method: payment.method.wire, amount: payment.amount),
     ],
+    promotionDiscountAmount: entry.receipt.promotionDiscountAmount,
+    promotions: entry.receipt.promotions,
   );
   final bluetoothBytes = receiptBytesFor(
     receipt,

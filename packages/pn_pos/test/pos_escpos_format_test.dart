@@ -13,6 +13,9 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
+import 'package:pn_pos/src/tax_presentation.dart';
+import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:test/test.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-escpos-format.test.ts`.
@@ -44,6 +47,25 @@ String _bodyOf(Uint8List bytes) => _decode(Uint8List.fromList([
       ...bytes.sublist(4, bytes.length - defaultTearFeedLines),
     ]));
 
+/// A row as it lands on paper: without the ESC @ / ESC a n / ESC E n commands in front of it.
+String _visible(String row) =>
+    row.replaceAll(RegExp(r'\x1b@|\x1b[aE][\x00-\x02]'), '');
+
+/// The rows of a named discount printed by [formatReceiptEscPos] at [columns]: everything after
+/// the row that starts with [after], up to and including the row that ends with [amount].
+List<String> _namedAmountRows(
+  Uint8List bytes, {
+  required String after,
+  required String amount,
+}) {
+  final rows = _bodyOf(bytes).split('\n').map(_visible).toList();
+  final start = rows.indexWhere((r) => r.startsWith(after));
+  final end = rows.indexWhere((r) => r.endsWith(amount), start + 1);
+  expect(start, greaterThan(-1), reason: 'no row starts with "$after"');
+  expect(end, greaterThan(start), reason: 'no row ends with "$amount"');
+  return rows.sublist(start + 1, end + 1);
+}
+
 bool _hasEscFeed(Uint8List bytes) {
   for (var i = 0; i + 1 < bytes.length; i++) {
     if (bytes[i] == 0x1b && bytes[i + 1] == 0x64) return true;
@@ -54,6 +76,17 @@ bool _hasEscFeed(Uint8List bytes) {
 String _methodLabel(String method) => 'Metode $method';
 String _paidByMethodLabel(String method) => 'Bayar (Metode $method)';
 String _discountPercentLabel(String percent) => 'Diskon ($percent%)';
+String _discountDetailLabel(String detail) => 'Diskon ($detail)';
+String _initialDiscountLabel(
+  POSInitialDiscountSource? source,
+  String label,
+  String value,
+) =>
+    switch (source) {
+      POSInitialDiscountSource.customer => 'Diskon pelanggan $value',
+      POSInitialDiscountSource.product => 'Diskon barang $value',
+      _ => 'Diskon $label $value',
+    };
 
 const receiptLabels = ReceiptEscPosLabels(
   title: 'STRUK',
@@ -71,8 +104,11 @@ const receiptLabels = ReceiptEscPosLabels(
   noItems: 'Tidak ada barang',
   tenderMethod: _methodLabel,
   paidByMethod: _paidByMethodLabel,
+  taxIncludedNote: 'Termasuk PPN',
   note: 'Catatan',
   discountPercent: _discountPercentLabel,
+  discountDetail: _discountDetailLabel,
+  initialDiscount: _initialDiscountLabel,
   finnesiaBranding: 'finnesia.com',
 );
 
@@ -88,6 +124,13 @@ InvoiceItem invoiceItem({
   num lineSubtotal = 10000,
   num lineTotal = 10000,
   String? note,
+  num? discountAmount,
+  String? discountFormula,
+  String? manualDiscountFormula,
+  List<SalesInvoicePromotion>? promotions,
+  String? initialDiscountFormula,
+  POSInitialDiscountSource? initialDiscountSource,
+  String? initialDiscountLabel,
 }) =>
     (
       id: id,
@@ -96,11 +139,17 @@ InvoiceItem invoiceItem({
       quantity: quantity,
       price: price,
       discountPercent: null,
-      discountAmount: null,
+      discountAmount: discountAmount,
       lineSubtotal: lineSubtotal,
       lineTotal: lineTotal,
       category: null,
       note: note,
+      discountFormula: discountFormula,
+      manualDiscountFormula: manualDiscountFormula,
+      promotions: promotions,
+      initialDiscountFormula: initialDiscountFormula,
+      initialDiscountSource: initialDiscountSource,
+      initialDiscountLabel: initialDiscountLabel,
     );
 
 PaymentLine payment(String method, num amount) =>
@@ -123,7 +172,10 @@ ReceiptSale receiptSale({
   num changeAmount = 0,
   String status = 'POSTED',
   List<InvoiceItem>? invoiceItems,
+  List<TaxPresentationItem>? taxItems,
   List<PaymentLine>? payments,
+  num? promotionDiscountAmount,
+  List<SalesInvoicePromotion>? promotions,
 }) =>
     (
       number: number,
@@ -142,13 +194,364 @@ ReceiptSale receiptSale({
       changeAmount: changeAmount,
       status: status,
       invoiceItems: invoiceItems ?? [invoiceItem()],
+      taxItems: taxItems,
       payments: payments,
+      promotionDiscountAmount: promotionDiscountAmount,
+      promotions: promotions,
     );
 
 void main() {
   setUpAll(() async {
     await initializePosDateTime();
     initializePosNumberFormat();
+  });
+
+  // Port of `describe('promotions and starting discount on the printed receipt')`.
+  group('promotions and starting discount on the printed receipt', () {
+    ReceiptSale promoted() => receiptSale(
+          subtotal: 16758,
+          discountAmount: 6000,
+          grandTotal: 10758,
+          promotionDiscountAmount: 5000,
+          promotions: const [
+            SalesInvoicePromotion(
+              id: 't2',
+              promotionId: 'prm_t',
+              promotionName: 'Belanja Hemat',
+              sequence: 1,
+              formula: '#5000',
+              discountAmount: 5000,
+            ),
+          ],
+          invoiceItems: [
+            invoiceItem(
+              quantity: 2,
+              price: 10000,
+              discountFormula: '10+5+2',
+              manualDiscountFormula: '5+2',
+              initialDiscountFormula: '5',
+              initialDiscountSource: POSInitialDiscountSource.adjustment,
+              initialDiscountLabel: 'Grosir',
+              lineTotal: 16758,
+              promotions: const [
+                SalesInvoicePromotion(
+                  id: 't1',
+                  invoiceItemId: 'itm_1',
+                  promotionId: 'prm_1',
+                  promotionName: 'Promo Kopi',
+                  sequence: 1,
+                  formula: '10',
+                  discountAmount: 2000,
+                ),
+              ],
+            ),
+          ],
+        );
+
+    test('names the promotion and the starting discount, never the formula',
+        () {
+      final text =
+          _decode(formatReceiptEscPos(promoted(), 'Barang', receiptLabels));
+      expect(text, contains('Promo Kopi'));
+      expect(text, contains('-Rp 2.000'));
+      expect(text, contains('Diskon Grosir 5%'));
+      expect(text, contains('-Rp 900'));
+      expect(text, contains('Diskon (2%)'));
+      expect(text, isNot(contains('10+5+2')));
+    });
+
+    test(
+        'prints the transaction promotion above the cashier bill discount, which keeps its own amount',
+        () {
+      final text =
+          _decode(formatReceiptEscPos(promoted(), 'Barang', receiptLabels));
+      final promo = text.indexOf('Belanja Hemat');
+      final bill = text.indexOf('-Rp 1.000');
+      expect(promo, greaterThan(-1));
+      expect(bill, greaterThan(promo));
+      expect(text, contains('-Rp 5.000'));
+    });
+
+    // Not in the oracle: a name too long for one row is wrapped above its amount, not cut,
+    // so the customer still reads which promotion it was.
+    //
+    // Every row is checked against the exact paper width: the name rows stay inside it, and the
+    // amount row is the amount alone, right-aligned to the last column. The names are chosen
+    // so a wrap two columns too wide would put 34 characters on the first row at 32 columns.
+    const longLineName = 'Diskon Besar Akhir Tahun Kopi Susu Aren';
+    const longBillName =
+        'Diskon Besar Akhir Tahun Kopi Susu Gula Aren Spesial Natal';
+    const fittingName = 'Promo Akhir Tahun Kopi Susu Gula Aren';
+
+    ReceiptSale longLinePromo([String name = longLineName]) => receiptSale(
+          invoiceItems: [
+            invoiceItem(
+              promotions: [
+                SalesInvoicePromotion(
+                  id: 't1',
+                  invoiceItemId: 'itm_1',
+                  promotionId: 'prm_1',
+                  promotionName: name,
+                  sequence: 1,
+                  formula: '10',
+                  discountAmount: 1000,
+                ),
+              ],
+            ),
+          ],
+        );
+
+    ReceiptSale longBillPromo() => receiptSale(
+          discountAmount: 2500,
+          grandTotal: 7500,
+          promotionDiscountAmount: 2500,
+          promotions: const [
+            SalesInvoicePromotion(
+              id: 't2',
+              promotionId: 'prm_t',
+              promotionName: longBillName,
+              sequence: 1,
+              formula: '#2500',
+              discountAmount: 2500,
+            ),
+          ],
+        );
+
+    void expectWrappedAbove(
+      List<String> rows, {
+      required String name,
+      required String amount,
+      required int columns,
+    }) {
+      // The name does not fit beside the amount, so it sits on its own rows above it: more
+      // than one exactly when it is longer than the paper is wide.
+      final nameRows = rows.sublist(0, rows.length - 1);
+      expect(nameRows.length, name.length > columns ? greaterThan(1) : 1);
+      for (final row in nameRows) {
+        expect(row.length, lessThanOrEqualTo(columns), reason: '"$row"');
+      }
+      expect(nameRows.join(' '), equals(name));
+      expect(rows.last, equals('${' ' * (columns - amount.length)}$amount'));
+      expect(rows.last.length, equals(columns));
+    }
+
+    for (final columns in const [32, 42, 48]) {
+      test(
+          'wraps a long line promotion name above its amount at $columns columns',
+          () {
+        final rows = _namedAmountRows(
+          formatReceiptEscPos(
+              longLinePromo(), 'Barang', receiptLabels, null, null, columns),
+          after: '1 x Rp 10.000',
+          amount: '-Rp 1.000',
+        );
+        expectWrappedAbove(rows,
+            name: longLineName, amount: '-Rp 1.000', columns: columns);
+      });
+    }
+
+    test(
+        'keeps a line promotion name that fits at 48 columns on its amount row',
+        () {
+      final rows = _namedAmountRows(
+        formatReceiptEscPos(longLinePromo(fittingName), 'Barang', receiptLabels,
+            null, null, 48),
+        after: '1 x Rp 10.000',
+        amount: '-Rp 1.000',
+      );
+      expect(rows, hasLength(1));
+      expect(
+        rows.single,
+        equals('$fittingName${' ' * (48 - fittingName.length - 9)}-Rp 1.000'),
+      );
+    });
+
+    for (final columns in const [32, 42, 48]) {
+      test(
+          'wraps a long transaction promotion name above its amount at $columns columns',
+          () {
+        final rows = _namedAmountRows(
+          formatReceiptEscPos(
+              longBillPromo(), 'Barang', receiptLabels, null, null, columns),
+          after: 'Subtotal',
+          amount: '-Rp 2.500',
+        );
+        expectWrappedAbove(rows,
+            name: longBillName, amount: '-Rp 2.500', columns: columns);
+      });
+    }
+  });
+
+  // Port of the tax-inclusive cases in `pos-escpos-format.test.ts` (same inputs, same
+  // expectations), plus the row order the web receipt prints them in.
+  group('tax-inclusive prices on the printed receipt', () {
+    test(
+        'tax-inclusive sale: no Pajak row, an inclusive note carries the tax already inside',
+        () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(
+          subtotal: 9000,
+          taxAmount: 1000,
+          grandTotal: 10000,
+          invoiceItems: [
+            invoiceItem(lineSubtotal: 9000, lineTotal: 10000),
+          ],
+          taxItems: [(isTaxInclusive: true, lineTax: 1000)],
+        ),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, contains('Termasuk PPN'));
+      expect(text, contains('Rp 1.000'));
+      expect(text, isNot(contains('Pajak')));
+      expect(text, contains('Rp 10.000'));
+    });
+
+    test('tax-exclusive sale keeps the Pajak row and prints no inclusive note',
+        () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(
+          subtotal: 9000,
+          taxAmount: 1000,
+          grandTotal: 10000,
+          invoiceItems: [invoiceItem(lineSubtotal: 9000, lineTotal: 10000)],
+          taxItems: [(isTaxInclusive: false, lineTax: 1000)],
+        ),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, contains('Pajak'));
+      expect(text, isNot(contains('Termasuk PPN')));
+    });
+
+    test(
+        'mixed card: Pajak row carries only the exclusive tax, note carries the inclusive tax',
+        () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(
+          subtotal: 9000,
+          taxAmount: 1550,
+          grandTotal: 10550,
+          invoiceItems: [
+            invoiceItem(id: 'itm_1', lineSubtotal: 9000, lineTotal: 10000),
+            invoiceItem(id: 'itm_2', lineSubtotal: 0, lineTotal: 550),
+          ],
+          taxItems: [
+            (isTaxInclusive: true, lineTax: 1000),
+            (isTaxInclusive: false, lineTax: 550),
+          ],
+        ),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, contains('Termasuk PPN'));
+      expect(text, contains('Rp 1.000'));
+      expect(text, contains('Pajak'));
+      expect(text, contains('Rp 550'));
+      expect(text, contains('Rp 10.550'));
+    });
+
+    // Not in the oracle: the rows' order and their exact text, as the web receipt has them
+    // (`pos-escpos-format.ts`): bill discount, then the added tax, then the inclusive note,
+    // then Total.
+    test(
+        'prints the added tax, then the inclusive note, between the discount and Total',
+        () {
+      final rows = _bodyOf(formatReceiptEscPos(
+        receiptSale(
+          subtotal: 10000,
+          discountAmount: 500,
+          taxAmount: 1550,
+          grandTotal: 10050,
+          invoiceItems: [
+            invoiceItem(id: 'itm_1', lineTotal: 10000),
+            invoiceItem(id: 'itm_2', lineTotal: 550),
+          ],
+          taxItems: [
+            (isTaxInclusive: true, lineTax: 1000),
+            (isTaxInclusive: false, lineTax: 550),
+          ],
+        ),
+        'Barang',
+        receiptLabels,
+        null,
+        null,
+        32,
+      )).split('\n').map(_visible).toList();
+      final discount = rows.indexWhere((r) => r.endsWith('-Rp 500'));
+      expect(rows[discount + 1], equals('Pajak${' ' * 21}Rp 550'));
+      expect(rows[discount + 2], equals('Termasuk PPN${' ' * 12}Rp 1.000'));
+      expect(rows[discount + 3], startsWith('Total'));
+    });
+
+    test('a sale without line detail prints its whole tax as added', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(taxAmount: 1000, grandTotal: 11000),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, contains('Pajak'));
+      expect(text, isNot(contains('Termasuk PPN')));
+    });
+  });
+
+  // Port of `describe('line discount formula on the printed receipt')`.
+  group('line discount formula on the printed receipt', () {
+    InvoiceItem formulaItem(String? formula) => invoiceItem(
+          productName: 'Nasi Goreng',
+          quantity: 3,
+          price: 10000,
+          discountFormula: formula,
+          discountAmount: 1100,
+        );
+
+    test('prints the formula in display form as the line discount label', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(invoiceItems: [formulaItem('2+#1500')]),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, contains('Diskon (2% + Rp 1.500)'));
+      expect(text, contains('-Rp 1.100'));
+    });
+
+    test('keeps the plain label for a line stored without a formula', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(invoiceItems: [formulaItem(null)]),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, isNot(contains('Diskon (')));
+      expect(text, contains('Diskon'));
+    });
+
+    // A truncated formula would tell the customer the wrong discount, so one that does not
+    // fit beside the amount moves to its own wrapped rows.
+    test('keeps a long formula whole by wrapping it inside the paper width',
+        () {
+      final text = _bodyOf(formatReceiptEscPos(
+        receiptSale(invoiceItems: [formulaItem('1+2+3+4+5+6+7+8+9+10')]),
+        'Barang',
+        receiptLabels,
+        null,
+        null,
+        32,
+      ));
+      final rows = text.split('\n');
+      final start = rows
+          .indexWhere((r) => r.startsWith('Diskon') && r.endsWith('-Rp 1.100'));
+      expect(rows[start],
+          'Diskon${' ' * (32 - 'Diskon'.length - '-Rp 1.100'.length)}-Rp 1.100');
+      final wrapped = <String>[];
+      for (var i = start + 1;
+          i < rows.length && rows[i].startsWith('  ');
+          i++) {
+        expect(rows[i].length, lessThanOrEqualTo(32));
+        wrapped.add(rows[i].trim());
+      }
+      expect(wrapped.join(' '),
+          'Diskon (1% + 2% + 3% + 4% + 5% + 6% + 7% + 8% + 9% + 10%)');
+    });
   });
 
   group('formatReceiptEscPos', () {

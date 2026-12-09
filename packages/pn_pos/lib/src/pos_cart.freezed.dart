@@ -14,14 +14,2073 @@ part of 'pos_cart.dart';
 T _$identity<T>(T value) => value;
 
 /// @nodoc
+mixin _$AppliedLinePromo {
+  @JsonKey(name: 'promotion_id')
+  String get promotionId;
+  String get name;
+
+  /// The step placed on this line ("10", "#15000").
+  String get formula;
+  int get sequence;
+  @JsonKey(name: 'discount_amount')
+  num get discountAmount;
+
+  /// false: the line gets no starting discount, no cashier discount and no share of the bill
+  /// discount.
+  @JsonKey(name: 'allow_other_discounts')
+  bool get allowOtherDiscounts;
+
+  /// Create a copy of AppliedLinePromo
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $AppliedLinePromoCopyWith<AppliedLinePromo> get copyWith =>
+      _$AppliedLinePromoCopyWithImpl<AppliedLinePromo>(
+          this as AppliedLinePromo, _$identity);
+
+  /// Serializes this AppliedLinePromo to a JSON map.
+  Map<String, dynamic> toJson();
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as AppliedLinePromo;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is AppliedLinePromo &&
+            (identical(other.promotionId, _this.promotionId) ||
+                other.promotionId == _this.promotionId) &&
+            (identical(other.name, _this.name) || other.name == _this.name) &&
+            (identical(other.formula, _this.formula) ||
+                other.formula == _this.formula) &&
+            (identical(other.sequence, _this.sequence) ||
+                other.sequence == _this.sequence) &&
+            (identical(other.discountAmount, _this.discountAmount) ||
+                other.discountAmount == _this.discountAmount) &&
+            (identical(other.allowOtherDiscounts, _this.allowOtherDiscounts) ||
+                other.allowOtherDiscounts == _this.allowOtherDiscounts));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    final _this = this as AppliedLinePromo;
+    return Object.hash(
+        runtimeType,
+        _this.promotionId,
+        _this.name,
+        _this.formula,
+        _this.sequence,
+        _this.discountAmount,
+        _this.allowOtherDiscounts);
+  }
+
+  @override
+  String toString() {
+    final _this = this as AppliedLinePromo;
+    return 'AppliedLinePromo(promotionId: ${_this.promotionId}, name: ${_this.name}, formula: ${_this.formula}, sequence: ${_this.sequence}, discountAmount: ${_this.discountAmount}, allowOtherDiscounts: ${_this.allowOtherDiscounts})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $AppliedLinePromoCopyWith<$Res> {
+  factory $AppliedLinePromoCopyWith(
+          AppliedLinePromo value, $Res Function(AppliedLinePromo) _then) =
+      _$AppliedLinePromoCopyWithImpl;
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'promotion_id') String promotionId,
+      String name,
+      String formula,
+      int sequence,
+      @JsonKey(name: 'discount_amount') num discountAmount,
+      @JsonKey(name: 'allow_other_discounts') bool allowOtherDiscounts});
+}
+
+/// @nodoc
+class _$AppliedLinePromoCopyWithImpl<$Res>
+    implements $AppliedLinePromoCopyWith<$Res> {
+  _$AppliedLinePromoCopyWithImpl(this._self, this._then);
+
+  final AppliedLinePromo _self;
+  final $Res Function(AppliedLinePromo) _then;
+
+  /// Create a copy of AppliedLinePromo
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? promotionId = null,
+    Object? name = null,
+    Object? formula = null,
+    Object? sequence = null,
+    Object? discountAmount = null,
+    Object? allowOtherDiscounts = null,
+  }) {
+    return _then(AppliedLinePromo(
+      promotionId: null == promotionId
+          ? _self.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      formula: null == formula
+          ? _self.formula
+          : formula // ignore: cast_nullable_to_non_nullable
+              as String,
+      sequence: null == sequence
+          ? _self.sequence
+          : sequence // ignore: cast_nullable_to_non_nullable
+              as int,
+      discountAmount: null == discountAmount
+          ? _self.discountAmount
+          : discountAmount // ignore: cast_nullable_to_non_nullable
+              as num,
+      allowOtherDiscounts: null == allowOtherDiscounts
+          ? _self.allowOtherDiscounts
+          : allowOtherDiscounts // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [AppliedLinePromo].
+extension AppliedLinePromoPatterns on AppliedLinePromo {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_AppliedLinePromo value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedLinePromo() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_AppliedLinePromo value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedLinePromo():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_AppliedLinePromo value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedLinePromo() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'promotion_id') String promotionId,
+            String name,
+            String formula,
+            int sequence,
+            @JsonKey(name: 'discount_amount') num discountAmount,
+            @JsonKey(name: 'allow_other_discounts') bool allowOtherDiscounts)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedLinePromo() when $default != null:
+        return $default(_that.promotionId, _that.name, _that.formula,
+            _that.sequence, _that.discountAmount, _that.allowOtherDiscounts);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'promotion_id') String promotionId,
+            String name,
+            String formula,
+            int sequence,
+            @JsonKey(name: 'discount_amount') num discountAmount,
+            @JsonKey(name: 'allow_other_discounts') bool allowOtherDiscounts)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedLinePromo():
+        return $default(_that.promotionId, _that.name, _that.formula,
+            _that.sequence, _that.discountAmount, _that.allowOtherDiscounts);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            @JsonKey(name: 'promotion_id') String promotionId,
+            String name,
+            String formula,
+            int sequence,
+            @JsonKey(name: 'discount_amount') num discountAmount,
+            @JsonKey(name: 'allow_other_discounts') bool allowOtherDiscounts)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedLinePromo() when $default != null:
+        return $default(_that.promotionId, _that.name, _that.formula,
+            _that.sequence, _that.discountAmount, _that.allowOtherDiscounts);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _AppliedLinePromo implements AppliedLinePromo {
+  const _AppliedLinePromo(
+      {@JsonKey(name: 'promotion_id') required this.promotionId,
+      required this.name,
+      required this.formula,
+      required this.sequence,
+      @JsonKey(name: 'discount_amount') required this.discountAmount,
+      @JsonKey(name: 'allow_other_discounts')
+      required this.allowOtherDiscounts});
+  factory _AppliedLinePromo.fromJson(Map<String, dynamic> json) =>
+      _$AppliedLinePromoFromJson(json);
+
+  @override
+  @JsonKey(name: 'promotion_id')
+  final String promotionId;
+  @override
+  final String name;
+
+  /// The step placed on this line ("10", "#15000").
+  @override
+  final String formula;
+  @override
+  final int sequence;
+  @override
+  @JsonKey(name: 'discount_amount')
+  final num discountAmount;
+
+  /// false: the line gets no starting discount, no cashier discount and no share of the bill
+  /// discount.
+  @override
+  @JsonKey(name: 'allow_other_discounts')
+  final bool allowOtherDiscounts;
+
+  /// Create a copy of AppliedLinePromo
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$AppliedLinePromoCopyWith<_AppliedLinePromo> get copyWith =>
+      __$AppliedLinePromoCopyWithImpl<_AppliedLinePromo>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$AppliedLinePromoToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _AppliedLinePromo &&
+            (identical(other.promotionId, promotionId) ||
+                other.promotionId == promotionId) &&
+            (identical(other.name, name) || other.name == name) &&
+            (identical(other.formula, formula) || other.formula == formula) &&
+            (identical(other.sequence, sequence) ||
+                other.sequence == sequence) &&
+            (identical(other.discountAmount, discountAmount) ||
+                other.discountAmount == discountAmount) &&
+            (identical(other.allowOtherDiscounts, allowOtherDiscounts) ||
+                other.allowOtherDiscounts == allowOtherDiscounts));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, promotionId, name, formula, sequence,
+        discountAmount, allowOtherDiscounts);
+  }
+
+  @override
+  String toString() {
+    return 'AppliedLinePromo(promotionId: $promotionId, name: $name, formula: $formula, sequence: $sequence, discountAmount: $discountAmount, allowOtherDiscounts: $allowOtherDiscounts)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$AppliedLinePromoCopyWith<$Res>
+    implements $AppliedLinePromoCopyWith<$Res> {
+  factory _$AppliedLinePromoCopyWith(
+          _AppliedLinePromo value, $Res Function(_AppliedLinePromo) _then) =
+      __$AppliedLinePromoCopyWithImpl;
+  @override
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'promotion_id') String promotionId,
+      String name,
+      String formula,
+      int sequence,
+      @JsonKey(name: 'discount_amount') num discountAmount,
+      @JsonKey(name: 'allow_other_discounts') bool allowOtherDiscounts});
+}
+
+/// @nodoc
+class __$AppliedLinePromoCopyWithImpl<$Res>
+    implements _$AppliedLinePromoCopyWith<$Res> {
+  __$AppliedLinePromoCopyWithImpl(this._self, this._then);
+
+  final _AppliedLinePromo _self;
+  final $Res Function(_AppliedLinePromo) _then;
+
+  /// Create a copy of AppliedLinePromo
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? promotionId = null,
+    Object? name = null,
+    Object? formula = null,
+    Object? sequence = null,
+    Object? discountAmount = null,
+    Object? allowOtherDiscounts = null,
+  }) {
+    return _then(_AppliedLinePromo(
+      promotionId: null == promotionId
+          ? _self.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      formula: null == formula
+          ? _self.formula
+          : formula // ignore: cast_nullable_to_non_nullable
+              as String,
+      sequence: null == sequence
+          ? _self.sequence
+          : sequence // ignore: cast_nullable_to_non_nullable
+              as int,
+      discountAmount: null == discountAmount
+          ? _self.discountAmount
+          : discountAmount // ignore: cast_nullable_to_non_nullable
+              as num,
+      allowOtherDiscounts: null == allowOtherDiscounts
+          ? _self.allowOtherDiscounts
+          : allowOtherDiscounts // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ));
+  }
+}
+
+/// @nodoc
+mixin _$LineInitialDiscount {
+  String get formula;
+  POSInitialDiscountSource get source;
+  String get label;
+
+  /// Create a copy of LineInitialDiscount
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $LineInitialDiscountCopyWith<LineInitialDiscount> get copyWith =>
+      _$LineInitialDiscountCopyWithImpl<LineInitialDiscount>(
+          this as LineInitialDiscount, _$identity);
+
+  /// Serializes this LineInitialDiscount to a JSON map.
+  Map<String, dynamic> toJson();
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as LineInitialDiscount;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is LineInitialDiscount &&
+            (identical(other.formula, _this.formula) ||
+                other.formula == _this.formula) &&
+            (identical(other.source, _this.source) ||
+                other.source == _this.source) &&
+            (identical(other.label, _this.label) ||
+                other.label == _this.label));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    final _this = this as LineInitialDiscount;
+    return Object.hash(runtimeType, _this.formula, _this.source, _this.label);
+  }
+
+  @override
+  String toString() {
+    final _this = this as LineInitialDiscount;
+    return 'LineInitialDiscount(formula: ${_this.formula}, source: ${_this.source}, label: ${_this.label})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $LineInitialDiscountCopyWith<$Res> {
+  factory $LineInitialDiscountCopyWith(
+          LineInitialDiscount value, $Res Function(LineInitialDiscount) _then) =
+      _$LineInitialDiscountCopyWithImpl;
+  @useResult
+  $Res call({String formula, POSInitialDiscountSource source, String label});
+}
+
+/// @nodoc
+class _$LineInitialDiscountCopyWithImpl<$Res>
+    implements $LineInitialDiscountCopyWith<$Res> {
+  _$LineInitialDiscountCopyWithImpl(this._self, this._then);
+
+  final LineInitialDiscount _self;
+  final $Res Function(LineInitialDiscount) _then;
+
+  /// Create a copy of LineInitialDiscount
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? formula = null,
+    Object? source = null,
+    Object? label = null,
+  }) {
+    return _then(LineInitialDiscount(
+      formula: null == formula
+          ? _self.formula
+          : formula // ignore: cast_nullable_to_non_nullable
+              as String,
+      source: null == source
+          ? _self.source
+          : source // ignore: cast_nullable_to_non_nullable
+              as POSInitialDiscountSource,
+      label: null == label
+          ? _self.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [LineInitialDiscount].
+extension LineInitialDiscountPatterns on LineInitialDiscount {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_LineInitialDiscount value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _LineInitialDiscount() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_LineInitialDiscount value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _LineInitialDiscount():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_LineInitialDiscount value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _LineInitialDiscount() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            String formula, POSInitialDiscountSource source, String label)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _LineInitialDiscount() when $default != null:
+        return $default(_that.formula, _that.source, _that.label);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            String formula, POSInitialDiscountSource source, String label)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _LineInitialDiscount():
+        return $default(_that.formula, _that.source, _that.label);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            String formula, POSInitialDiscountSource source, String label)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _LineInitialDiscount() when $default != null:
+        return $default(_that.formula, _that.source, _that.label);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _LineInitialDiscount implements LineInitialDiscount {
+  const _LineInitialDiscount(
+      {required this.formula, required this.source, required this.label});
+  factory _LineInitialDiscount.fromJson(Map<String, dynamic> json) =>
+      _$LineInitialDiscountFromJson(json);
+
+  @override
+  final String formula;
+  @override
+  final POSInitialDiscountSource source;
+  @override
+  final String label;
+
+  /// Create a copy of LineInitialDiscount
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$LineInitialDiscountCopyWith<_LineInitialDiscount> get copyWith =>
+      __$LineInitialDiscountCopyWithImpl<_LineInitialDiscount>(
+          this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$LineInitialDiscountToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _LineInitialDiscount &&
+            (identical(other.formula, formula) || other.formula == formula) &&
+            (identical(other.source, source) || other.source == source) &&
+            (identical(other.label, label) || other.label == label));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, formula, source, label);
+  }
+
+  @override
+  String toString() {
+    return 'LineInitialDiscount(formula: $formula, source: $source, label: $label)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$LineInitialDiscountCopyWith<$Res>
+    implements $LineInitialDiscountCopyWith<$Res> {
+  factory _$LineInitialDiscountCopyWith(_LineInitialDiscount value,
+          $Res Function(_LineInitialDiscount) _then) =
+      __$LineInitialDiscountCopyWithImpl;
+  @override
+  @useResult
+  $Res call({String formula, POSInitialDiscountSource source, String label});
+}
+
+/// @nodoc
+class __$LineInitialDiscountCopyWithImpl<$Res>
+    implements _$LineInitialDiscountCopyWith<$Res> {
+  __$LineInitialDiscountCopyWithImpl(this._self, this._then);
+
+  final _LineInitialDiscount _self;
+  final $Res Function(_LineInitialDiscount) _then;
+
+  /// Create a copy of LineInitialDiscount
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? formula = null,
+    Object? source = null,
+    Object? label = null,
+  }) {
+    return _then(_LineInitialDiscount(
+      formula: null == formula
+          ? _self.formula
+          : formula // ignore: cast_nullable_to_non_nullable
+              as String,
+      source: null == source
+          ? _self.source
+          : source // ignore: cast_nullable_to_non_nullable
+              as POSInitialDiscountSource,
+      label: null == label
+          ? _self.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
+mixin _$CartDiscountOverride {
+  POSDiscountOverrideKind get kind;
+  @JsonKey(name: 'line_id')
+  String? get lineId;
+  @JsonKey(name: 'promotion_id')
+  String? get promotionId;
+  String? get before;
+  String? get after;
+
+  /// Create a copy of CartDiscountOverride
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $CartDiscountOverrideCopyWith<CartDiscountOverride> get copyWith =>
+      _$CartDiscountOverrideCopyWithImpl<CartDiscountOverride>(
+          this as CartDiscountOverride, _$identity);
+
+  /// Serializes this CartDiscountOverride to a JSON map.
+  Map<String, dynamic> toJson();
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as CartDiscountOverride;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is CartDiscountOverride &&
+            (identical(other.kind, _this.kind) || other.kind == _this.kind) &&
+            (identical(other.lineId, _this.lineId) ||
+                other.lineId == _this.lineId) &&
+            (identical(other.promotionId, _this.promotionId) ||
+                other.promotionId == _this.promotionId) &&
+            (identical(other.before, _this.before) ||
+                other.before == _this.before) &&
+            (identical(other.after, _this.after) ||
+                other.after == _this.after));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    final _this = this as CartDiscountOverride;
+    return Object.hash(runtimeType, _this.kind, _this.lineId, _this.promotionId,
+        _this.before, _this.after);
+  }
+
+  @override
+  String toString() {
+    final _this = this as CartDiscountOverride;
+    return 'CartDiscountOverride(kind: ${_this.kind}, lineId: ${_this.lineId}, promotionId: ${_this.promotionId}, before: ${_this.before}, after: ${_this.after})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $CartDiscountOverrideCopyWith<$Res> {
+  factory $CartDiscountOverrideCopyWith(CartDiscountOverride value,
+          $Res Function(CartDiscountOverride) _then) =
+      _$CartDiscountOverrideCopyWithImpl;
+  @useResult
+  $Res call(
+      {POSDiscountOverrideKind kind,
+      @JsonKey(name: 'line_id') String? lineId,
+      @JsonKey(name: 'promotion_id') String? promotionId,
+      String? before,
+      String? after});
+}
+
+/// @nodoc
+class _$CartDiscountOverrideCopyWithImpl<$Res>
+    implements $CartDiscountOverrideCopyWith<$Res> {
+  _$CartDiscountOverrideCopyWithImpl(this._self, this._then);
+
+  final CartDiscountOverride _self;
+  final $Res Function(CartDiscountOverride) _then;
+
+  /// Create a copy of CartDiscountOverride
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? kind = null,
+    Object? lineId = freezed,
+    Object? promotionId = freezed,
+    Object? before = freezed,
+    Object? after = freezed,
+  }) {
+    return _then(CartDiscountOverride(
+      kind: null == kind
+          ? _self.kind
+          : kind // ignore: cast_nullable_to_non_nullable
+              as POSDiscountOverrideKind,
+      lineId: freezed == lineId
+          ? _self.lineId
+          : lineId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      promotionId: freezed == promotionId
+          ? _self.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      before: freezed == before
+          ? _self.before
+          : before // ignore: cast_nullable_to_non_nullable
+              as String?,
+      after: freezed == after
+          ? _self.after
+          : after // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [CartDiscountOverride].
+extension CartDiscountOverridePatterns on CartDiscountOverride {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_CartDiscountOverride value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartDiscountOverride() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_CartDiscountOverride value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartDiscountOverride():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_CartDiscountOverride value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartDiscountOverride() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            POSDiscountOverrideKind kind,
+            @JsonKey(name: 'line_id') String? lineId,
+            @JsonKey(name: 'promotion_id') String? promotionId,
+            String? before,
+            String? after)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartDiscountOverride() when $default != null:
+        return $default(_that.kind, _that.lineId, _that.promotionId,
+            _that.before, _that.after);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            POSDiscountOverrideKind kind,
+            @JsonKey(name: 'line_id') String? lineId,
+            @JsonKey(name: 'promotion_id') String? promotionId,
+            String? before,
+            String? after)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartDiscountOverride():
+        return $default(_that.kind, _that.lineId, _that.promotionId,
+            _that.before, _that.after);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            POSDiscountOverrideKind kind,
+            @JsonKey(name: 'line_id') String? lineId,
+            @JsonKey(name: 'promotion_id') String? promotionId,
+            String? before,
+            String? after)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartDiscountOverride() when $default != null:
+        return $default(_that.kind, _that.lineId, _that.promotionId,
+            _that.before, _that.after);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _CartDiscountOverride implements CartDiscountOverride {
+  const _CartDiscountOverride(
+      {required this.kind,
+      @JsonKey(name: 'line_id') this.lineId,
+      @JsonKey(name: 'promotion_id') this.promotionId,
+      this.before,
+      this.after});
+  factory _CartDiscountOverride.fromJson(Map<String, dynamic> json) =>
+      _$CartDiscountOverrideFromJson(json);
+
+  @override
+  final POSDiscountOverrideKind kind;
+  @override
+  @JsonKey(name: 'line_id')
+  final String? lineId;
+  @override
+  @JsonKey(name: 'promotion_id')
+  final String? promotionId;
+  @override
+  final String? before;
+  @override
+  final String? after;
+
+  /// Create a copy of CartDiscountOverride
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$CartDiscountOverrideCopyWith<_CartDiscountOverride> get copyWith =>
+      __$CartDiscountOverrideCopyWithImpl<_CartDiscountOverride>(
+          this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$CartDiscountOverrideToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _CartDiscountOverride &&
+            (identical(other.kind, kind) || other.kind == kind) &&
+            (identical(other.lineId, lineId) || other.lineId == lineId) &&
+            (identical(other.promotionId, promotionId) ||
+                other.promotionId == promotionId) &&
+            (identical(other.before, before) || other.before == before) &&
+            (identical(other.after, after) || other.after == after));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, kind, lineId, promotionId, before, after);
+  }
+
+  @override
+  String toString() {
+    return 'CartDiscountOverride(kind: $kind, lineId: $lineId, promotionId: $promotionId, before: $before, after: $after)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$CartDiscountOverrideCopyWith<$Res>
+    implements $CartDiscountOverrideCopyWith<$Res> {
+  factory _$CartDiscountOverrideCopyWith(_CartDiscountOverride value,
+          $Res Function(_CartDiscountOverride) _then) =
+      __$CartDiscountOverrideCopyWithImpl;
+  @override
+  @useResult
+  $Res call(
+      {POSDiscountOverrideKind kind,
+      @JsonKey(name: 'line_id') String? lineId,
+      @JsonKey(name: 'promotion_id') String? promotionId,
+      String? before,
+      String? after});
+}
+
+/// @nodoc
+class __$CartDiscountOverrideCopyWithImpl<$Res>
+    implements _$CartDiscountOverrideCopyWith<$Res> {
+  __$CartDiscountOverrideCopyWithImpl(this._self, this._then);
+
+  final _CartDiscountOverride _self;
+  final $Res Function(_CartDiscountOverride) _then;
+
+  /// Create a copy of CartDiscountOverride
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? kind = null,
+    Object? lineId = freezed,
+    Object? promotionId = freezed,
+    Object? before = freezed,
+    Object? after = freezed,
+  }) {
+    return _then(_CartDiscountOverride(
+      kind: null == kind
+          ? _self.kind
+          : kind // ignore: cast_nullable_to_non_nullable
+              as POSDiscountOverrideKind,
+      lineId: freezed == lineId
+          ? _self.lineId
+          : lineId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      promotionId: freezed == promotionId
+          ? _self.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      before: freezed == before
+          ? _self.before
+          : before // ignore: cast_nullable_to_non_nullable
+              as String?,
+      after: freezed == after
+          ? _self.after
+          : after // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ));
+  }
+}
+
+/// @nodoc
+mixin _$CartPromotionHeader {
+  /// Hand-picked promotions ("Promo Transaksi" → Gunakan).
+  List<String> get manualPromotionIds;
+
+  /// Promotions the cashier took off; they stay off for the whole basket.
+  List<String> get excludedPromotionIds;
+  List<CartDiscountOverride> get discountOverrides;
+
+  /// Create a copy of CartPromotionHeader
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $CartPromotionHeaderCopyWith<CartPromotionHeader> get copyWith =>
+      _$CartPromotionHeaderCopyWithImpl<CartPromotionHeader>(
+          this as CartPromotionHeader, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as CartPromotionHeader;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is CartPromotionHeader &&
+            const DeepCollectionEquality()
+                .equals(other.manualPromotionIds, _this.manualPromotionIds) &&
+            const DeepCollectionEquality().equals(
+                other.excludedPromotionIds, _this.excludedPromotionIds) &&
+            const DeepCollectionEquality()
+                .equals(other.discountOverrides, _this.discountOverrides));
+  }
+
+  @override
+  int get hashCode {
+    final _this = this as CartPromotionHeader;
+    return Object.hash(
+        runtimeType,
+        const DeepCollectionEquality().hash(_this.manualPromotionIds),
+        const DeepCollectionEquality().hash(_this.excludedPromotionIds),
+        const DeepCollectionEquality().hash(_this.discountOverrides));
+  }
+
+  @override
+  String toString() {
+    final _this = this as CartPromotionHeader;
+    return 'CartPromotionHeader(manualPromotionIds: ${_this.manualPromotionIds}, excludedPromotionIds: ${_this.excludedPromotionIds}, discountOverrides: ${_this.discountOverrides})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $CartPromotionHeaderCopyWith<$Res> {
+  factory $CartPromotionHeaderCopyWith(
+          CartPromotionHeader value, $Res Function(CartPromotionHeader) _then) =
+      _$CartPromotionHeaderCopyWithImpl;
+  @useResult
+  $Res call(
+      {List<String> manualPromotionIds,
+      List<String> excludedPromotionIds,
+      List<CartDiscountOverride> discountOverrides});
+}
+
+/// @nodoc
+class _$CartPromotionHeaderCopyWithImpl<$Res>
+    implements $CartPromotionHeaderCopyWith<$Res> {
+  _$CartPromotionHeaderCopyWithImpl(this._self, this._then);
+
+  final CartPromotionHeader _self;
+  final $Res Function(CartPromotionHeader) _then;
+
+  /// Create a copy of CartPromotionHeader
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? manualPromotionIds = null,
+    Object? excludedPromotionIds = null,
+    Object? discountOverrides = null,
+  }) {
+    return _then(CartPromotionHeader(
+      manualPromotionIds: null == manualPromotionIds
+          ? _self.manualPromotionIds
+          : manualPromotionIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      excludedPromotionIds: null == excludedPromotionIds
+          ? _self.excludedPromotionIds
+          : excludedPromotionIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      discountOverrides: null == discountOverrides
+          ? _self.discountOverrides
+          : discountOverrides // ignore: cast_nullable_to_non_nullable
+              as List<CartDiscountOverride>,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [CartPromotionHeader].
+extension CartPromotionHeaderPatterns on CartPromotionHeader {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_CartPromotionHeader value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartPromotionHeader() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_CartPromotionHeader value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartPromotionHeader():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_CartPromotionHeader value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartPromotionHeader() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            List<String> manualPromotionIds,
+            List<String> excludedPromotionIds,
+            List<CartDiscountOverride> discountOverrides)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartPromotionHeader() when $default != null:
+        return $default(_that.manualPromotionIds, _that.excludedPromotionIds,
+            _that.discountOverrides);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            List<String> manualPromotionIds,
+            List<String> excludedPromotionIds,
+            List<CartDiscountOverride> discountOverrides)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartPromotionHeader():
+        return $default(_that.manualPromotionIds, _that.excludedPromotionIds,
+            _that.discountOverrides);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            List<String> manualPromotionIds,
+            List<String> excludedPromotionIds,
+            List<CartDiscountOverride> discountOverrides)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartPromotionHeader() when $default != null:
+        return $default(_that.manualPromotionIds, _that.excludedPromotionIds,
+            _that.discountOverrides);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+
+class _CartPromotionHeader implements CartPromotionHeader {
+  const _CartPromotionHeader(
+      {List<String> manualPromotionIds = const <String>[],
+      List<String> excludedPromotionIds = const <String>[],
+      List<CartDiscountOverride> discountOverrides =
+          const <CartDiscountOverride>[]})
+      : _manualPromotionIds = manualPromotionIds,
+        _excludedPromotionIds = excludedPromotionIds,
+        _discountOverrides = discountOverrides;
+
+  /// Hand-picked promotions ("Promo Transaksi" → Gunakan).
+  final List<String> _manualPromotionIds;
+
+  /// Hand-picked promotions ("Promo Transaksi" → Gunakan).
+  @override
+  @JsonKey()
+  List<String> get manualPromotionIds {
+    if (_manualPromotionIds is EqualUnmodifiableListView)
+      return _manualPromotionIds;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_manualPromotionIds);
+  }
+
+  /// Promotions the cashier took off; they stay off for the whole basket.
+  final List<String> _excludedPromotionIds;
+
+  /// Promotions the cashier took off; they stay off for the whole basket.
+  @override
+  @JsonKey()
+  List<String> get excludedPromotionIds {
+    if (_excludedPromotionIds is EqualUnmodifiableListView)
+      return _excludedPromotionIds;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_excludedPromotionIds);
+  }
+
+  final List<CartDiscountOverride> _discountOverrides;
+  @override
+  @JsonKey()
+  List<CartDiscountOverride> get discountOverrides {
+    if (_discountOverrides is EqualUnmodifiableListView)
+      return _discountOverrides;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_discountOverrides);
+  }
+
+  /// Create a copy of CartPromotionHeader
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$CartPromotionHeaderCopyWith<_CartPromotionHeader> get copyWith =>
+      __$CartPromotionHeaderCopyWithImpl<_CartPromotionHeader>(
+          this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _CartPromotionHeader &&
+            const DeepCollectionEquality()
+                .equals(other.manualPromotionIds, _manualPromotionIds) &&
+            const DeepCollectionEquality()
+                .equals(other.excludedPromotionIds, _excludedPromotionIds) &&
+            const DeepCollectionEquality()
+                .equals(other.discountOverrides, _discountOverrides));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(
+        runtimeType,
+        const DeepCollectionEquality().hash(_manualPromotionIds),
+        const DeepCollectionEquality().hash(_excludedPromotionIds),
+        const DeepCollectionEquality().hash(_discountOverrides));
+  }
+
+  @override
+  String toString() {
+    return 'CartPromotionHeader(manualPromotionIds: $manualPromotionIds, excludedPromotionIds: $excludedPromotionIds, discountOverrides: $discountOverrides)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$CartPromotionHeaderCopyWith<$Res>
+    implements $CartPromotionHeaderCopyWith<$Res> {
+  factory _$CartPromotionHeaderCopyWith(_CartPromotionHeader value,
+          $Res Function(_CartPromotionHeader) _then) =
+      __$CartPromotionHeaderCopyWithImpl;
+  @override
+  @useResult
+  $Res call(
+      {List<String> manualPromotionIds,
+      List<String> excludedPromotionIds,
+      List<CartDiscountOverride> discountOverrides});
+}
+
+/// @nodoc
+class __$CartPromotionHeaderCopyWithImpl<$Res>
+    implements _$CartPromotionHeaderCopyWith<$Res> {
+  __$CartPromotionHeaderCopyWithImpl(this._self, this._then);
+
+  final _CartPromotionHeader _self;
+  final $Res Function(_CartPromotionHeader) _then;
+
+  /// Create a copy of CartPromotionHeader
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? manualPromotionIds = null,
+    Object? excludedPromotionIds = null,
+    Object? discountOverrides = null,
+  }) {
+    return _then(_CartPromotionHeader(
+      manualPromotionIds: null == manualPromotionIds
+          ? _self._manualPromotionIds
+          : manualPromotionIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      excludedPromotionIds: null == excludedPromotionIds
+          ? _self._excludedPromotionIds
+          : excludedPromotionIds // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      discountOverrides: null == discountOverrides
+          ? _self._discountOverrides
+          : discountOverrides // ignore: cast_nullable_to_non_nullable
+              as List<CartDiscountOverride>,
+    ));
+  }
+}
+
+/// @nodoc
+mixin _$AppliedTransactionPromo {
+  @JsonKey(name: 'promotion_id')
+  String get promotionId;
+  String get name;
+  String get formula;
+  int get sequence;
+  @JsonKey(name: 'discount_amount')
+  num get discountAmount;
+
+  /// Create a copy of AppliedTransactionPromo
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $AppliedTransactionPromoCopyWith<AppliedTransactionPromo> get copyWith =>
+      _$AppliedTransactionPromoCopyWithImpl<AppliedTransactionPromo>(
+          this as AppliedTransactionPromo, _$identity);
+
+  /// Serializes this AppliedTransactionPromo to a JSON map.
+  Map<String, dynamic> toJson();
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as AppliedTransactionPromo;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is AppliedTransactionPromo &&
+            (identical(other.promotionId, _this.promotionId) ||
+                other.promotionId == _this.promotionId) &&
+            (identical(other.name, _this.name) || other.name == _this.name) &&
+            (identical(other.formula, _this.formula) ||
+                other.formula == _this.formula) &&
+            (identical(other.sequence, _this.sequence) ||
+                other.sequence == _this.sequence) &&
+            (identical(other.discountAmount, _this.discountAmount) ||
+                other.discountAmount == _this.discountAmount));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    final _this = this as AppliedTransactionPromo;
+    return Object.hash(runtimeType, _this.promotionId, _this.name,
+        _this.formula, _this.sequence, _this.discountAmount);
+  }
+
+  @override
+  String toString() {
+    final _this = this as AppliedTransactionPromo;
+    return 'AppliedTransactionPromo(promotionId: ${_this.promotionId}, name: ${_this.name}, formula: ${_this.formula}, sequence: ${_this.sequence}, discountAmount: ${_this.discountAmount})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $AppliedTransactionPromoCopyWith<$Res> {
+  factory $AppliedTransactionPromoCopyWith(AppliedTransactionPromo value,
+          $Res Function(AppliedTransactionPromo) _then) =
+      _$AppliedTransactionPromoCopyWithImpl;
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'promotion_id') String promotionId,
+      String name,
+      String formula,
+      int sequence,
+      @JsonKey(name: 'discount_amount') num discountAmount});
+}
+
+/// @nodoc
+class _$AppliedTransactionPromoCopyWithImpl<$Res>
+    implements $AppliedTransactionPromoCopyWith<$Res> {
+  _$AppliedTransactionPromoCopyWithImpl(this._self, this._then);
+
+  final AppliedTransactionPromo _self;
+  final $Res Function(AppliedTransactionPromo) _then;
+
+  /// Create a copy of AppliedTransactionPromo
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? promotionId = null,
+    Object? name = null,
+    Object? formula = null,
+    Object? sequence = null,
+    Object? discountAmount = null,
+  }) {
+    return _then(AppliedTransactionPromo(
+      promotionId: null == promotionId
+          ? _self.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      formula: null == formula
+          ? _self.formula
+          : formula // ignore: cast_nullable_to_non_nullable
+              as String,
+      sequence: null == sequence
+          ? _self.sequence
+          : sequence // ignore: cast_nullable_to_non_nullable
+              as int,
+      discountAmount: null == discountAmount
+          ? _self.discountAmount
+          : discountAmount // ignore: cast_nullable_to_non_nullable
+              as num,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [AppliedTransactionPromo].
+extension AppliedTransactionPromoPatterns on AppliedTransactionPromo {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_AppliedTransactionPromo value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedTransactionPromo() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_AppliedTransactionPromo value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedTransactionPromo():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_AppliedTransactionPromo value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedTransactionPromo() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'promotion_id') String promotionId,
+            String name,
+            String formula,
+            int sequence,
+            @JsonKey(name: 'discount_amount') num discountAmount)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedTransactionPromo() when $default != null:
+        return $default(_that.promotionId, _that.name, _that.formula,
+            _that.sequence, _that.discountAmount);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'promotion_id') String promotionId,
+            String name,
+            String formula,
+            int sequence,
+            @JsonKey(name: 'discount_amount') num discountAmount)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedTransactionPromo():
+        return $default(_that.promotionId, _that.name, _that.formula,
+            _that.sequence, _that.discountAmount);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            @JsonKey(name: 'promotion_id') String promotionId,
+            String name,
+            String formula,
+            int sequence,
+            @JsonKey(name: 'discount_amount') num discountAmount)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _AppliedTransactionPromo() when $default != null:
+        return $default(_that.promotionId, _that.name, _that.formula,
+            _that.sequence, _that.discountAmount);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _AppliedTransactionPromo implements AppliedTransactionPromo {
+  const _AppliedTransactionPromo(
+      {@JsonKey(name: 'promotion_id') required this.promotionId,
+      required this.name,
+      required this.formula,
+      required this.sequence,
+      @JsonKey(name: 'discount_amount') required this.discountAmount});
+  factory _AppliedTransactionPromo.fromJson(Map<String, dynamic> json) =>
+      _$AppliedTransactionPromoFromJson(json);
+
+  @override
+  @JsonKey(name: 'promotion_id')
+  final String promotionId;
+  @override
+  final String name;
+  @override
+  final String formula;
+  @override
+  final int sequence;
+  @override
+  @JsonKey(name: 'discount_amount')
+  final num discountAmount;
+
+  /// Create a copy of AppliedTransactionPromo
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$AppliedTransactionPromoCopyWith<_AppliedTransactionPromo> get copyWith =>
+      __$AppliedTransactionPromoCopyWithImpl<_AppliedTransactionPromo>(
+          this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$AppliedTransactionPromoToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _AppliedTransactionPromo &&
+            (identical(other.promotionId, promotionId) ||
+                other.promotionId == promotionId) &&
+            (identical(other.name, name) || other.name == name) &&
+            (identical(other.formula, formula) || other.formula == formula) &&
+            (identical(other.sequence, sequence) ||
+                other.sequence == sequence) &&
+            (identical(other.discountAmount, discountAmount) ||
+                other.discountAmount == discountAmount));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    return Object.hash(
+        runtimeType, promotionId, name, formula, sequence, discountAmount);
+  }
+
+  @override
+  String toString() {
+    return 'AppliedTransactionPromo(promotionId: $promotionId, name: $name, formula: $formula, sequence: $sequence, discountAmount: $discountAmount)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$AppliedTransactionPromoCopyWith<$Res>
+    implements $AppliedTransactionPromoCopyWith<$Res> {
+  factory _$AppliedTransactionPromoCopyWith(_AppliedTransactionPromo value,
+          $Res Function(_AppliedTransactionPromo) _then) =
+      __$AppliedTransactionPromoCopyWithImpl;
+  @override
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'promotion_id') String promotionId,
+      String name,
+      String formula,
+      int sequence,
+      @JsonKey(name: 'discount_amount') num discountAmount});
+}
+
+/// @nodoc
+class __$AppliedTransactionPromoCopyWithImpl<$Res>
+    implements _$AppliedTransactionPromoCopyWith<$Res> {
+  __$AppliedTransactionPromoCopyWithImpl(this._self, this._then);
+
+  final _AppliedTransactionPromo _self;
+  final $Res Function(_AppliedTransactionPromo) _then;
+
+  /// Create a copy of AppliedTransactionPromo
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? promotionId = null,
+    Object? name = null,
+    Object? formula = null,
+    Object? sequence = null,
+    Object? discountAmount = null,
+  }) {
+    return _then(_AppliedTransactionPromo(
+      promotionId: null == promotionId
+          ? _self.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      formula: null == formula
+          ? _self.formula
+          : formula // ignore: cast_nullable_to_non_nullable
+              as String,
+      sequence: null == sequence
+          ? _self.sequence
+          : sequence // ignore: cast_nullable_to_non_nullable
+              as int,
+      discountAmount: null == discountAmount
+          ? _self.discountAmount
+          : discountAmount // ignore: cast_nullable_to_non_nullable
+              as num,
+    ));
+  }
+}
+
+/// @nodoc
 mixin _$CartLine {
   String get id;
   Product get product;
   num get qty;
 
-  /// A line carries a percentage **or** a flat amount, never both. See [CartDiscount].
+  /// Canonical tiered formula. On a line with promotions or a starting discount it is composed
+  /// from them and the cashier's step (promotions, starting discount, cashier) and never edited
+  /// directly. A line without either keeps the old fields below and no formula.
+  String? get discountFormula;
+
+  /// The cashier's own step: a percentage **or** a flat amount for the whole line, never both.
+  /// See [CartDiscount].
   num? get discountPercent;
   num? get discountAmount;
+
+  /// The price per unit from the synced adjustments; null while customer pricing is off.
+  num? get unitPrice;
+  PriceSource? get priceSource;
+  LineInitialDiscount? get initialDiscount;
+
+  /// The cashier changed or removed the starting discount; pricing again keeps their choice.
+  bool? get initialDiscountOverridden;
+  List<AppliedLinePromo>? get promotions;
+
+  /// Holds a promotion that allows no other discount: the cashier's bill discount skips the
+  /// line.
+  bool? get excludesHeaderDiscount;
 
   /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
   String? get note;
@@ -43,24 +2102,54 @@ mixin _$CartLine {
             (identical(other.product, _this.product) ||
                 other.product == _this.product) &&
             (identical(other.qty, _this.qty) || other.qty == _this.qty) &&
+            (identical(other.discountFormula, _this.discountFormula) ||
+                other.discountFormula == _this.discountFormula) &&
             (identical(other.discountPercent, _this.discountPercent) ||
                 other.discountPercent == _this.discountPercent) &&
             (identical(other.discountAmount, _this.discountAmount) ||
                 other.discountAmount == _this.discountAmount) &&
+            (identical(other.unitPrice, _this.unitPrice) ||
+                other.unitPrice == _this.unitPrice) &&
+            (identical(other.priceSource, _this.priceSource) ||
+                other.priceSource == _this.priceSource) &&
+            (identical(other.initialDiscount, _this.initialDiscount) ||
+                other.initialDiscount == _this.initialDiscount) &&
+            (identical(other.initialDiscountOverridden,
+                    _this.initialDiscountOverridden) ||
+                other.initialDiscountOverridden ==
+                    _this.initialDiscountOverridden) &&
+            const DeepCollectionEquality()
+                .equals(other.promotions, _this.promotions) &&
+            (identical(other.excludesHeaderDiscount,
+                    _this.excludesHeaderDiscount) ||
+                other.excludesHeaderDiscount == _this.excludesHeaderDiscount) &&
             (identical(other.note, _this.note) || other.note == _this.note));
   }
 
   @override
   int get hashCode {
     final _this = this as CartLine;
-    return Object.hash(runtimeType, _this.id, _this.product, _this.qty,
-        _this.discountPercent, _this.discountAmount, _this.note);
+    return Object.hash(
+        runtimeType,
+        _this.id,
+        _this.product,
+        _this.qty,
+        _this.discountFormula,
+        _this.discountPercent,
+        _this.discountAmount,
+        _this.unitPrice,
+        _this.priceSource,
+        _this.initialDiscount,
+        _this.initialDiscountOverridden,
+        const DeepCollectionEquality().hash(_this.promotions),
+        _this.excludesHeaderDiscount,
+        _this.note);
   }
 
   @override
   String toString() {
     final _this = this as CartLine;
-    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, note: ${_this.note})';
+    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note})';
   }
 }
 
@@ -73,11 +2162,19 @@ abstract mixin class $CartLineCopyWith<$Res> {
       {String id,
       Product product,
       num qty,
+      String? discountFormula,
       num? discountPercent,
       num? discountAmount,
+      num? unitPrice,
+      PriceSource? priceSource,
+      LineInitialDiscount? initialDiscount,
+      bool? initialDiscountOverridden,
+      List<AppliedLinePromo>? promotions,
+      bool? excludesHeaderDiscount,
       String? note});
 
   $ProductCopyWith<$Res> get product;
+  $LineInitialDiscountCopyWith<$Res>? get initialDiscount;
 }
 
 /// @nodoc
@@ -95,8 +2192,15 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
     Object? id = null,
     Object? product = null,
     Object? qty = null,
+    Object? discountFormula = freezed,
     Object? discountPercent = freezed,
     Object? discountAmount = freezed,
+    Object? unitPrice = freezed,
+    Object? priceSource = freezed,
+    Object? initialDiscount = freezed,
+    Object? initialDiscountOverridden = freezed,
+    Object? promotions = freezed,
+    Object? excludesHeaderDiscount = freezed,
     Object? note = freezed,
   }) {
     return _then(CartLine(
@@ -112,6 +2216,10 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
           ? _self.qty
           : qty // ignore: cast_nullable_to_non_nullable
               as num,
+      discountFormula: freezed == discountFormula
+          ? _self.discountFormula
+          : discountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
       discountPercent: freezed == discountPercent
           ? _self.discountPercent
           : discountPercent // ignore: cast_nullable_to_non_nullable
@@ -120,6 +2228,30 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
           ? _self.discountAmount
           : discountAmount // ignore: cast_nullable_to_non_nullable
               as num?,
+      unitPrice: freezed == unitPrice
+          ? _self.unitPrice
+          : unitPrice // ignore: cast_nullable_to_non_nullable
+              as num?,
+      priceSource: freezed == priceSource
+          ? _self.priceSource
+          : priceSource // ignore: cast_nullable_to_non_nullable
+              as PriceSource?,
+      initialDiscount: freezed == initialDiscount
+          ? _self.initialDiscount
+          : initialDiscount // ignore: cast_nullable_to_non_nullable
+              as LineInitialDiscount?,
+      initialDiscountOverridden: freezed == initialDiscountOverridden
+          ? _self.initialDiscountOverridden
+          : initialDiscountOverridden // ignore: cast_nullable_to_non_nullable
+              as bool?,
+      promotions: freezed == promotions
+          ? _self.promotions
+          : promotions // ignore: cast_nullable_to_non_nullable
+              as List<AppliedLinePromo>?,
+      excludesHeaderDiscount: freezed == excludesHeaderDiscount
+          ? _self.excludesHeaderDiscount
+          : excludesHeaderDiscount // ignore: cast_nullable_to_non_nullable
+              as bool?,
       note: freezed == note
           ? _self.note
           : note // ignore: cast_nullable_to_non_nullable
@@ -134,6 +2266,20 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
   $ProductCopyWith<$Res> get product {
     return $ProductCopyWith<$Res>(_self.product, (value) {
       return _then(_self.copyWith(product: value));
+    });
+  }
+
+  /// Create a copy of CartLine
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $LineInitialDiscountCopyWith<$Res>? get initialDiscount {
+    if (_self.initialDiscount == null) {
+      return null;
+    }
+
+    return $LineInitialDiscountCopyWith<$Res>(_self.initialDiscount!, (value) {
+      return _then(_self.copyWith(initialDiscount: value));
     });
   }
 }
@@ -231,16 +2377,40 @@ extension CartLinePatterns on CartLine {
 
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>(
-    TResult Function(String id, Product product, num qty, num? discountPercent,
-            num? discountAmount, String? note)?
+    TResult Function(
+            String id,
+            Product product,
+            num qty,
+            String? discountFormula,
+            num? discountPercent,
+            num? discountAmount,
+            num? unitPrice,
+            PriceSource? priceSource,
+            LineInitialDiscount? initialDiscount,
+            bool? initialDiscountOverridden,
+            List<AppliedLinePromo>? promotions,
+            bool? excludesHeaderDiscount,
+            String? note)?
         $default, {
     required TResult orElse(),
   }) {
     final _that = this;
     switch (_that) {
       case _CartLine() when $default != null:
-        return $default(_that.id, _that.product, _that.qty,
-            _that.discountPercent, _that.discountAmount, _that.note);
+        return $default(
+            _that.id,
+            _that.product,
+            _that.qty,
+            _that.discountFormula,
+            _that.discountPercent,
+            _that.discountAmount,
+            _that.unitPrice,
+            _that.priceSource,
+            _that.initialDiscount,
+            _that.initialDiscountOverridden,
+            _that.promotions,
+            _that.excludesHeaderDiscount,
+            _that.note);
       case _:
         return orElse();
     }
@@ -261,15 +2431,39 @@ extension CartLinePatterns on CartLine {
 
   @optionalTypeArgs
   TResult when<TResult extends Object?>(
-    TResult Function(String id, Product product, num qty, num? discountPercent,
-            num? discountAmount, String? note)
+    TResult Function(
+            String id,
+            Product product,
+            num qty,
+            String? discountFormula,
+            num? discountPercent,
+            num? discountAmount,
+            num? unitPrice,
+            PriceSource? priceSource,
+            LineInitialDiscount? initialDiscount,
+            bool? initialDiscountOverridden,
+            List<AppliedLinePromo>? promotions,
+            bool? excludesHeaderDiscount,
+            String? note)
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _CartLine():
-        return $default(_that.id, _that.product, _that.qty,
-            _that.discountPercent, _that.discountAmount, _that.note);
+        return $default(
+            _that.id,
+            _that.product,
+            _that.qty,
+            _that.discountFormula,
+            _that.discountPercent,
+            _that.discountAmount,
+            _that.unitPrice,
+            _that.priceSource,
+            _that.initialDiscount,
+            _that.initialDiscountOverridden,
+            _that.promotions,
+            _that.excludesHeaderDiscount,
+            _that.note);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -289,15 +2483,39 @@ extension CartLinePatterns on CartLine {
 
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>(
-    TResult? Function(String id, Product product, num qty, num? discountPercent,
-            num? discountAmount, String? note)?
+    TResult? Function(
+            String id,
+            Product product,
+            num qty,
+            String? discountFormula,
+            num? discountPercent,
+            num? discountAmount,
+            num? unitPrice,
+            PriceSource? priceSource,
+            LineInitialDiscount? initialDiscount,
+            bool? initialDiscountOverridden,
+            List<AppliedLinePromo>? promotions,
+            bool? excludesHeaderDiscount,
+            String? note)?
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _CartLine() when $default != null:
-        return $default(_that.id, _that.product, _that.qty,
-            _that.discountPercent, _that.discountAmount, _that.note);
+        return $default(
+            _that.id,
+            _that.product,
+            _that.qty,
+            _that.discountFormula,
+            _that.discountPercent,
+            _that.discountAmount,
+            _that.unitPrice,
+            _that.priceSource,
+            _that.initialDiscount,
+            _that.initialDiscountOverridden,
+            _that.promotions,
+            _that.excludesHeaderDiscount,
+            _that.note);
       case _:
         return null;
     }
@@ -311,9 +2529,17 @@ class _CartLine implements CartLine {
       {required this.id,
       required this.product,
       required this.qty,
+      this.discountFormula,
       this.discountPercent,
       this.discountAmount,
-      this.note});
+      this.unitPrice,
+      this.priceSource,
+      this.initialDiscount,
+      this.initialDiscountOverridden,
+      List<AppliedLinePromo>? promotions,
+      this.excludesHeaderDiscount,
+      this.note})
+      : _promotions = promotions;
 
   @override
   final String id;
@@ -322,11 +2548,44 @@ class _CartLine implements CartLine {
   @override
   final num qty;
 
-  /// A line carries a percentage **or** a flat amount, never both. See [CartDiscount].
+  /// Canonical tiered formula. On a line with promotions or a starting discount it is composed
+  /// from them and the cashier's step (promotions, starting discount, cashier) and never edited
+  /// directly. A line without either keeps the old fields below and no formula.
+  @override
+  final String? discountFormula;
+
+  /// The cashier's own step: a percentage **or** a flat amount for the whole line, never both.
+  /// See [CartDiscount].
   @override
   final num? discountPercent;
   @override
   final num? discountAmount;
+
+  /// The price per unit from the synced adjustments; null while customer pricing is off.
+  @override
+  final num? unitPrice;
+  @override
+  final PriceSource? priceSource;
+  @override
+  final LineInitialDiscount? initialDiscount;
+
+  /// The cashier changed or removed the starting discount; pricing again keeps their choice.
+  @override
+  final bool? initialDiscountOverridden;
+  final List<AppliedLinePromo>? _promotions;
+  @override
+  List<AppliedLinePromo>? get promotions {
+    final value = _promotions;
+    if (value == null) return null;
+    if (_promotions is EqualUnmodifiableListView) return _promotions;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
+  /// Holds a promotion that allows no other discount: the cashier's bill discount skips the
+  /// line.
+  @override
+  final bool? excludesHeaderDiscount;
 
   /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
   @override
@@ -348,22 +2607,50 @@ class _CartLine implements CartLine {
             (identical(other.id, id) || other.id == id) &&
             (identical(other.product, product) || other.product == product) &&
             (identical(other.qty, qty) || other.qty == qty) &&
+            (identical(other.discountFormula, discountFormula) ||
+                other.discountFormula == discountFormula) &&
             (identical(other.discountPercent, discountPercent) ||
                 other.discountPercent == discountPercent) &&
             (identical(other.discountAmount, discountAmount) ||
                 other.discountAmount == discountAmount) &&
+            (identical(other.unitPrice, unitPrice) ||
+                other.unitPrice == unitPrice) &&
+            (identical(other.priceSource, priceSource) ||
+                other.priceSource == priceSource) &&
+            (identical(other.initialDiscount, initialDiscount) ||
+                other.initialDiscount == initialDiscount) &&
+            (identical(other.initialDiscountOverridden,
+                    initialDiscountOverridden) ||
+                other.initialDiscountOverridden == initialDiscountOverridden) &&
+            const DeepCollectionEquality()
+                .equals(other.promotions, _promotions) &&
+            (identical(other.excludesHeaderDiscount, excludesHeaderDiscount) ||
+                other.excludesHeaderDiscount == excludesHeaderDiscount) &&
             (identical(other.note, note) || other.note == note));
   }
 
   @override
   int get hashCode {
     return Object.hash(
-        runtimeType, id, product, qty, discountPercent, discountAmount, note);
+        runtimeType,
+        id,
+        product,
+        qty,
+        discountFormula,
+        discountPercent,
+        discountAmount,
+        unitPrice,
+        priceSource,
+        initialDiscount,
+        initialDiscountOverridden,
+        const DeepCollectionEquality().hash(_promotions),
+        excludesHeaderDiscount,
+        note);
   }
 
   @override
   String toString() {
-    return 'CartLine(id: $id, product: $product, qty: $qty, discountPercent: $discountPercent, discountAmount: $discountAmount, note: $note)';
+    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note)';
   }
 }
 
@@ -378,12 +2665,21 @@ abstract mixin class _$CartLineCopyWith<$Res>
       {String id,
       Product product,
       num qty,
+      String? discountFormula,
       num? discountPercent,
       num? discountAmount,
+      num? unitPrice,
+      PriceSource? priceSource,
+      LineInitialDiscount? initialDiscount,
+      bool? initialDiscountOverridden,
+      List<AppliedLinePromo>? promotions,
+      bool? excludesHeaderDiscount,
       String? note});
 
   @override
   $ProductCopyWith<$Res> get product;
+  @override
+  $LineInitialDiscountCopyWith<$Res>? get initialDiscount;
 }
 
 /// @nodoc
@@ -401,8 +2697,15 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
     Object? id = null,
     Object? product = null,
     Object? qty = null,
+    Object? discountFormula = freezed,
     Object? discountPercent = freezed,
     Object? discountAmount = freezed,
+    Object? unitPrice = freezed,
+    Object? priceSource = freezed,
+    Object? initialDiscount = freezed,
+    Object? initialDiscountOverridden = freezed,
+    Object? promotions = freezed,
+    Object? excludesHeaderDiscount = freezed,
     Object? note = freezed,
   }) {
     return _then(_CartLine(
@@ -418,6 +2721,10 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
           ? _self.qty
           : qty // ignore: cast_nullable_to_non_nullable
               as num,
+      discountFormula: freezed == discountFormula
+          ? _self.discountFormula
+          : discountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
       discountPercent: freezed == discountPercent
           ? _self.discountPercent
           : discountPercent // ignore: cast_nullable_to_non_nullable
@@ -426,6 +2733,30 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
           ? _self.discountAmount
           : discountAmount // ignore: cast_nullable_to_non_nullable
               as num?,
+      unitPrice: freezed == unitPrice
+          ? _self.unitPrice
+          : unitPrice // ignore: cast_nullable_to_non_nullable
+              as num?,
+      priceSource: freezed == priceSource
+          ? _self.priceSource
+          : priceSource // ignore: cast_nullable_to_non_nullable
+              as PriceSource?,
+      initialDiscount: freezed == initialDiscount
+          ? _self.initialDiscount
+          : initialDiscount // ignore: cast_nullable_to_non_nullable
+              as LineInitialDiscount?,
+      initialDiscountOverridden: freezed == initialDiscountOverridden
+          ? _self.initialDiscountOverridden
+          : initialDiscountOverridden // ignore: cast_nullable_to_non_nullable
+              as bool?,
+      promotions: freezed == promotions
+          ? _self._promotions
+          : promotions // ignore: cast_nullable_to_non_nullable
+              as List<AppliedLinePromo>?,
+      excludesHeaderDiscount: freezed == excludesHeaderDiscount
+          ? _self.excludesHeaderDiscount
+          : excludesHeaderDiscount // ignore: cast_nullable_to_non_nullable
+              as bool?,
       note: freezed == note
           ? _self.note
           : note // ignore: cast_nullable_to_non_nullable
@@ -440,6 +2771,20 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
   $ProductCopyWith<$Res> get product {
     return $ProductCopyWith<$Res>(_self.product, (value) {
       return _then(_self.copyWith(product: value));
+    });
+  }
+
+  /// Create a copy of CartLine
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $LineInitialDiscountCopyWith<$Res>? get initialDiscount {
+    if (_self.initialDiscount == null) {
+      return null;
+    }
+
+    return $LineInitialDiscountCopyWith<$Res>(_self.initialDiscount!, (value) {
+      return _then(_self.copyWith(initialDiscount: value));
     });
   }
 }

@@ -40,6 +40,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 
 import 'datetime.dart';
 import 'escpos.dart';
@@ -48,6 +49,7 @@ import 'js_compat.dart';
 import 'pos_print_category.dart';
 import 'pos_receipt.dart';
 import 'pos_tender.dart';
+import 'tax_presentation.dart';
 
 /// Blank lines fed after a manual-tear ticket so its last row clears the tear bar.
 ///
@@ -114,7 +116,19 @@ typedef ReceiptSale = ({
   /// need to branch on it.
   String status,
   List<InvoiceItem>? invoiceItems,
+
+  /// The tax side of the same lines ([taxPresentationItemOf] of `sale.invoice?.items`): which
+  /// part of [taxAmount] is already inside the printed prices. Null for a sale whose invoice
+  /// was not loaded, which prints the whole [taxAmount] as added, as before.
+  List<TaxPresentationItem>? taxItems,
   List<PaymentLine>? payments,
+
+  /// The invoice's stored total of the transaction promotions; null on a sale without them.
+  /// Part of [discountAmount], which [posReceiptBill] splits again.
+  num? promotionDiscountAmount,
+
+  /// The invoice's transaction promotions, printed by name above the cashier's bill discount.
+  List<SalesInvoicePromotion>? promotions,
 });
 
 /// Every translated string the customer receipt needs.
@@ -139,8 +153,11 @@ class ReceiptEscPosLabels {
     required this.noItems,
     required this.tenderMethod,
     required this.paidByMethod,
+    required this.taxIncludedNote,
     required this.note,
     required this.discountPercent,
+    required this.discountDetail,
+    required this.initialDiscount,
     required this.finnesiaBranding,
   });
 
@@ -160,12 +177,75 @@ class ReceiptEscPosLabels {
   final String Function(String method) tenderMethod;
   final String Function(String method) paidByMethod;
 
+  /// The row for the tax already inside tax-inclusive prices ("Termasuk PPN"), printed with
+  /// its amount instead of a "Pajak" row that would read as charged on top.
+  final String taxIncludedNote;
+
   /// Prefix of a line note, printed as "  Catatan: ..." under the item name.
   final String note;
 
   /// Bill discount row when a percentage was used, e.g. "Diskon (10%)".
   final String Function(String percent) discountPercent;
+
+  /// Line discount row when the line carries a tiered discount, e.g. "Diskon (10% + 5%)".
+  /// [detail] is already in words; never the formula syntax.
+  final String Function(String detail) discountDetail;
+
+  /// The starting discount under a line, by where it came from: [source] customer, product or
+  /// adjustment ([label] is then the sales category's name), null for a source this build does
+  /// not know; [value] the discount in words ("5%", "5% + 2%").
+  final String Function(
+    POSInitialDiscountSource? source,
+    String label,
+    String value,
+  ) initialDiscount;
   final String finnesiaBranding;
+}
+
+/// The words for one discount under a receipt line; shared by the paper and the screen receipt.
+String receiptDiscountRowLabel(
+  ReceiptDiscountRow row,
+  ReceiptEscPosLabels labels,
+) =>
+    switch (row) {
+      ReceiptPromotionRow(:final name) => name,
+      ReceiptInitialDiscountRow(:final source, :final label, :final text) =>
+        labels.initialDiscount(source, label, text),
+      ReceiptManualDiscountRow(:final percent) =>
+        percent == null ? labels.discount : labels.discountPercent(percent),
+    };
+
+/// A name and an amount on one row; a name too long for it is wrapped above the amount instead
+/// of cut, so the customer still reads which discount it was.
+List<Uint8List> _labelledAmount(String label, String amount, int columns) {
+  if (label.length + 1 + amount.length <= columns) {
+    return [cmdLineColumns(label, amount, columns)];
+  }
+  return [
+    ...cmdTextWrapped(label, columns),
+    cmdLineColumns('', amount, columns)
+  ];
+}
+
+/// The single discount row of an old-style line, with its tiered discount in words when it has
+/// one. A cut formula would state the wrong discount, so one that does not fit goes under the
+/// plain row, wrapped.
+List<Uint8List> _lineDiscountRows(
+  ReceiptLine line,
+  ReceiptEscPosLabels labels,
+  int columns,
+) {
+  final amount = '-${formatCurrency(line.discount)}';
+  final detail = line.discountDetail;
+  final label =
+      detail == null ? labels.discount : labels.discountDetail(detail);
+  if (label.length + 1 + amount.length <= columns) {
+    return [cmdLineColumns(label, amount, columns)];
+  }
+  return [
+    cmdLineColumns(labels.discount, amount, columns),
+    ...cmdTextWrapped(label, columns, '  '),
+  ];
 }
 
 /// Builds the customer receipt.
@@ -258,10 +338,14 @@ Uint8List formatReceiptEscPos(
           '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}',
           formatCurrency(line.total),
           columns));
+      for (final row in line.discountRows ?? const <ReceiptDiscountRow>[]) {
+        if (row.amount <= 0) continue;
+        ops.addAll(_labelledAmount(receiptDiscountRowLabel(row, labels),
+            '-${formatCurrency(row.amount)}', columns));
+      }
       // `> 0`, not `>= 0`: a zero discount row is noise on every full-price line.
       if (line.discount > 0) {
-        ops.add(cmdLineColumns(
-            labels.discount, '-${formatCurrency(line.discount)}', columns));
+        ops.addAll(_lineDiscountRows(line, labels, columns));
       }
     }
   }
@@ -269,18 +353,36 @@ Uint8List formatReceiptEscPos(
   ops.add(cmdDivider(columns));
   ops.add(
       cmdLineColumns(labels.subtotal, formatCurrency(sale.subtotal), columns));
-  if (sale.discountAmount > 0) {
+  // Transaction promotions by name, then what is left of the discount: the cashier's own.
+  final bill = posReceiptBill(
+    discountAmount: sale.discountAmount,
+    promotionDiscountAmount: sale.promotionDiscountAmount,
+    promotions: sale.promotions,
+  );
+  for (final promo in bill.promotions) {
+    if (promo.amount > 0) {
+      ops.addAll(_labelledAmount(
+          promo.name, '-${formatCurrency(promo.amount)}', columns));
+    }
+  }
+  if (bill.manualDiscount > 0) {
     final percent = sale.discountPercent;
     // `percent` set and non-zero, as the source's truthiness test reads it.
     final discountLabel = percent != null && percent != 0
         ? labels.discountPercent(formatDiscountPercent(percent))
         : labels.discount;
     ops.add(cmdLineColumns(
-        discountLabel, '-${formatCurrency(sale.discountAmount)}', columns));
+        discountLabel, '-${formatCurrency(bill.manualDiscount)}', columns));
   }
-  if (sale.taxAmount > 0) {
-    ops.add(
-        cmdLineColumns(labels.tax, formatCurrency(sale.taxAmount), columns));
+  // Only the tax genuinely added to the printed prices gets a "Pajak" row; the tax already
+  // inside a tax-inclusive price is reported as included, so it never reads as charged twice.
+  final tax = taxInclusivePresentation(sale.taxItems, sale.taxAmount);
+  if (tax.addedTax > 0) {
+    ops.add(cmdLineColumns(labels.tax, formatCurrency(tax.addedTax), columns));
+  }
+  if (tax.hasIncludedTax) {
+    ops.add(cmdLineColumns(
+        labels.taxIncludedNote, formatCurrency(tax.includedTax), columns));
   }
   ops.add(cmdBold(true));
   ops.add(cmdLineColumns(

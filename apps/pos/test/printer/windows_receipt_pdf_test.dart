@@ -13,7 +13,9 @@ import 'package:pn_pos/src/escpos_pdf_layout.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
+import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/printer/windows_receipt_pdf.dart';
 
 String _tenderMethod(String method) => method;
@@ -21,6 +23,14 @@ String _tenderMethod(String method) => method;
 String _paidByMethod(String method) => 'Paid by $method';
 
 String _discountPercent(String percent) => 'Discount ($percent%)';
+
+String _discountDetail(String detail) => 'Discount ($detail)';
+
+String _initialDiscount(
+  POSInitialDiscountSource? source,
+  String label,
+  String value,
+) => '$label discount $value';
 
 const _labels = ReceiptEscPosLabels(
   title: 'Receipt',
@@ -38,8 +48,11 @@ const _labels = ReceiptEscPosLabels(
   noItems: 'No items',
   tenderMethod: _tenderMethod,
   paidByMethod: _paidByMethod,
+  taxIncludedNote: 'Tax included',
   note: 'Note',
   discountPercent: _discountPercent,
+  discountDetail: _discountDetail,
+  initialDiscount: _initialDiscount,
   finnesiaBranding: 'Finnesia POS',
 );
 
@@ -52,6 +65,8 @@ ReceiptSale _sale({
   List<InvoiceItem>? items,
   String? status,
   num? discountPercent,
+  num taxAmount = 0,
+  List<TaxPresentationItem>? taxItems,
 }) => (
   number: 'POS-0007',
   createdAt: '2026-11-11T01:30:00Z',
@@ -63,7 +78,7 @@ ReceiptSale _sale({
   subtotal: 50000,
   discountAmount: 1000,
   discountPercent: discountPercent,
-  taxAmount: 0,
+  taxAmount: taxAmount,
   grandTotal: 49000,
   tenderedAmount: 50000,
   changeAmount: 1000,
@@ -83,9 +98,18 @@ ReceiptSale _sale({
           lineTotal: 49000,
           category: null,
           note: null,
+          discountFormula: null,
+          manualDiscountFormula: null,
+          promotions: null,
+          initialDiscountFormula: null,
+          initialDiscountSource: null,
+          initialDiscountLabel: null,
         ),
       ],
+  taxItems: taxItems,
   payments: const [(method: 'CASH', amount: 50000)],
+  promotionDiscountAmount: null,
+  promotions: null,
 );
 
 ReceiptSale _pendingSale() => (
@@ -105,7 +129,10 @@ ReceiptSale _pendingSale() => (
   changeAmount: 0,
   status: '',
   invoiceItems: _sale().invoiceItems,
+  taxItems: null,
   payments: const [(method: 'CASH', amount: 50000)],
+  promotionDiscountAmount: null,
+  promotions: null,
 );
 
 void main() {
@@ -205,6 +232,12 @@ void main() {
             lineTotal: 25000,
             category: null,
             note: 'tanpa bawang goreng dan tanpa seledri pedasnya dipisah ya',
+            discountFormula: null,
+            manualDiscountFormula: null,
+            promotions: null,
+            initialDiscountFormula: null,
+            initialDiscountSource: null,
+            initialDiscountLabel: null,
           ),
         ],
       );
@@ -221,5 +254,51 @@ void main() {
       expect(texts[at + 2], startsWith('  '));
       expect(texts.any((t) => t.startsWith('Discount (10%)')), isTrue);
     });
+
+    // The PDF is drawn from the Bluetooth bytes, so the tax rows come from the same formatter:
+    // the added part as "Tax", the part inside the prices as the included note, before Total.
+    test(
+      'the included tax row reaches the PDF layout in place of the tax row',
+      () {
+        List<String> texts(ReceiptSale sale) => [
+          for (final line in parseEscPosPdfLayout(
+            formatReceiptEscPos(sale, 'Unknown item', _labels, null, true, 32),
+          ))
+            line.text,
+        ];
+
+        final inclusive = texts(
+          _sale(
+            taxAmount: 4855,
+            taxItems: const [(isTaxInclusive: true, lineTax: 4855)],
+          ),
+        );
+        final note = inclusive.indexWhere((t) => t.startsWith('Tax included'));
+        expect(note, greaterThan(-1));
+        expect(inclusive[note], endsWith(formatCurrency(4855)));
+        expect(inclusive[note + 1], startsWith('Total'));
+        expect(
+          inclusive.any(
+            (t) => t.startsWith('Tax ') && !t.startsWith('Tax included'),
+          ),
+          isFalse,
+        );
+
+        final mixed = texts(
+          _sale(
+            taxAmount: 5955,
+            taxItems: const [
+              (isTaxInclusive: true, lineTax: 4855),
+              (isTaxInclusive: false, lineTax: 1100),
+            ],
+          ),
+        );
+        final added = mixed.indexWhere(
+          (t) => t.startsWith('Tax ') && !t.startsWith('Tax included'),
+        );
+        expect(mixed[added], endsWith(formatCurrency(1100)));
+        expect(mixed[added + 1], startsWith('Tax included'));
+      },
+    );
   });
 }

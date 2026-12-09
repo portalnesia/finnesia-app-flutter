@@ -367,6 +367,69 @@ void main() {
       expect(text, contains('Diskon (10%)'));
     });
 
+    testWidgets('the temporary receipt names the transaction promotion above '
+        'the cashier bill discount', (tester) async {
+      final queued = pendingSale().copyWith(
+        receipt: pendingSale().receipt.copyWith(
+          discountAmount: 6000,
+          grandTotal: 44000,
+          promotionDiscountAmount: 5000,
+          promotions: const [
+            SalesInvoicePromotion(
+              id: 'trx_1',
+              promotionId: 'prm_t',
+              promotionName: 'Belanja Hemat',
+              sequence: 1,
+              formula: '#5000',
+              discountAmount: 5000,
+            ),
+          ],
+        ),
+      );
+      final (:rig, :http) = await pumpDone(tester, pending: queued);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      final text = paper(rig);
+      final promo = text.indexOf('Belanja Hemat');
+      expect(promo, greaterThan(-1));
+      expect(text.indexOf('-Rp 1.000'), greaterThan(promo));
+      expect(text, isNot(contains('#5000')));
+    });
+
+    // The copy taken at payment carries each line's tax side (`cartReceiptItem`), so the
+    // temporary receipt reports a tax-inclusive price's tax as included, like the recorded one.
+    testWidgets('the temporary receipt reports the tax inside the prices as '
+        'included, with no Pajak row', (tester) async {
+      final queued = pendingSale().copyWith(
+        receipt: pendingSale().receipt.copyWith(
+          taxAmount: 4955,
+          items: const [
+            SalesInvoiceItem(
+              id: 'l1',
+              quantity: 2,
+              price: 25000,
+              isTaxInclusive: true,
+              lineSubtotal: 45045,
+              lineTax: 4955,
+              lineTotal: 50000,
+              product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+            ),
+          ],
+        ),
+      );
+      final (:rig, :http) = await pumpDone(tester, pending: queued);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      final text = paper(rig);
+      expect(text, contains('Termasuk PPN'));
+      expect(text, contains('Rp 4.955'));
+      expect(text, isNot(contains('Pajak')));
+    });
+
     windowsTest(
       'first Windows print asks for a printer type and a queue, then sends ESC/POS RAW',
       (tester) async {

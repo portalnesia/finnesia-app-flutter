@@ -30,6 +30,13 @@ abstract class HeldOrder with _$HeldOrder {
     required String label,
     required String outletId,
     String? customerId,
+
+    /// The customer's pricing when the basket was held: their price category, discount category
+    /// and default discount formula. A basket resumed offline cannot read the customer again, and
+    /// without these it would price as Umum. Null on a basket held before customer pricing.
+    String? customerPriceCategoryId,
+    String? customerDiscountCategoryId,
+    String? customerDiscountFormula,
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
@@ -40,6 +47,12 @@ abstract class HeldOrder with _$HeldOrder {
     /// Percent bill discount; when present it replaces the flat amount.
     num? headerDiscountPercent,
     required List<CartLine> lines,
+
+    /// What was picked, taken off and logged for promotions. The lines keep their parts apart
+    /// (cashier step, starting discount and whether it was changed) next to the promotions
+    /// worked out when the basket was held; resuming works the promotions out again for the hour
+    /// it is resumed at. Empty on a basket held before promotions.
+    @Default(CartPromotionHeader()) CartPromotionHeader promotionHeader,
 
     /// ISO-8601, and the sort key. A `String` rather than a `DateTime` because that is what
     /// the source stores and what `localeCompare` orders on — see [listHeldOrders] for why
@@ -59,6 +72,13 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
     required String label,
     required String outletId,
     String? customerId,
+
+    /// The customer's pricing when the basket was held: their price category, discount category
+    /// and default discount formula. A basket resumed offline cannot read the customer again, and
+    /// without these it would price as Umum. Null on a basket held before customer pricing.
+    String? customerPriceCategoryId,
+    String? customerDiscountCategoryId,
+    String? customerDiscountFormula,
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
@@ -69,6 +89,12 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
     /// Percent bill discount; when present it replaces the flat amount.
     num? headerDiscountPercent,
     required List<CartLine> lines,
+
+    /// What was picked, taken off and logged for promotions. The lines keep their parts apart
+    /// (cashier step, starting discount and whether it was changed) next to the promotions
+    /// worked out when the basket was held; resuming works the promotions out again for the hour
+    /// it is resumed at. Empty on a basket held before promotions.
+    @Default(CartPromotionHeader()) CartPromotionHeader promotionHeader,
   }) = _HeldOrderDraft;
 }
 
@@ -151,12 +177,16 @@ Future<HeldOrder> holdOrder(
     label: draft.label,
     outletId: draft.outletId,
     customerId: draft.customerId,
+    customerPriceCategoryId: draft.customerPriceCategoryId,
+    customerDiscountCategoryId: draft.customerDiscountCategoryId,
+    customerDiscountFormula: draft.customerDiscountFormula,
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
+    promotionHeader: draft.promotionHeader,
     heldAt: (now ?? DateTime.now()).toUtc().toIso8601String(),
   );
   await store.writeAll([...await store.readAll(), held]);
@@ -209,12 +239,16 @@ Future<HeldOrder?> updateHeldOrder(
     label: draft.label,
     outletId: draft.outletId,
     customerId: draft.customerId,
+    customerPriceCategoryId: draft.customerPriceCategoryId,
+    customerDiscountCategoryId: draft.customerDiscountCategoryId,
+    customerDiscountFormula: draft.customerDiscountFormula,
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
+    promotionHeader: draft.promotionHeader,
     heldAt: (now ?? DateTime.now()).toUtc().toIso8601String(),
   );
   final next = [...all];

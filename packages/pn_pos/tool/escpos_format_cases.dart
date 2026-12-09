@@ -12,11 +12,19 @@
 /// ```bash
 /// # 1. Dart side
 /// cd packages/pn_pos && dart run tool/escpos_format_cases.dart > /tmp/dart.json
-/// # 2. TypeScript side — the matching generator lives next to the source it drives
-/// cd finnesia-monorepo/apps/web && bun run src/lib/__probe-escpos-format.ts > /tmp/ts.json
+/// # 2. TypeScript side — a throwaway generator, not kept in finnesia-monorepo: write it
+/// #    outside that repo's tracked tree, build the same cases with `formatReceiptEscPos` /
+/// #    `formatCategoryTicketEscPos` / `formatShiftReportEscPos` and the same labels, print
+/// #    `{ name: Array.from(bytes) }` as JSON, and run it with bun from `apps/web`.
 /// # 3. Compare
 /// python tool/compare_cases.py /tmp/dart.json /tmp/ts.json
 /// ```
+///
+/// The label shapes differ where the languages do: the branding is one string here (rows
+/// split by `\n`) and an array on the web, so the generator passes `['finnesia.com']`; the
+/// starting-discount source is the enum here and the wire string (`'CUSTOMER'`) there. The
+/// TypeScript generator gives `taxItems` as `is_tax_inclusive` / `line_tax` on the invoice
+/// items.
 ///
 /// It lives in `tool/` rather than `test/` on purpose: `.claude/rules/testing.md` §3 forbids
 /// a second test file per module, and this is not a test — it is the fixture generator for
@@ -30,6 +38,9 @@ import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
+import 'package:pn_pos/src/tax_presentation.dart';
+import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 
 String _method(String m) => 'Metode $m';
 
@@ -49,8 +60,16 @@ final _receiptLabels = ReceiptEscPosLabels(
   noItems: 'Tidak ada barang',
   tenderMethod: _method,
   paidByMethod: (m) => 'Bayar (Metode $m)',
+  taxIncludedNote: 'Termasuk PPN',
   note: 'Catatan',
   discountPercent: (p) => 'Diskon ($p%)',
+  discountDetail: (d) => 'Diskon ($d)',
+  // Same words as the TypeScript generator's label, by source.
+  initialDiscount: (source, label, value) => switch (source) {
+    POSInitialDiscountSource.customer => 'Diskon pelanggan $value',
+    POSInitialDiscountSource.product => 'Diskon barang $value',
+    _ => 'Diskon $label $value',
+  },
   finnesiaBranding: 'finnesia.com',
 );
 
@@ -83,6 +102,7 @@ final _shiftLabels = ShiftReportEscPosLabels(
 );
 
 InvoiceItem _item({
+  String id = 'itm_1',
   String? productName = 'Kopi Susu',
   String? description,
   num quantity = 1,
@@ -90,9 +110,15 @@ InvoiceItem _item({
   num lineSubtotal = 10000,
   num lineTotal = 10000,
   String? note,
+  String? discountFormula,
+  String? manualDiscountFormula,
+  List<SalesInvoicePromotion>? promotions,
+  String? initialDiscountFormula,
+  POSInitialDiscountSource? initialDiscountSource,
+  String? initialDiscountLabel,
 }) =>
     (
-      id: 'itm_1',
+      id: id,
       productName: productName,
       description: description,
       quantity: quantity,
@@ -103,6 +129,12 @@ InvoiceItem _item({
       lineTotal: lineTotal,
       category: null,
       note: note,
+      discountFormula: discountFormula,
+      manualDiscountFormula: manualDiscountFormula,
+      promotions: promotions,
+      initialDiscountFormula: initialDiscountFormula,
+      initialDiscountSource: initialDiscountSource,
+      initialDiscountLabel: initialDiscountLabel,
     );
 
 ReceiptSale _sale({
@@ -122,7 +154,10 @@ ReceiptSale _sale({
   num changeAmount = 0,
   String status = 'POSTED',
   List<InvoiceItem>? invoiceItems,
+  List<TaxPresentationItem>? taxItems,
   List<PaymentLine>? payments,
+  num? promotionDiscountAmount,
+  List<SalesInvoicePromotion>? promotions,
 }) =>
     (
       number: number,
@@ -141,7 +176,10 @@ ReceiptSale _sale({
       changeAmount: changeAmount,
       status: status,
       invoiceItems: invoiceItems ?? [_item()],
+      taxItems: taxItems,
       payments: payments,
+      promotionDiscountAmount: promotionDiscountAmount,
+      promotions: promotions,
     );
 
 ShiftReportSummary _summary({
@@ -385,6 +423,153 @@ void main() async {
   );
   out['bytes_receipt_flat_discount_zero_percent'] = formatReceiptEscPos(
     _sale(discountAmount: 1000, discountPercent: 0),
+    'Barang',
+    _receiptLabels,
+  );
+
+  // Promotions and the starting discount. Same inputs as the test's "promoted" sale: a line
+  // promotion, an ADJUSTMENT starting discount, the cashier's step, and a transaction promotion
+  // above the cashier's bill discount.
+  const linePromo = SalesInvoicePromotion(
+    id: 't1',
+    invoiceItemId: 'itm_1',
+    promotionId: 'prm_1',
+    promotionName: 'Promo Kopi',
+    sequence: 1,
+    formula: '10',
+    discountAmount: 2000,
+  );
+  const billPromo = SalesInvoicePromotion(
+    id: 't2',
+    promotionId: 'prm_t',
+    promotionName: 'Belanja Hemat',
+    sequence: 1,
+    formula: '#5000',
+    discountAmount: 5000,
+  );
+  out['bytes_receipt_promotions'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 16758,
+      discountAmount: 6000,
+      grandTotal: 10758,
+      promotionDiscountAmount: 5000,
+      promotions: const [billPromo],
+      invoiceItems: [
+        _item(
+          quantity: 2,
+          lineTotal: 16758,
+          discountFormula: '10+5+2',
+          manualDiscountFormula: '5+2',
+          initialDiscountFormula: '5',
+          initialDiscountSource: POSInitialDiscountSource.adjustment,
+          initialDiscountLabel: 'Grosir',
+          promotions: const [linePromo],
+        ),
+      ],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_initial_discount_customer'] = formatReceiptEscPos(
+    _sale(
+      grandTotal: 9500,
+      invoiceItems: [
+        _item(
+          lineTotal: 9500,
+          discountFormula: '5',
+          initialDiscountFormula: '5',
+          initialDiscountSource: POSInitialDiscountSource.customer,
+        ),
+      ],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+  for (final columns in const [32, 42, 48]) {
+    out['bytes_receipt_long_line_promotion_$columns'] = formatReceiptEscPos(
+      _sale(invoiceItems: [
+        _item(promotions: const [
+          SalesInvoicePromotion(
+            id: 't1',
+            invoiceItemId: 'itm_1',
+            promotionId: 'prm_1',
+            promotionName: 'Diskon Besar Akhir Tahun Kopi Susu Aren',
+            sequence: 1,
+            formula: '10',
+            discountAmount: 1000,
+          ),
+        ]),
+      ]),
+      'Barang',
+      _receiptLabels,
+      null,
+      null,
+      columns,
+    );
+    out['bytes_receipt_long_transaction_promotion_$columns'] =
+        formatReceiptEscPos(
+      _sale(
+        discountAmount: 2500,
+        grandTotal: 7500,
+        promotionDiscountAmount: 2500,
+        promotions: const [
+          SalesInvoicePromotion(
+            id: 't2',
+            promotionId: 'prm_t',
+            promotionName:
+                'Diskon Besar Akhir Tahun Kopi Susu Gula Aren Spesial Natal',
+            sequence: 1,
+            formula: '#2500',
+            discountAmount: 2500,
+          ),
+        ],
+      ),
+      'Barang',
+      _receiptLabels,
+      null,
+      null,
+      columns,
+    );
+  }
+
+  // Tax inside the price: the TypeScript side reads `is_tax_inclusive` / `line_tax` from the
+  // invoice items, this side from `taxItems`.
+  out['bytes_receipt_tax_inclusive'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 9000,
+      taxAmount: 1000,
+      grandTotal: 10000,
+      invoiceItems: [_item(lineSubtotal: 9000)],
+      taxItems: const [(isTaxInclusive: true, lineTax: 1000)],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_tax_exclusive'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 9000,
+      taxAmount: 1000,
+      grandTotal: 10000,
+      invoiceItems: [_item(lineSubtotal: 9000)],
+      taxItems: const [(isTaxInclusive: false, lineTax: 1000)],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_tax_mixed'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 9000,
+      taxAmount: 1550,
+      grandTotal: 10550,
+      invoiceItems: [
+        _item(lineSubtotal: 9000),
+        _item(id: 'itm_2', lineSubtotal: 0, lineTotal: 550),
+      ],
+      taxItems: const [
+        (isTaxInclusive: true, lineTax: 1000),
+        (isTaxInclusive: false, lineTax: 550),
+      ],
+    ),
     'Barang',
     _receiptLabels,
   );

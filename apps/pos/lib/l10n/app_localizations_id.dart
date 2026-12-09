@@ -1898,7 +1898,11 @@ class L10nId extends L10n {
   String get tillBillDiscountAdd => 'Tambah';
 
   @override
-  String get tillMoreActions => 'Lainnya: pecah nota dan cetak tiket dapur';
+  String get tillBillDiscountEdit => 'Ubah diskon nota';
+
+  @override
+  String get tillMoreActions =>
+      'Lainnya: pecah nota, pindah barang, dan cetak tiket dapur';
 
   @override
   String get tillMoreActionsShort => 'Lainnya';
@@ -1978,14 +1982,14 @@ class L10nId extends L10n {
   String get posContinueRemaining => 'Lanjut ke sisa nota';
 
   @override
-  String get tillMoveLines => 'Pindah Barang';
+  String get tillMoveLines => 'Pindah barang';
 
   @override
-  String get tillMoveLinesTitle => 'Pindah Barang';
+  String get tillMoveLinesTitle => 'Pindah barang ke nota lain';
 
   @override
   String get tillMoveLinesDesc =>
-      'Pilih barang yang dipindah. Sisanya tetap di keranjang ini.';
+      'Pilih barang yang dipindah dari keranjang ini. Diskon nota tidak ikut pindah; diskon per barang ikut sesuai jumlahnya.';
 
   @override
   String get tillMoveLinesTarget => 'Pindah ke';
@@ -1997,7 +2001,7 @@ class L10nId extends L10n {
   String get tillMoveLinesNewName => 'Nama nota baru';
 
   @override
-  String get tillMoveLinesNewNameHint => 'Kosongkan untuk memakai jam';
+  String get tillMoveLinesNewNameHint => 'Kosongkan untuk memakai jam sekarang';
 
   @override
   String get tillMoveLinesNoneHint => 'Pilih minimal satu barang.';
@@ -2011,12 +2015,12 @@ class L10nId extends L10n {
 
   @override
   String tillMoveLinesDone(String count, String label) {
-    return '$count barang dipindah ke $label.';
+    return '$count barang dipindah ke nota \"$label\".';
   }
 
   @override
   String get tillMoveLinesTargetMissing =>
-      'Nota tujuan sudah tidak ada. Buka Pindah Barang lagi dan pilih tujuan lain.';
+      'Nota tujuan sudah tidak ada di daftar ditahan, jadi tidak ada barang yang dipindah.';
 
   @override
   String get tillMoveLinesNotStored =>
@@ -2026,38 +2030,137 @@ class L10nId extends L10n {
   String get heldMerge => 'Gabungkan';
 
   @override
+  String get heldMergeConfirm => 'Gabungkan nota';
+
+  @override
   String get heldMergeNeedsCart =>
       'Gabungkan aktif setelah keranjang berisi barang. Untuk membuka nota, pakai Lanjutkan.';
 
   @override
-  String get heldMergeTitle => 'Gabungkan nota?';
+  String get heldMergeTitle => 'Gabungkan nota ke keranjang ini?';
 
   @override
   String heldMergeDesc(String label) {
-    return 'Barang nota $label dimasukkan ke keranjang di layar, lalu nota $label dihapus dari daftar tahan.';
+    return 'Semua barang di nota \"$label\" dipindah ke keranjang ini. Nota \"$label\" lalu dihapus dari daftar ditahan.';
   }
 
   @override
   String heldMergeDropsDiscount(String label, String discount) {
-    return 'Diskon nota $label ($discount) tidak ikut. Yang dipakai diskon keranjang di layar.';
+    return 'Diskon nota \"$label\" sebesar $discount tidak ikut. Yang dipakai tetap diskon keranjang ini.';
   }
 
   @override
   String heldMergeDropsCustomer(String label) {
-    return 'Pelanggan nota $label tidak dipakai. Nota gabungan tetap atas nama pelanggan di layar.';
+    return 'Pelanggan nota \"$label\" berbeda dengan pelanggan keranjang ini, jadi pelanggan nota itu tidak dipakai.';
   }
 
   @override
   String tillMergeDone(String label) {
-    return 'Nota $label digabung ke keranjang.';
+    return 'Nota \"$label\" sudah digabung ke keranjang ini.';
   }
 
   @override
   String tillMergeGone(String label) {
-    return 'Nota $label sudah tidak ada di daftar tahan, jadi tidak digabung.';
+    return 'Nota \"$label\" sudah tidak ada di daftar ditahan, jadi tidak ada yang digabung.';
   }
 
   @override
   String get tillMergeNotStored =>
       'Nota belum bisa digabung karena tablet gagal menyimpan. Keranjang dan nota tahan tidak berubah.';
+
+  @override
+  String get receiptTaxIncludedNote => 'Termasuk PPN';
+
+  @override
+  String receiptDiscountDetail(String detail) {
+    return 'Diskon ($detail)';
+  }
+
+  @override
+  String receiptInitialDiscountCustomer(String value) {
+    return 'Diskon pelanggan $value';
+  }
+
+  @override
+  String receiptInitialDiscountProduct(String value) {
+    return 'Diskon barang $value';
+  }
+
+  @override
+  String receiptInitialDiscountCategory(String category, String value) {
+    return 'Diskon $category $value';
+  }
+
+  @override
+  String get tillTotalsDetail => 'Rincian';
+
+  @override
+  String get tillTotalsSummaryOpen => 'Lihat rincian total';
+
+  @override
+  String tillBillDiscountTooLarge(String total) {
+    return 'Diskon nota harus lebih kecil dari total belanja $total. Untuk memberi gratis, simpan tanpa diskon ini lalu bayar dengan Komplimen.';
+  }
+
+  @override
+  String get tillBillDiscountRemove => 'Hapus diskon';
+
+  @override
+  String get tillBillDiscountPreview => 'Potongan';
+
+  @override
+  String get tillBillDiscountAllExclusive =>
+      'Semua barang memakai promo yang tidak bisa digabung dengan diskon lain, jadi nota ini tidak bisa diberi diskon.';
+
+  @override
+  String get tillPromoShort => 'Promo';
+
+  @override
+  String get tillPromoTransaction => 'Promo Transaksi';
+
+  @override
+  String get tillPromoTransactionDesc =>
+      'Promo yang dipakai bila syaratnya terpenuhi. Periksa syaratnya dulu, lalu pilih Gunakan.';
+
+  @override
+  String get tillPromoUse => 'Gunakan';
+
+  @override
+  String get tillPromoCancel => 'Batalkan';
+
+  @override
+  String tillPromoApplied(String amount) {
+    return 'Dipakai · $amount';
+  }
+
+  @override
+  String get tillPromoRemove => 'Lepas promo';
+
+  @override
+  String tillPromoRemoveTitle(String name) {
+    return 'Lepas promo \"$name\"?';
+  }
+
+  @override
+  String get tillPromoRemoveDesc =>
+      'Promo ini tidak dipakai lagi di transaksi ini, juga untuk barang lain. Perubahan dicatat di riwayat penjualan.';
+
+  @override
+  String tillPromoExclusiveLocked(String name) {
+    return '$name tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.';
+  }
+
+  @override
+  String get tillInitialDiscountChange => 'Ubah';
+
+  @override
+  String get tillInitialDiscountRemove => 'Lepas';
+
+  @override
+  String get tillInitialDiscountChangeTitle => 'Ubah diskon awal';
+
+  @override
+  String tillInitialDiscountChangeDesc(String name) {
+    return 'Diskon awal baru untuk $name. Perubahan dicatat di riwayat penjualan.';
+  }
 }

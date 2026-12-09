@@ -16,6 +16,7 @@ import 'package:pos/native/app_info/active.dart';
 import 'package:pos/native/crash_report/active.dart';
 import 'package:pos/native/device_info/active.dart';
 import 'package:pos/native/hold/active.dart';
+import 'package:pos/native/pricing/active.dart';
 import 'package:pos/native/http/active.dart';
 import 'package:pos/native/link/active.dart';
 import 'package:pos/native/native_update/active.dart';
@@ -84,6 +85,7 @@ Future<void> main() async {
         printQueue: printQueue,
         scanner: scanner,
         holdStore: holdStore,
+        pricingCacheStore: pricingCacheStore,
         pendingSaleStore: pendingSaleStoreFor,
         analytics: analytics,
         language: language,

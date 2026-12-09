@@ -5,13 +5,17 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/permission_viewer.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/api/api_error.dart';
+import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
@@ -22,6 +26,7 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/status_strip.dart';
 import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/app/app_scope.dart';
+import 'package:pos/bootstrap.dart';
 import 'package:pos/checkout/checkout_service.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/payment/done_screen.dart';
@@ -33,11 +38,13 @@ import 'package:pos/screens/till/hold_dialogs.dart';
 import 'package:pos/screens/till/move_lines_sheet.dart';
 import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
+import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/quick_product_sheet.dart';
 import 'package:pos/screens/till/split_bill_sheet.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/catalog_controller.dart';
 import 'package:pos/till/hold_controller.dart';
+import 'package:pos/till/pricing_sync.dart';
 import 'package:pos/till/quick_create_access.dart';
 import 'package:pos/till/scan_buffer.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -49,7 +56,13 @@ import 'package:pos/till/transaction_detail_controller.dart';
 /// bar with the total that opens a sheet, so the catalogue keeps the whole screen
 /// (`plan/ui/README.md` §3.1).
 class TillScreen extends StatefulWidget {
-  const TillScreen({super.key, this.shift, this.preferences, this.clock});
+  const TillScreen({
+    super.key,
+    this.shift,
+    this.preferences,
+    this.clock,
+    this.now,
+  });
 
   /// The shift the cashier is working in, or null when the company runs without shifts.
   final POSShift? shift;
@@ -64,6 +77,10 @@ class TillScreen extends StatefulWidget {
   /// Time since some fixed point, for telling a scanner from a person. Tests hand in their own.
   final Duration Function()? clock;
 
+  /// The device's date and time, for a promotion with hours. Tests hand in their own; the cart
+  /// reads the device's clock otherwise.
+  final DateTime Function()? now;
+
   @override
   State<TillScreen> createState() => _TillScreenState();
 }
@@ -74,6 +91,8 @@ class _TillScreenState extends State<TillScreen> {
   TransactionDetailController? _detail;
   HoldController? _hold;
   QuickCreateAccess? _access;
+  PricingSync? _pricingSync;
+  Timer? _minute;
   final _search = TextEditingController();
   final _scan = ScanBuffer();
   final _stopwatch = Stopwatch()..start();
@@ -97,10 +116,15 @@ class _TillScreenState extends State<TillScreen> {
     super.didChangeDependencies();
     if (_cart != null) return;
     final services = AppScope.of(context);
-    _cart = CartController(
+    final outletId = services.session.current?.outletId ?? '';
+    final cart = CartController(
       analytics: services.analytics,
       preferences: widget.preferences,
+      outletId: outletId,
+      now: widget.now,
     );
+    _cart = cart;
+    _startPricing(services, cart, outletId);
     _checkout = CheckoutService(
       client: services.client,
       // The queue belongs to the tenant the device is paired with, which is why the store is
@@ -154,6 +178,9 @@ class _TillScreenState extends State<TillScreen> {
     // Not awaited either: the row shows "-" until the queue number arrives.
     _detail!.loadQueueNumber();
 
+    // The customer's categories price the cart.
+    _detail!.addListener(_applyCustomer);
+
     _hold = HoldController(
       store: services.holdStore,
       outletId: services.session.current?.outletId ?? '',
@@ -165,14 +192,58 @@ class _TillScreenState extends State<TillScreen> {
     _hold!.refresh();
   }
 
+  /// Keeps the promotions and price adjustments in sync and the cart priced from them
+  /// (`plan/promo-diskon`): the sync's answers go to the cart, and the cart reads the clock again
+  /// every minute, since a promotion with hours starts and stops on its own. Nothing runs when the
+  /// app was booted without a cache store.
+  void _startPricing(
+    AppServices services,
+    CartController cart,
+    String outletId,
+  ) {
+    final store = services.pricingCacheStore;
+    if (store == null) return;
+    final client = services.client;
+    final sync = PricingSync(
+      store: store,
+      companyId: services.session.current?.companyId ?? '',
+      outletId: outletId,
+      fetchPromotions: () =>
+          PosApi.promotions(client, query: {'outlet_id': outletId}),
+      fetchPriceAdjustments: () =>
+          PosApi.priceAdjustments(client, query: {'outlet_id': outletId}),
+      // A sync that reached the server is the till's sign the connection is back: a customer
+      // that could not be read offline is read again, and their live pricing replaces the one
+      // the sale carried.
+      onReached: () {
+        final detail = _detail;
+        if (detail != null) unawaited(detail.retryUnreadContacts());
+      },
+    );
+    _pricingSync = sync;
+    sync.addListener(() => cart.setPricing(sync.snapshot));
+    // Not awaited: the cart prices as before until the answer (or the cache) arrives.
+    sync.start();
+    _minute = Timer.periodic(const Duration(minutes: 1), (_) {
+      cart.refreshClock();
+    });
+  }
+
+  void _applyCustomer() => _cart!.setCustomer(_detail!.detail.pricingCustomer);
+
   /// The cashier's permissions arrived: the customer picker follows them, and the header and the
   /// catalogue redraw from [_access].
   void _applyAccess() {
     _detail!.canCreateContact = _access!.canAddCustomer;
+    // The cart's promotion actions are drawn from the same answer.
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _minute?.cancel();
+    _pricingSync?.dispose();
+    _detail?.removeListener(_applyCustomer);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _access?.removeListener(_applyAccess);
     _access?.dispose();
@@ -307,6 +378,7 @@ class _TillScreenState extends State<TillScreen> {
       lines: cart.lines.toList(),
       billDiscount: cart.billDiscount,
       preferences: widget.preferences,
+      planner: cart.planPart,
     );
     if (part == null || !mounted) return;
     await _pay(part: part);
@@ -331,6 +403,13 @@ class _TillScreenState extends State<TillScreen> {
           grandTotal: part?.partTotal ?? cart.payable,
           billDiscount: part?.partDiscount ?? cart.billDiscount,
           lines: part?.partLines ?? cart.lines,
+          transactionPromotions: switch (part) {
+            PromotionSplitPlan(:final partTransactionPromotions) =>
+              partTransactionPromotions,
+            null => cart.transactionPromotions,
+            _ => const [],
+          },
+          discountOverrides: cart.promotionHeader.discountOverrides,
           preferences: widget.preferences,
           shiftId: widget.shift?.id,
           outletId: current.outletId,
@@ -510,6 +589,7 @@ class _TillScreenState extends State<TillScreen> {
         catalog: catalog,
         onPick: _add,
         onCreateProduct: access.canAddProduct ? _addNewProduct : null,
+        serverBase: session?.baseUrl,
       ),
     );
     final body = wide
@@ -521,6 +601,7 @@ class _TillScreenState extends State<TillScreen> {
                 child: CartPane(
                   cart: cart,
                   detail: detail,
+                  permissions: PromotionPermissions.live(access),
                   onPay: _pay,
                   onHold: _holdBasket,
                   onSplit: _split,
@@ -535,6 +616,7 @@ class _TillScreenState extends State<TillScreen> {
               _SummaryBar(
                 cart: cart,
                 detail: detail,
+                access: access,
                 onPay: _pay,
                 onHold: _holdBasket,
                 onSplit: _split,
@@ -734,10 +816,15 @@ class _SummaryBar extends StatelessWidget {
     required this.onHold,
     required this.onSplit,
     required this.onMove,
+    required this.access,
   });
 
   final CartController cart;
   final TransactionDetailController detail;
+
+  /// Read live inside the sheet: permissions that arrive while it is open reach its lines at
+  /// once, not at the next opening.
+  final QuickCreateAccess access;
   final VoidCallback onPay;
   final Future<void> Function() onHold;
   final Future<void> Function() onSplit;
@@ -761,6 +848,7 @@ class _SummaryBar extends StatelessWidget {
             builder: (sheetContext) => CartPane(
               cart: cart,
               detail: detail,
+              permissions: PromotionPermissions.live(access),
               onPay: onPay,
               onSplit: onSplit,
               onMove: () async {
@@ -806,7 +894,8 @@ class _SummaryBar extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            formatCurrency(cart.totals.grandTotal),
+                            // What Pay will ask for: after promotions and the bill discount.
+                            formatCurrency(cart.payable),
                             maxLines: 1,
                             style: theme.titleMedium,
                           ),

@@ -73,6 +73,8 @@ dev_dependencies:
   build_runner: ^2.4.0
   flutter_test:
     sdk: flutter
+  # Already in the lock through flutter_test; listed so tests can drive timers without waiting.
+  fake_async: ^1.3.3
   flutter_lints: ^6.0.0
   freezed: ^4.0.1
   url_launcher_platform_interface: ^2.3.2

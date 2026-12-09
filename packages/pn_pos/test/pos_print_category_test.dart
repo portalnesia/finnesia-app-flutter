@@ -104,6 +104,12 @@ void main() {
             lineTotal: 30000,
             category: minuman,
             note: null,
+            discountFormula: null,
+            manualDiscountFormula: null,
+            promotions: null,
+            initialDiscountFormula: null,
+            initialDiscountSource: null,
+            initialDiscountLabel: null,
           ),
         ],
         fallbackName: 'Produk',
@@ -202,6 +208,12 @@ void main() {
             lineTotal: 1,
             category: cat,
             note: note,
+            discountFormula: null,
+            manualDiscountFormula: null,
+            promotions: null,
+            initialDiscountFormula: null,
+            initialDiscountSource: null,
+            initialDiscountLabel: null,
           );
       final lines = receiptLinesWithCategory(
         invoiceItems: [

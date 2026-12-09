@@ -7,9 +7,12 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/till/cart_controller.dart';
 
@@ -665,14 +668,461 @@ void main() {
       expect(cart.billDiscount, const BillDiscount());
     });
 
-    test('a flat bill discount is clamped to the lines it is asked about', () {
-      final cart = CartController(analytics: FakeAnalytics())
-        ..add(product('a', price: 3000))
-        ..add(product('b', price: 10000))
-        ..setBillDiscount(const BillDiscount(amount: 5000));
+    test(
+      'new lines keep the bill discount as entered; only what it comes to is '
+      'capped at them',
+      () {
+        final cart = CartController(analytics: FakeAnalytics())
+          ..add(product('a', price: 3000))
+          ..add(product('b', price: 10000))
+          ..setBillDiscount(const BillDiscount(amount: 5000));
 
-      expect(cart.resolvedBillDiscountFor([cart.lines.first]).amount, 3000);
-      expect(cart.resolvedBillDiscountFor(cart.lines.toList()).amount, 5000);
+        cart.setLines([cart.inputLines.first]);
+
+        expect(cart.billDiscount, const BillDiscount(amount: 5000));
+        expect(cart.resolvedBillDiscount.amount, 3000);
+        expect(cart.payable, 0);
+      },
+    );
+  });
+
+  group('prices and promotions', () {
+    const openSchedule = POSPromotionSchedule(channelPos: true);
+    POSPromotionRule promo({
+      String id = 'prm_1',
+      String formula = '10',
+      bool isManual = false,
+      bool allowOtherDiscounts = true,
+      String resultType = 'ITEM_DISCOUNT',
+      POSPromotionSchedule schedule = openSchedule,
+    }) => POSPromotionRule(
+      id: id,
+      name: 'Promo $id',
+      conditionType: 'ITEM_QTY',
+      minQty: 1,
+      resultType: resultType,
+      formula: formula,
+      isManual: isManual,
+      allowOtherDiscounts: allowOtherDiscounts,
+      condition: const POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      result: const POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      schedule: schedule,
+    );
+    PricingSnapshot promos(List<POSPromotionRule> rules) => PricingSnapshot(
+      promotions: POSPromotionSyncResponse(
+        enabled: true,
+        branchId: 'br_1',
+        outletId: 'out_1',
+        promotions: rules,
+      ),
+    );
+    var now = DateTime(2026, 12, 9, 10);
+    CartController cart() {
+      final c = CartController(
+        analytics: FakeAnalytics(),
+        outletId: 'out_1',
+        now: () => now,
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    setUp(() => now = DateTime(2026, 12, 9, 10));
+
+    // Review 14: worked out once per change, not again on every getter.
+    test('the summary is worked out once per change', () {
+      final c = cart()..add(product('a'));
+      expect(identical(c.summary, c.summary), isTrue);
+      final before = c.summary;
+      c.setBillDiscount(const BillDiscount(amount: 1000));
+      expect(identical(c.summary, before), isFalse);
+      expect(c.payable, 9000);
+    });
+
+    test('without any sync the cart prices as before', () {
+      final c = cart()..add(product('a'));
+      expect(c.lines.single.promotions, isNull);
+      expect(c.payable, 10000);
+    });
+
+    test('a synced promotion lands on its line and comes off what is paid', () {
+      final c = cart()..setPricing(promos([promo()]));
+      c.add(product('a'));
+      expect(c.lines.single.promotions?.single.name, 'Promo prm_1');
+      expect(c.payable, 9000);
+    });
+
+    test('a promotion on the whole sale is listed and taken off the total', () {
+      final c = cart()
+        ..setPricing(promos([promo(resultType: 'TRANSACTION_DISCOUNT')]))
+        ..add(product('a'));
+      expect(c.transactionPromotions.single.discountAmount, 1000);
+      expect(c.summary.promotionDiscount, 1000);
+      expect(c.payable, 9000);
+    });
+
+    test('a promotion whose hours have passed comes off when the minute is read again', () {
+      final c = cart()
+        ..setPricing(
+          promos([
+            promo(
+              schedule: const POSPromotionSchedule(
+                channelPos: true,
+                timeFrom: '09:00',
+                timeTo: '11:00',
+              ),
+            ),
+          ]),
+        )
+        ..add(product('a'));
+      expect(c.payable, 9000);
+      now = DateTime(2026, 12, 9, 11, 30);
+      c.refreshClock();
+      expect(c.payable, 10000);
+    });
+
+    test('a customer price category prices the line from its adjustment', () {
+      final c = cart()
+        ..setPricing(
+          const PricingSnapshot(
+            priceAdjustments: POSPriceAdjustmentSyncResponse(
+              enabled: true,
+              generalCategoryId: 'umum',
+              priceRows: [
+                POSPriceCandidate(
+                  categoryId: 'grosir',
+                  adjustmentId: 'adj_1',
+                  effectiveDate: '2026-12-01',
+                  productId: 'a',
+                  price: 8000,
+                ),
+              ],
+            ),
+          ),
+        )
+        ..add(product('a'));
+      expect(c.payable, 10000);
+      c.setCustomer(const PricingCustomer(priceCategoryId: 'grosir'));
+      expect(c.lines.single.unitPrice, 8000);
+      expect(c.payable, 8000);
+    });
+
+    test(
+      'a hand-picked promotion is offered and applies only once it is picked',
+      () {
+        final c = cart()
+          ..setPricing(promos([promo(isManual: true)]))
+          ..add(product('a'));
+        expect(c.manualPromotions.single.id, 'prm_1');
+        expect(c.payable, 10000);
+        c.setPromotionPicked('prm_1', picked: true);
+        expect(c.payable, 9000);
+        c.setPromotionPicked('prm_1', picked: false);
+        expect(c.payable, 10000);
+      },
+    );
+
+    test('a promotion taken off stays off and is logged', () {
+      final c = cart()
+        ..setPricing(promos([promo()]))
+        ..add(product('a'));
+      c.removePromotion('prm_1', '10', lineId: c.lines.single.id);
+      expect(c.payable, 10000);
+      expect(c.promotionHeader.excludedPromotionIds, ['prm_1']);
+      expect(
+        c.promotionHeader.discountOverrides.single.kind,
+        POSDiscountOverrideKind.promotion,
+      );
+      c.setQty(c.lines.single.id, 2);
+      expect(c.lines.single.promotions, isNull);
+    });
+
+    test('a starting discount changed by the cashier stays and is logged', () {
+      final c = cart()
+        ..setPricing(
+          const PricingSnapshot(
+            priceAdjustments: POSPriceAdjustmentSyncResponse(
+              enabled: true,
+              generalCategoryId: 'umum',
+            ),
+          ),
+        )
+        ..add(product('a').copyWith(defaultDiscountFormula: '10'));
+      expect(c.lines.single.initialDiscount?.formula, '10');
+      c.changeInitialDiscount(c.lines.single.id, null);
+      expect(c.lines.single.initialDiscount, isNull);
+      expect(c.payable, 10000);
+      expect(c.promotionHeader.discountOverrides.single.before, '10');
+    });
+
+    test('emptying the till forgets the picks and the log', () {
+      final c = cart()
+        ..setPricing(promos([promo()]))
+        ..add(product('a'));
+      c.removePromotion('prm_1', '10');
+      c.clear();
+      expect(c.promotionHeader, const CartPromotionHeader());
+    });
+
+    test('a resumed basket brings its promotion header', () {
+      const header = CartPromotionHeader(excludedPromotionIds: ['prm_1']);
+      final c = cart()..setPricing(promos([promo()]));
+      c.replaceAll([
+        CartLine(id: 'x', product: product('a'), qty: 1),
+      ], promotionHeader: header);
+      expect(c.promotionHeader, header);
+      expect(c.payable, 10000);
+    });
+
+    test('the add-on switched off takes the promotions off at once', () {
+      final c = cart()
+        ..setPricing(promos([promo()]))
+        ..add(product('a'));
+      c.setPricing(const PricingSnapshot());
+      expect(c.lines.single.promotions, isNull);
+      expect(c.payable, 10000);
+    });
+  });
+
+  group('splitting a promoted cart', () {
+    test('each part works its promotions out again on its own lines', () {
+      final c = CartController(
+        analytics: FakeAnalytics(),
+        outletId: 'out_1',
+        now: () => DateTime(2026, 12, 9, 10),
+      );
+      addTearDown(c.dispose);
+      c.setPricing(
+        const PricingSnapshot(
+          promotions: POSPromotionSyncResponse(
+            enabled: true,
+            promotions: [
+              POSPromotionRule(
+                id: 'prm_1',
+                name: 'Dua lebih hemat',
+                conditionType: 'ITEM_QTY',
+                minQty: 2,
+                resultType: 'ITEM_DISCOUNT',
+                formula: '10',
+                condition: POSPromotionTargets(
+                  scope: 'SELECTED',
+                  products: ['a'],
+                ),
+                result: POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+                schedule: POSPromotionSchedule(channelPos: true),
+              ),
+            ],
+          ),
+        ),
+      );
+      c.add(product('a'));
+      c.add(product('a'));
+      expect(c.payable, 18000);
+
+      final plan = c.planPart({c.lines.single.id: 1});
+      // One unit alone no longer meets "two or more".
+      expect(plan.partTotal, 10000);
+      expect(plan.partLines.single.promotions, isNull);
+    });
+
+    // Review 16: two of three units picked. The part keeps the "two or more" promotion
+    // (18.000, not 20.000), each side carries its own transaction promotion, and a flat bill
+    // discount is shared by value.
+    test('two of three: the part is repriced, each side has its promotions, the bill shared', () {
+      final c = CartController(
+        analytics: FakeAnalytics(),
+        outletId: 'out_1',
+        now: () => DateTime(2026, 12, 9, 10),
+      );
+      addTearDown(c.dispose);
+      const all = POSPromotionTargets(scope: 'ALL');
+      const open = POSPromotionSchedule(channelPos: true);
+      c.setPricing(
+        const PricingSnapshot(
+          promotions: POSPromotionSyncResponse(
+            enabled: true,
+            promotions: [
+              POSPromotionRule(
+                id: 'two',
+                name: 'Dua lebih hemat',
+                conditionType: 'ITEM_QTY',
+                minQty: 2,
+                resultType: 'ITEM_DISCOUNT',
+                formula: '10',
+                condition: all,
+                result: all,
+                schedule: open,
+              ),
+              POSPromotionRule(
+                id: 'sale',
+                name: 'Potong 500',
+                conditionType: 'ITEM_QTY',
+                minQty: 1,
+                resultType: 'TRANSACTION_DISCOUNT',
+                formula: '#500',
+                condition: all,
+                result: all,
+                schedule: open,
+              ),
+            ],
+          ),
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        c.add(product('a'));
+      }
+      c.setBillDiscount(const BillDiscount(amount: 3000));
+
+      final plan = c.planPart({c.lines.single.id: 2});
+
+      expect(plan, isA<PromotionSplitPlan>());
+      final split = plan as PromotionSplitPlan;
+      expect(split.partLines.single.qty, 2);
+      expect(split.partLines.single.promotions?.single.promotionId, 'two');
+      // 2 x 10.000 less 10%, less the 500 on the sale.
+      expect(split.partBase, 17500);
+      expect(split.partTransactionPromotions.single.discountAmount, 500);
+      expect(split.remainingLines.single.promotions, isNull);
+      expect(split.remainingTransactionPromotions.single.promotionId, 'sale');
+      expect(split.remainingTransactionPromotions.single.discountAmount, 500);
+      // 3.000 shared by value: 17.500 of the 26.500 the whole cart comes to.
+      expect(split.partDiscountAmount, 1981);
+      expect(split.partDiscount, const BillDiscount(amount: 1981));
+      expect(split.remainingDiscount, const BillDiscount(amount: 1019));
+    });
+
+    test('a cart without prices or promotions splits as before', () {
+      final c = CartController(analytics: FakeAnalytics())
+        ..add(product('a'))
+        ..add(product('b'));
+      final plan = c.planPart({c.lines.first.id: 1});
+      expect(plan, isNot(isA<PromotionSplitPlan>()));
+      expect(plan.partTotal, 10000);
+    });
+  });
+
+  // What the cashier entered on a line (a starting discount changed or removed, their own step)
+  // is the basket's state; an exclusive promotion only keeps it off what is shown and posted.
+  group('what the cashier entered outlives an exclusive promotion', () {
+    // Three or more of product a: 20% off, and no other discount on the line.
+    const snapshot = PricingSnapshot(
+      priceAdjustments: POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+      ),
+      promotions: POSPromotionSyncResponse(
+        enabled: true,
+        promotions: [
+          POSPromotionRule(
+            id: 'excl',
+            name: 'Tiga lebih hemat',
+            conditionType: 'ITEM_QTY',
+            minQty: 3,
+            resultType: 'ITEM_DISCOUNT',
+            formula: '20',
+            allowOtherDiscounts: false,
+            condition: POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+            result: POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+            schedule: POSPromotionSchedule(channelPos: true),
+          ),
+        ],
+      ),
+    );
+    final productA = product('a').copyWith(defaultDiscountFormula: '10');
+    final productB = product('b').copyWith(defaultDiscountFormula: '5');
+
+    CartController cart() {
+      final c = CartController(
+        analytics: FakeAnalytics(),
+        outletId: 'out_1',
+        now: () => DateTime(2026, 12, 9, 10),
+      )..setPricing(snapshot);
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('a starting discount removed on line A stays removed after another '
+        'line changes it while A is held by the promotion', () {
+      final c = cart()
+        ..add(productA)
+        ..add(productB);
+      final aId = c.lines.first.id;
+      final bId = c.lines.last.id;
+      c
+        ..changeInitialDiscount(aId, null)
+        ..setLineDiscount(aId, const CartDiscountPercent(5))
+        ..setQty(aId, 3);
+      expect(c.lines.first.excludesHeaderDiscount, isTrue);
+      expect(c.lines.first.initialDiscount, isNull);
+      expect(c.lines.first.discountPercent, isNull);
+
+      c
+        ..changeInitialDiscount(bId, '7')
+        ..setQty(aId, 1);
+
+      final a = c.lines.first;
+      expect(a.promotions, isNull);
+      expect(a.initialDiscount, isNull);
+      expect(a.initialDiscountOverridden, isTrue);
+      expect(a.discountPercent, 5);
+      expect(c.lines.last.initialDiscount?.formula, '7');
+      expect(
+        c.promotionHeader.discountOverrides.map(
+          (o) => (o.kind, o.lineId, o.before, o.after),
+        ),
+        [
+          (POSDiscountOverrideKind.initialDiscount, aId, '10', null),
+          (POSDiscountOverrideKind.initialDiscount, bId, '5', '7'),
+        ],
+      );
+      // 10.000 less 5% and 10.000 less 7%.
+      expect(c.payable, 9500 + 9300);
+    });
+
+    test(
+      'what the basket is stored with keeps it, and what is shown does not',
+      () {
+        final c = cart()..add(productA);
+        final aId = c.lines.single.id;
+        c
+          ..changeInitialDiscount(aId, null)
+          ..setLineDiscount(aId, const CartDiscountAmount(1000))
+          ..setQty(aId, 3);
+
+        expect(c.lines.single.discountAmount, isNull);
+        final stored = c.inputLines.single;
+        expect(stored.discountAmount, 1000);
+        expect(stored.initialDiscountOverridden, isTrue);
+        expect(stored.initialDiscount, isNull);
+        expect(stored.promotions?.single.promotionId, 'excl');
+      },
+    );
+
+    test('a split bill prices the part from what was entered, and the rest '
+        'keeps it on the till', () {
+      final c = cart()..add(productA);
+      final aId = c.lines.single.id;
+      c
+        ..changeInitialDiscount(aId, null)
+        ..setLineDiscount(aId, const CartDiscountPercent(5))
+        ..setQty(aId, 4);
+
+      final plan = c.planPart({aId: 1});
+      // One unit alone is not held by the promotion: the removed starting discount stays removed
+      // and the cashier's 5% applies.
+      final part = plan.partLines.single;
+      expect(part.promotions, isNull);
+      expect(part.initialDiscount, isNull);
+      expect(part.discountPercent, 5);
+      expect(plan.partTotal, 9500);
+
+      c
+        ..applyPaidPart(plan)
+        ..setQty(aId, 2);
+      final rest = c.lines.single;
+      expect(rest.promotions, isNull);
+      expect(rest.initialDiscount, isNull);
+      expect(rest.discountPercent, 5);
     });
   });
 }

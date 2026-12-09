@@ -189,7 +189,10 @@ class _Identity extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
     final l10n = L10n.of(context);
-    final url = logo?.renderableUrl;
+    // Signed as a `/static/...` path, loaded from the server this device is paired with.
+    final url = logo?.renderableUrlOn(
+      AppScope.of(context).session.current?.baseUrl,
+    );
     final fallback = FinnesiaLogo(
       width: double.infinity,
       height: double.infinity,

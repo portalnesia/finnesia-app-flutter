@@ -8,9 +8,96 @@
 import 'dart:math' show max, min;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 
+import 'price_resolver.dart';
+
 part 'pos_cart.freezed.dart';
+part 'pos_cart.g.dart';
+
+/// A promotion landed on a cart line, with what it takes off the line.
+///
+/// JSON because a held basket and the offline queue keep it (`plan/promo-diskon/README.md`).
+@freezed
+abstract class AppliedLinePromo with _$AppliedLinePromo {
+  const factory AppliedLinePromo({
+    @JsonKey(name: 'promotion_id') required String promotionId,
+    required String name,
+
+    /// The step placed on this line ("10", "#15000").
+    required String formula,
+    required int sequence,
+    @JsonKey(name: 'discount_amount') required num discountAmount,
+
+    /// false: the line gets no starting discount, no cashier discount and no share of the bill
+    /// discount.
+    @JsonKey(name: 'allow_other_discounts') required bool allowOtherDiscounts,
+  }) = _AppliedLinePromo;
+
+  factory AppliedLinePromo.fromJson(Map<String, dynamic> json) =>
+      _$AppliedLinePromoFromJson(json);
+}
+
+/// The starting discount a line got from the back office: the customer's sales category, the
+/// customer's or the product's default. [label] is the sales category's name for ADJUSTMENT, ""
+/// otherwise.
+@freezed
+abstract class LineInitialDiscount with _$LineInitialDiscount {
+  const factory LineInitialDiscount({
+    required String formula,
+    required POSInitialDiscountSource source,
+    required String label,
+  }) = _LineInitialDiscount;
+
+  factory LineInitialDiscount.fromJson(Map<String, dynamic> json) =>
+      _$LineInitialDiscountFromJson(json);
+}
+
+/// A promotion taken off, or a starting discount changed or removed, at the till. [lineId] names
+/// the cart line (null for a transaction promotion); the checkout turns it into a line number.
+@freezed
+abstract class CartDiscountOverride with _$CartDiscountOverride {
+  const factory CartDiscountOverride({
+    required POSDiscountOverrideKind kind,
+    @JsonKey(name: 'line_id') String? lineId,
+    @JsonKey(name: 'promotion_id') String? promotionId,
+    String? before,
+    String? after,
+  }) = _CartDiscountOverride;
+
+  factory CartDiscountOverride.fromJson(Map<String, dynamic> json) =>
+      _$CartDiscountOverrideFromJson(json);
+}
+
+/// The promotion state of a basket that is not a line: what was picked, taken off and logged.
+@freezed
+abstract class CartPromotionHeader with _$CartPromotionHeader {
+  const factory CartPromotionHeader({
+    /// Hand-picked promotions ("Promo Transaksi" → Gunakan).
+    @Default(<String>[]) List<String> manualPromotionIds,
+
+    /// Promotions the cashier took off; they stay off for the whole basket.
+    @Default(<String>[]) List<String> excludedPromotionIds,
+    @Default(<CartDiscountOverride>[])
+    List<CartDiscountOverride> discountOverrides,
+  }) = _CartPromotionHeader;
+}
+
+/// A promotion on the whole transaction, taken off before the cashier's bill discount.
+@freezed
+abstract class AppliedTransactionPromo with _$AppliedTransactionPromo {
+  const factory AppliedTransactionPromo({
+    @JsonKey(name: 'promotion_id') required String promotionId,
+    required String name,
+    required String formula,
+    required int sequence,
+    @JsonKey(name: 'discount_amount') required num discountAmount,
+  }) = _AppliedTransactionPromo;
+
+  factory AppliedTransactionPromo.fromJson(Map<String, dynamic> json) =>
+      _$AppliedTransactionPromoFromJson(json);
+}
 
 /// One row of the cart the cashier is building.
 ///
@@ -32,9 +119,28 @@ abstract class CartLine with _$CartLine {
     required Product product,
     required num qty,
 
-    /// A line carries a percentage **or** a flat amount, never both. See [CartDiscount].
+    /// Canonical tiered formula. On a line with promotions or a starting discount it is composed
+    /// from them and the cashier's step (promotions, starting discount, cashier) and never edited
+    /// directly. A line without either keeps the old fields below and no formula.
+    String? discountFormula,
+
+    /// The cashier's own step: a percentage **or** a flat amount for the whole line, never both.
+    /// See [CartDiscount].
     num? discountPercent,
     num? discountAmount,
+
+    /// The price per unit from the synced adjustments; null while customer pricing is off.
+    num? unitPrice,
+    PriceSource? priceSource,
+    LineInitialDiscount? initialDiscount,
+
+    /// The cashier changed or removed the starting discount; pricing again keeps their choice.
+    bool? initialDiscountOverridden,
+    List<AppliedLinePromo>? promotions,
+
+    /// Holds a promotion that allows no other discount: the cashier's bill discount skips the
+    /// line.
+    bool? excludesHeaderDiscount,
 
     /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
     String? note,
@@ -114,6 +220,19 @@ List<CartLine> setLineQty(List<CartLine> lines, String lineId, num qty) {
       if (line.id == lineId) line.copyWith(qty: safe) else line,
   ];
 }
+
+/// Whether a line went through pricing or promotions. Such a line is handled by its parts (the
+/// cashier's step and the starting discount); its promotions and formula are worked out again.
+bool hasPricingParts(CartLine line) =>
+    line.unitPrice != null ||
+    line.priceSource != null ||
+    line.initialDiscount != null ||
+    line.initialDiscountOverridden != null ||
+    line.promotions != null ||
+    line.excludesHeaderDiscount != null;
+
+/// The price a line is sold at: the one the synced adjustments resolved, else the product's own.
+num linePrice(CartLine line) => line.unitPrice ?? line.product.sellPrice ?? 0;
 
 List<CartLine> removeLine(List<CartLine> lines, String lineId) =>
     lines.where((l) => l.id != lineId).toList();

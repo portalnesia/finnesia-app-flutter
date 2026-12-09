@@ -551,7 +551,7 @@
   "posQty": "Qty",
   "posSubtotal": "Subtotal",
   "posDiscount": "Diskon",
-  "posDiscountPercent": "Diskon (%)",
+  "posDiscountPercent": "Diskon ({percent}%)",
   "posDiscountAmount": "Diskon (Rp)",
   "posLineDiscount": "Diskon Baris",
   "posBillDiscount": "Diskon Nota",
@@ -887,7 +887,6 @@
   "quickCustomerSave": "Simpan & Pilih Pelanggan",
   "quickNameRequired": "Nama wajib diisi",
   "posNote": "Catatan",
-  "posDiscountPercent": "Diskon ({percent}%)",
   "@posDiscountPercent": {
     "placeholders": {
       "percent": {
@@ -919,7 +918,8 @@
     }
   },
   "tillBillDiscountAdd": "Tambah",
-  "tillMoreActions":"Lainnya: pecah nota dan cetak tiket dapur",
+  "tillBillDiscountEdit": "Ubah diskon nota",
+  "tillMoreActions": "Lainnya: pecah nota, pindah barang, dan cetak tiket dapur",
   "tillMoreActionsShort": "Lainnya",
   "tillLineDiscount": "Diskon Baris",
   "tillLineDiscountFor": "Diskon untuk {name}",
@@ -983,17 +983,17 @@
     }
   },
   "posContinueRemaining": "Lanjut ke sisa nota",
-  "tillMoveLines": "Pindah Barang",
-  "tillMoveLinesTitle": "Pindah Barang",
-  "tillMoveLinesDesc": "Pilih barang yang dipindah. Sisanya tetap di keranjang ini.",
+  "tillMoveLines": "Pindah barang",
+  "tillMoveLinesTitle": "Pindah barang ke nota lain",
+  "tillMoveLinesDesc": "Pilih barang yang dipindah dari keranjang ini. Diskon nota tidak ikut pindah; diskon per barang ikut sesuai jumlahnya.",
   "tillMoveLinesTarget": "Pindah ke",
   "tillMoveLinesNewBasket": "Nota baru",
   "tillMoveLinesNewName": "Nama nota baru",
-  "tillMoveLinesNewNameHint": "Kosongkan untuk memakai jam",
+  "tillMoveLinesNewNameHint": "Kosongkan untuk memakai jam sekarang",
   "tillMoveLinesNoneHint": "Pilih minimal satu barang.",
   "tillMoveLinesAllHint": "Semua barang dipindah, jadi keranjang ini kosong.",
   "tillMoveLinesConfirm": "Pindahkan",
-  "tillMoveLinesDone": "{count} barang dipindah ke {label}.",
+  "tillMoveLinesDone": "{count} barang dipindah ke nota \"{label}\".",
   "@tillMoveLinesDone": {
     "placeholders": {
       "count": {
@@ -1004,12 +1004,13 @@
       }
     }
   },
-  "tillMoveLinesTargetMissing": "Nota tujuan sudah tidak ada. Buka Pindah Barang lagi dan pilih tujuan lain.",
+  "tillMoveLinesTargetMissing": "Nota tujuan sudah tidak ada di daftar ditahan, jadi tidak ada barang yang dipindah.",
   "tillMoveLinesNotStored": "Barang belum bisa dipindah karena tablet gagal menyimpan. Isi keranjang tidak berubah.",
   "heldMerge": "Gabungkan",
+  "heldMergeConfirm": "Gabungkan nota",
   "heldMergeNeedsCart": "Gabungkan aktif setelah keranjang berisi barang. Untuk membuka nota, pakai Lanjutkan.",
-  "heldMergeTitle": "Gabungkan nota?",
-  "heldMergeDesc": "Barang nota {label} dimasukkan ke keranjang di layar, lalu nota {label} dihapus dari daftar tahan.",
+  "heldMergeTitle": "Gabungkan nota ke keranjang ini?",
+  "heldMergeDesc": "Semua barang di nota \"{label}\" dipindah ke keranjang ini. Nota \"{label}\" lalu dihapus dari daftar ditahan.",
   "@heldMergeDesc": {
     "placeholders": {
       "label": {
@@ -1017,7 +1018,7 @@
       }
     }
   },
-  "heldMergeDropsDiscount": "Diskon nota {label} ({discount}) tidak ikut. Yang dipakai diskon keranjang di layar.",
+  "heldMergeDropsDiscount": "Diskon nota \"{label}\" sebesar {discount} tidak ikut. Yang dipakai tetap diskon keranjang ini.",
   "@heldMergeDropsDiscount": {
     "placeholders": {
       "label": {
@@ -1028,7 +1029,7 @@
       }
     }
   },
-  "heldMergeDropsCustomer": "Pelanggan nota {label} tidak dipakai. Nota gabungan tetap atas nama pelanggan di layar.",
+  "heldMergeDropsCustomer": "Pelanggan nota \"{label}\" berbeda dengan pelanggan keranjang ini, jadi pelanggan nota itu tidak dipakai.",
   "@heldMergeDropsCustomer": {
     "placeholders": {
       "label": {
@@ -1036,7 +1037,7 @@
       }
     }
   },
-  "tillMergeDone": "Nota {label} digabung ke keranjang.",
+  "tillMergeDone": "Nota \"{label}\" sudah digabung ke keranjang ini.",
   "@tillMergeDone": {
     "placeholders": {
       "label": {
@@ -1044,7 +1045,7 @@
       }
     }
   },
-  "tillMergeGone": "Nota {label} sudah tidak ada di daftar tahan, jadi tidak digabung.",
+  "tillMergeGone": "Nota \"{label}\" sudah tidak ada di daftar ditahan, jadi tidak ada yang digabung.",
   "@tillMergeGone": {
     "placeholders": {
       "label": {
@@ -1052,5 +1053,96 @@
       }
     }
   },
-  "tillMergeNotStored": "Nota belum bisa digabung karena tablet gagal menyimpan. Keranjang dan nota tahan tidak berubah."
+  "tillMergeNotStored": "Nota belum bisa digabung karena tablet gagal menyimpan. Keranjang dan nota tahan tidak berubah.",
+  "receiptTaxIncludedNote": "Termasuk PPN",
+  "receiptDiscountDetail": "Diskon ({detail})",
+  "@receiptDiscountDetail": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInitialDiscountCustomer": "Diskon pelanggan {value}",
+  "@receiptInitialDiscountCustomer": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInitialDiscountProduct": "Diskon barang {value}",
+  "@receiptInitialDiscountProduct": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptInitialDiscountCategory": "Diskon {category} {value}",
+  "@receiptInitialDiscountCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "tillTotalsDetail": "Rincian",
+  "tillTotalsSummaryOpen": "Lihat rincian total",
+  "tillBillDiscountTooLarge": "Diskon nota harus lebih kecil dari total belanja {total}. Untuk memberi gratis, simpan tanpa diskon ini lalu bayar dengan Komplimen.",
+  "@tillBillDiscountTooLarge": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "tillBillDiscountRemove": "Hapus diskon",
+  "tillBillDiscountPreview": "Potongan",
+  "tillBillDiscountAllExclusive": "Semua barang memakai promo yang tidak bisa digabung dengan diskon lain, jadi nota ini tidak bisa diberi diskon.",
+  "tillPromoShort": "Promo",
+  "tillPromoTransaction": "Promo Transaksi",
+  "tillPromoTransactionDesc": "Promo yang dipakai bila syaratnya terpenuhi. Periksa syaratnya dulu, lalu pilih Gunakan.",
+  "tillPromoUse": "Gunakan",
+  "tillPromoCancel": "Batalkan",
+  "tillPromoApplied": "Dipakai · {amount}",
+  "@tillPromoApplied": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "tillPromoRemove": "Lepas promo",
+  "tillPromoRemoveTitle": "Lepas promo \"{name}\"?",
+  "@tillPromoRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillPromoRemoveDesc": "Promo ini tidak dipakai lagi di transaksi ini, juga untuk barang lain. Perubahan dicatat di riwayat penjualan.",
+  "tillPromoExclusiveLocked": "{name} tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.",
+  "@tillPromoExclusiveLocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillInitialDiscountChange": "Ubah",
+  "tillInitialDiscountRemove": "Lepas",
+  "tillInitialDiscountChangeTitle": "Ubah diskon awal",
+  "tillInitialDiscountChangeDesc": "Diskon awal baru untuk {name}. Perubahan dicatat di riwayat penjualan.",
+  "@tillInitialDiscountChangeDesc": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

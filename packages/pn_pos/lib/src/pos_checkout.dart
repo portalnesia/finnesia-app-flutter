@@ -9,6 +9,7 @@ import 'package:pn_types/src/pos.dart';
 
 import 'js_compat.dart';
 import 'pos_cart.dart';
+import 'pos_promotion.dart';
 
 /// Turns what is on the till screen into the payload `pos.sales.checkout` takes.
 ///
@@ -57,8 +58,19 @@ POSCheckoutDTO buildCheckoutPayload({
   /// Built and validated by `buildPOSTenders`, which owns the tender rules.
   required List<POSTenderDTO> payments,
   POSPreferences? preferences,
+
+  /// The transaction promotions the cart landed, in order (`applyCartPromotions`).
+  List<AppliedTransactionPromo> transactionPromotions = const [],
+
+  /// Promotions taken off and starting discounts changed at the till.
+  List<CartDiscountOverride> discountOverrides = const [],
 }) {
   final hasPercent = discountPercent > 0;
+  final header = posCheckoutHeader(
+    lines,
+    transactionPromotions,
+    discountOverrides,
+  );
   return POSCheckoutDTO(
     shiftId: orAbsent(shiftId),
     outletId: outletId,
@@ -72,23 +84,12 @@ POSCheckoutDTO buildCheckoutPayload({
     queueNumber: orAbsent(queueNumber.trim()),
     notes: orAbsent(notes.trim()),
     items: [
-      for (final line in lines) _toCheckoutItem(line, preferences: preferences),
+      // A plain line goes exactly as before; a priced or promoted one by its parts.
+      for (final line in lines)
+        posCheckoutItem(line, taxEnabled: preferences?.taxEnabled == true),
     ],
     payments: payments,
+    promotions: header.promotions,
+    discountOverrides: header.discountOverrides,
   );
 }
-
-POSCheckoutItemDTO _toCheckoutItem(
-  CartLine line, {
-  POSPreferences? preferences,
-}) =>
-    POSCheckoutItemDTO(
-      productId: line.product.id,
-      unitId: line.product.unitId,
-      quantity: line.qty,
-      price: line.product.sellPrice ?? 0,
-      taxId: preferences?.taxEnabled == true ? line.product.taxId : null,
-      discountPercent: line.discountPercent,
-      discountAmount: line.discountAmount,
-      note: line.note,
-    );

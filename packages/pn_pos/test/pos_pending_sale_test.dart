@@ -5,12 +5,15 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_fake.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_sync.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -834,6 +837,36 @@ void main() {
       expect(await store.count(), 2);
     });
 
+    // KONTRAK-POS-FLUTTER §9.3: a 5xx stops the pass like a network error.
+    test('stops the pass on a 5xx: the sales behind it wait for the next one',
+        () async {
+      await store.enqueue(sale(clientRef: 'A'));
+      await store.enqueue(sale(clientRef: 'B'));
+
+      await sync(fail: const SendRefused(502, 'bad gateway'));
+
+      expect(sent, hasLength(1));
+      final entries = await store.readAll();
+      expect(entries.map((e) => e.status), [
+        PendingSaleStatus.pending,
+        PendingSaleStatus.pending,
+      ]);
+    });
+
+    test(
+        'parks a sale refused for its promotion account with the server sentence, unchanged',
+        () async {
+      const message =
+          'Akun Promo untuk promo "Jam Ngopi" belum diatur. Hubungi admin.';
+      await store.enqueue(sale());
+
+      await sync(fail: const SendRefused(422, message));
+
+      final entry = (await store.readAll()).single;
+      expect(entry.status, PendingSaleStatus.failed);
+      expect(entry.error, message);
+    });
+
     test('keeps going past a failed sale', () async {
       // A 4xx is final for that sale only; the next one can still succeed.
       await store.enqueue(sale(clientRef: 'A'));
@@ -1037,8 +1070,12 @@ void main() {
       String? outletName,
       String? cashierName,
       DateTime? now,
+      List<AppliedTransactionPromo> transactionPromotions = const [],
+      List<CartDiscountOverride> discountOverrides = const [],
     }) =>
         buildPendingSale(
+          transactionPromotions: transactionPromotions,
+          discountOverrides: discountOverrides,
           clientRef: clientRef,
           companyId: 'comp_1',
           outletId: 'out_1',
@@ -1286,6 +1323,199 @@ void main() {
       expect(entry.receipt.items.single.discountPercent, 10);
       expect(entry.receipt.items.single.lineSubtotal, 9000 - lineTax);
       expect(entry.receipt.items.single.lineTax, lineTax);
+    });
+
+    group('promotions', () {
+      const hemat = AppliedTransactionPromo(
+        promotionId: 'prm_t',
+        name: 'Belanja Hemat',
+        formula: '#1000',
+        sequence: 1,
+        discountAmount: 1000,
+      );
+
+      test('queues the transaction promotions and the override log', () {
+        final entry = build(
+          transactionPromotions: const [hemat],
+          discountOverrides: const [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.promotion,
+              promotionId: 'prm_x',
+              before: '10',
+            ),
+          ],
+        );
+
+        expect(entry.payload.promotions, const [
+          POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#1000'),
+        ]);
+        expect(entry.payload.discountOverrides?.single.promotionId, 'prm_x');
+      });
+
+      // The percent bill discount comes from the lines (35.000 → 3.500); the transaction
+      // promotion is taken off before it, and the receipt shows both together as the server's
+      // discount_amount does.
+      test('takes the transaction promotions off before the bill discount', () {
+        final entry = build(
+          transactionPromotions: const [hemat],
+          discountPercent: 10,
+          tendered: 40000,
+        );
+
+        expect(entry.receipt.grandTotal, 30500);
+        expect(entry.receipt.discountAmount, 4500);
+        expect(entry.receipt.discountPercent, 10);
+        expect(entry.receipt.changeAmount, 9500);
+      });
+
+      test('names the transaction promotions on the temporary receipt', () {
+        final entry = build(
+          transactionPromotions: const [hemat],
+          discountPercent: 10,
+        );
+
+        expect(entry.receipt.promotionDiscountAmount, 1000);
+        expect(entry.receipt.promotions, const [
+          SalesInvoicePromotion(
+            id: 'trx_1',
+            promotionId: 'prm_t',
+            promotionName: 'Belanja Hemat',
+            sequence: 1,
+            formula: '#1000',
+            discountAmount: 1000,
+          ),
+        ]);
+      });
+
+      test('a receipt queued before promotions reads back without them', () {
+        final json = build().receipt.toJson()
+          ..remove('promotions')
+          ..remove('promotionDiscountAmount');
+
+        final again = PendingSaleReceipt.fromJson(json);
+        expect(again.promotions, isNull);
+        expect(again.promotionDiscountAmount, isNull);
+        expect(again.discountAmount, 0);
+      });
+
+      test('puts the line price and the discount parts into the receipt goods',
+          () {
+        final entry = build(
+          basket: [
+            const CartLine(
+              id: 'l1',
+              product: kopi,
+              qty: 1,
+              unitPrice: 12000,
+              discountFormula: '10',
+              promotions: [
+                AppliedLinePromo(
+                  promotionId: 'prm_1',
+                  name: 'Promo Kopi',
+                  formula: '10',
+                  sequence: 1,
+                  discountAmount: 1200,
+                  allowOtherDiscounts: true,
+                ),
+              ],
+            ),
+          ],
+        );
+
+        final item = entry.receipt.items.single;
+        expect(item.price, 12000);
+        expect(item.lineTotal, 10800);
+        expect(item.promotions?.single.promotionName, 'Promo Kopi');
+        expect(item.promotions?.single.discountAmount, 1200);
+        expect(item.discountFormula, '10');
+      });
+
+      // The store keeps the entry as JSON text; a field that does not survive it is a
+      // promotion the replay silently drops, after the customer has paid the promoted price.
+      test('a queued entry carries every promotion field through its JSON', () {
+        final entry = build(
+          basket: [
+            const CartLine(
+              id: 'l1',
+              product: kopi,
+              qty: 2,
+              discountPercent: 2,
+              discountFormula: '10+5+2',
+              initialDiscount: LineInitialDiscount(
+                formula: '5',
+                source: POSInitialDiscountSource.adjustment,
+                label: 'Grosir',
+              ),
+              promotions: [
+                AppliedLinePromo(
+                  promotionId: 'prm_1',
+                  name: 'Promo Kopi',
+                  formula: '10',
+                  sequence: 1,
+                  discountAmount: 3000,
+                  allowOtherDiscounts: true,
+                ),
+              ],
+            ),
+          ],
+          transactionPromotions: const [hemat],
+          discountOverrides: const [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.initialDiscount,
+              lineId: 'l1',
+              before: '10',
+              after: '5',
+            ),
+          ],
+        );
+
+        final again = PendingSale.fromJson(
+          jsonDecode(jsonEncode(entry.toJson())) as Map<String, dynamic>,
+        );
+
+        expect(again, entry);
+        final item = again.payload.items.single;
+        expect(item.discountFormula, '10+5+2');
+        expect(item.manualDiscountFormula, '5+2');
+        expect(item.initialDiscountSource, POSInitialDiscountSource.adjustment);
+        expect(item.promotions?.single.promotionId, 'prm_1');
+        expect(again.payload.promotions?.single.promotionId, 'prm_t');
+        expect(again.payload.discountOverrides?.single.lineNo, 1);
+        expect(again.receipt.items.single.initialDiscountLabel, 'Grosir');
+        expect(again.receipt.promotions?.single.promotionName, 'Belanja Hemat');
+      });
+
+      test('caps a flat bill discount at what the promotions leave', () {
+        final entry = build(
+          transactionPromotions: const [hemat],
+          discountAmount: 50000,
+        );
+
+        expect(entry.receipt.grandTotal, 0);
+        expect(entry.payload.discountAmount, 34000);
+      });
+
+      test(
+          'gives no bill discount when every line holds an exclusive promotion',
+          () {
+        final entry = build(
+          basket: [
+            const CartLine(
+              id: 'l1',
+              product: kopi,
+              qty: 1,
+              excludesHeaderDiscount: true,
+            ),
+          ],
+          discountPercent: 10,
+          discountAmount: 2000,
+        );
+
+        expect(entry.receipt.discountAmount, 0);
+        expect(entry.receipt.grandTotal, 15000);
+        expect(entry.payload.discountPercent, isNull);
+        expect(entry.payload.discountAmount, isNull);
+      });
     });
 
     test('keeps an offline sale untaxed when the company switch is off', () {

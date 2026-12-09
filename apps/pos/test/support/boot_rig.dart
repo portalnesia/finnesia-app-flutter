@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
@@ -75,6 +76,10 @@ class Rig {
   /// The camera that reads the pairing QR. Reads nothing until a test says so: `scanner.read(..)`.
   final scanner = FakeScanner();
 
+  /// The cached promotions and price adjustments. Null, as most tests want: the till then runs
+  /// no pricing sync at all, and the routed HTTP needs no answer for it.
+  PricingCacheStore? pricingCacheStore;
+
   // The same objects the app is given, so a test can pick a language the way a cashier does.
   late final EnumPreference<AppLanguage> language = languagePreference(
     preferences,
@@ -129,6 +134,7 @@ class Rig {
     printQueue: printQueue,
     scanner: scanner,
     analytics: analytics,
+    pricingCacheStore: pricingCacheStore,
     language: language,
     theme: theme,
     link: link,

@@ -906,4 +906,278 @@ void restoring() {
       expect(controller.detail.tableNumber, '4');
     });
   });
+
+  group('customer pricing', () {
+    test('a customer picked from the list brings its price and discount categories', () async {
+      final (:controller, :transport) = rig();
+      opening(
+        transport,
+        customers: [
+          {
+            ...contactJson('c1', 'Toko Maju'),
+            'price_category_id': 'grosir',
+            'discount_category_id': 'member',
+            'default_discount_formula': '5',
+          },
+        ],
+      );
+      await controller.open();
+      final row = switch (controller.state) {
+        Ready(:final data) => data.single,
+        _ => TransactionDetail.empty,
+      };
+
+      controller.pickCustomer(row);
+
+      final pricing = controller.detail.pricingCustomer;
+      expect(pricing.priceCategoryId, 'grosir');
+      expect(pricing.discountCategoryId, 'member');
+      expect(pricing.defaultDiscountFormula, '5');
+    });
+
+    test('picking no customer takes the categories off', () async {
+      final (:controller, :transport) = rig();
+      controller.pickCustomer(
+        const TransactionDetail(customerId: 'c1', customerPriceCategoryId: 'g'),
+      );
+      controller.pickCustomer(TransactionDetail.empty);
+      expect(controller.detail.pricingCustomer.priceCategoryId, '');
+    });
+  });
+
+  group('customer pricing read by id', () {
+    Map<String, Object?> priced(String id, String name) => {
+      ...contactJson(id, name),
+      'price_category_id': 'grosir',
+      'discount_category_id': 'member',
+    };
+
+    test('the default customer brings its categories, and keeps them for the next sale', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.respond(ok(priced('c9', 'UMUM')));
+      await controller.loadDefault();
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+
+      controller.reset();
+      expect(controller.detail.pricingCustomer.discountCategoryId, 'member');
+    });
+
+    test('a resumed basket reads its customer categories back', () async {
+      final (:controller, :transport) = rig();
+      transport.respond(ok(priced('c2', 'Budi')));
+      await controller.restore(const TransactionDetail(customerId: 'c2'));
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+    });
+  });
+
+  // A contact that could not be read offline is read again once the server is reachable (the
+  // till calls [retryUnreadContacts] when a sync gets through), and its live pricing then
+  // replaces what the sale was priced with meanwhile.
+  group('reading a customer again once the connection is back', () {
+    Map<String, Object?> priced(String id, String name, String category) => {
+      ...contactJson(id, name),
+      'price_category_id': category,
+      'discount_category_id': 'member',
+    };
+
+    test('the default customer, unread at start, is read and priced', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.fail(TransportException('offline'));
+      await controller.loadDefault();
+      expect(controller.detail.pricingCustomer.priceCategoryId, '');
+
+      transport.respond(ok(priced('c9', 'UMUM', 'grosir')));
+      await controller.retryUnreadContacts();
+
+      expect(controller.detail.customerName, 'UMUM');
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+      // Kept for the next sale.
+      controller.reset();
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+
+      // Read once: nothing is asked again.
+      final asked = transport.requests.length;
+      await controller.retryUnreadContacts();
+      expect(transport.requests.length, asked);
+    });
+
+    test('is tried again while it still cannot be read', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.fail(TransportException('offline'));
+      await controller.loadDefault();
+
+      transport.fail(TransportException('offline'));
+      await controller.retryUnreadContacts();
+      transport.respond(ok(priced('c9', 'UMUM', 'grosir')));
+      await controller.retryUnreadContacts();
+
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+    });
+
+    test("a resumed basket's customer, unread offline, is read and its live "
+        'pricing replaces what the basket carried', () async {
+      final (:controller, :transport) = rig();
+      transport.fail(TransportException('offline'));
+      await controller.restore(
+        const TransactionDetail(
+          customerId: 'c2',
+          customerPriceCategoryId: 'grosir',
+        ),
+      );
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+
+      transport.respond(ok(priced('c2', 'Budi', 'grosir_baru')));
+      await controller.retryUnreadContacts();
+
+      expect(controller.detail.customerName, 'Budi');
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir_baru');
+      expect(transport.requests.last.path, '/api/v1/master/contacts/c2');
+    });
+
+    test('a customer changed meanwhile is not read again', () async {
+      final (:controller, :transport) = rig();
+      transport.fail(TransportException('offline'));
+      await controller.restore(const TransactionDetail(customerId: 'c2'));
+      controller.pickCustomer(
+        const TransactionDetail(customerId: 'c5', customerName: 'Sari'),
+      );
+      final asked = transport.requests.length;
+
+      await controller.retryUnreadContacts();
+
+      expect(transport.requests.length, asked);
+      expect(controller.detail.customerId, 'c5');
+    });
+
+    test('a refusal is an answer, and is not asked again', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.respond(
+        TransportResponse(status: 404, headers: _json, body: '{}'),
+      );
+      await controller.loadDefault();
+      final asked = transport.requests.length;
+
+      await controller.retryUnreadContacts();
+
+      expect(transport.requests.length, asked);
+    });
+
+    test('nothing unread asks nothing', () async {
+      final (:controller, :transport) = rig();
+      await controller.retryUnreadContacts();
+      expect(transport.requests, isEmpty);
+    });
+
+    test('a server error is not an answer, and is asked again', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.respond(
+        TransportResponse(status: 503, headers: _json, body: '{}'),
+      );
+      await controller.loadDefault();
+
+      transport.respond(ok(priced('c9', 'UMUM', 'grosir')));
+      await controller.retryUnreadContacts();
+
+      expect(transport.requests, hasLength(2));
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+    });
+
+    test('two retries at once read each customer once', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.fail(TransportException('offline'));
+      await controller.loadDefault();
+      transport.fail(TransportException('offline'));
+      await controller.restore(const TransactionDetail(customerId: 'c2'));
+      final before = transport.requests.length;
+      // Answers for twice as many reads as there should be: a second read is counted, not thrown.
+      transport
+        ..respond(ok(priced('c9', 'UMUM', 'grosir')))
+        ..respond(ok(priced('c2', 'Budi', 'grosir')))
+        ..respond(ok(priced('c9', 'UMUM', 'grosir')))
+        ..respond(ok(priced('c2', 'Budi', 'grosir')));
+
+      await Future.wait([
+        controller.retryUnreadContacts(),
+        controller.retryUnreadContacts(),
+      ]);
+
+      final paths = [
+        for (final r in transport.requests.skip(before)) uriOf(r).path,
+      ];
+      expect(paths, [
+        '/api/v1/master/contacts/c9',
+        '/api/v1/master/contacts/c2',
+      ]);
+      expect(controller.detail.customerName, 'Budi');
+    });
+
+    test('a resumed basket of the default customer is read once, by the '
+        "default's read", () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.fail(TransportException('offline'));
+      await controller.loadDefault();
+      transport.fail(TransportException('offline'));
+      await controller.restore(
+        const TransactionDetail(
+          customerId: 'c9',
+          customerPriceCategoryId: 'lama',
+        ),
+      );
+      final before = transport.requests.length;
+      transport
+        ..respond(ok(priced('c9', 'UMUM', 'grosir')))
+        ..respond(ok(priced('c9', 'UMUM', 'grosir')));
+
+      await controller.retryUnreadContacts();
+
+      expect(transport.requests.length - before, 1);
+      expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+      // Nothing is left to read.
+      await controller.retryUnreadContacts();
+      expect(transport.requests.length - before, 1);
+    });
+
+    test('a slow read of the customer before does not clear the mark of the '
+        'customer the sale has now', () async {
+      final transport = HeldTransport();
+      final controller = TransactionDetailController(
+        client: ApiClient(transport: transport, language: () => 'id'),
+        outletId: 'out_1',
+      );
+      addTearDown(controller.dispose);
+      TransportResponse serverError() =>
+          TransportResponse(status: 503, headers: _json, body: '{}');
+
+      // X could not be read, and is read again slowly.
+      final restoringX = controller.restore(
+        const TransactionDetail(customerId: 'cx'),
+      );
+      transport.release(0, serverError());
+      await restoringX;
+      final retryingX = controller.retryUnreadContacts();
+      await pumpEventQueue();
+      expect(transport.requests, hasLength(2));
+
+      // Meanwhile the cashier resumes Z, which cannot be read either.
+      final restoringZ = controller.restore(
+        const TransactionDetail(customerId: 'cz'),
+      );
+      transport.release(2, serverError());
+      await restoringZ;
+
+      // X's read lands now.
+      transport.release(1, ok(contactJson('cx', 'Xena')));
+      await retryingX;
+      expect(controller.detail.customerId, 'cz');
+
+      // Z is still unread, so it is asked again.
+      final retryingZ = controller.retryUnreadContacts();
+      await pumpEventQueue();
+      expect(transport.requests, hasLength(4));
+      expect(uriOf(transport.requests[3]).path, '/api/v1/master/contacts/cz');
+      transport.release(3, ok(contactJson('cz', 'Zaki')));
+      await retryingZ;
+      expect(controller.detail.customerName, 'Zaki');
+    });
+  });
 }

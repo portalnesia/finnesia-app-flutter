@@ -122,7 +122,7 @@ class HeldOrdersSheet extends StatelessWidget {
           FilledButton(
             key: const Key('held-merge-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.heldMerge),
+            child: Text(l10n.heldMergeConfirm),
           ),
         ],
       ),

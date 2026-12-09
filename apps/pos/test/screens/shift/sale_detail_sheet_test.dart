@@ -439,6 +439,227 @@ void main() {
     });
   });
 
+  // Contract §6 (T29): the sheet tells discounts the way the receipt does, never as a formula.
+  group('promotions and the starting discount', () {
+    Map<String, Object?> promotedSale() => {
+      ...sale(subtotal: 16758, discount: 6000, total: 10758),
+      'invoice': {
+        'items': [
+          {
+            ...line('i1', name: 'Kopi Susu', quantity: 2, price: 10000),
+            'line_subtotal': 16758,
+            'line_total': 16758,
+            'discount_formula': '10+5+2',
+            'manual_discount_formula': '5+2',
+            'initial_discount_formula': '5',
+            'initial_discount_source': 'ADJUSTMENT',
+            'initial_discount_label': 'Grosir',
+            'promotions': [
+              {
+                'id': 't1',
+                'invoice_id': 'inv_1',
+                'invoice_item_id': 'i1',
+                'promotion_id': 'prm_1',
+                'promotion_name': 'Promo Kopi',
+                'sequence': 1,
+                'formula': '10',
+                'discount_amount': 2000,
+              },
+            ],
+          },
+        ],
+        'promotion_discount_amount': 5000,
+        'promotions': [
+          {
+            'id': 't2',
+            'invoice_id': 'inv_1',
+            'invoice_item_id': null,
+            'promotion_id': 'prm_t',
+            'promotion_name': 'Belanja Hemat',
+            'sequence': 1,
+            'formula': '#5000',
+            'discount_amount': 5000,
+          },
+        ],
+      },
+    };
+
+    testWidgets('names each part of a line discount with its rupiah', (
+      tester,
+    ) async {
+      final http = RoutedHttp()..respond(salePath, ok(promotedSale()));
+
+      await openSheet(tester, http);
+
+      expect(find.textContaining('Promo Kopi -${money(2000)}'), findsOneWidget);
+      expect(
+        find.textContaining('Diskon Grosir 5% -${money(900)}'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Diskon (2%) -${money(342)}'), findsOneWidget);
+      expect(find.textContaining('10+5+2'), findsNothing);
+    });
+
+    testWidgets(
+      'names the transaction promotion and leaves the cashier its own '
+      'bill discount',
+      (tester) async {
+        final http = RoutedHttp()..respond(salePath, ok(promotedSale()));
+
+        await openSheet(tester, http);
+
+        expect(find.text('Belanja Hemat'), findsOneWidget);
+        expect(find.text('-${money(5000)}'), findsOneWidget);
+        expect(find.text(l10n.tillDiscount), findsOneWidget);
+        expect(find.text('-${money(1000)}'), findsOneWidget);
+        expect(find.text('-${money(6000)}'), findsNothing);
+      },
+    );
+
+    // Like the web print controls: a source this build does not know is told by the label the
+    // server stored, as a price adjustment is.
+    testWidgets('a starting discount from a source this build does not know is '
+        'told by its label', (tester) async {
+      final unknown = promotedSale();
+      final invoice = unknown['invoice']! as Map<String, Object?>;
+      final item = (invoice['items']! as List).single as Map<String, Object?>;
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok({
+            ...unknown,
+            'invoice': {
+              ...invoice,
+              'items': [
+                {...item, 'initial_discount_source': 'LOYALTY'},
+              ],
+            },
+          }),
+        );
+
+      await openSheet(tester, http);
+
+      expect(
+        find.textContaining('Diskon Grosir 5% -${money(900)}'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('an old line with a tiered discount', () {
+    testWidgets('tells the tiered discount in words with its rupiah', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              items: [
+                {
+                  ...line(
+                    'i1',
+                    name: 'Nasi Goreng',
+                    quantity: 3,
+                    price: 10000,
+                    discountAmount: 1100,
+                    subtotal: 28900,
+                  ),
+                  'discount_formula': '2+#1500',
+                },
+              ],
+              subtotal: 28900,
+              total: 28900,
+            ),
+          ),
+        );
+
+      await openSheet(tester, http);
+
+      expect(
+        find.textContaining('Diskon (2% + Rp 1.500) -${money(1100)}'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('#1500'), findsNothing);
+    });
+  });
+
+  // The receipt's rule: the tax already inside a tax-inclusive price is reported as included,
+  // never as a "Pajak" row on top of prices that hold it.
+  group('tax inside the price', () {
+    Map<String, Object?> taxed(
+      String id, {
+      required bool inclusive,
+      required num tax,
+      required num total,
+    }) => {
+      ...line(id, name: 'Barang $id', price: total, subtotal: total - tax),
+      'line_total': total,
+      'is_tax_inclusive': inclusive,
+      'line_tax': tax,
+    };
+
+    testWidgets('a tax-inclusive sale says the tax is included, with no tax '
+        'row', (tester) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              items: [taxed('i1', inclusive: true, tax: 4955, total: 50000)],
+              subtotal: 45045,
+              tax: 4955,
+              total: 50000,
+            ),
+          ),
+        );
+
+      await openSheet(tester, http);
+
+      expect(find.text(l10n.receiptTaxIncludedNote), findsOneWidget);
+      expect(find.text(money(4955)), findsOneWidget);
+      expect(find.text(l10n.saleDetailTax), findsNothing);
+    });
+
+    testWidgets('a mixed sale shows only the added tax as tax, with the '
+        'included part under it', (tester) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              items: [
+                taxed('i1', inclusive: true, tax: 4955, total: 50000),
+                taxed('i2', inclusive: false, tax: 1100, total: 11100),
+              ],
+              subtotal: 55045,
+              tax: 6055,
+              total: 61100,
+            ),
+          ),
+        );
+
+      await openSheet(tester, http);
+
+      expect(find.text(money(6055)), findsNothing);
+      final added = tester.getTopLeft(find.text(l10n.saleDetailTax)).dy;
+      final included = tester
+          .getTopLeft(find.text(l10n.receiptTaxIncludedNote))
+          .dy;
+      final total = tester.getTopLeft(find.text(l10n.tillTotal)).dy;
+      expect(added, lessThan(included));
+      expect(included, lessThan(total));
+      expect(
+        tester.getTopLeft(find.text(money(1100))).dy,
+        moreOrLessEquals(added, epsilon: 2),
+      );
+      expect(
+        tester.getTopLeft(find.text(money(4955))).dy,
+        moreOrLessEquals(included, epsilon: 2),
+      );
+    });
+  });
+
   group('the payments', () {
     testWidgets('a single cash payment shows what was received and the '
         'change', (tester) async {

@@ -37,6 +37,12 @@ mixin _$TransactionDetail {
   /// Only shown when the outlet asks for it (`POSPreferences.showQueueNumber`).
   String get queueNumber;
 
+  /// The customer's sales categories and own discount, read from the contact when it is
+  /// picked, so the till can price for them offline (`plan/promo-diskon`). `''` is Umum.
+  String get customerPriceCategoryId;
+  String get customerDiscountCategoryId;
+  String? get customerDiscountFormula;
+
   /// Create a copy of TransactionDetail
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -60,20 +66,40 @@ mixin _$TransactionDetail {
             (identical(other.tableNumber, _this.tableNumber) ||
                 other.tableNumber == _this.tableNumber) &&
             (identical(other.queueNumber, _this.queueNumber) ||
-                other.queueNumber == _this.queueNumber));
+                other.queueNumber == _this.queueNumber) &&
+            (identical(other.customerPriceCategoryId,
+                    _this.customerPriceCategoryId) ||
+                other.customerPriceCategoryId ==
+                    _this.customerPriceCategoryId) &&
+            (identical(other.customerDiscountCategoryId,
+                    _this.customerDiscountCategoryId) ||
+                other.customerDiscountCategoryId ==
+                    _this.customerDiscountCategoryId) &&
+            (identical(other.customerDiscountFormula,
+                    _this.customerDiscountFormula) ||
+                other.customerDiscountFormula ==
+                    _this.customerDiscountFormula));
   }
 
   @override
   int get hashCode {
     final _this = this as TransactionDetail;
-    return Object.hash(runtimeType, _this.customerId, _this.customerName,
-        _this.customerMemo, _this.tableNumber, _this.queueNumber);
+    return Object.hash(
+        runtimeType,
+        _this.customerId,
+        _this.customerName,
+        _this.customerMemo,
+        _this.tableNumber,
+        _this.queueNumber,
+        _this.customerPriceCategoryId,
+        _this.customerDiscountCategoryId,
+        _this.customerDiscountFormula);
   }
 
   @override
   String toString() {
     final _this = this as TransactionDetail;
-    return 'TransactionDetail(customerId: ${_this.customerId}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber})';
+    return 'TransactionDetail(customerId: ${_this.customerId}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula})';
   }
 }
 
@@ -88,7 +114,10 @@ abstract mixin class $TransactionDetailCopyWith<$Res> {
       String? customerName,
       String customerMemo,
       String tableNumber,
-      String queueNumber});
+      String queueNumber,
+      String customerPriceCategoryId,
+      String customerDiscountCategoryId,
+      String? customerDiscountFormula});
 }
 
 /// @nodoc
@@ -109,6 +138,9 @@ class _$TransactionDetailCopyWithImpl<$Res>
     Object? customerMemo = null,
     Object? tableNumber = null,
     Object? queueNumber = null,
+    Object? customerPriceCategoryId = null,
+    Object? customerDiscountCategoryId = null,
+    Object? customerDiscountFormula = freezed,
   }) {
     return _then(TransactionDetail(
       customerId: null == customerId
@@ -131,6 +163,18 @@ class _$TransactionDetailCopyWithImpl<$Res>
           ? _self.queueNumber
           : queueNumber // ignore: cast_nullable_to_non_nullable
               as String,
+      customerPriceCategoryId: null == customerPriceCategoryId
+          ? _self.customerPriceCategoryId
+          : customerPriceCategoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      customerDiscountCategoryId: null == customerDiscountCategoryId
+          ? _self.customerDiscountCategoryId
+          : customerDiscountCategoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      customerDiscountFormula: freezed == customerDiscountFormula
+          ? _self.customerDiscountFormula
+          : customerDiscountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -228,16 +272,30 @@ extension TransactionDetailPatterns on TransactionDetail {
 
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>(
-    TResult Function(String customerId, String? customerName,
-            String customerMemo, String tableNumber, String queueNumber)?
+    TResult Function(
+            String customerId,
+            String? customerName,
+            String customerMemo,
+            String tableNumber,
+            String queueNumber,
+            String customerPriceCategoryId,
+            String customerDiscountCategoryId,
+            String? customerDiscountFormula)?
         $default, {
     required TResult orElse(),
   }) {
     final _that = this;
     switch (_that) {
       case _TransactionDetail() when $default != null:
-        return $default(_that.customerId, _that.customerName,
-            _that.customerMemo, _that.tableNumber, _that.queueNumber);
+        return $default(
+            _that.customerId,
+            _that.customerName,
+            _that.customerMemo,
+            _that.tableNumber,
+            _that.queueNumber,
+            _that.customerPriceCategoryId,
+            _that.customerDiscountCategoryId,
+            _that.customerDiscountFormula);
       case _:
         return orElse();
     }
@@ -258,15 +316,29 @@ extension TransactionDetailPatterns on TransactionDetail {
 
   @optionalTypeArgs
   TResult when<TResult extends Object?>(
-    TResult Function(String customerId, String? customerName,
-            String customerMemo, String tableNumber, String queueNumber)
+    TResult Function(
+            String customerId,
+            String? customerName,
+            String customerMemo,
+            String tableNumber,
+            String queueNumber,
+            String customerPriceCategoryId,
+            String customerDiscountCategoryId,
+            String? customerDiscountFormula)
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _TransactionDetail():
-        return $default(_that.customerId, _that.customerName,
-            _that.customerMemo, _that.tableNumber, _that.queueNumber);
+        return $default(
+            _that.customerId,
+            _that.customerName,
+            _that.customerMemo,
+            _that.tableNumber,
+            _that.queueNumber,
+            _that.customerPriceCategoryId,
+            _that.customerDiscountCategoryId,
+            _that.customerDiscountFormula);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -286,15 +358,29 @@ extension TransactionDetailPatterns on TransactionDetail {
 
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>(
-    TResult? Function(String customerId, String? customerName,
-            String customerMemo, String tableNumber, String queueNumber)?
+    TResult? Function(
+            String customerId,
+            String? customerName,
+            String customerMemo,
+            String tableNumber,
+            String queueNumber,
+            String customerPriceCategoryId,
+            String customerDiscountCategoryId,
+            String? customerDiscountFormula)?
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _TransactionDetail() when $default != null:
-        return $default(_that.customerId, _that.customerName,
-            _that.customerMemo, _that.tableNumber, _that.queueNumber);
+        return $default(
+            _that.customerId,
+            _that.customerName,
+            _that.customerMemo,
+            _that.tableNumber,
+            _that.queueNumber,
+            _that.customerPriceCategoryId,
+            _that.customerDiscountCategoryId,
+            _that.customerDiscountFormula);
       case _:
         return null;
     }
@@ -309,7 +395,10 @@ class _TransactionDetail extends TransactionDetail {
       this.customerName,
       this.customerMemo = '',
       this.tableNumber = '',
-      this.queueNumber = ''})
+      this.queueNumber = '',
+      this.customerPriceCategoryId = '',
+      this.customerDiscountCategoryId = '',
+      this.customerDiscountFormula})
       : super._();
 
   /// The picked customer, or `''` for none. The source's `customerId: ''`.
@@ -343,6 +432,17 @@ class _TransactionDetail extends TransactionDetail {
   @JsonKey()
   final String queueNumber;
 
+  /// The customer's sales categories and own discount, read from the contact when it is
+  /// picked, so the till can price for them offline (`plan/promo-diskon`). `''` is Umum.
+  @override
+  @JsonKey()
+  final String customerPriceCategoryId;
+  @override
+  @JsonKey()
+  final String customerDiscountCategoryId;
+  @override
+  final String? customerDiscountFormula;
+
   /// Create a copy of TransactionDetail
   /// with the given fields replaced by the non-null parameter values.
   @override
@@ -365,18 +465,36 @@ class _TransactionDetail extends TransactionDetail {
             (identical(other.tableNumber, tableNumber) ||
                 other.tableNumber == tableNumber) &&
             (identical(other.queueNumber, queueNumber) ||
-                other.queueNumber == queueNumber));
+                other.queueNumber == queueNumber) &&
+            (identical(
+                    other.customerPriceCategoryId, customerPriceCategoryId) ||
+                other.customerPriceCategoryId == customerPriceCategoryId) &&
+            (identical(other.customerDiscountCategoryId,
+                    customerDiscountCategoryId) ||
+                other.customerDiscountCategoryId ==
+                    customerDiscountCategoryId) &&
+            (identical(
+                    other.customerDiscountFormula, customerDiscountFormula) ||
+                other.customerDiscountFormula == customerDiscountFormula));
   }
 
   @override
   int get hashCode {
-    return Object.hash(runtimeType, customerId, customerName, customerMemo,
-        tableNumber, queueNumber);
+    return Object.hash(
+        runtimeType,
+        customerId,
+        customerName,
+        customerMemo,
+        tableNumber,
+        queueNumber,
+        customerPriceCategoryId,
+        customerDiscountCategoryId,
+        customerDiscountFormula);
   }
 
   @override
   String toString() {
-    return 'TransactionDetail(customerId: $customerId, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber)';
+    return 'TransactionDetail(customerId: $customerId, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula)';
   }
 }
 
@@ -393,7 +511,10 @@ abstract mixin class _$TransactionDetailCopyWith<$Res>
       String? customerName,
       String customerMemo,
       String tableNumber,
-      String queueNumber});
+      String queueNumber,
+      String customerPriceCategoryId,
+      String customerDiscountCategoryId,
+      String? customerDiscountFormula});
 }
 
 /// @nodoc
@@ -414,6 +535,9 @@ class __$TransactionDetailCopyWithImpl<$Res>
     Object? customerMemo = null,
     Object? tableNumber = null,
     Object? queueNumber = null,
+    Object? customerPriceCategoryId = null,
+    Object? customerDiscountCategoryId = null,
+    Object? customerDiscountFormula = freezed,
   }) {
     return _then(_TransactionDetail(
       customerId: null == customerId
@@ -436,6 +560,18 @@ class __$TransactionDetailCopyWithImpl<$Res>
           ? _self.queueNumber
           : queueNumber // ignore: cast_nullable_to_non_nullable
               as String,
+      customerPriceCategoryId: null == customerPriceCategoryId
+          ? _self.customerPriceCategoryId
+          : customerPriceCategoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      customerDiscountCategoryId: null == customerDiscountCategoryId
+          ? _self.customerDiscountCategoryId
+          : customerDiscountCategoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      customerDiscountFormula: freezed == customerDiscountFormula
+          ? _self.customerDiscountFormula
+          : customerDiscountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }

@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
+import 'package:pos/native/pricing/pricing_cache_sqlite.dart';
 import 'package:pos/native/queue/pending_sale_sqlite.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -19,12 +20,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// sale in progress, and preferences can be cleared by the system. Each store that keeps its data
 /// here creates its own table in [_create] and does not open a database of its own.
 ///
-/// **There is no migration yet, and that is deliberate.** Nothing has been released, so no tablet
-/// in the field holds a file older than the current schema; a development tablet that does is
-/// wiped (Android: clear app data; Windows: delete `finnesia_pos.db`), and a missing table fails
-/// loudly rather than quietly. **From the first release onward that stops being true**: every
-/// schema change then needs an `onUpgrade` and a test that opens a file of the previous version
-/// with data in it, because the queue holds money that was already taken.
+/// **Every schema change is an `onUpgrade` step** ([_upgrade]) with a test that opens a file of
+/// the previous version with data in it: released tablets hold files whose queue is money that
+/// was already taken. Version 1 had no migration because nothing had been released yet.
 ///
 /// **Where the file goes is one rule for every platform: the application support directory.** That
 /// is where the other plugins already keep their files on Windows
@@ -62,6 +60,7 @@ Future<Database> openAppDatabase({
     options: OpenDatabaseOptions(
       version: _version,
       onCreate: (db, version) => _create(db),
+      onUpgrade: _upgrade,
     ),
   );
 }
@@ -77,10 +76,18 @@ Future<String> _fileInSupportDirectory(
   return '${directory.path}/finnesia_pos.db';
 }
 
-/// Bumped with every migration. Version 1 is the held orders and the pending-sale queue.
-const _version = 1;
+/// Bumped with every migration. Version 1 is the held orders and the pending-sale queue;
+/// version 2 adds the promotions and price adjustments cache (`plan/promo-diskon`).
+const _version = 2;
 
 Future<void> _create(Database db) async {
   await SqliteHoldOrderStore.createTable(db);
   await SqlitePendingSaleStore.createTable(db);
+  await SqlitePricingCacheStore.createTable(db);
+}
+
+/// Released tablets hold version 1 files with sales in them, so a new table arrives as an
+/// upgrade that only adds: nothing already stored is touched.
+Future<void> _upgrade(Database db, int from, int to) async {
+  if (from < 2) await SqlitePricingCacheStore.createTable(db);
 }

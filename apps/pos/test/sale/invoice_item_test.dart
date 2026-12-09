@@ -8,6 +8,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/sale/invoice_item.dart';
 
 ReceiptLine receiptLine(SalesInvoiceItem item) => posReceiptLines(
@@ -52,6 +53,43 @@ void main() {
 
       expect(receiptLine(item).discount, 1000);
       expect(receiptLine(item).total, 9000);
+    });
+
+    test('carries the promotion parts, so the receipt names them', () {
+      const item = SalesInvoiceItem(
+        id: 'i_promo',
+        quantity: 2,
+        price: 10000,
+        lineSubtotal: 16758,
+        lineTotal: 16758,
+        discountFormula: '10+5+2',
+        manualDiscountFormula: '5+2',
+        initialDiscountFormula: '5',
+        initialDiscountSource: POSInitialDiscountSource.adjustment,
+        initialDiscountLabel: 'Grosir',
+        promotions: [
+          SalesInvoicePromotion(
+            id: 't1',
+            invoiceItemId: 'i_promo',
+            promotionId: 'prm_1',
+            promotionName: 'Promo Kopi',
+            sequence: 1,
+            formula: '10',
+            discountAmount: 2000,
+          ),
+        ],
+      );
+
+      expect(receiptLine(item).discountRows, const [
+        ReceiptDiscountRow.promotion(name: 'Promo Kopi', amount: 2000),
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.adjustment,
+          label: 'Grosir',
+          text: '5%',
+          amount: 900,
+        ),
+        ReceiptDiscountRow.manual(percent: '2', amount: 342),
+      ]);
     });
 
     test('carries the line note, and none when it is blank or absent', () {

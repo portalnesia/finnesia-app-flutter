@@ -9,6 +9,7 @@ import 'dart:math' show max, min;
 
 import 'package:pn_types/src/pos.dart';
 
+import 'discount_formula.dart' show lineDiscount;
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
 
@@ -101,21 +102,71 @@ SplitSelection normalizeSelection(
       picked.add(line);
       continue;
     }
-    final amount = line.discountAmount ?? 0;
-    final partAmount = amount > 0 ? (amount * q / line.qty).round() : 0;
-    final restAmount = max(0, amount - partAmount);
-    picked.add(
+    final cut = _cutLine(line, q);
+    picked.add(cut.picked);
+    remaining.add(cut.remaining);
+  }
+  return (picked: picked, remaining: remaining);
+}
+
+// One line cut into [q] units and the rest, with what is for the whole line shared by units.
+({CartLine picked, CartLine remaining}) _cutLine(CartLine line, num q) {
+  // A priced or promoted line is split by its parts: the cashier's step as on a plain line, the
+  // starting discount on both sides. Its promotions and the formula built from them depend on
+  // the quantity, so both sides drop them and the caller works them out again.
+  if (hasPricingParts(line)) {
+    return _shareFlat(
       line.copyWith(
-          qty: q, discountAmount: partAmount == 0 ? null : partAmount),
+        promotions: null,
+        discountFormula: null,
+        excludesHeaderDiscount: null,
+      ),
+      q,
+      line.discountAmount ?? 0,
     );
-    remaining.add(
-      line.copyWith(
-        qty: line.qty - q,
-        discountAmount: restAmount == 0 ? null : restAmount,
+  }
+  final formula = line.discountFormula;
+  // A formula without a rupiah step follows the units like a percent. With one, the whole-line
+  // discount it comes to is shared like a flat discount and the formula is dropped on both
+  // sides.
+  if (formula != null && formula.isNotEmpty) {
+    if (!formula.contains('#')) {
+      return (
+        picked: line.copyWith(qty: q),
+        remaining: line.copyWith(qty: line.qty - q),
+      );
+    }
+    return _shareFlat(
+      line.copyWith(discountFormula: null, discountPercent: null),
+      q,
+      lineDiscount(
+        gross: line.qty * (line.product.sellPrice ?? 0),
+        discountFormula: formula,
       ),
     );
   }
-  return (picked: picked, remaining: remaining);
+  return _shareFlat(line, q, line.discountAmount ?? 0);
+}
+
+// The part takes `round(amount * q / n)` and the rest keeps what is left: no rupiah is lost or
+// invented.
+({CartLine picked, CartLine remaining}) _shareFlat(
+  CartLine line,
+  num q,
+  num amount,
+) {
+  final partAmount = amount > 0 ? (amount * q / line.qty).round() : 0;
+  final restAmount = max(0, amount - partAmount);
+  return (
+    picked: line.copyWith(
+      qty: q,
+      discountAmount: partAmount == 0 ? null : partAmount,
+    ),
+    remaining: line.copyWith(
+      qty: line.qty - q,
+      discountAmount: restAmount == 0 ? null : restAmount,
+    ),
+  );
 }
 
 num _sumBase(List<CartLine> lines, POSPreferences? preferences) =>
