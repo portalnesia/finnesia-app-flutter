@@ -13,6 +13,7 @@ import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart' show receiptDiscountRowLabel;
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
@@ -45,14 +46,15 @@ class CartPane extends StatelessWidget {
     this.onHold,
     this.onSplit,
     this.onMove,
+    this.onPrintBill,
     this.permissions = PromotionPermissions.none,
   });
 
   final CartController cart;
 
-  /// "Lepas promo" (`promotion.override`) and changing or removing a starting discount
-  /// (`sales.initial_discount.override`): without them the actions are not drawn. Read live, in
-  /// the pane and in the dialogs it opens.
+  /// Batalkan / Gunakan on a promotion (`promotion.override`) and changing or cancelling a
+  /// starting discount (`sales.initial_discount.override`): without them the actions are not
+  /// drawn. Read live, in the pane and in the dialogs it opens.
   final PromotionPermissions permissions;
 
   /// Who the sale is for. Drawn as one row above the lines, always the same height, so the
@@ -73,6 +75,10 @@ class CartPane extends StatelessWidget {
   /// Opens the move-items sheet: lines of this cart go to another held basket. Absent, like Pay,
   /// while the cart is empty. Unlike the split it works for one piece: the whole cart can move.
   final VoidCallback? onMove;
+
+  /// Prints the basket as a bill the guest checks before paying (KONTRAK-POS-FLUTTER §12): the
+  /// first item of More. Like every action of that row it is absent while the cart is empty.
+  final VoidCallback? onPrintBill;
 
   @override
   Widget build(BuildContext context) {
@@ -181,6 +187,7 @@ class CartPane extends StatelessWidget {
                             ? onSplit
                             : null,
                         onMove: onPay == null ? null : onMove,
+                        onPrintBill: onPrintBill,
                         onPay: onPay,
                       ),
                     ],
@@ -225,17 +232,19 @@ class CartPane extends StatelessWidget {
 const _labelledActionsMinWidth = 520.0;
 
 /// One row, so the lines above keep their height on a tablet: Hold, a menu for the less frequent
-/// actions (split, and one kitchen/bar ticket per category however many there are), and Pay taking
-/// the rest. All three are one height (`pos-cart-panel.tsx`).
+/// actions (the bill, split, and one kitchen/bar ticket per category however many there are), and
+/// Pay taking the rest. All three are one height (`pos-cart-panel.tsx`).
 ///
 /// A control with nothing to do is not drawn (R-26): Hold without [onHold], Pay without [onPay],
-/// the split item without [onSplit], the move item without [onMove], and More when it would hold nothing.
+/// the bill item without [onPrintBill], the split item without [onSplit], the move item without
+/// [onMove], and More when it would hold nothing.
 class _CartActions extends StatelessWidget {
   const _CartActions({
     required this.printGroups,
     this.onHold,
     this.onSplit,
     this.onMove,
+    this.onPrintBill,
     this.onPay,
   });
 
@@ -243,6 +252,7 @@ class _CartActions extends StatelessWidget {
   final VoidCallback? onHold;
   final VoidCallback? onSplit;
   final VoidCallback? onMove;
+  final VoidCallback? onPrintBill;
   final VoidCallback? onPay;
 
   @override
@@ -251,7 +261,11 @@ class _CartActions extends StatelessWidget {
     // The pane's context, not a menu item's: the item is gone once the menu closes, and the print
     // flow reports its outcome after an await.
     final paneContext = context;
-    final hasMore = onSplit != null || onMove != null || printGroups.isNotEmpty;
+    final hasMore =
+        onPrintBill != null ||
+        onSplit != null ||
+        onMove != null ||
+        printGroups.isNotEmpty;
     return LayoutBuilder(
       builder: (context, constraints) {
         final labelled = constraints.maxWidth >= _labelledActionsMinWidth;
@@ -290,6 +304,18 @@ class _CartActions extends StatelessWidget {
                 MenuAnchor(
                   alignmentOffset: const Offset(0, 6),
                   menuChildren: [
+                    // First, above the split: a guest asking for the bill is the common case, and
+                    // the kitchen tickets below are what a cashier found instead (§12).
+                    if (onPrintBill != null)
+                      MenuItemButton(
+                        key: const Key('print-bill'),
+                        leadingIcon: const Icon(
+                          Icons.receipt_long_outlined,
+                          size: 18,
+                        ),
+                        onPressed: onPrintBill,
+                        child: Text(l10n.billPrint),
+                      ),
                     if (onSplit != null)
                       MenuItemButton(
                         key: const Key('split-bill'),
@@ -846,7 +872,7 @@ class _BillDiscountRow extends StatelessWidget {
     final disabled = summary.allLinesExclusive;
     final showPromo =
         cart.manualPromotions.isNotEmpty ||
-        _removableTransaction(
+        _automaticTransaction(
           cart,
           permissions.canOverridePromotion,
         ).isNotEmpty;
@@ -976,19 +1002,114 @@ class _BillDiscountRow extends StatelessWidget {
 bool _hasBillDiscount(BillDiscount discount) =>
     (discount.percent ?? 0) > 0 || (discount.amount ?? 0) > 0;
 
-/// The transaction promotions the cashier may take off: automatic ones, with the permission (a
-/// hand-picked one is put back with Batalkan instead).
-List<AppliedTransactionPromo> _removableTransaction(
+/// A promotion the cashier may turn off (Batalkan) or on again (Gunakan), with what it takes off
+/// while on.
+typedef PromoToggle = ({
+  String id,
+  String name,
+  String formula,
+  num? amount,
+  String? note,
+  bool on,
+});
+
+/// The promotions in the order the sync lists them, so a toggled one keeps its place in the list.
+List<PromoToggle> _inSyncOrder(
+  CartController cart,
+  Iterable<PromoToggle> toggles,
+) {
+  final order = {for (final (i, r) in cart.promotionRules.indexed) r.id: i};
+  return toggles.toList()..sort(
+    (a, b) =>
+        (order[a.id] ?? order.length).compareTo(order[b.id] ?? order.length),
+  );
+}
+
+/// The promotions of the whole sale a cashier with the permission may turn off and on: the
+/// automatic ones on the sale, and the transaction ones cancelled
+/// ([CartController.releasedPromotions]; a hand-picked one comes back picked). A hand-picked one
+/// on the sale is turned off with its own Batalkan instead. Without the permission there are none,
+/// so a cancelled one alone does not bring the Promo button.
+List<PromoToggle> _automaticTransaction(
   CartController cart,
   bool canOverridePromotion,
 ) {
   if (!canOverridePromotion) return const [];
   final manual = cart.promotionHeader.manualPromotionIds.toSet();
-  return [
+  return _inSyncOrder(cart, [
     for (final p in cart.transactionPromotions)
-      if (!manual.contains(p.promotionId)) p,
-  ];
+      if (!manual.contains(p.promotionId))
+        (
+          id: p.promotionId,
+          name: p.name,
+          formula: p.formula,
+          amount: p.discountAmount,
+          note: null,
+          on: true,
+        ),
+    for (final r in cart.releasedPromotions.transaction)
+      (
+        id: r.id,
+        name: r.name,
+        formula: r.formula,
+        amount: null,
+        note: r.conditionNote,
+        on: false,
+      ),
+  ]);
 }
+
+/// The promotions of [line] a cashier with the permission may turn off and on: the ones on it,
+/// and the cancelled ones it would hold again or was cancelled on. Without the permission, only
+/// the ones on it, and no way to turn them off.
+List<PromoToggle> linePromotionToggles(
+  CartController cart,
+  CartLine line, {
+  required bool canOverridePromotion,
+}) => _inSyncOrder(cart, [
+  for (final p in line.promotions ?? const <AppliedLinePromo>[])
+    (
+      id: p.promotionId,
+      name: p.name,
+      formula: p.formula,
+      amount: p.discountAmount,
+      note: null,
+      on: true,
+    ),
+  if (canOverridePromotion)
+    for (final r
+        in cart.releasedPromotions.lines[line.id] ?? const <POSPromotionRule>[])
+      (
+        id: r.id,
+        name: r.name,
+        formula: r.formula,
+        amount: null,
+        note: null,
+        on: false,
+      ),
+]);
+
+/// Batalkan or Gunakan for one promotion, as the hand-picked ones have it: outlined while it is
+/// on, filled while it is off. No confirmation: it is undone by the same button. [lineId] is the
+/// line it is turned off from, logged with it; none for the whole sale.
+Widget promoToggleButton(
+  L10n l10n,
+  CartController cart,
+  PromoToggle promo, {
+  required Key key,
+  String? lineId,
+}) => promo.on
+    ? OutlinedButton(
+        key: key,
+        onPressed: () =>
+            cart.removePromotion(promo.id, promo.formula, lineId: lineId),
+        child: Text(l10n.tillPromoCancel),
+      )
+    : FilledButton(
+        key: key,
+        onPressed: () => cart.restorePromotion(promo.id),
+        child: Text(l10n.tillPromoUse),
+      );
 
 void _openBillDiscount(BuildContext context, CartController cart) {
   showDialog<void>(
@@ -997,33 +1118,10 @@ void _openBillDiscount(BuildContext context, CartController cart) {
   );
 }
 
-/// Asks before a promotion is taken off; true when the cashier confirmed.
-Future<bool> confirmPromotionRemoval(BuildContext context, String name) async {
-  final l10n = L10n.of(context);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(l10n.tillPromoRemoveTitle(name)),
-      content: Text(l10n.tillPromoRemoveDesc),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.commonCancel),
-        ),
-        FilledButton(
-          key: const Key('promo-remove-confirm'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.tillPromoRemove),
-        ),
-      ],
-    ),
-  );
-  return confirmed == true;
-}
-
 /// Promo Transaksi: the hand-picked promotions that apply here and now, each with Gunakan or
-/// Batalkan and the condition the cashier checks, and the automatic ones on the sale that a
-/// cashier with the permission may take off. The permission is read live, like the cart.
+/// Batalkan and the condition the cashier checks, and, for a cashier with the permission, the
+/// automatic ones of the sale with the same pair ([_automaticTransaction]). The permission is read
+/// live, like the cart.
 void _showPromoTransaction(
   BuildContext context,
   CartController cart, {
@@ -1038,7 +1136,7 @@ void _showPromoTransaction(
         final theme = Theme.of(dialogContext).textTheme;
         final pn = dialogContext.pn;
         final picked = cart.promotionHeader.manualPromotionIds.toSet();
-        final removable = _removableTransaction(
+        final automatic = _automaticTransaction(
           cart,
           permissions.canOverridePromotion,
         );
@@ -1104,27 +1202,20 @@ void _showPromoTransaction(
                               child: Text(l10n.tillPromoUse),
                             ),
                     ),
-                  for (final promo in removable)
+                  for (final promo in automatic)
                     row(
                       title: promo.name,
-                      subtitle: l10n.tillPromoApplied(
-                        '-${formatCurrency(promo.discountAmount)}',
-                      ),
-                      action: OutlinedButton(
-                        key: Key('promo-remove-${promo.promotionId}'),
-                        onPressed: () async {
-                          if (!await confirmPromotionRemoval(
-                            dialogContext,
-                            promo.name,
-                          )) {
-                            return;
-                          }
-                          cart.removePromotion(
-                            promo.promotionId,
-                            promo.formula,
-                          );
-                        },
-                        child: Text(l10n.tillPromoRemove),
+                      subtitle: switch (promo.amount) {
+                        final amount? => l10n.tillPromoApplied(
+                          '-${formatCurrency(amount)}',
+                        ),
+                        null => promo.note,
+                      },
+                      action: promoToggleButton(
+                        l10n,
+                        cart,
+                        promo,
+                        key: Key('promo-toggle-${promo.id}'),
                       ),
                     ),
                 ],

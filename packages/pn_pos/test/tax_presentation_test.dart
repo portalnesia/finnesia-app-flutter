@@ -117,4 +117,34 @@ void main() {
       );
     });
   });
+
+  // The receipt prints each line as quantity x printed price, its discounts under it, then this
+  // subtotal: the sale's own (net, before tax) plus the tax already inside tax-inclusive prices.
+  group('printedSubtotal', () {
+    num printed(num subtotal, List<TaxPresentationItem> items, num tax) =>
+        printedSubtotal(subtotal, taxInclusivePresentation(items, tax));
+
+    test('(a) tax-exclusive only: the sale subtotal as it is', () {
+      expect(printed(25000, [line(inclusive: false, tax: 2750)], 2750), 25000);
+    });
+
+    test('(b) tax-inclusive: the subtotal with the tax inside the prices', () {
+      expect(printed(20000, [line(inclusive: true, tax: 2200)], 2200), 22200);
+    });
+
+    test('(c) mixed: only the inclusive tax is added back', () {
+      expect(
+        printed(
+          45000,
+          [line(inclusive: false, tax: 2750), line(inclusive: true, tax: 2200)],
+          4950,
+        ),
+        47200,
+      );
+    });
+
+    test('(d) untaxed: the sale subtotal as it is', () {
+      expect(printed(45000, [line(inclusive: false, tax: 0)], 0), 45000);
+    });
+  });
 }

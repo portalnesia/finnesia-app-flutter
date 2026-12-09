@@ -248,6 +248,120 @@ List<Uint8List> _lineDiscountRows(
   ];
 }
 
+/// The centred, bold title of a customer slip, and the outlet under it when the caller has its
+/// name. Shared by the receipt and the bill so the two open the same way.
+List<Uint8List> _saleTitleRows(String title, String? outletName) => [
+      cmdAlign(EscPosAlign.center),
+      cmdBold(true),
+      cmdText(title),
+      cmdBold(false),
+      if (outletName != null && outletName.isNotEmpty) cmdText(outletName),
+    ];
+
+/// "Label: value", or nothing for a value that is absent or empty (the source's `if (value)`).
+List<Uint8List> _namedRow(String label, String? value) => [
+      if (value != null && value.isNotEmpty) cmdText('$label: $value'),
+    ];
+
+/// The goods of a customer slip: each line with its note, its quantity and price, and every
+/// discount on it by name.
+List<Uint8List> _saleLineRows(
+  List<ReceiptLine> lines,
+  ReceiptEscPosLabels labels,
+  int columns,
+) {
+  if (lines.isEmpty) return [cmdText(labels.noItems)];
+  final ops = <Uint8List>[];
+  for (final line in lines) {
+    ops.add(cmdText(line.name));
+    final note = line.note;
+    if (note != null) {
+      ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
+    }
+    // Quantity x price, not the line total: the discounts under it would otherwise come off a
+    // figure they were already taken from, and its tax would show again in the totals.
+    ops.add(cmdLineColumns(
+        '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}',
+        formatCurrency(line.gross),
+        columns));
+    for (final row in line.discountRows ?? const <ReceiptDiscountRow>[]) {
+      if (row.amount <= 0) continue;
+      ops.addAll(_labelledAmount(receiptDiscountRowLabel(row, labels),
+          '-${formatCurrency(row.amount)}', columns));
+    }
+    // `> 0`, not `>= 0`: a zero discount row is noise on every full-price line.
+    if (line.discount > 0) {
+      ops.addAll(_lineDiscountRows(line, labels, columns));
+    }
+  }
+  return ops;
+}
+
+/// The figures under the goods of a customer slip, from the subtotal down to the total.
+typedef _SaleTotals = ({
+  num subtotal,
+  num discountAmount,
+  num? discountPercent,
+  num taxAmount,
+  num grandTotal,
+  List<TaxPresentationItem>? taxItems,
+  num? promotionDiscountAmount,
+  List<SalesInvoicePromotion>? promotions,
+});
+
+/// Subtotal (in the printed prices, [printedSubtotal]), the transaction promotions by name, the
+/// cashier's bill discount, the tax and the bold total: the part of the receipt the bill prints
+/// unchanged.
+List<Uint8List> _saleTotalRows(
+  _SaleTotals sale,
+  ReceiptEscPosLabels labels,
+  int columns,
+) {
+  final tax = taxInclusivePresentation(sale.taxItems, sale.taxAmount);
+  final ops = <Uint8List>[
+    cmdLineColumns(
+      labels.subtotal,
+      formatCurrency(printedSubtotal(sale.subtotal, tax)),
+      columns,
+    ),
+  ];
+  // Transaction promotions by name, then what is left of the discount: the cashier's own.
+  final bill = posReceiptBill(
+    discountAmount: sale.discountAmount,
+    promotionDiscountAmount: sale.promotionDiscountAmount,
+    promotions: sale.promotions,
+  );
+  for (final promo in bill.promotions) {
+    if (promo.amount > 0) {
+      ops.addAll(_labelledAmount(
+          promo.name, '-${formatCurrency(promo.amount)}', columns));
+    }
+  }
+  if (bill.manualDiscount > 0) {
+    final percent = sale.discountPercent;
+    // `percent` set and non-zero, as the source's truthiness test reads it.
+    final discountLabel = percent != null && percent != 0
+        ? labels.discountPercent(formatDiscountPercent(percent))
+        : labels.discount;
+    ops.add(cmdLineColumns(
+        discountLabel, '-${formatCurrency(bill.manualDiscount)}', columns));
+  }
+  // Only the tax genuinely added to the printed prices gets a "Pajak" row; the tax already
+  // inside a tax-inclusive price is reported as included, so it never reads as charged twice.
+  if (tax.addedTax > 0) {
+    ops.add(cmdLineColumns(labels.tax, formatCurrency(tax.addedTax), columns));
+  }
+  if (tax.hasIncludedTax) {
+    ops.add(cmdLineColumns(
+        labels.taxIncludedNote, formatCurrency(tax.includedTax), columns));
+  }
+  ops.add(cmdBold(true));
+  ops.add(cmdLineColumns(
+      labels.paymentTotal, formatCurrency(sale.grandTotal), columns));
+  ops.add(cmdBold(false));
+  return ops;
+}
+
 /// Builds the customer receipt.
 ///
 /// [footerText] is the tenant's receipt footer, printed one line per `\n`. [showBranding]
@@ -282,41 +396,20 @@ Uint8List formatReceiptEscPos(
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
 ]) {
-  final lines = posReceiptLines(
-    invoiceItems: sale.invoiceItems,
-    fallbackName: fallbackProductName,
-  );
   final payments = sale.payments ?? const <PaymentLine>[];
   final singleMethod = payments.length == 1;
   final ops = <Uint8List>[
     ..._ticketStart(autoCutter),
-    cmdAlign(EscPosAlign.center),
-    cmdBold(true),
-    cmdText(labels.title),
-    cmdBold(false),
+    ..._saleTitleRows(labels.title, sale.outletName),
   ];
-
-  final outletName = sale.outletName;
-  if (outletName != null && outletName.isNotEmpty) {
-    ops.add(cmdText(outletName));
-  }
   ops.add(cmdText(sale.number));
   ops.add(cmdAlign(EscPosAlign.left));
   ops.add(cmdText(formatDateTime(
     firstNonEmpty([sale.createdAt, sale.transactionDate]),
   )));
-  final cashierName = sale.cashierName;
-  if (cashierName != null && cashierName.isNotEmpty) {
-    ops.add(cmdText('${labels.cashier}: $cashierName'));
-  }
-  final tableNumber = sale.tableNumber;
-  if (tableNumber != null && tableNumber.isNotEmpty) {
-    ops.add(cmdText('${labels.tableNumber}: $tableNumber'));
-  }
-  final queueNumber = sale.queueNumber;
-  if (queueNumber != null && queueNumber.isNotEmpty) {
-    ops.add(cmdText('${labels.queueNumber}: $queueNumber'));
-  }
+  ops.addAll(_namedRow(labels.cashier, sale.cashierName));
+  ops.addAll(_namedRow(labels.tableNumber, sale.tableNumber));
+  ops.addAll(_namedRow(labels.queueNumber, sale.queueNumber));
   if (singleMethod) {
     final method = payments.first.method;
     ops.add(cmdText(
@@ -324,70 +417,29 @@ Uint8List formatReceiptEscPos(
     ));
   }
   ops.add(cmdDivider(columns));
-
-  if (lines.isEmpty) {
-    ops.add(cmdText(labels.noItems));
-  } else {
-    for (final line in lines) {
-      ops.add(cmdText(line.name));
-      final note = line.note;
-      if (note != null) {
-        ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
-      }
-      ops.add(cmdLineColumns(
-          '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}',
-          formatCurrency(line.total),
-          columns));
-      for (final row in line.discountRows ?? const <ReceiptDiscountRow>[]) {
-        if (row.amount <= 0) continue;
-        ops.addAll(_labelledAmount(receiptDiscountRowLabel(row, labels),
-            '-${formatCurrency(row.amount)}', columns));
-      }
-      // `> 0`, not `>= 0`: a zero discount row is noise on every full-price line.
-      if (line.discount > 0) {
-        ops.addAll(_lineDiscountRows(line, labels, columns));
-      }
-    }
-  }
-
+  ops.addAll(_saleLineRows(
+    posReceiptLines(
+      invoiceItems: sale.invoiceItems,
+      fallbackName: fallbackProductName,
+    ),
+    labels,
+    columns,
+  ));
   ops.add(cmdDivider(columns));
-  ops.add(
-      cmdLineColumns(labels.subtotal, formatCurrency(sale.subtotal), columns));
-  // Transaction promotions by name, then what is left of the discount: the cashier's own.
-  final bill = posReceiptBill(
-    discountAmount: sale.discountAmount,
-    promotionDiscountAmount: sale.promotionDiscountAmount,
-    promotions: sale.promotions,
-  );
-  for (final promo in bill.promotions) {
-    if (promo.amount > 0) {
-      ops.addAll(_labelledAmount(
-          promo.name, '-${formatCurrency(promo.amount)}', columns));
-    }
-  }
-  if (bill.manualDiscount > 0) {
-    final percent = sale.discountPercent;
-    // `percent` set and non-zero, as the source's truthiness test reads it.
-    final discountLabel = percent != null && percent != 0
-        ? labels.discountPercent(formatDiscountPercent(percent))
-        : labels.discount;
-    ops.add(cmdLineColumns(
-        discountLabel, '-${formatCurrency(bill.manualDiscount)}', columns));
-  }
-  // Only the tax genuinely added to the printed prices gets a "Pajak" row; the tax already
-  // inside a tax-inclusive price is reported as included, so it never reads as charged twice.
-  final tax = taxInclusivePresentation(sale.taxItems, sale.taxAmount);
-  if (tax.addedTax > 0) {
-    ops.add(cmdLineColumns(labels.tax, formatCurrency(tax.addedTax), columns));
-  }
-  if (tax.hasIncludedTax) {
-    ops.add(cmdLineColumns(
-        labels.taxIncludedNote, formatCurrency(tax.includedTax), columns));
-  }
-  ops.add(cmdBold(true));
-  ops.add(cmdLineColumns(
-      labels.paymentTotal, formatCurrency(sale.grandTotal), columns));
-  ops.add(cmdBold(false));
+  ops.addAll(_saleTotalRows(
+    (
+      subtotal: sale.subtotal,
+      discountAmount: sale.discountAmount,
+      discountPercent: sale.discountPercent,
+      taxAmount: sale.taxAmount,
+      grandTotal: sale.grandTotal,
+      taxItems: sale.taxItems,
+      promotionDiscountAmount: sale.promotionDiscountAmount,
+      promotions: sale.promotions,
+    ),
+    labels,
+    columns,
+  ));
   ops.add(cmdText(''));
 
   final hasCash = hasCashTender(payments.map((p) => p.method));
@@ -429,6 +481,111 @@ Uint8List formatReceiptEscPos(
     );
   }
 
+  ops.addAll(_ticketEnd(autoCutter, tearFeedLines));
+  return buildCommands(ops);
+}
+
+/// The fields the bill prints: a basket before it is paid (KONTRAK-POS-FLUTTER §12).
+///
+/// The receipt's figures without anything of a payment. A basket on the till has no number, no
+/// payment and no status yet, so there are no such fields to leave empty by mistake. [printedAt]
+/// is the device's clock when the cashier pressed print, RFC 3339; [customerName] is printed when
+/// the till knows the name.
+typedef BillSale = ({
+  String printedAt,
+  String? outletName,
+  String? cashierName,
+  String? customerName,
+  String? tableNumber,
+  String? queueNumber,
+  num subtotal,
+  num discountAmount,
+  num? discountPercent,
+  num taxAmount,
+  num grandTotal,
+  List<InvoiceItem>? invoiceItems,
+  List<TaxPresentationItem>? taxItems,
+  num? promotionDiscountAmount,
+  List<SalesInvoicePromotion>? promotions,
+});
+
+/// The bill's own words; every other row is worded as on the receipt ([receipt]).
+class BillEscPosLabels {
+  const BillEscPosLabels({
+    required this.title,
+    required this.customer,
+    required this.receipt,
+  });
+
+  /// "TAGIHAN - BELUM DIBAYAR": the guest must not take it for a receipt.
+  final String title;
+
+  /// Prefix of the customer row, printed as "Pelanggan: ...".
+  final String customer;
+  final ReceiptEscPosLabels receipt;
+}
+
+/// Builds the bill: the customer receipt's header, goods and totals, titled as unpaid.
+///
+/// Same rows as [formatReceiptEscPos] from the title to the total, through the same helpers, so a
+/// change to how a line or a discount prints reaches both. What a receipt has and a bill must not:
+/// the transaction number, the payment method, the cash tendered, the change and the voided mark.
+/// What a bill has and a receipt does not: the customer's name.
+Uint8List formatBillEscPos(
+  BillSale bill,
+  String fallbackProductName,
+  BillEscPosLabels labels, {
+  String? footerText,
+  bool? showBranding,
+  int columns = 32,
+  bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
+}) {
+  final words = labels.receipt;
+  final ops = <Uint8List>[
+    ..._ticketStart(autoCutter),
+    ..._saleTitleRows(labels.title, bill.outletName),
+    cmdAlign(EscPosAlign.left),
+    cmdText(formatDateTime(bill.printedAt)),
+    ..._namedRow(words.cashier, bill.cashierName),
+    ..._namedRow(words.tableNumber, bill.tableNumber),
+    ..._namedRow(words.queueNumber, bill.queueNumber),
+    // Last of the details, where the web's bill names the customer too.
+    ..._namedRow(labels.customer, bill.customerName),
+    cmdDivider(columns),
+    ..._saleLineRows(
+      posReceiptLines(
+        invoiceItems: bill.invoiceItems,
+        fallbackName: fallbackProductName,
+      ),
+      words,
+      columns,
+    ),
+    cmdDivider(columns),
+    ..._saleTotalRows(
+      (
+        subtotal: bill.subtotal,
+        discountAmount: bill.discountAmount,
+        discountPercent: bill.discountPercent,
+        taxAmount: bill.taxAmount,
+        grandTotal: bill.grandTotal,
+        taxItems: bill.taxItems,
+        promotionDiscountAmount: bill.promotionDiscountAmount,
+        promotions: bill.promotions,
+      ),
+      words,
+      columns,
+    ),
+    cmdText(''),
+  ];
+  if (_hasFooter(footerText, showBranding)) {
+    _addFooter(
+      ops,
+      footerText: footerText,
+      showBranding: showBranding,
+      brandingText: words.finnesiaBranding,
+    );
+  }
   ops.addAll(_ticketEnd(autoCutter, tearFeedLines));
   return buildCommands(ops);
 }

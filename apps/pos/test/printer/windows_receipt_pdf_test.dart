@@ -301,4 +301,189 @@ void main() {
       },
     );
   });
+
+  // The PDF is drawn from the Bluetooth bytes: each line is quantity x printed price with its
+  // discounts under it, and the subtotal is what they come to in the printed prices.
+  group('line amounts and the subtotal in the PDF layout', () {
+    InvoiceItem item({
+      required String id,
+      required String name,
+      required num price,
+      required num lineSubtotal,
+      required num lineTotal,
+      num? discountAmount,
+      String? discountFormula,
+      List<SalesInvoicePromotion>? promotions,
+    }) => (
+      id: id,
+      productName: name,
+      description: null,
+      quantity: 2,
+      price: price,
+      discountPercent: null,
+      discountAmount: discountAmount,
+      lineSubtotal: lineSubtotal,
+      lineTotal: lineTotal,
+      category: null,
+      note: null,
+      discountFormula: discountFormula,
+      manualDiscountFormula: null,
+      promotions: promotions,
+      initialDiscountFormula: null,
+      initialDiscountSource: null,
+      initialDiscountLabel: null,
+    );
+
+    final promoted = item(
+      id: 'i1',
+      name: 'Kopi Susu',
+      price: 25000,
+      lineSubtotal: 25000,
+      lineTotal: 27750,
+      promotions: const [
+        SalesInvoicePromotion(
+          id: 't1',
+          invoiceItemId: 'i1',
+          promotionId: 'prm_1',
+          promotionName: 'Promo Kopi',
+          sequence: 1,
+          formula: '50',
+          discountAmount: 25000,
+        ),
+      ],
+    );
+    final inclusive = item(
+      id: 'i2',
+      name: 'Teh',
+      price: 11100,
+      lineSubtotal: 20000,
+      lineTotal: 22200,
+    );
+    const exclusiveTax = (isTaxInclusive: false, lineTax: 2750);
+    const inclusiveTax = (isTaxInclusive: true, lineTax: 2200);
+
+    ReceiptSale sale(
+      List<InvoiceItem> items,
+      List<TaxPresentationItem> taxItems,
+      num subtotal,
+      num tax,
+    ) => (
+      number: 'POS-0007',
+      createdAt: '2026-11-11T01:30:00Z',
+      transactionDate: null,
+      outletName: null,
+      cashierName: null,
+      tableNumber: null,
+      queueNumber: null,
+      subtotal: subtotal,
+      discountAmount: 0,
+      discountPercent: null,
+      taxAmount: tax,
+      grandTotal: subtotal + tax,
+      tenderedAmount: subtotal + tax,
+      changeAmount: 0,
+      status: POSSaleStatus.posted.wire,
+      invoiceItems: items,
+      taxItems: taxItems,
+      payments: const [(method: 'CASH', amount: 0)],
+      promotionDiscountAmount: null,
+      promotions: null,
+    );
+
+    String row(String left, String right) =>
+        left + ' ' * (32 - left.length - right.length) + right;
+
+    /// The PDF rows from the first item to the Total.
+    List<String> slip(ReceiptSale sale, String firstItem) {
+      final texts = [
+        for (final line in parseEscPosPdfLayout(
+          formatReceiptEscPos(sale, 'Unknown item', _labels, null, true, 32),
+        ))
+          line.text,
+      ];
+      final start = texts.indexOf(firstItem);
+      final end = texts.indexWhere((t) => t.startsWith('Total'), start);
+      return texts.sublist(start, end + 1);
+    }
+
+    test('(a) promotion, 11% added', () {
+      expect(slip(sale([promoted], [exclusiveTax], 25000, 2750), 'Kopi Susu'), [
+        'Kopi Susu',
+        row('2 x Rp 25.000', 'Rp 50.000'),
+        row('Promo Kopi', '-Rp 25.000'),
+        '-' * 32,
+        row('Subtotal', 'Rp 25.000'),
+        row('Tax', 'Rp 2.750'),
+        row('Total', 'Rp 27.750'),
+      ]);
+    });
+
+    test('(b) 11% inside the price', () {
+      expect(slip(sale([inclusive], [inclusiveTax], 20000, 2200), 'Teh'), [
+        'Teh',
+        row('2 x Rp 11.100', 'Rp 22.200'),
+        '-' * 32,
+        row('Subtotal', 'Rp 22.200'),
+        row('Tax included', 'Rp 2.200'),
+        row('Total', 'Rp 22.200'),
+      ]);
+    });
+
+    test('(c) both on one sale', () {
+      expect(
+        slip(
+          sale(
+            [promoted, inclusive],
+            [exclusiveTax, inclusiveTax],
+            45000,
+            4950,
+          ),
+          'Kopi Susu',
+        ),
+        [
+          'Kopi Susu',
+          row('2 x Rp 25.000', 'Rp 50.000'),
+          row('Promo Kopi', '-Rp 25.000'),
+          'Teh',
+          row('2 x Rp 11.100', 'Rp 22.200'),
+          '-' * 32,
+          row('Subtotal', 'Rp 47.200'),
+          row('Tax', 'Rp 2.750'),
+          row('Tax included', 'Rp 2.200'),
+          row('Total', 'Rp 49.950'),
+        ],
+      );
+    });
+
+    test('(d) untaxed, the cashier\'s 10% on the line', () {
+      final cashier = item(
+        id: 'i3',
+        name: 'Kopi Susu',
+        price: 25000,
+        discountAmount: 5000,
+        discountFormula: '10',
+        lineSubtotal: 45000,
+        lineTotal: 45000,
+      );
+      expect(
+        slip(
+          sale(
+            [cashier],
+            const [(isTaxInclusive: false, lineTax: 0)],
+            45000,
+            0,
+          ),
+          'Kopi Susu',
+        ),
+        [
+          'Kopi Susu',
+          row('2 x Rp 25.000', 'Rp 50.000'),
+          row('Discount (10%)', '-Rp 5.000'),
+          '-' * 32,
+          row('Subtotal', 'Rp 45.000'),
+          row('Total', 'Rp 45.000'),
+        ],
+      );
+    });
+  });
 }

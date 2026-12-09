@@ -19,6 +19,8 @@ import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_types/src/api/transport.dart';
+import 'package:pn_types/src/native/printer_fake.dart';
+import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/product.dart' as model;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
@@ -27,7 +29,10 @@ import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/printer/print_receipt.dart' show saveOutletName;
+import 'package:pos/printer/printer_failure_text.dart';
 import 'package:pos/printer/printer_service.dart';
+import 'package:pos/screens/menu/printer_pairing_sheet.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/catalog_pane.dart';
@@ -457,6 +462,176 @@ void main() {
       );
       // Printing leaves the basket as it was.
       expect(line('Kopi'), findsOneWidget);
+    });
+
+    // KONTRAK-POS-FLUTTER §12: the bill a guest asks for before paying, from the More menu.
+    group('Cetak Tagihan', () {
+      Rig printerRig() => Rig({
+        ...storedSession(signedIn),
+        printerKey: jsonEncode({'address': 'AA:BB', 'name': 'Kasir'}),
+      });
+
+      Future<void> printBill(WidgetTester tester) async {
+        await openCartMore(tester);
+        await tester.tap(find.byKey(const Key('print-bill')));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('prints the basket as a bill with the total the cart shows, offline '
+          'and as often as asked', (tester) async {
+        final http = RoutedHttp();
+        catalog(http);
+        final rig = printerRig();
+        await pumpTill(tester, http, rig: rig);
+        await tapProduct(tester, 'Kopi');
+        await tapProduct(tester, 'Kopi');
+        await tapProduct(tester, 'Jasa antar');
+        await enterBillDiscount(tester, '10', percent: true);
+        final shown = tester.widget<Text>(cartTotal).data!;
+        final calls = http.calls.length;
+
+        await printBill(tester);
+        await printBill(tester);
+
+        expect(rig.printer.written, hasLength(2));
+        final text = utf8.decode(rig.printer.written.first);
+        expect(text, contains(l10n.billTitle));
+        // A plain hyphen, as the web prints it: an em dash is three UTF-8 bytes that a
+        // thermal printer's code page prints as garbage.
+        expect(text, contains('TAGIHAN - BELUM DIBAYAR\n'));
+        expect(lookupL10n(const Locale('en')).billTitle, 'BILL - NOT PAID');
+        expect(text, isNot(contains(l10n.receiptTitle)));
+        // 2 x 15.000 + 5.000 = 35.000, less 10%: what the footer and Pay show.
+        expect(shown, 'Rp 31.500');
+        expect(text, contains(l10n.posTotal));
+        expect(text, contains(shown));
+        expect(text, contains('Kopi'));
+        expect(text, contains('Jasa antar'));
+        expect(text, contains('Kasir: Budi'));
+        expect(text, isNot(contains(l10n.posCashTendered)));
+        expect(text, isNot(contains(l10n.posChangeDue)));
+        expect(text, isNot(contains(l10n.receiptPaymentMethod)));
+        final again = utf8.decode(rig.printer.written.last);
+        expect(again, contains(l10n.billTitle));
+        expect(again, contains(shown));
+        // No request: the bill is the till's own, and prints without a connection.
+        expect(http.calls.length, calls);
+        expect(find.text(l10n.billSent), findsWidgets);
+        // The basket is still on the till, unpaid.
+        expect(line('Kopi'), findsOneWidget);
+        expect(tester.widget<Text>(cartTotal).data, shown);
+      });
+
+      // As the web's bill: the outlet's name under the title and the shop's receipt footer, when
+      // the tablet already holds them (the name kept from a receipt, the footer from the settings
+      // the till opened with). Nothing is read for it.
+      testWidgets(
+        'names the outlet and prints the shop footer the till knows',
+        (tester) async {
+          final http = RoutedHttp();
+          catalog(http);
+          final rig = printerRig();
+          await saveOutletName(rig.store, 'out_1', 'Outlet Kuta');
+          await pumpTill(
+            tester,
+            http,
+            rig: rig,
+            preferences: const POSPreferences(
+              requireShift: false,
+              receiptFooterText: 'Terima kasih',
+            ),
+          );
+          await tapProduct(tester, 'Kopi');
+          final calls = http.calls.length;
+
+          await printBill(tester);
+
+          final text = utf8.decode(rig.printer.written.single);
+          expect(
+            text.indexOf('Outlet Kuta'),
+            greaterThan(text.indexOf(l10n.billTitle)),
+          );
+          expect(text, contains('Terima kasih'));
+          expect(http.calls.length, calls);
+        },
+      );
+
+      testWidgets('prints without an outlet name it has never read', (
+        tester,
+      ) async {
+        final http = RoutedHttp();
+        catalog(http);
+        final rig = printerRig();
+        await pumpTill(tester, http, rig: rig);
+        await tapProduct(tester, 'Kopi');
+
+        await printBill(tester);
+
+        final text = utf8.decode(rig.printer.written.single);
+        expect(text, contains(l10n.billTitle));
+        expect(text, contains('Rp 15.000'));
+        expect(text, isNot(contains('Outlet')));
+      });
+
+      testWidgets('the phone sheet prints it from its More menu too', (
+        tester,
+      ) async {
+        final http = RoutedHttp();
+        catalog(http);
+        final rig = printerRig();
+        await pumpTill(tester, http, rig: rig, size: const Size(400, 800));
+        await tapProduct(tester, 'Kopi');
+
+        await tester.tap(find.text(l10n.tillCartTitle));
+        await tester.pumpAndSettle();
+        await printBill(tester);
+
+        final text = utf8.decode(rig.printer.written.single);
+        expect(text, contains(l10n.billTitle));
+        expect(text, contains('Rp 15.000'));
+      });
+
+      testWidgets('a printer that fails says what the receipt says', (
+        tester,
+      ) async {
+        final http = RoutedHttp();
+        catalog(http);
+        final rig = printerRig();
+        rig.printer.failNext(
+          PrinterOp.write,
+          PrinterException(PrinterFailure.printFailed),
+        );
+        await pumpTill(tester, http, rig: rig);
+        await tapProduct(tester, 'Kopi');
+
+        await printBill(tester);
+
+        expect(
+          find.text(
+            printerFailureText(
+              l10n,
+              PrinterFailure.printFailed,
+              fallback: l10n.printerPrintFailed,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.billSent), findsNothing);
+      });
+
+      testWidgets('without a printer it asks for one first, as the receipt '
+          'does', (tester) async {
+        final http = RoutedHttp();
+        catalog(http);
+        final rig = Rig(storedSession(signedIn));
+        await pumpTill(tester, http, rig: rig);
+        await tapProduct(tester, 'Kopi');
+
+        await printBill(tester);
+
+        expect(find.byType(PrinterPairingSheet), findsOneWidget);
+        expect(rig.printer.written, isEmpty);
+      });
     });
 
     testWidgets('starts empty, and says how to fill it', (tester) async {
@@ -1166,6 +1341,28 @@ void main() {
       expect(queued.receipt.taxAmount, 1650);
       expect(queued.receipt.grandTotal, 16650);
       expect(queued.receipt.items.single.lineTax, 1650);
+    });
+
+    // The outlet's name the tablet kept from a receipt goes onto the temporary receipt of a sale
+    // that could not be sent, as onto the bill: it is printed offline, with no request.
+    testWidgets('a queued sale keeps the outlet name the tablet knows', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.fail(checkoutPath);
+      final rig = Rig(storedSession(signedIn));
+      await saveOutletName(rig.store, 'out_1', 'Outlet Kuta');
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final queued = (await rig.pendingSaleStore.readAll()).single;
+      expect(queued.receipt.outletName, 'Outlet Kuta');
     });
 
     testWidgets(
@@ -1892,6 +2089,51 @@ void main() {
       },
     );
 
+    // KONTRAK-POS-FLUTTER §12.1: the guest at table 1 asks for the bill while another basket is
+    // on the till; the cashier prints it from the list without taking it back.
+    testWidgets('a held basket prints its bill without being resumed', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig({
+        ...storedSession(signedIn),
+        printerKey: jsonEncode({'address': 'AA:BB', 'name': 'Kasir'}),
+      });
+      final order = held('a', 'Meja 1').copyWith(
+        tableNumber: '1',
+        headerDiscount: 3000,
+        customerId: 'c1',
+        customerName: 'Andi',
+      );
+      await rig.holdStore.writeAll([order]);
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Jasa antar');
+      final calls = http.calls.length;
+
+      await tester.tap(heldButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('held-bill-a')));
+      await tester.pumpAndSettle();
+
+      final text = utf8.decode(rig.printer.written.single);
+      expect(text, contains(l10n.billTitle));
+      expect(text, contains('Kopi'));
+      expect(text, contains('${l10n.posTableNumber}: 1'));
+      // The name the basket was held with: no request is made for it.
+      expect(text, contains('${l10n.posCustomer}: Andi'));
+      // 2 x 15.000 less the held flat 3.000: what the basket shows once resumed.
+      expect(text, contains('-Rp 3.000'));
+      expect(text, contains('Rp 27.000'));
+      expect(text, isNot(contains('Jasa antar')));
+      expect(http.calls.length, calls);
+      // Not resumed: the list is still open, the basket still held, the till's basket untouched.
+      expect(find.text(l10n.heldTitle), findsOneWidget);
+      expect((await rig.holdStore.readAll()).single, order);
+      expect(line('Jasa antar'), findsOneWidget);
+      expect(line('Kopi'), findsNothing);
+    });
+
     testWidgets('the button says how many are waiting', (tester) async {
       await pumpHeld(tester, seed: [held('a', 'Meja 1'), held('b', 'Meja 2')]);
 
@@ -1951,6 +2193,30 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    // The row's figure is what the basket comes to once resumed, and what its bill prints: after
+    // its bill discount, not the sum of its lines.
+    testWidgets('a held basket shows its total after its bill discount', (
+      tester,
+    ) async {
+      await pumpHeld(
+        tester,
+        seed: [
+          held('a', 'Meja 1').copyWith(headerDiscount: 3000),
+          held('b', 'Meja 2').copyWith(headerDiscountPercent: 10),
+        ],
+      );
+
+      await tester.tap(heldButton);
+      await tester.pumpAndSettle();
+
+      // 2 x 15.000 less a flat 3.000, and less 10%: both 27.000.
+      expect(
+        find.text('${l10n.tillItemCount(2)} · ${formatCurrency(27000)}'),
+        findsNWidgets(2),
+      );
+      expect(find.textContaining(formatCurrency(30000)), findsNothing);
     });
 
     testWidgets('an empty list says so', (tester) async {
@@ -2816,25 +3082,28 @@ void main() {
       (['pos.cashier.access', 'promotion.override'], true),
       (['pos.cashier.access'], false),
     ]) {
-      testWidgets('promotion.override ${shown ? 'gives' : 'withholds'} Lepas '
-          'promo on the line', (tester) async {
-        final http = RoutedHttp();
-        catalog(http);
-        await pumpTill(
-          tester,
-          http,
-          rig: rigWith(promos([rule('p1')])),
-          granted: granted,
-        );
-        await tapProduct(tester, 'Kopi');
-        await tester.tap(lineDiscount().first);
-        await tester.pumpAndSettle();
+      testWidgets(
+        'promotion.override ${shown ? 'gives' : 'withholds'} Batalkan '
+        'promo on the line',
+        (tester) async {
+          final http = RoutedHttp();
+          catalog(http);
+          await pumpTill(
+            tester,
+            http,
+            rig: rigWith(promos([rule('p1')])),
+            granted: granted,
+          );
+          await tapProduct(tester, 'Kopi');
+          await tester.tap(lineDiscount().first);
+          await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const Key('line-promo-remove-p1')),
-          shown ? findsOneWidget : findsNothing,
-        );
-      });
+          expect(
+            find.byKey(const Key('line-promo-toggle-p1')),
+            shown ? findsOneWidget : findsNothing,
+          );
+        },
+      );
     }
 
     testWidgets('sales.initial_discount.override gives Ubah on the line', (
@@ -2886,7 +3155,7 @@ void main() {
         await tester.tap(lineDiscount().first);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('line-promo-remove-p1')), findsOneWidget);
+        expect(find.byKey(const Key('line-promo-toggle-p1')), findsOneWidget);
       },
     );
 
@@ -3020,7 +3289,7 @@ void main() {
 
     // A dialog already open follows permissions that arrive while it is (the web draws its
     // dialogs again from props), on a tablet as in the phone sheet.
-    testWidgets('an open line discount dialog gains Lepas promo when the '
+    testWidgets('an open line discount dialog gains Batalkan when the '
         'permission arrives', (tester) async {
       final http = RoutedHttp();
       catalog(http);
@@ -3031,7 +3300,7 @@ void main() {
       await tapProduct(tester, 'Kopi');
       await tester.tap(lineDiscount().first);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('line-promo-remove-p1')), findsNothing);
+      expect(find.byKey(const Key('line-promo-toggle-p1')), findsNothing);
 
       http.release(
         permissionsPath,
@@ -3039,7 +3308,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('line-promo-remove-p1')), findsOneWidget);
+      expect(find.byKey(const Key('line-promo-toggle-p1')), findsOneWidget);
     });
 
     testWidgets('an open line discount dialog gains Ubah when the permission '
@@ -3069,7 +3338,7 @@ void main() {
       expect(find.byKey(const Key('initial-discount-change')), findsOneWidget);
     });
 
-    testWidgets('an open Promo Transaksi gains Lepas promo when the permission '
+    testWidgets('an open Promo Transaksi gains Batalkan when the permission '
         'arrives', (tester) async {
       final http = RoutedHttp();
       catalog(http);
@@ -3093,7 +3362,7 @@ void main() {
       await tapProduct(tester, 'Kopi');
       await tester.tap(find.byKey(const Key('promo-transaction-open')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('promo-remove-t1')), findsNothing);
+      expect(find.byKey(const Key('promo-toggle-t1')), findsNothing);
 
       http.release(
         permissionsPath,
@@ -3101,7 +3370,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('promo-remove-t1')), findsOneWidget);
+      expect(find.byKey(const Key('promo-toggle-t1')), findsOneWidget);
     });
 
     testWidgets('without sales.initial_discount.override there is no Ubah on '
@@ -3124,7 +3393,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('initial-discount-change')), findsNothing);
-      expect(find.byKey(const Key('initial-discount-remove')), findsNothing);
+      expect(find.byKey(const Key('initial-discount-toggle')), findsNothing);
     });
 
     for (final (granted, shown) in const [
@@ -3200,9 +3469,7 @@ void main() {
       await tapProduct(tester, 'Kopi');
       await tester.tap(lineDiscount().first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('line-promo-remove-p1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('promo-remove-confirm')));
+      await tester.tap(find.byKey(const Key('line-promo-toggle-p1')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('line-discount-close')));
       await tester.pumpAndSettle();

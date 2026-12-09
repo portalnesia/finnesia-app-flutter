@@ -434,6 +434,9 @@
   "receiptLoadFailed": "The receipt could not be loaded. Try again.",
   "receiptPaymentMethod": "Payment Method",
   "receiptVoided": "*** TRANSACTION VOIDED ***",
+  "billPrint": "Print Bill",
+  "billTitle": "BILL - NOT PAID",
+  "billSent": "Bill sent to the printer",
   "posPrintCategoryTicket": "Print {category}",
   "@posPrintCategoryTicket": {
     "placeholders": {
@@ -1008,12 +1011,8 @@
   "tillPromoUse": "Use",
   "tillPromoCancel": "Cancel",
   "tillPromoApplied": "Applied · {amount}",
-  "tillPromoRemove": "Remove promotion",
-  "tillPromoRemoveTitle": "Remove promotion \"{name}\"?",
-  "tillPromoRemoveDesc": "The promotion no longer applies to this sale, including other items. The change is logged with the sale.",
   "tillPromoExclusiveLocked": "{name} cannot be combined with other discounts, so this line takes no discount.",
   "tillInitialDiscountChange": "Change",
-  "tillInitialDiscountRemove": "Remove",
   "tillInitialDiscountChangeTitle": "Change starting discount",
   "tillInitialDiscountChangeDesc": "New starting discount for {name}. The change is logged with the sale."
 }

@@ -8,11 +8,9 @@
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
-import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart' show formatDiscountPercent;
-import 'package:pn_types/src/pos.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
@@ -29,17 +27,17 @@ import 'package:pos/till/hold_controller.dart';
 Future<void> showHeldOrdersSheet(
   BuildContext context, {
   required HoldController hold,
-  POSPreferences? preferences,
   required Future<void> Function(HeldOrder order) onResume,
   required Future<void> Function(HeldOrder order) onMerge,
+  Future<void> Function(HeldOrder order)? onPrintBill,
 }) => showPosSheet<void>(
   context,
   heightFactor: 0.9,
   builder: (context) => HeldOrdersSheet(
     hold: hold,
-    preferences: preferences,
     onResume: onResume,
     onMerge: onMerge,
+    onPrintBill: onPrintBill,
   ),
 );
 
@@ -47,14 +45,16 @@ class HeldOrdersSheet extends StatelessWidget {
   const HeldOrdersSheet({
     super.key,
     required this.hold,
-    this.preferences,
     required this.onResume,
     required this.onMerge,
+    this.onPrintBill,
   });
 
   final HoldController hold;
-  final POSPreferences? preferences;
   final Future<void> Function(HeldOrder order) onResume;
+
+  /// Prints a basket's bill without taking it back onto the till (KONTRAK-POS-FLUTTER §12.1).
+  final Future<void> Function(HeldOrder order)? onPrintBill;
 
   /// Merges the basket into the one on the till, once the cashier has confirmed (the sheet asks).
   final Future<void> Function(HeldOrder order) onMerge;
@@ -165,12 +165,17 @@ class HeldOrdersSheet extends StatelessWidget {
                   final order = orders[canMerge ? i : i - 1];
                   return _HeldRow(
                     order: order,
-                    preferences: preferences,
+                    // What the basket comes to once resumed, and what its bill prints: after its
+                    // promotions and its bill discount, not the sum of its lines.
+                    total: hold.summarize(order).summary.grandTotal,
                     onResume: () => onResume(order),
                     onDrop: () => _confirmDrop(context, order),
                     onMerge: canMerge
                         ? () => _confirmMerge(context, order)
                         : null,
+                    onPrintBill: onPrintBill == null
+                        ? null
+                        : () => onPrintBill!(order),
                   );
                 },
               );
@@ -185,16 +190,18 @@ class HeldOrdersSheet extends StatelessWidget {
 class _HeldRow extends StatelessWidget {
   const _HeldRow({
     required this.order,
-    required this.preferences,
+    required this.total,
     required this.onResume,
     required this.onDrop,
     required this.onMerge,
+    required this.onPrintBill,
   });
 
   final HeldOrder order;
-  final POSPreferences? preferences;
+  final num total;
   final VoidCallback onResume;
   final VoidCallback onDrop;
+  final VoidCallback? onPrintBill;
 
   /// Null while the till is empty: the button stays, switched off, so the cashier sees it exists.
   final VoidCallback? onMerge;
@@ -205,10 +212,6 @@ class _HeldRow extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
     final pieces = order.lines.fold<num>(0, (sum, l) => sum + l.qty);
-    final total = totalsOfLines(
-      order.lines,
-      preferences: preferences,
-    ).grandTotal;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -261,10 +264,22 @@ class _HeldRow extends StatelessWidget {
                 ],
               ),
             ),
-            // The kitchen should not wait for the basket to be resumed.
+            // The kitchen should not wait for the basket to be resumed, and neither should the
+            // guest who asks for the bill: it leads the row, as the receipt's button does.
             const SizedBox(height: 8),
             CategoryTicketButtons(
               lines: cartLinesWithCategory(order.lines, l10n.posUncategorized),
+              leading: onPrintBill == null
+                  ? null
+                  : OutlinedButton(
+                      key: Key('held-bill-${order.id}'),
+                      onPressed: onPrintBill,
+                      child: Text(
+                        l10n.billPrint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
             ),
           ],
         ),

@@ -5,6 +5,8 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/pos_cart.dart';
@@ -48,7 +50,12 @@ typedef Rig = ({
 });
 
 /// [clock] is the cart's own: the hour a promotion with hours is read at.
-Rig rig({List<HeldOrder>? seed, DateTime? now, DateTime Function()? clock}) {
+Rig rig({
+  List<HeldOrder>? seed,
+  DateTime? now,
+  DateTime Function()? clock,
+  String? defaultCustomerId,
+}) {
   final store = FakeHoldOrderStore(seed);
   final analytics = FakeAnalytics();
   // A separate fake: the cart's own events (`item_added_to_cart`, ...) are not what this
@@ -62,6 +69,7 @@ Rig rig({List<HeldOrder>? seed, DateTime? now, DateTime Function()? clock}) {
   final detail = TransactionDetailController(
     client: ApiClient(transport: transport, language: () => 'id'),
     outletId: 'out_1',
+    defaultCustomerId: defaultCustomerId,
   );
   final hold = HoldController(
     store: store,
@@ -1523,6 +1531,175 @@ void main() {
 
       final reopened = await resumeOffline(left);
       expect(reopened.cart.lines.single.unitPrice, 8000);
+    });
+  });
+
+  // KONTRAK-POS-FLUTTER §12, as the web (`HeldOrder.customerName`): the customer's name is written
+  // wherever the customer's pricing is, so a held basket's bill names the customer without a read
+  // and a resumed basket shows them offline. A basket held before it behaves as before.
+  group('the customer name on a held basket', () {
+    const andi = TransactionDetail(customerId: 'c1', customerName: 'Andi');
+
+    test(
+      'holding writes the name; a customer not named yet writes none',
+      () async {
+        final r = rig();
+        r.cart.add(product('a'));
+        r.detail.pickCustomer(andi);
+        await r.hold.hold(label: 'Meja 1');
+        expect((await r.store.readAll()).single.customerName, 'Andi');
+
+        final unnamed = rig();
+        unnamed.cart.add(product('a'));
+        unnamed.detail.pickCustomer(
+          const TransactionDetail(customerId: 'c2', customerName: ''),
+        );
+        await unnamed.hold.hold(label: 'Meja 2');
+        final held = (await unnamed.store.readAll()).single;
+        expect(held.customerId, 'c2');
+        expect(held.customerName, isNull);
+      },
+    );
+
+    test(
+      'resuming shows the stored name, even when the customer cannot be read',
+      () async {
+        final order = heldOrder('h1')
+            .copyWith(customerId: 'c1', customerName: 'Andi');
+        final r = rig(seed: [order]);
+        r.transport.fail(TransportException('offline'));
+
+        await r.hold.resume(order);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(r.detail.detail.customerId, 'c1');
+        expect(r.detail.detail.customerName, 'Andi');
+      },
+    );
+
+    test(
+      'a basket held before the name was kept resumes as before, unnamed',
+      () async {
+        final order = heldOrder('h1').copyWith(customerId: 'c1');
+        final r = rig(seed: [order]);
+        r.transport.fail(TransportException('offline'));
+
+        await r.hold.resume(order);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(r.detail.detail.customerName, '');
+      },
+    );
+
+    test('the basket parked when another is resumed keeps its name', () async {
+      final other = heldOrder('h2');
+      final r = rig(seed: [other]);
+      r.cart.add(product('b'));
+      r.detail.pickCustomer(andi);
+
+      await r.hold.resume(other);
+
+      final parked = (await r.store.readAll())
+          .where((o) => o.id != 'h2')
+          .single;
+      expect(parked.customerName, 'Andi');
+    });
+
+    test(
+      'the slot rewritten after a split part is paid keeps the name',
+      () async {
+        final order = heldOrder(
+          'h1',
+          goods: [product('a'), product('b')],
+        ).copyWith(customerId: 'c1', customerName: 'Andi');
+        final r = rig(seed: [order]);
+        r.transport.fail(TransportException('offline'));
+        await r.hold.resume(order);
+        await Future<void>.delayed(Duration.zero);
+
+        await r.hold.keepRemaining();
+
+        expect((await r.store.readAll()).single.customerName, 'Andi');
+      },
+    );
+
+    test('a merge keeps the name of the customer it keeps', () async {
+      final source = heldOrder(
+        'src',
+        goods: [product('b')],
+      ).copyWith(customerId: 'c1', customerName: 'Andi');
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.transport.fail(TransportException('offline'));
+
+      await r.hold.merge(source);
+      await Future<void>.delayed(Duration.zero);
+
+      expect((await r.store.readAll()).single.customerName, 'Andi');
+      expect(r.detail.detail.customerName, 'Andi');
+    });
+
+    test('a move keeps the name of the basket the lines go to', () async {
+      final target = heldOrder(
+        't1',
+        goods: [product('b')],
+      ).copyWith(customerId: 'c9', customerName: 'Sari');
+      final r = rig(seed: [target]);
+      r.cart.add(product('a'));
+      r.detail.pickCustomer(andi);
+
+      await r.hold.moveLines({r.cart.lines.single.id: 1}, targetId: 't1');
+
+      expect((await r.store.readAll()).single.customerName, 'Sari');
+    });
+
+    test(
+      'the bill names the stored name, else the customer on the till when it '
+      'is the same one, else none',
+      () async {
+        final r = rig();
+        r.detail.pickCustomer(andi);
+
+        expect(
+          r.hold.billCustomerName(
+            heldOrder('a').copyWith(customerId: 'c1', customerName: 'Andi W.'),
+          ),
+          'Andi W.',
+        );
+        expect(
+          r.hold.billCustomerName(heldOrder('b').copyWith(customerId: 'c1')),
+          'Andi',
+        );
+        expect(
+          r.hold.billCustomerName(heldOrder('c').copyWith(customerId: 'c7')),
+          isNull,
+        );
+        expect(r.hold.billCustomerName(heldOrder('d')), isNull);
+      },
+    );
+
+    test('an unnamed basket of the company default customer is named by the '
+        'default the till already read', () async {
+      final r = rig(defaultCustomerId: 'c9');
+      r.transport.respond(
+        TransportResponse(
+          status: 200,
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({
+            'data': {'id': 'c9', 'name': 'UMUM', 'type': 'CUSTOMER'},
+          }),
+        ),
+      );
+      await r.detail.loadDefault();
+      r.detail.pickCustomer(andi);
+      final calls = r.transport.requests.length;
+
+      expect(
+        r.hold.billCustomerName(heldOrder('a').copyWith(customerId: 'c9')),
+        'UMUM',
+      );
+      expect(r.transport.requests.length, calls);
     });
   });
 

@@ -499,6 +499,24 @@ void main() {
       expect(again.customerDiscountFormula, '5');
     });
 
+    // KONTRAK-POS-FLUTTER §12: the bill of a held basket names its customer without a read.
+    test('keeps the customer name with the basket, held and held again',
+        () async {
+      final named = draft(customerId: 'c1').copyWith(customerName: 'Andi');
+      final held = await holdOrder(store, named);
+      expect(held.customerName, 'Andi');
+
+      await updateHeldOrder(
+        store,
+        held.id,
+        named.copyWith(customerName: 'Andi Wijaya'),
+      );
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.customerName,
+        'Andi Wijaya',
+      );
+    });
+
     test('reads a basket held before promotions as an empty header', () async {
       await holdOrder(store, draft());
       expect(

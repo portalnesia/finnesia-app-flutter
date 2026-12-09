@@ -104,6 +104,10 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// The default customer with its name and pricing, once either read has found it. Kept apart
   /// from [_detail] because [reset] rebuilds that.
   TransactionDetail? _default;
+
+  /// The default customer's name once a read has found it, else null. For a held basket's bill,
+  /// which names its customer from what the till already knows rather than with a request.
+  String? get defaultCustomerName => _default?.customerName;
   Timer? _debounceTimer;
   bool _opened = false;
 
@@ -317,11 +321,19 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
 
   /// Puts back what a held basket carried, and names the customer.
   ///
-  /// The basket holds the customer's id and not their name, so the customer is attached at once
-  /// with the name unknown (`''`, which is not `null`: see [TransactionDetail.shownCustomerName])
-  /// and named when the read by id comes back.
+  /// The customer is attached at once with the name the basket was held with, so it shows offline
+  /// too. A basket held before names were kept has the id alone: its name is unknown (`''`, which
+  /// is not `null`: see [TransactionDetail.shownCustomerName]) until the read by id comes back,
+  /// which also refreshes a kept name.
   Future<void> restore(TransactionDetail held) async {
-    _detail = held.copyWith(customerName: held.customerId.isEmpty ? null : '');
+    final kept = held.customerName?.trim() ?? '';
+    _detail = held.copyWith(
+      customerName: held.customerId.isEmpty
+          ? null
+          : kept.isEmpty
+          ? ''
+          : kept,
+    );
     _unreadCustomerId = null;
     notifyListeners();
     if (held.customerId.isEmpty) return;

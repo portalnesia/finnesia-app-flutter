@@ -7,10 +7,13 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/permission_viewer.dart';
+import 'package:pn_pos/src/pos_bill.dart';
+import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_split.dart';
@@ -29,6 +32,9 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/checkout/checkout_service.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/printer/print_receipt.dart'
+    show printBill, readCachedOutletName;
+import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/payment/done_screen.dart';
 import 'package:pos/screens/payment/payment_screen.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
@@ -279,10 +285,98 @@ class _TillScreenState extends State<TillScreen> {
   Future<void> _openHeld() => showHeldOrdersSheet(
     context,
     hold: _hold!,
-    preferences: widget.preferences,
     onResume: _resumeHeld,
     onMerge: _mergeHeld,
+    onPrintBill: _printHeldBill,
   );
+
+  /// Prints the basket on the till as a bill, before it is paid (KONTRAK-POS-FLUTTER §12): the
+  /// figures the footer shows ([CartController.summary]), on the receipt's printer, with no
+  /// request to the server and nothing changed on the till.
+  Future<void> _printBill() {
+    final cart = _cart!;
+    final detail = _detail!.detail;
+    return _runBillPrint(
+      (header) => cartBillSale(
+        lines: cart.lines,
+        transactionPromotions: cart.transactionPromotions,
+        summary: cart.summary,
+        preferences: widget.preferences,
+        printedAt: header.printedAt,
+        outletName: header.outletName,
+        cashierName: header.cashierName,
+        customerName: detail.customerName,
+        tableNumber: detail.tableNumber,
+        queueNumber: detail.queueNumber,
+      ),
+    );
+  }
+
+  /// Prints a held basket's bill without resuming it: worked out as it would be on the till now,
+  /// for the customer it was held with, and named by the name it was held with (or one this till
+  /// already knows, [HoldController.billCustomerName]).
+  Future<void> _printHeldBill(HeldOrder order) {
+    final hold = _hold!;
+    final held = heldTransactionDetail(order);
+    final basket = hold.summarize(order);
+    return _runBillPrint(
+      (header) => cartBillSale(
+        lines: basket.lines,
+        transactionPromotions: basket.transactionPromotions,
+        summary: basket.summary,
+        preferences: widget.preferences,
+        printedAt: header.printedAt,
+        outletName: header.outletName,
+        cashierName: header.cashierName,
+        customerName: hold.billCustomerName(order),
+        tableNumber: held.tableNumber,
+        queueNumber: held.queueNumber,
+      ),
+    );
+  }
+
+  /// The device's clock, which is what a bill is stamped with; tests hand in their own.
+  DateTime _deviceNow() => (widget.now ?? DateTime.now)();
+
+  /// The receipt's print flow for a bill: the printer is set up first when there is none, and a
+  /// failure says what it says for a receipt (`runPrint`).
+  ///
+  /// [build] gets the header the till knows without a request: the print time, the cashier, and
+  /// the outlet's name kept on the tablet from a receipt (none when it was never read). The shop's
+  /// receipt footer comes from the settings the till opened with.
+  Future<void> _runBillPrint(
+    BillSale Function(
+      ({String printedAt, String? outletName, String? cashierName}) header,
+    )
+    build,
+  ) {
+    final services = AppScope.of(context);
+    final l10n = L10n.of(context);
+    final session = services.session.current;
+    return runPrint(
+      context,
+      successMessage: l10n.billSent,
+      analyticsEvent: 'tenant_bill_printed',
+      print: () async => printBill(
+        build((
+          // In UTC with its zone marked, as a queued sale's `paid_at`: the slip shows it in the
+          // device's zone, never a local time read as another zone's.
+          printedAt: _deviceNow().toUtc().toIso8601String(),
+          outletName: await readCachedOutletName(
+            services.store,
+            session?.outletId ?? '',
+          ),
+          cashierName: session?.user?.name,
+        )),
+        footerText: widget.preferences?.receiptFooterText,
+        printer: services.printer,
+        printQueue: services.printQueue,
+        store: services.store,
+        l10n: l10n,
+        platform: defaultTargetPlatform,
+      ),
+    );
+  }
 
   /// Takes a held basket back onto the till, parking the one that was there.
   Future<void> _resumeHeld(HeldOrder order) async {
@@ -396,6 +490,13 @@ class _TillScreenState extends State<TillScreen> {
     final services = AppScope.of(context);
     final current = services.session.current;
     if (current == null) return;
+    // The outlet's name kept on the tablet from a receipt, for the temporary receipt of a sale
+    // that cannot be sent: read from the tablet only, so paying stays as fast offline.
+    final outletName = await readCachedOutletName(
+      services.store,
+      current.outletId,
+    );
+    if (!mounted) return;
 
     final outcome = await Navigator.of(context).push<CheckoutOutcome>(
       MaterialPageRoute(
@@ -415,10 +516,11 @@ class _TillScreenState extends State<TillScreen> {
           outletId: current.outletId,
           companyId: current.companyId,
           cashierId: current.user?.id ?? '',
-          // The cashier's name comes from the session. The outlet's is not on the shift, so it
-          // is left to the caller that can read it (`plan/offline-queue/README.md` §4.2): the
-          // formatter prints no line for a name it was not given.
+          // The cashier's name comes from the session. The outlet's is not on the shift: it is
+          // the one kept from a receipt, and the formatter prints no line when there is none
+          // (`plan/offline-queue/README.md` §4.2).
           cashierName: current.user?.name,
+          outletName: outletName,
           detail: _detail!.detail,
           onCancel: () => Navigator.of(context).pop(),
           submit: _checkout!.submit,
@@ -606,6 +708,7 @@ class _TillScreenState extends State<TillScreen> {
                   onHold: _holdBasket,
                   onSplit: _split,
                   onMove: _moveLines,
+                  onPrintBill: _printBill,
                 ),
               ),
             ],
@@ -621,6 +724,7 @@ class _TillScreenState extends State<TillScreen> {
                 onHold: _holdBasket,
                 onSplit: _split,
                 onMove: _moveLines,
+                onPrintBill: _printBill,
               ),
             ],
           );
@@ -816,11 +920,13 @@ class _SummaryBar extends StatelessWidget {
     required this.onHold,
     required this.onSplit,
     required this.onMove,
+    required this.onPrintBill,
     required this.access,
   });
 
   final CartController cart;
   final TransactionDetailController detail;
+  final Future<void> Function() onPrintBill;
 
   /// Read live inside the sheet: permissions that arrive while it is open reach its lines at
   /// once, not at the next opening.
@@ -851,6 +957,7 @@ class _SummaryBar extends StatelessWidget {
               permissions: PromotionPermissions.live(access),
               onPay: onPay,
               onSplit: onSplit,
+              onPrintBill: onPrintBill,
               onMove: () async {
                 await onMove();
                 // Everything moved: the cart is empty, and the sheet has nothing left to show.

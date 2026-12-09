@@ -26,6 +26,11 @@ mixin _$HeldOrder {
   String? get customerPriceCategoryId;
   String? get customerDiscountCategoryId;
   String? get customerDiscountFormula;
+
+  /// The name of [customerId] when the basket was held, so its bill names the customer and
+  /// the resumed basket shows them without a read (KONTRAK-POS-FLUTTER §12). Null on a basket
+  /// held before it was kept, or while the name was not known yet.
+  String? get customerName;
   String? get customerMemo;
   String? get tableNumber;
   String? get queueNumber;
@@ -80,6 +85,8 @@ mixin _$HeldOrder {
                     _this.customerDiscountFormula) ||
                 other.customerDiscountFormula ==
                     _this.customerDiscountFormula) &&
+            (identical(other.customerName, _this.customerName) ||
+                other.customerName == _this.customerName) &&
             (identical(other.customerMemo, _this.customerMemo) ||
                 other.customerMemo == _this.customerMemo) &&
             (identical(other.tableNumber, _this.tableNumber) ||
@@ -110,6 +117,7 @@ mixin _$HeldOrder {
         _this.customerPriceCategoryId,
         _this.customerDiscountCategoryId,
         _this.customerDiscountFormula,
+        _this.customerName,
         _this.customerMemo,
         _this.tableNumber,
         _this.queueNumber,
@@ -123,7 +131,7 @@ mixin _$HeldOrder {
   @override
   String toString() {
     final _this = this as HeldOrder;
-    return 'HeldOrder(id: ${_this.id}, label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader}, heldAt: ${_this.heldAt})';
+    return 'HeldOrder(id: ${_this.id}, label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader}, heldAt: ${_this.heldAt})';
   }
 }
 
@@ -140,6 +148,7 @@ abstract mixin class $HeldOrderCopyWith<$Res> {
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
       String? customerDiscountFormula,
+      String? customerName,
       String? customerMemo,
       String? tableNumber,
       String? queueNumber,
@@ -171,6 +180,7 @@ class _$HeldOrderCopyWithImpl<$Res> implements $HeldOrderCopyWith<$Res> {
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
     Object? customerDiscountFormula = freezed,
+    Object? customerName = freezed,
     Object? customerMemo = freezed,
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
@@ -208,6 +218,10 @@ class _$HeldOrderCopyWithImpl<$Res> implements $HeldOrderCopyWith<$Res> {
       customerDiscountFormula: freezed == customerDiscountFormula
           ? _self.customerDiscountFormula
           : customerDiscountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
+      customerName: freezed == customerName
+          ? _self.customerName
+          : customerName // ignore: cast_nullable_to_non_nullable
               as String?,
       customerMemo: freezed == customerMemo
           ? _self.customerMemo
@@ -356,6 +370,7 @@ extension HeldOrderPatterns on HeldOrder {
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
             String? customerDiscountFormula,
+            String? customerName,
             String? customerMemo,
             String? tableNumber,
             String? queueNumber,
@@ -378,6 +393,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
+            _that.customerName,
             _that.customerMemo,
             _that.tableNumber,
             _that.queueNumber,
@@ -414,6 +430,7 @@ extension HeldOrderPatterns on HeldOrder {
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
             String? customerDiscountFormula,
+            String? customerName,
             String? customerMemo,
             String? tableNumber,
             String? queueNumber,
@@ -435,6 +452,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
+            _that.customerName,
             _that.customerMemo,
             _that.tableNumber,
             _that.queueNumber,
@@ -470,6 +488,7 @@ extension HeldOrderPatterns on HeldOrder {
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
             String? customerDiscountFormula,
+            String? customerName,
             String? customerMemo,
             String? tableNumber,
             String? queueNumber,
@@ -491,6 +510,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
+            _that.customerName,
             _that.customerMemo,
             _that.tableNumber,
             _that.queueNumber,
@@ -516,6 +536,7 @@ class _HeldOrder implements HeldOrder {
       this.customerPriceCategoryId,
       this.customerDiscountCategoryId,
       this.customerDiscountFormula,
+      this.customerName,
       this.customerMemo,
       this.tableNumber,
       this.queueNumber,
@@ -544,6 +565,12 @@ class _HeldOrder implements HeldOrder {
   final String? customerDiscountCategoryId;
   @override
   final String? customerDiscountFormula;
+
+  /// The name of [customerId] when the basket was held, so its bill names the customer and
+  /// the resumed basket shows them without a read (KONTRAK-POS-FLUTTER §12). Null on a basket
+  /// held before it was kept, or while the name was not known yet.
+  @override
+  final String? customerName;
   @override
   final String? customerMemo;
   @override
@@ -609,6 +636,8 @@ class _HeldOrder implements HeldOrder {
             (identical(
                     other.customerDiscountFormula, customerDiscountFormula) ||
                 other.customerDiscountFormula == customerDiscountFormula) &&
+            (identical(other.customerName, customerName) ||
+                other.customerName == customerName) &&
             (identical(other.customerMemo, customerMemo) ||
                 other.customerMemo == customerMemo) &&
             (identical(other.tableNumber, tableNumber) ||
@@ -636,6 +665,7 @@ class _HeldOrder implements HeldOrder {
         customerPriceCategoryId,
         customerDiscountCategoryId,
         customerDiscountFormula,
+        customerName,
         customerMemo,
         tableNumber,
         queueNumber,
@@ -648,7 +678,7 @@ class _HeldOrder implements HeldOrder {
 
   @override
   String toString() {
-    return 'HeldOrder(id: $id, label: $label, outletId: $outletId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader, heldAt: $heldAt)';
+    return 'HeldOrder(id: $id, label: $label, outletId: $outletId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader, heldAt: $heldAt)';
   }
 }
 
@@ -668,6 +698,7 @@ abstract mixin class _$HeldOrderCopyWith<$Res>
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
       String? customerDiscountFormula,
+      String? customerName,
       String? customerMemo,
       String? tableNumber,
       String? queueNumber,
@@ -700,6 +731,7 @@ class __$HeldOrderCopyWithImpl<$Res> implements _$HeldOrderCopyWith<$Res> {
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
     Object? customerDiscountFormula = freezed,
+    Object? customerName = freezed,
     Object? customerMemo = freezed,
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
@@ -737,6 +769,10 @@ class __$HeldOrderCopyWithImpl<$Res> implements _$HeldOrderCopyWith<$Res> {
       customerDiscountFormula: freezed == customerDiscountFormula
           ? _self.customerDiscountFormula
           : customerDiscountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
+      customerName: freezed == customerName
+          ? _self.customerName
+          : customerName // ignore: cast_nullable_to_non_nullable
               as String?,
       customerMemo: freezed == customerMemo
           ? _self.customerMemo
@@ -796,6 +832,9 @@ mixin _$HeldOrderDraft {
   String? get customerPriceCategoryId;
   String? get customerDiscountCategoryId;
   String? get customerDiscountFormula;
+
+  /// The name of [customerId]; see [HeldOrder.customerName].
+  String? get customerName;
   String? get customerMemo;
   String? get tableNumber;
   String? get queueNumber;
@@ -845,6 +884,8 @@ mixin _$HeldOrderDraft {
                     _this.customerDiscountFormula) ||
                 other.customerDiscountFormula ==
                     _this.customerDiscountFormula) &&
+            (identical(other.customerName, _this.customerName) ||
+                other.customerName == _this.customerName) &&
             (identical(other.customerMemo, _this.customerMemo) ||
                 other.customerMemo == _this.customerMemo) &&
             (identical(other.tableNumber, _this.tableNumber) ||
@@ -872,6 +913,7 @@ mixin _$HeldOrderDraft {
         _this.customerPriceCategoryId,
         _this.customerDiscountCategoryId,
         _this.customerDiscountFormula,
+        _this.customerName,
         _this.customerMemo,
         _this.tableNumber,
         _this.queueNumber,
@@ -884,7 +926,7 @@ mixin _$HeldOrderDraft {
   @override
   String toString() {
     final _this = this as HeldOrderDraft;
-    return 'HeldOrderDraft(label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader})';
+    return 'HeldOrderDraft(label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader})';
   }
 }
 
@@ -901,6 +943,7 @@ abstract mixin class $HeldOrderDraftCopyWith<$Res> {
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
       String? customerDiscountFormula,
+      String? customerName,
       String? customerMemo,
       String? tableNumber,
       String? queueNumber,
@@ -931,6 +974,7 @@ class _$HeldOrderDraftCopyWithImpl<$Res>
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
     Object? customerDiscountFormula = freezed,
+    Object? customerName = freezed,
     Object? customerMemo = freezed,
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
@@ -963,6 +1007,10 @@ class _$HeldOrderDraftCopyWithImpl<$Res>
       customerDiscountFormula: freezed == customerDiscountFormula
           ? _self.customerDiscountFormula
           : customerDiscountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
+      customerName: freezed == customerName
+          ? _self.customerName
+          : customerName // ignore: cast_nullable_to_non_nullable
               as String?,
       customerMemo: freezed == customerMemo
           ? _self.customerMemo
@@ -1106,6 +1154,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
             String? customerDiscountFormula,
+            String? customerName,
             String? customerMemo,
             String? tableNumber,
             String? queueNumber,
@@ -1126,6 +1175,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
+            _that.customerName,
             _that.customerMemo,
             _that.tableNumber,
             _that.queueNumber,
@@ -1160,6 +1210,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
             String? customerDiscountFormula,
+            String? customerName,
             String? customerMemo,
             String? tableNumber,
             String? queueNumber,
@@ -1179,6 +1230,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
+            _that.customerName,
             _that.customerMemo,
             _that.tableNumber,
             _that.queueNumber,
@@ -1212,6 +1264,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
             String? customerDiscountFormula,
+            String? customerName,
             String? customerMemo,
             String? tableNumber,
             String? queueNumber,
@@ -1231,6 +1284,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
+            _that.customerName,
             _that.customerMemo,
             _that.tableNumber,
             _that.queueNumber,
@@ -1254,6 +1308,7 @@ class _HeldOrderDraft implements HeldOrderDraft {
       this.customerPriceCategoryId,
       this.customerDiscountCategoryId,
       this.customerDiscountFormula,
+      this.customerName,
       this.customerMemo,
       this.tableNumber,
       this.queueNumber,
@@ -1279,6 +1334,10 @@ class _HeldOrderDraft implements HeldOrderDraft {
   final String? customerDiscountCategoryId;
   @override
   final String? customerDiscountFormula;
+
+  /// The name of [customerId]; see [HeldOrder.customerName].
+  @override
+  final String? customerName;
   @override
   final String? customerMemo;
   @override
@@ -1337,6 +1396,8 @@ class _HeldOrderDraft implements HeldOrderDraft {
             (identical(
                     other.customerDiscountFormula, customerDiscountFormula) ||
                 other.customerDiscountFormula == customerDiscountFormula) &&
+            (identical(other.customerName, customerName) ||
+                other.customerName == customerName) &&
             (identical(other.customerMemo, customerMemo) ||
                 other.customerMemo == customerMemo) &&
             (identical(other.tableNumber, tableNumber) ||
@@ -1362,6 +1423,7 @@ class _HeldOrderDraft implements HeldOrderDraft {
         customerPriceCategoryId,
         customerDiscountCategoryId,
         customerDiscountFormula,
+        customerName,
         customerMemo,
         tableNumber,
         queueNumber,
@@ -1373,7 +1435,7 @@ class _HeldOrderDraft implements HeldOrderDraft {
 
   @override
   String toString() {
-    return 'HeldOrderDraft(label: $label, outletId: $outletId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader)';
+    return 'HeldOrderDraft(label: $label, outletId: $outletId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader)';
   }
 }
 
@@ -1392,6 +1454,7 @@ abstract mixin class _$HeldOrderDraftCopyWith<$Res>
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
       String? customerDiscountFormula,
+      String? customerName,
       String? customerMemo,
       String? tableNumber,
       String? queueNumber,
@@ -1423,6 +1486,7 @@ class __$HeldOrderDraftCopyWithImpl<$Res>
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
     Object? customerDiscountFormula = freezed,
+    Object? customerName = freezed,
     Object? customerMemo = freezed,
     Object? tableNumber = freezed,
     Object? queueNumber = freezed,
@@ -1455,6 +1519,10 @@ class __$HeldOrderDraftCopyWithImpl<$Res>
       customerDiscountFormula: freezed == customerDiscountFormula
           ? _self.customerDiscountFormula
           : customerDiscountFormula // ignore: cast_nullable_to_non_nullable
+              as String?,
+      customerName: freezed == customerName
+          ? _self.customerName
+          : customerName // ignore: cast_nullable_to_non_nullable
               as String?,
       customerMemo: freezed == customerMemo
           ? _self.customerMemo

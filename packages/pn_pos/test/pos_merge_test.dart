@@ -278,6 +278,36 @@ void main() {
       expect(r.header.customerDiscountFormula, '5');
     });
 
+    // KONTRAK-POS-FLUTTER §12 (web `mergeHeldHeader`): the stored name belongs to its customer,
+    // so it follows whichever customer the merged basket keeps.
+    test('a customer taken from the source brings its name', () {
+      final r = mergeHeldHeader(
+        target(),
+        source(customerId: 'c1').copyWith(customerName: 'Andi'),
+      );
+
+      expect(r.header.customerName, 'Andi');
+    });
+
+    test('the target keeps its own customer name, not the source\'s', () {
+      final r = mergeHeldHeader(
+        target(customerId: 'c1').copyWith(customerName: 'Budi'),
+        source(customerId: 'c2').copyWith(customerName: 'Andi'),
+      );
+
+      expect(r.header.customerName, 'Budi');
+    });
+
+    test('a merged basket without a customer carries no name', () {
+      final r = mergeHeldHeader(
+        target().copyWith(customerName: 'Sisa'),
+        source().copyWith(customerName: 'Lain'),
+      );
+
+      expect(r.header.customerId, isNull);
+      expect(r.header.customerName, isNull);
+    });
+
     test('the target keeps its own customer pricing', () {
       final r = mergeHeldHeader(
         target(customerId: 'c1').copyWith(customerPriceCategoryId: 'vip'),

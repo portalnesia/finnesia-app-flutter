@@ -9,9 +9,12 @@ import 'dart:typed_data';
 
 import 'package:pn_pos/src/pos_escpos_format.dart'
     show
+        BillEscPosLabels,
+        BillSale,
         ReceiptEscPosLabels,
         ReceiptSale,
         defaultTearFeedLines,
+        formatBillEscPos,
         formatReceiptEscPos;
 import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/pos.dart';
@@ -98,6 +101,32 @@ Uint8List receiptBytesFor(
   columns,
   autoCutter,
   tearFeedLines,
+);
+
+/// The bill of a basket not paid yet, as the bytes for the printer (KONTRAK-POS-FLUTTER §12).
+///
+/// `formatBillEscPos` prints the receipt's rows with the receipt's words ([receiptLabels]) under
+/// its own title; the shop's [footerText] and the Finnesia branding follow, as on the receipt.
+Uint8List billBytesFor(
+  BillSale bill, {
+  required L10n l10n,
+  String? footerText,
+  int columns = 32,
+  bool autoCutter = false,
+  int tearFeedLines = defaultTearFeedLines,
+}) => formatBillEscPos(
+  bill,
+  l10n.saleDetailUnknownProduct,
+  BillEscPosLabels(
+    title: l10n.billTitle,
+    customer: l10n.posCustomer,
+    receipt: receiptLabels(l10n),
+  ),
+  footerText: footerText,
+  showBranding: true,
+  columns: columns,
+  autoCutter: autoCutter,
+  tearFeedLines: tearFeedLines,
 );
 
 /// Translated labels shared by ESC/POS and PDF receipt renderers.

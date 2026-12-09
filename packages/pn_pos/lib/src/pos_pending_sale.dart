@@ -11,11 +11,11 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos.dart';
 
 import 'js_compat.dart';
+import 'pos_bill.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
 import 'pos_checkout.dart';
 import 'pos_promotion.dart';
-import 'pos_receipt.dart';
 
 part 'pos_pending_sale.freezed.dart';
 part 'pos_pending_sale.g.dart';
@@ -308,12 +308,14 @@ PendingSale buildPendingSale({
   );
   final bill = summary.bill;
   final payable = summary.grandTotal;
-  // The goods, with their names, prices and discount parts, in the shape the server stores a
-  // sale line: the temporary receipt then names promotions and the starting discount the same
-  // way a recorded one does (`cartReceiptItem`).
-  final items = [
-    for (final line in lines) cartReceiptItem(line, preferences: preferences),
-  ];
+  // The slip's figures from the same summary, by the function the bill uses too
+  // (`cartReceiptFigures`): what was sold, what came off and what is owed print alike on both.
+  final figures = cartReceiptFigures(
+    lines: lines,
+    transactionPromotions: transactionPromotions,
+    summary: summary,
+    preferences: preferences,
+  );
 
   return PendingSale(
     clientRef: clientRef,
@@ -348,40 +350,19 @@ PendingSale buildPendingSale({
     receipt: PendingSaleReceipt(
       outletName: outletName,
       cashierName: cashierName,
-      // The sum of the **net** line subtotals, not the gross before the line discounts: that is
-      // what the server writes into `sale.subtotal` (`pos_service.go:1318-1321`), and a printed
-      // receipt whose rows do not add up to its own subtotal is one a customer will argue with.
-      subtotal: items.fold<num>(0, (sum, i) => sum + i.lineSubtotal),
-      // The transaction promotions and the bill discount, as the server's `discount_amount`
-      // holds them; the receipt splits them again (`posReceiptBill`). A line's own discount is
-      // already inside its net subtotal, so putting it here too would take it off twice.
-      discountAmount: summary.promotionDiscount + bill.amount,
-      discountPercent: bill.percent,
-      taxAmount: items.fold<num>(0, (sum, i) => sum + i.lineTax),
-      grandTotal: payable,
+      subtotal: figures.subtotal,
+      discountAmount: figures.discountAmount,
+      discountPercent: figures.discountPercent,
+      taxAmount: figures.taxAmount,
+      grandTotal: figures.grandTotal,
       // Across every payment, not the cash row: a split bill's change is still the drawer's.
       tenderedAmount: tendered,
       changeAmount: calcChange(tendered, payable),
       // The goods, with their names. A sale that has not been sent has no server record to
       // print from, so this copy is the only proof the customer gets (README D-Q3).
-      // A sale that has not been sent has no server record to print from, so this copy is the
-      // only proof the customer gets (README D-Q3).
-      items: items,
-      promotionDiscountAmount:
-          transactionPromotions.isEmpty ? null : summary.promotionDiscount,
-      promotions: transactionPromotions.isEmpty
-          ? null
-          : [
-              for (final p in transactionPromotions)
-                SalesInvoicePromotion(
-                  id: 'trx_${p.sequence}',
-                  promotionId: p.promotionId,
-                  promotionName: p.name,
-                  sequence: p.sequence,
-                  formula: p.formula,
-                  discountAmount: p.discountAmount,
-                ),
-            ],
+      items: figures.items,
+      promotionDiscountAmount: figures.promotionDiscountAmount,
+      promotions: figures.promotions,
     ),
   );
 }

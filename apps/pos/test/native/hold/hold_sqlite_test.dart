@@ -345,6 +345,37 @@ void main() {
       expect(back.lines.single.initialDiscount, isNull);
     });
 
+    // KONTRAK-POS-FLUTTER §12: the customer's name is kept with the basket for its bill, in the
+    // lines JSON for the reason the pricing is; a basket held before it reads without a name.
+    test(
+      'keeps the customer name, and an older basket reads without one',
+      () async {
+        final sqlite = await _database();
+        final s = SqliteHoldOrderStore(() async => sqlite);
+        final named = order('o1')
+            .copyWith(customerId: 'c1', customerName: 'Andi');
+        await s.writeAll([named]);
+        expect((await s.readAll()).single.customerName, 'Andi');
+
+        await sqlite.delete('held_orders');
+        await sqlite.insert('held_orders', {
+          'id': 'old',
+          'label': 'Lama',
+          'outlet_id': 'out_1',
+          'customer_id': 'c1',
+          'header_discount': 0,
+          'held_at': '2026-09-21T03:00:00.000Z',
+          'lines':
+              '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}],'
+              '"customer_pricing":{"price_category_id":"grosir"}}',
+        });
+        final old = (await s.readAll()).single;
+        expect(old.customerId, 'c1');
+        expect(old.customerPriceCategoryId, 'grosir');
+        expect(old.customerName, isNull);
+      },
+    );
+
     test(
       'an override of an unknown kind is left out, and the basket stays',
       () async {

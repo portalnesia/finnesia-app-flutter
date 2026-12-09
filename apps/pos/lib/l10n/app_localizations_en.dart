@@ -989,6 +989,15 @@ class L10nEn extends L10n {
   String get receiptVoided => '*** TRANSACTION VOIDED ***';
 
   @override
+  String get billPrint => 'Print Bill';
+
+  @override
+  String get billTitle => 'BILL - NOT PAID';
+
+  @override
+  String get billSent => 'Bill sent to the printer';
+
+  @override
   String posPrintCategoryTicket(String category) {
     return 'Print $category';
   }
@@ -2145,27 +2154,12 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get tillPromoRemove => 'Remove promotion';
-
-  @override
-  String tillPromoRemoveTitle(String name) {
-    return 'Remove promotion \"$name\"?';
-  }
-
-  @override
-  String get tillPromoRemoveDesc =>
-      'The promotion no longer applies to this sale, including other items. The change is logged with the sale.';
-
-  @override
   String tillPromoExclusiveLocked(String name) {
     return '$name cannot be combined with other discounts, so this line takes no discount.';
   }
 
   @override
   String get tillInitialDiscountChange => 'Change';
-
-  @override
-  String get tillInitialDiscountRemove => 'Remove';
 
   @override
   String get tillInitialDiscountChangeTitle => 'Change starting discount';

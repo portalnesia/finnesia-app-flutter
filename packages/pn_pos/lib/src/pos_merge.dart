@@ -218,8 +218,9 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
     }
   }
 
+  final keptCustomer = targetCustomer ?? sourceCustomer;
   return MergedHeader(
-    // The pricing travels with the customer it belongs to.
+    // The pricing and the name travel with the customer they belong to.
     header: (targetCustomer == null && sourceCustomer != null
             ? target.copyWith(
                 customerPriceCategoryId: source.customerPriceCategoryId,
@@ -228,7 +229,13 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
               )
             : target)
         .copyWith(
-      customerId: targetCustomer ?? sourceCustomer,
+      customerId: keptCustomer,
+      // No customer kept, no name: a stray one would name nobody on the bill.
+      customerName: keptCustomer == null
+          ? null
+          : (targetCustomer == null
+              ? source.customerName
+              : target.customerName),
       customerMemo: memo,
       tableNumber: _filled(target.tableNumber) ?? _filled(source.tableNumber),
       queueNumber: _filled(target.queueNumber) ?? _filled(source.queueNumber),

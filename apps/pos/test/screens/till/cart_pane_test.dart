@@ -636,6 +636,93 @@ void main() {
     });
   });
 
+  // KONTRAK-POS-FLUTTER §12.1: "Cetak Tagihan" is the first item of More, above the split, on the
+  // wide pane and on the phone's sheet alike.
+  group('Cetak Tagihan', () {
+    Widget paneWith(
+      CartController cart,
+      TransactionDetailController detail, {
+      VoidCallback? onPrintBill,
+    }) => harness(
+      Scaffold(
+        body: CartPane(
+          cart: cart,
+          detail: detail,
+          onPay: () {},
+          onHold: () {},
+          onSplit: () {},
+          onMove: () {},
+          onPrintBill: onPrintBill,
+        ),
+      ),
+    );
+
+    final printBill = find.byKey(const Key('print-bill'));
+
+    for (final (name, size) in [
+      ('the wide pane', const Size(1000, 1400)),
+      ('the phone sheet', const Size(340, 900)),
+    ]) {
+      testWidgets('is the first item of More on $name', (tester) async {
+        final r = rig();
+        r.cart.add(product('a'));
+        r.cart.add(product('a'));
+        await tester.useSize(size);
+        await tester.pumpWidget(paneWith(r.cart, r.detail, onPrintBill: () {}));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('cart-more')));
+        await tester.pumpAndSettle();
+
+        expect(printBill, findsOneWidget);
+        expect(find.text('Cetak Tagihan'), findsOneWidget);
+        final items = tester
+            .widgetList<MenuItemButton>(find.byType(MenuItemButton))
+            .toList();
+        expect(items.first.key, const Key('print-bill'));
+        expect(
+          tester.getRect(printBill).top,
+          lessThan(tester.getRect(find.byKey(const Key('split-bill'))).top),
+        );
+      });
+    }
+
+    testWidgets('calls for the print, and leaves the basket as it is', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart.add(product('a'));
+      var printed = 0;
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(
+        paneWith(r.cart, r.detail, onPrintBill: () => printed++),
+      );
+      await tester.pumpAndSettle();
+
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byKey(const Key('cart-more')));
+        await tester.pumpAndSettle();
+        await tester.tap(printBill);
+        await tester.pumpAndSettle();
+      }
+
+      expect(printed, 2);
+      expect(r.cart.lines, hasLength(1));
+      expect(totalText(tester), 'Rp 10.000');
+    });
+
+    testWidgets('an empty cart offers no bill to print', (tester) async {
+      final r = rig();
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(paneWith(r.cart, r.detail, onPrintBill: () {}));
+      await tester.pumpAndSettle();
+
+      // R-26: the actions row, More included, is not drawn on an empty cart.
+      expect(find.byKey(const Key('cart-more')), findsNothing);
+      expect(printBill, findsNothing);
+    });
+  });
+
   // KONTRAK-POS-FLUTTER §10: the promotions must not make the footer taller.
   group('the compact footer', () {
     const open = POSPromotionSchedule(channelPos: true);
@@ -1039,27 +1126,81 @@ void main() {
       },
     );
 
+    // KONTRAK-PERBAIKAN-AKHIR "Promo yang dilepas bisa dipakai lagi", revised: the hand-picked
+    // promotions' Batalkan / Gunakan pair, without a confirmation.
     testWidgets(
-      'a cashier who may take promotions off can do it from Promo Transaksi',
+      'an automatic promotion is turned off and on again from Promo Transaksi',
       (tester) async {
-        final r = promoRig([rule('t1', name: 'Hemat Satu')]);
+        final r = promoRig([
+          rule('t1', name: 'Hemat Satu', conditionNote: 'Minimal 1'),
+          rule('t2', name: 'Hemat Dua'),
+        ]);
         r.cart.add(product('a', price: 20000));
+        final payable = r.cart.payable;
         await pumpWith(tester, r.cart, r.detail, canOverridePromotion: true);
 
         await tester.tap(find.byKey(const Key('promo-transaction-open')));
         await tester.pumpAndSettle();
-        // The web's words (pos.ts): promoTransactionApplied, promoRemoveTitle.
+        // The web's words (pos.ts): promoTransactionApplied.
         expect(find.text('Dipakai · -Rp 2.000'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('promo-remove-t1')));
-        await tester.pumpAndSettle();
-        expect(find.text('Lepas promo "Hemat Satu"?'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('promo-remove-confirm')));
+        final toggle = find.byKey(const Key('promo-toggle-t1'));
+        expect(
+          find.descendant(of: toggle, matching: find.text('Batalkan')),
+          findsOneWidget,
+        );
+        await tester.tap(toggle);
         await tester.pumpAndSettle();
 
-        expect(r.cart.payable, 20000);
+        expect(
+          r.cart.transactionPromotions.map((p) => p.promotionId),
+          isNot(contains('t1')),
+        );
         expect(r.cart.promotionHeader.excludedPromotionIds, ['t1']);
+        // Still listed, in its place, with its condition and Gunakan.
+        expect(find.text('Hemat Satu'), findsOneWidget);
+        expect(find.text('Minimal 1'), findsOneWidget);
+        // The one that lands in its stead is listed after it, in the order of the sync.
+        expect(
+          tester.getRect(toggle).top,
+          lessThan(
+            tester.getRect(find.byKey(const Key('promo-toggle-t2'))).top,
+          ),
+        );
+        expect(
+          find.descendant(of: toggle, matching: find.text('Gunakan')),
+          findsOneWidget,
+        );
+        expect(find.text('Lepas promo'), findsNothing);
+
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(r.cart.payable, payable);
+        expect(r.cart.promotionHeader, const CartPromotionHeader());
       },
     );
+
+    testWidgets(
+      'the Promo button stays while every automatic promotion is turned off',
+      (tester) async {
+        final r = promoRig([rule('t1')]);
+        r.cart.add(product('a'));
+        r.cart.removePromotion('t1', '10');
+        await pumpWith(tester, r.cart, r.detail, canOverridePromotion: true);
+        expect(find.byKey(const Key('promo-transaction-open')), findsOneWidget);
+      },
+    );
+
+    testWidgets('without the permission there is no Gunakan to turn it on', (
+      tester,
+    ) async {
+      final r = promoRig([rule('t1'), rule('m1', isManual: true)]);
+      r.cart.add(product('a'));
+      r.cart.removePromotion('t1', '10');
+      await pumpWith(tester, r.cart, r.detail);
+      await tester.tap(find.byKey(const Key('promo-transaction-open')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('promo-toggle-t1')), findsNothing);
+    });
 
     testWidgets('the footer is no taller with promotions than without', (
       tester,
@@ -1221,9 +1362,13 @@ void main() {
       await tester.pumpAndSettle();
       // The cashier's own fields stay locked while the promotion holds the line.
       expect(find.byKey(const Key('line-discount-percent')), findsNothing);
-      await tester.tap(find.byKey(const Key('line-promo-remove-p1')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('promo-remove-confirm')));
+      final payable = r.cart.payable;
+      final toggle = find.byKey(const Key('line-promo-toggle-p1'));
+      expect(
+        find.descendant(of: toggle, matching: find.text('Batalkan')),
+        findsOneWidget,
+      );
+      await tester.tap(toggle);
       await tester.pumpAndSettle();
 
       expect(r.cart.lines.single.promotions, isNull);
@@ -1231,7 +1376,66 @@ void main() {
         r.cart.promotionHeader.discountOverrides.single.lineId,
         r.cart.lines.single.id,
       );
+      // Still named, with Gunakan to put it back.
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Jam Ngopi'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: toggle, matching: find.text('Gunakan')),
+        findsOneWidget,
+      );
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(r.cart.lines.single.promotions?.single.promotionId, 'p1');
+      expect(r.cart.payable, payable);
+      expect(r.cart.promotionHeader, const CartPromotionHeader());
     });
+
+    testWidgets(
+      'a promotion turned off on another line is offered on this one too',
+      (tester) async {
+        final r = lineRig([itemRule()]);
+        r.cart
+          ..add(product('a', price: 20000))
+          ..add(product('b', price: 20000));
+        r.cart.removePromotion('p1', '10', lineId: r.cart.lines.first.id);
+        await pumpLine(tester, r.cart, r.detail, canOverridePromotion: true);
+        await tester.tap(
+          find.byKey(Key('line-discount-${r.cart.lines.last.id}')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('line-promo-toggle-p1')));
+        await tester.pumpAndSettle();
+        expect(r.cart.lines.every((l) => l.promotions != null), isTrue);
+      },
+    );
+
+    testWidgets(
+      'without the permission a turned-off promotion is not offered',
+      (tester) async {
+        final r = lineRig([itemRule()]);
+        r.cart.add(product('a', price: 20000));
+        r.cart.removePromotion('p1', '10', lineId: r.cart.lines.single.id);
+        await pumpLine(tester, r.cart, r.detail);
+        await tester.tap(
+          find.byKey(Key('line-discount-${r.cart.lines.single.id}')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('line-promo-toggle-p1')), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Jam Ngopi'),
+          ),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets(
       'without the permission there is no way to take a promotion off',
@@ -1243,7 +1447,7 @@ void main() {
           find.byKey(Key('line-discount-${r.cart.lines.single.id}')),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('line-promo-remove-p1')), findsNothing);
+        expect(find.byKey(const Key('line-promo-toggle-p1')), findsNothing);
       },
     );
 
@@ -1265,7 +1469,7 @@ void main() {
           find.byKey(Key('line-discount-${r.cart.lines.single.id}')),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('initial-discount-remove')));
+        await tester.tap(find.byKey(const Key('initial-discount-toggle')));
         await tester.pumpAndSettle();
 
         expect(r.cart.lines.single.initialDiscount, isNull);
@@ -1430,10 +1634,64 @@ void main() {
       expect(r.cart.lines.single.initialDiscount?.formula, '3');
     });
 
-    // Review 3: once removed there is no figure to show, only the way to set one again, and the
-    // change dialog names the item (the web's openInitialEdit), not a formula.
+    // KONTRAK-PERBAIKAN-AKHIR TAMBAHAN: Batalkan / Gunakan, the cancelled one still named by the
+    // line's own starting discount.
     testWidgets(
-      'a removed starting discount shows only Ubah, named for the item',
+      'a starting discount is cancelled and used again from the line',
+      (tester) async {
+        final r = lineRig(const [], adjustments: true);
+        r.cart.add(
+          product('a', price: 20000).copyWith(defaultDiscountFormula: '5'),
+        );
+        final payable = r.cart.payable;
+        await pumpLine(
+          tester,
+          r.cart,
+          r.detail,
+          canOverrideInitialDiscount: true,
+        );
+        await tester.tap(
+          find.byKey(Key('line-discount-${r.cart.lines.single.id}')),
+        );
+        await tester.pumpAndSettle();
+        final toggle = find.byKey(const Key('initial-discount-toggle'));
+        expect(
+          find.descendant(of: toggle, matching: find.text('Batalkan')),
+          findsOneWidget,
+        );
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+
+        final dialog = find.byType(AlertDialog);
+        expect(
+          find.descendant(of: dialog, matching: find.text('Diskon barang 5%')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: dialog, matching: find.textContaining('-Rp')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: toggle, matching: find.text('Gunakan')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('initial-discount-change')),
+          findsOneWidget,
+        );
+
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(r.cart.lines.single.initialDiscount?.formula, '5');
+        expect(r.cart.payable, payable);
+        expect(r.cart.promotionHeader.discountOverrides, isEmpty);
+      },
+    );
+
+    // Review 3: once cancelled there is no figure to show, and the change dialog names the item
+    // (the web's openInitialEdit), not a formula.
+    testWidgets(
+      'a cancelled starting discount keeps Ubah, named for the item',
       (tester) async {
         final r = lineRig(const [], adjustments: true);
         r.cart.add(
@@ -1449,7 +1707,7 @@ void main() {
           find.byKey(Key('line-discount-${r.cart.lines.single.id}')),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('initial-discount-remove')));
+        await tester.tap(find.byKey(const Key('initial-discount-toggle')));
         await tester.pumpAndSettle();
 
         final dialog = find.byType(AlertDialog);
@@ -1487,7 +1745,7 @@ void main() {
         find.byKey(Key('line-discount-${r.cart.lines.single.id}')),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('initial-discount-remove')), findsNothing);
+      expect(find.byKey(const Key('initial-discount-toggle')), findsNothing);
       expect(find.byKey(const Key('initial-discount-change')), findsNothing);
     });
   });

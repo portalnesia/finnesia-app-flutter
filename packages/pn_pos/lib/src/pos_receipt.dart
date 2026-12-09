@@ -130,6 +130,13 @@ typedef ReceiptLine = ({
   /// Promotions, starting discount and cashier step, one row each, on a line the till sent with
   /// promotions or a starting discount; null on an old-style line, which reports [discount].
   List<ReceiptDiscountRow>? discountRows,
+
+  /// Quantity times the printed price (tax inside it on a tax-inclusive line), before any
+  /// discount: what a printed slip shows at the right of the line, with the discount rows under
+  /// it taking it down to the line's share of the printed subtotal.
+  num gross,
+
+  /// `line_total` from the server: after the discount, tax included. The sale history shows it.
   num total,
 
   /// Trimmed note, or `null` when the line has none.
@@ -185,6 +192,7 @@ ReceiptLine _receiptLine(InvoiceItem item, String fallbackName) {
     discount: rows == null ? _receiptDiscount(item) : 0,
     discountDetail: rows == null ? _lineDetail(item) : null,
     discountRows: rows,
+    gross: item.quantity * item.price,
     total: item.lineTotal,
     note: trimmedNote(item.note),
   );

@@ -10,6 +10,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/l10n/app_localizations.dart';
@@ -477,6 +478,166 @@ void main() {
           (isTaxInclusive: false, lineTax: 1100),
         ],
       );
+    });
+  });
+
+  // A recorded sale, printed or printed again: each line is quantity x printed price with its
+  // discounts under it, and the subtotal is what they come to, in the printed prices.
+  group('line amounts and the subtotal', () {
+    const promoted = SalesInvoiceItem(
+      id: 'i1',
+      quantity: 2,
+      price: 25000,
+      lineSubtotal: 25000,
+      lineTax: 2750,
+      lineTotal: 27750,
+      product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+      promotions: [
+        SalesInvoicePromotion(
+          id: 't1',
+          invoiceItemId: 'i1',
+          promotionId: 'prm_1',
+          promotionName: 'Promo Kopi',
+          sequence: 1,
+          formula: '50',
+          discountAmount: 25000,
+        ),
+      ],
+    );
+    const inclusive = SalesInvoiceItem(
+      id: 'i2',
+      quantity: 2,
+      price: 11100,
+      isTaxInclusive: true,
+      lineSubtotal: 20000,
+      lineTax: 2200,
+      lineTotal: 22200,
+      product: SalesInvoiceItemProduct(id: 'p2', name: 'Teh'),
+    );
+    const cashier = SalesInvoiceItem(
+      id: 'i3',
+      quantity: 2,
+      price: 25000,
+      discountPercent: 10,
+      discountFormula: '10',
+      lineSubtotal: 45000,
+      lineTotal: 45000,
+      product: SalesInvoiceItemProduct(id: 'p', name: 'Kopi Susu'),
+    );
+
+    String row(String left, String right) =>
+        left + ' ' * (32 - left.length - right.length) + right;
+
+    /// The rows from the first item to the Total, as they land on paper.
+    List<String> slip(POSSale sale, String firstItem) {
+      final rows = _paper(sale)
+          .split('\n')
+          .map((r) => r.replaceAll(RegExp(r'\x1b@|\x1b[aE][\x00-\x02]'), ''))
+          .toList();
+      final start = rows.indexOf(firstItem);
+      final end = rows.indexWhere((r) => r.startsWith('Total'), start);
+      return rows.sublist(start, end + 1);
+    }
+
+    // No bill discount on these sales: Total is the subtotal plus every tax.
+    POSSale sale(List<SalesInvoiceItem> items, num subtotal, num tax) => _sale(
+      tax: tax,
+      items: items,
+    ).copyWith(subtotal: subtotal, grandTotal: subtotal + tax);
+
+    test('(a) promotion, 11% added', () {
+      expect(slip(sale(const [promoted], 25000, 2750), 'Kopi Susu'), [
+        'Kopi Susu',
+        row('2 x Rp 25.000', 'Rp 50.000'),
+        row('Promo Kopi', '-Rp 25.000'),
+        '-' * 32,
+        row('Subtotal', 'Rp 25.000'),
+        row('Pajak', 'Rp 2.750'),
+        row('Total', 'Rp 27.750'),
+      ]);
+    });
+
+    test('(b) 11% inside the price', () {
+      expect(slip(sale(const [inclusive], 20000, 2200), 'Teh'), [
+        'Teh',
+        row('2 x Rp 11.100', 'Rp 22.200'),
+        '-' * 32,
+        row('Subtotal', 'Rp 22.200'),
+        row('Termasuk PPN', 'Rp 2.200'),
+        row('Total', 'Rp 22.200'),
+      ]);
+    });
+
+    test('(c) both on one sale', () {
+      expect(
+        slip(sale(const [promoted, inclusive], 45000, 4950), 'Kopi Susu'),
+        [
+          'Kopi Susu',
+          row('2 x Rp 25.000', 'Rp 50.000'),
+          row('Promo Kopi', '-Rp 25.000'),
+          'Teh',
+          row('2 x Rp 11.100', 'Rp 22.200'),
+          '-' * 32,
+          row('Subtotal', 'Rp 47.200'),
+          row('Pajak', 'Rp 2.750'),
+          row('Termasuk PPN', 'Rp 2.200'),
+          row('Total', 'Rp 49.950'),
+        ],
+      );
+    });
+
+    test('(d) untaxed, the cashier\'s 10% on the line', () {
+      expect(slip(sale(const [cashier], 45000, 0), 'Kopi Susu'), [
+        'Kopi Susu',
+        row('2 x Rp 25.000', 'Rp 50.000'),
+        row('Diskon (10%)', '-Rp 5.000'),
+        '-' * 32,
+        row('Subtotal', 'Rp 45.000'),
+        row('Total', 'Rp 45.000'),
+      ]);
+    });
+
+    // The unpaid bill prints the same rows as the receipt, (a) to (d).
+    test('the bill prints the same line amounts and subtotal', () {
+      final cases = [
+        sale(const [promoted], 25000, 2750),
+        sale(const [inclusive], 20000, 2200),
+        sale(const [promoted, inclusive], 45000, 4950),
+        sale(const [cashier], 45000, 0),
+      ];
+      for (final recorded in cases) {
+        final data = receiptData(recorded);
+        final BillSale bill = (
+          printedAt: '2026-12-10T10:00:00Z',
+          outletName: null,
+          cashierName: null,
+          customerName: null,
+          tableNumber: null,
+          queueNumber: null,
+          subtotal: data.subtotal,
+          discountAmount: data.discountAmount,
+          discountPercent: data.discountPercent,
+          taxAmount: data.taxAmount,
+          grandTotal: data.grandTotal,
+          invoiceItems: data.invoiceItems,
+          taxItems: data.taxItems,
+          promotionDiscountAmount: data.promotionDiscountAmount,
+          promotions: data.promotions,
+        );
+        final first = data.invoiceItems!.first.productName!;
+        final rows =
+            String.fromCharCodes(
+                  billBytesFor(bill, l10n: lookupL10n(const Locale('id'))),
+                )
+                .split('\n')
+                .map(
+                  (r) => r.replaceAll(RegExp(r'\x1b@|\x1b[aE][\x00-\x02]'), ''),
+                )
+                .toList();
+        final start = rows.indexOf(first);
+        final end = rows.indexWhere((r) => r.startsWith('Total'), start);
+        expect(rows.sublist(start, end + 1), slip(recorded, first));
+      }
     });
   });
 }

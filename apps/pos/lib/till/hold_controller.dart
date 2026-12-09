@@ -199,6 +199,8 @@ class HoldController extends ChangeNotifier {
       customerPriceCategoryId: _orNull(d.customerPriceCategoryId),
       customerDiscountCategoryId: _orNull(d.customerDiscountCategoryId),
       customerDiscountFormula: _orNull(d.customerDiscountFormula ?? ''),
+      // Only while a customer is attached and named, as the web's `heldCustomerName`.
+      customerName: d.customerId.isEmpty ? null : _orNull(d.customerName ?? ''),
       customerMemo: _orNull(d.customerMemo),
       tableNumber: _orNull(d.tableNumber),
       queueNumber: _orNull(d.queueNumber),
@@ -256,6 +258,7 @@ class HoldController extends ChangeNotifier {
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,
     customerDiscountFormula: draft.customerDiscountFormula,
+    customerName: draft.customerName,
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
@@ -337,6 +340,7 @@ class HoldController extends ChangeNotifier {
             customerPriceCategoryId: header.customerPriceCategoryId ?? '',
             customerDiscountCategoryId: header.customerDiscountCategoryId ?? '',
             customerDiscountFormula: header.customerDiscountFormula,
+            customerName: header.customerName,
             customerMemo: header.customerMemo ?? '',
             tableNumber: header.tableNumber ?? '',
             queueNumber: header.queueNumber ?? '',
@@ -459,6 +463,38 @@ class HoldController extends ChangeNotifier {
     );
   }
 
+  /// What [order] comes to on this till now, as resuming it would show it: its lines priced for
+  /// the customer it was held with, its promotions and its bill discount. The list's figure and
+  /// the basket's bill both read this, so they print the total the till will ask for.
+  ({
+    List<CartLine> lines,
+    List<AppliedTransactionPromo> transactionPromotions,
+    CartSummary summary,
+  })
+  summarize(HeldOrder order) => cart.summarizeBasket(
+    order.lines,
+    billDiscount: heldBillDiscount(order),
+    header: order.promotionHeader,
+    customer: heldTransactionDetail(order).pricingCustomer,
+  );
+
+  /// The customer named on [order]'s bill: the name it was held with; for a basket held before
+  /// names were kept, the name this till already knows for that customer (the one on the till,
+  /// or the company's default). Never a request: the bill prints offline. Null for a basket
+  /// without a customer or one this till cannot name.
+  String? billCustomerName(HeldOrder order) {
+    final id = order.customerId ?? '';
+    if (id.isEmpty) return null;
+    final stored = _orNull(order.customerName ?? '');
+    if (stored != null) return stored;
+    final live = detail.detail;
+    if (live.customerId == id) return _orNull(live.customerName ?? '');
+    if (detail.defaultCustomerId == id) {
+      return _orNull(detail.defaultCustomerName ?? '');
+    }
+    return null;
+  }
+
   /// Puts [order] on the till.
   ///
   /// It stays in the queue: it is only removed once it is paid for.
@@ -478,25 +514,27 @@ class HoldController extends ChangeNotifier {
       promotionHeader: order.promotionHeader,
     );
     // Not awaited: the name is for the row, and the basket is usable without it.
-    detail.restore(
-      // With the pricing it was held with: offline, the customer cannot be read again, and the
-      // basket must not fall back to Umum prices.
-      TransactionDetail(
-        customerId: order.customerId ?? '',
-        customerPriceCategoryId: order.customerPriceCategoryId ?? '',
-        customerDiscountCategoryId: order.customerDiscountCategoryId ?? '',
-        customerDiscountFormula: order.customerDiscountFormula,
-        customerMemo: order.customerMemo ?? '',
-        tableNumber: order.tableNumber ?? '',
-        queueNumber: order.queueNumber ?? '',
-      ),
-    );
+    detail.restore(heldTransactionDetail(order));
     _resumed = order;
     await refresh();
     await _analytics.logEvent('tenant_basket_resumed');
     return ResumeOutcome.resumed;
   }
 }
+
+/// The sale detail [order] was held with, as resuming it puts it back: with the pricing it was
+/// held with, since offline the customer cannot be read again and the basket must not fall back
+/// to Umum prices. Its bill, printed without resuming it, is priced from the same.
+TransactionDetail heldTransactionDetail(HeldOrder order) => TransactionDetail(
+  customerId: order.customerId ?? '',
+  customerPriceCategoryId: order.customerPriceCategoryId ?? '',
+  customerDiscountCategoryId: order.customerDiscountCategoryId ?? '',
+  customerDiscountFormula: order.customerDiscountFormula,
+  customerName: order.customerName,
+  customerMemo: order.customerMemo ?? '',
+  tableNumber: order.tableNumber ?? '',
+  queueNumber: order.queueNumber ?? '',
+);
 
 String? _orNull(String text) {
   final trimmed = text.trim();

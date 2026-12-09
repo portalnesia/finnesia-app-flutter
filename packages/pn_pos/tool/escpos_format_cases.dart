@@ -109,6 +109,7 @@ InvoiceItem _item({
   num price = 10000,
   num lineSubtotal = 10000,
   num lineTotal = 10000,
+  num? discountAmount,
   String? note,
   String? discountFormula,
   String? manualDiscountFormula,
@@ -124,7 +125,7 @@ InvoiceItem _item({
       quantity: quantity,
       price: price,
       discountPercent: null,
-      discountAmount: null,
+      discountAmount: discountAmount,
       lineSubtotal: lineSubtotal,
       lineTotal: lineTotal,
       category: null,
@@ -569,6 +570,89 @@ void main() async {
         (isTaxInclusive: true, lineTax: 1000),
         (isTaxInclusive: false, lineTax: 550),
       ],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+
+  // Line amounts and the subtotal: each line quantity x printed price with its discounts under
+  // it, the subtotal in the printed prices. (a) a promotion with 11% added, (b) 11% inside the
+  // price, (c) both, (d) untaxed with the cashier's 10% on the line.
+  final promoted = _item(
+    quantity: 2,
+    price: 25000,
+    lineSubtotal: 25000,
+    lineTotal: 27750,
+    promotions: const [
+      SalesInvoicePromotion(
+        id: 't1',
+        invoiceItemId: 'itm_1',
+        promotionId: 'prm_1',
+        promotionName: 'Promo Kopi',
+        sequence: 1,
+        formula: '50',
+        discountAmount: 25000,
+      ),
+    ],
+  );
+  final inclusive = _item(
+    id: 'itm_2',
+    productName: 'Teh',
+    quantity: 2,
+    price: 11100,
+    lineSubtotal: 20000,
+    lineTotal: 22200,
+  );
+  const exclusiveTax = (isTaxInclusive: false, lineTax: 2750);
+  const inclusiveTax = (isTaxInclusive: true, lineTax: 2200);
+  out['bytes_receipt_line_amounts_a'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 25000,
+      taxAmount: 2750,
+      grandTotal: 27750,
+      invoiceItems: [promoted],
+      taxItems: const [exclusiveTax],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_line_amounts_b'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 20000,
+      taxAmount: 2200,
+      grandTotal: 22200,
+      invoiceItems: [inclusive],
+      taxItems: const [inclusiveTax],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_line_amounts_c'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 45000,
+      taxAmount: 4950,
+      grandTotal: 49950,
+      invoiceItems: [promoted, inclusive],
+      taxItems: const [exclusiveTax, inclusiveTax],
+    ),
+    'Barang',
+    _receiptLabels,
+  );
+  out['bytes_receipt_line_amounts_d'] = formatReceiptEscPos(
+    _sale(
+      subtotal: 45000,
+      grandTotal: 45000,
+      invoiceItems: [
+        _item(
+          quantity: 2,
+          price: 25000,
+          discountAmount: 5000,
+          discountFormula: '10',
+          lineSubtotal: 45000,
+          lineTotal: 45000,
+        ),
+      ],
+      taxItems: const [(isTaxInclusive: false, lineTax: 0)],
     ),
     'Barang',
     _receiptLabels,

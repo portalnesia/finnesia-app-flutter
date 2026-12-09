@@ -1741,6 +1741,24 @@ abstract class L10n {
   /// **'*** TRANSAKSI DIBATALKAN ***'**
   String get receiptVoided;
 
+  /// No description provided for @billPrint.
+  ///
+  /// In id, this message translates to:
+  /// **'Cetak Tagihan'**
+  String get billPrint;
+
+  /// No description provided for @billTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'TAGIHAN - BELUM DIBAYAR'**
+  String get billTitle;
+
+  /// No description provided for @billSent.
+  ///
+  /// In id, this message translates to:
+  /// **'Tagihan terkirim ke printer'**
+  String get billSent;
+
   /// No description provided for @posPrintCategoryTicket.
   ///
   /// In id, this message translates to:
@@ -3769,24 +3787,6 @@ abstract class L10n {
   /// **'Dipakai · {amount}'**
   String tillPromoApplied(String amount);
 
-  /// No description provided for @tillPromoRemove.
-  ///
-  /// In id, this message translates to:
-  /// **'Lepas promo'**
-  String get tillPromoRemove;
-
-  /// No description provided for @tillPromoRemoveTitle.
-  ///
-  /// In id, this message translates to:
-  /// **'Lepas promo \"{name}\"?'**
-  String tillPromoRemoveTitle(String name);
-
-  /// No description provided for @tillPromoRemoveDesc.
-  ///
-  /// In id, this message translates to:
-  /// **'Promo ini tidak dipakai lagi di transaksi ini, juga untuk barang lain. Perubahan dicatat di riwayat penjualan.'**
-  String get tillPromoRemoveDesc;
-
   /// No description provided for @tillPromoExclusiveLocked.
   ///
   /// In id, this message translates to:
@@ -3798,12 +3798,6 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Ubah'**
   String get tillInitialDiscountChange;
-
-  /// No description provided for @tillInitialDiscountRemove.
-  ///
-  /// In id, this message translates to:
-  /// **'Lepas'**
-  String get tillInitialDiscountRemove;
 
   /// No description provided for @tillInitialDiscountChangeTitle.
   ///

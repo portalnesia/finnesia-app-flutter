@@ -982,6 +982,15 @@ class L10nId extends L10n {
   String get receiptVoided => '*** TRANSAKSI DIBATALKAN ***';
 
   @override
+  String get billPrint => 'Cetak Tagihan';
+
+  @override
+  String get billTitle => 'TAGIHAN - BELUM DIBAYAR';
+
+  @override
+  String get billSent => 'Tagihan terkirim ke printer';
+
+  @override
   String posPrintCategoryTicket(String category) {
     return 'Cetak $category';
   }
@@ -2134,27 +2143,12 @@ class L10nId extends L10n {
   }
 
   @override
-  String get tillPromoRemove => 'Lepas promo';
-
-  @override
-  String tillPromoRemoveTitle(String name) {
-    return 'Lepas promo \"$name\"?';
-  }
-
-  @override
-  String get tillPromoRemoveDesc =>
-      'Promo ini tidak dipakai lagi di transaksi ini, juga untuk barang lain. Perubahan dicatat di riwayat penjualan.';
-
-  @override
   String tillPromoExclusiveLocked(String name) {
     return '$name tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.';
   }
 
   @override
   String get tillInitialDiscountChange => 'Ubah';
-
-  @override
-  String get tillInitialDiscountRemove => 'Lepas';
 
   @override
   String get tillInitialDiscountChangeTitle => 'Ubah diskon awal';

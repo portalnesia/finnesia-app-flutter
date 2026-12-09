@@ -15,7 +15,11 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/discount_input.dart';
 import 'package:pos/printer/receipt.dart' show receiptLabels;
 import 'package:pos/screens/till/cart_pane.dart'
-    show confirmPromotionRemoval, exclusivePromotion, lineDiscountRows;
+    show
+        exclusivePromotion,
+        lineDiscountRows,
+        linePromotionToggles,
+        promoToggleButton;
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/till/cart_controller.dart';
 
@@ -29,8 +33,9 @@ import 'package:pos/till/cart_controller.dart';
 ///
 /// A priced or promoted line lists its promotions and its starting discount above the fields,
 /// each with what it takes off. They are not the cashier's to type: a cashier with
-/// `promotion.override` may take a promotion off, one with `sales.initial_discount.override` may
-/// change or remove the starting discount, and each is logged for the server. While a promotion
+/// `promotion.override` may turn a promotion off (Batalkan) and on again (Gunakan), one with
+/// `sales.initial_discount.override` may change the starting discount (Ubah) or cancel it and use
+/// it again the same way, and each is logged for the server. While a promotion
 /// that takes no other discount holds the line, the cashier's fields are replaced by a note
 /// naming it.
 ///
@@ -133,8 +138,21 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
     final canOverridePromotion = widget.permissions.canOverridePromotion;
     final canOverrideInitialDiscount =
         widget.permissions.canOverrideInitialDiscount;
+    // A cancelled starting discount is still named by the one the line has of its own, so
+    // Gunakan says what comes back; while it is cancelled there is no figure.
+    final cancelled =
+        line.initialDiscount == null && line.initialDiscountOverridden == true;
+    final original = cancelled
+        ? widget.cart.originalInitialDiscount(line.id)
+        : null;
     final initialRows = [
-      for (final row in lineDiscountRows(line) ?? const <ReceiptDiscountRow>[])
+      for (final row
+          in lineDiscountRows(
+                original == null
+                    ? line
+                    : line.copyWith(initialDiscount: original),
+              ) ??
+              const <ReceiptDiscountRow>[])
         if (row is ReceiptInitialDiscountRow) row,
     ];
     final showInitial =
@@ -148,32 +166,27 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(line.product.name, style: theme.titleSmall),
-            for (final promo in line.promotions ?? const <AppliedLinePromo>[])
+            for (final promo in linePromotionToggles(
+              widget.cart,
+              line,
+              canOverridePromotion: canOverridePromotion,
+            ))
               _PartRow(
                 title: promo.name,
-                amount: promo.discountAmount,
+                amount: promo.amount,
                 actions: [
                   if (canOverridePromotion)
-                    OutlinedButton(
-                      key: Key('line-promo-remove-${promo.promotionId}'),
-                      onPressed: () async {
-                        if (!await confirmPromotionRemoval(
-                          context,
-                          promo.name,
-                        )) {
-                          return;
-                        }
-                        widget.cart.removePromotion(
-                          promo.promotionId,
-                          promo.formula,
-                          lineId: line.id,
-                        );
-                      },
-                      child: Text(l10n.tillPromoRemove),
+                    promoToggleButton(
+                      l10n,
+                      widget.cart,
+                      promo,
+                      key: Key('line-promo-toggle-${promo.id}'),
+                      lineId: line.id,
                     ),
                 ],
               ),
-            // Once removed there is no figure left to show, only the way to set one again.
+            // Batalkan / Gunakan as for a promotion; a line with no starting discount of its own
+            // has nothing to use again, only Ubah.
             if (showInitial)
               _PartRow(
                 title: initialRows.isEmpty
@@ -182,7 +195,9 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
                         initialRows.first,
                         receiptLabels(l10n),
                       ),
-                amount: initialRows.firstOrNull?.amount,
+                amount: original == null
+                    ? initialRows.firstOrNull?.amount
+                    : null,
                 actions: [
                   if (canOverrideInitialDiscount) ...[
                     OutlinedButton(
@@ -191,11 +206,18 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
                       child: Text(l10n.tillInitialDiscountChange),
                     ),
                     if (line.initialDiscount != null)
-                      TextButton(
-                        key: const Key('initial-discount-remove'),
+                      OutlinedButton(
+                        key: const Key('initial-discount-toggle'),
                         onPressed: () =>
                             widget.cart.changeInitialDiscount(line.id, null),
-                        child: Text(l10n.tillInitialDiscountRemove),
+                        child: Text(l10n.tillPromoCancel),
+                      )
+                    else if (original != null)
+                      FilledButton(
+                        key: const Key('initial-discount-toggle'),
+                        onPressed: () =>
+                            widget.cart.restoreInitialDiscount(line.id),
+                        child: Text(l10n.tillPromoUse),
                       ),
                   ],
                 ],
@@ -298,7 +320,10 @@ class _PartRow extends StatelessWidget {
               ],
             ),
           ),
-          ...actions,
+          for (final (i, action) in actions.indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            action,
+          ],
         ],
       ),
     );

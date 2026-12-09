@@ -472,6 +472,9 @@
   "receiptLoadFailed": "Struk belum bisa dimuat. Coba lagi.",
   "receiptPaymentMethod": "Metode Pembayaran",
   "receiptVoided": "*** TRANSAKSI DIBATALKAN ***",
+  "billPrint": "Cetak Tagihan",
+  "billTitle": "TAGIHAN - BELUM DIBAYAR",
+  "billSent": "Tagihan terkirim ke printer",
   "posPrintCategoryTicket": "Cetak {category}",
   "@posPrintCategoryTicket": {
     "placeholders": {
@@ -1116,16 +1119,6 @@
       }
     }
   },
-  "tillPromoRemove": "Lepas promo",
-  "tillPromoRemoveTitle": "Lepas promo \"{name}\"?",
-  "@tillPromoRemoveTitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "tillPromoRemoveDesc": "Promo ini tidak dipakai lagi di transaksi ini, juga untuk barang lain. Perubahan dicatat di riwayat penjualan.",
   "tillPromoExclusiveLocked": "{name} tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.",
   "@tillPromoExclusiveLocked": {
     "placeholders": {
@@ -1135,7 +1128,6 @@
     }
   },
   "tillInitialDiscountChange": "Ubah",
-  "tillInitialDiscountRemove": "Lepas",
   "tillInitialDiscountChangeTitle": "Ubah diskon awal",
   "tillInitialDiscountChangeDesc": "Diskon awal baru untuk {name}. Perubahan dicatat di riwayat penjualan.",
   "@tillInitialDiscountChangeDesc": {

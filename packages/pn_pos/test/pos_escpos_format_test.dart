@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:pn_pos/src/datetime.dart';
+import 'package:pn_pos/src/escpos.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
@@ -1668,5 +1669,400 @@ void main() {
       expect(noteRows.every((r) => r.length <= 32), isTrue);
       expect(text, contains('Catatan: '));
     });
+  });
+
+  // KONTRAK-POS-FLUTTER §12: the bill a guest asks for before paying. The receipt's layout with
+  // its own title, and nothing of a payment: no number, no method, no tendered, no change.
+  group('formatBillEscPos', () {
+    const billLabels = BillEscPosLabels(
+      title: 'TAGIHAN - BELUM DIBAYAR',
+      customer: 'Pelanggan',
+      receipt: receiptLabels,
+    );
+
+    BillSale bill({
+      String printedAt = '2026-12-09T12:30:00.000Z',
+      String? outletName,
+      String? cashierName = 'Budi',
+      String? customerName = 'Andi',
+      String? tableNumber = '7',
+      String? queueNumber = 'A12',
+      num discountPercent = 10,
+      List<InvoiceItem>? invoiceItems,
+    }) =>
+        (
+          printedAt: printedAt,
+          outletName: outletName,
+          cashierName: cashierName,
+          customerName: customerName,
+          tableNumber: tableNumber,
+          queueNumber: queueNumber,
+          subtotal: 16758,
+          discountAmount: 6000,
+          discountPercent: discountPercent,
+          taxAmount: 0,
+          grandTotal: 10758,
+          invoiceItems: invoiceItems ??
+              [
+                invoiceItem(
+                  quantity: 2,
+                  price: 10000,
+                  discountFormula: '10+5+2',
+                  manualDiscountFormula: '5+2',
+                  initialDiscountFormula: '5',
+                  initialDiscountSource: POSInitialDiscountSource.adjustment,
+                  initialDiscountLabel: 'Grosir',
+                  lineTotal: 16758,
+                  promotions: const [
+                    SalesInvoicePromotion(
+                      id: 't1',
+                      invoiceItemId: 'itm_1',
+                      promotionId: 'prm_1',
+                      promotionName: 'Promo Kopi',
+                      sequence: 1,
+                      formula: '10',
+                      discountAmount: 2000,
+                    ),
+                  ],
+                ),
+              ],
+          taxItems: null,
+          promotionDiscountAmount: 5000,
+          promotions: const [
+            SalesInvoicePromotion(
+              id: 'trx_1',
+              promotionId: 'prm_t',
+              promotionName: 'Belanja Hemat',
+              sequence: 1,
+              formula: '#5000',
+              discountAmount: 5000,
+            ),
+          ],
+        );
+
+    List<String> rows(Uint8List bytes) =>
+        _bodyOf(bytes).split('\n').map(_visible).toList();
+
+    test('is titled as a bill, in bold, above the print time', () {
+      final bytes = formatBillEscPos(bill(), 'Barang', billLabels);
+      final text = _decode(bytes);
+
+      expect(
+        text,
+        contains('\x1ba\x01\x1bE\x01TAGIHAN - BELUM DIBAYAR\n\x1bE\x00'),
+      );
+      expect(text, isNot(contains('STRUK')));
+      expect(text, contains(formatDateTime('2026-12-09T12:30:00.000Z')));
+    });
+
+    test('names the customer, the cashier, the table and the queue', () {
+      final text = _decode(formatBillEscPos(bill(), 'Barang', billLabels));
+
+      expect(text, contains('Pelanggan: Andi\n'));
+      expect(text, contains('Kasir: Budi\n'));
+      expect(text, contains('No. Meja: 7\n'));
+      expect(text, contains('No. Antrian: A12\n'));
+    });
+
+    test('lines, promotions, bill discount and total as the receipt has them',
+        () {
+      final text = _decode(formatBillEscPos(bill(), 'Barang', billLabels));
+
+      expect(text, contains('Kopi Susu\n'));
+      expect(text, contains('Promo Kopi'));
+      expect(text, contains('Diskon Grosir 5%'));
+      expect(text, contains('Belanja Hemat'));
+      // 6.000 off in all, 5.000 of it the promotion: the cashier's own 10% is the rest.
+      expect(text, contains('Diskon (10%)'));
+      expect(text, contains('-Rp 1.000'));
+      expect(text, contains(_decode(cmdLineColumns('Total', 'Rp 10.758', 32))));
+      expect(text.indexOf('Belanja Hemat'), lessThan(text.indexOf('Total')));
+    });
+
+    test('prints nothing of a payment: no number, method, tendered or change',
+        () {
+      final text = _decode(formatBillEscPos(bill(), 'Barang', billLabels));
+
+      expect(text, isNot(contains('PS/')));
+      expect(text, isNot(contains('Metode')));
+      expect(text, isNot(contains('Bayar')));
+      expect(text, isNot(contains('Kembali')));
+      expect(text, isNot(contains('DIBATALKAN')));
+    });
+
+    test('leaves out a detail it was not given', () {
+      final text = _decode(formatBillEscPos(
+        bill(
+          cashierName: null,
+          customerName: '',
+          tableNumber: null,
+          queueNumber: '',
+        ),
+        'Barang',
+        billLabels,
+      ));
+
+      expect(text, isNot(contains('Pelanggan')));
+      expect(text, isNot(contains('Kasir')));
+      expect(text, isNot(contains('No. Meja')));
+      expect(text, isNot(contains('No. Antrian')));
+    });
+
+    test('the outlet name sits under the title when the till knows it', () {
+      final text = _decode(formatBillEscPos(
+        bill(outletName: 'Outlet Pusat'),
+        'Barang',
+        billLabels,
+      ));
+
+      expect(
+        text.indexOf('Outlet Pusat'),
+        greaterThan(text.indexOf('TAGIHAN')),
+      );
+    });
+
+    test('a flat bill discount prints without a percent', () {
+      final text = _decode(formatBillEscPos(
+        bill(discountPercent: 0),
+        'Barang',
+        billLabels,
+      ));
+
+      expect(
+          text, contains(_decode(cmdLineColumns('Diskon', '-Rp 1.000', 32))));
+    });
+
+    test('fits the paper it is given: 32 and 48 columns', () {
+      for (final columns in [32, 48]) {
+        final printed = rows(formatBillEscPos(
+          bill(),
+          'Barang',
+          billLabels,
+          columns: columns,
+        ));
+        expect(printed, contains('-' * columns));
+        expect(
+          printed.where((r) => r.length > columns),
+          isEmpty,
+          reason: '$columns columns',
+        );
+        expect(
+          printed,
+          contains(
+              _visible(_decode(cmdLineColumns('Total', 'Rp 10.758', columns)))
+                  .trimRight()),
+        );
+      }
+    });
+
+    test('ends as the receipt does: tear feed, or a cut with a cutter', () {
+      final torn = formatBillEscPos(bill(), 'Barang', billLabels);
+      expect(torn.sublist(torn.length - defaultTearFeedLines),
+          _lf(defaultTearFeedLines));
+      expect(_hasEscFeed(torn), isFalse);
+
+      final cut = formatBillEscPos(
+        bill(),
+        'Barang',
+        billLabels,
+        autoCutter: true,
+      );
+      expect(cut.sublist(cut.length - cmdCut().length), cmdCut());
+    });
+
+    test('is the same bytes every time it is printed', () {
+      expect(
+        formatBillEscPos(bill(), 'Barang', billLabels),
+        formatBillEscPos(bill(), 'Barang', billLabels),
+      );
+    });
+
+    test('carries the Finnesia branding when asked, as the receipt does', () {
+      final text = _decode(formatBillEscPos(
+        bill(),
+        'Barang',
+        billLabels,
+        showBranding: true,
+      ));
+      expect(text, contains('finnesia.com'));
+    });
+  });
+
+  // Each line prints quantity x printed price, its discounts under it; the subtotal is what the
+  // lines come to after those discounts, in the printed prices (the sale's subtotal plus the tax
+  // already inside tax-inclusive prices). Pajak is only the added tax; Total is the sale's.
+  // The same figures on the receipt and on the bill, which share the rows.
+  group('line amounts and the subtotal on the slip', () {
+    String row(String left, String right) =>
+        _visible(_decode(cmdLineColumns(left, right, 32))).trimRight();
+
+    final promoted = invoiceItem(
+      quantity: 2,
+      price: 25000,
+      lineSubtotal: 25000,
+      lineTotal: 27750,
+      promotions: const [
+        SalesInvoicePromotion(
+          id: 't1',
+          invoiceItemId: 'itm_1',
+          promotionId: 'prm_1',
+          promotionName: 'Promo Kopi',
+          sequence: 1,
+          formula: '50',
+          discountAmount: 25000,
+        ),
+      ],
+    );
+    final inclusive = invoiceItem(
+      id: 'itm_2',
+      productName: 'Teh',
+      quantity: 2,
+      price: 11100,
+      lineSubtotal: 20000,
+      lineTotal: 22200,
+    );
+    const exclusiveTax = (isTaxInclusive: false, lineTax: 2750);
+    const inclusiveTax = (isTaxInclusive: true, lineTax: 2200);
+
+    final cases = <(String, ReceiptSale, List<String>)>[
+      (
+        '(a) promotion, 11% added',
+        receiptSale(
+          subtotal: 25000,
+          taxAmount: 2750,
+          grandTotal: 27750,
+          invoiceItems: [promoted],
+          taxItems: const [exclusiveTax],
+        ),
+        [
+          'Kopi Susu',
+          row('2 x Rp 25.000', 'Rp 50.000'),
+          row('Promo Kopi', '-Rp 25.000'),
+          '-' * 32,
+          row('Subtotal', 'Rp 25.000'),
+          row('Pajak', 'Rp 2.750'),
+          row('Total', 'Rp 27.750'),
+        ],
+      ),
+      (
+        '(b) 11% inside the price',
+        receiptSale(
+          subtotal: 20000,
+          taxAmount: 2200,
+          grandTotal: 22200,
+          invoiceItems: [inclusive],
+          taxItems: const [inclusiveTax],
+        ),
+        [
+          'Teh',
+          row('2 x Rp 11.100', 'Rp 22.200'),
+          '-' * 32,
+          row('Subtotal', 'Rp 22.200'),
+          row('Termasuk PPN', 'Rp 2.200'),
+          row('Total', 'Rp 22.200'),
+        ],
+      ),
+      (
+        '(c) both on one sale',
+        receiptSale(
+          subtotal: 45000,
+          taxAmount: 4950,
+          grandTotal: 49950,
+          invoiceItems: [promoted, inclusive],
+          taxItems: const [exclusiveTax, inclusiveTax],
+        ),
+        [
+          'Kopi Susu',
+          row('2 x Rp 25.000', 'Rp 50.000'),
+          row('Promo Kopi', '-Rp 25.000'),
+          'Teh',
+          row('2 x Rp 11.100', 'Rp 22.200'),
+          '-' * 32,
+          row('Subtotal', 'Rp 47.200'),
+          row('Pajak', 'Rp 2.750'),
+          row('Termasuk PPN', 'Rp 2.200'),
+          row('Total', 'Rp 49.950'),
+        ],
+      ),
+      (
+        '(d) untaxed, the cashier\'s 10% on the line',
+        receiptSale(
+          subtotal: 45000,
+          grandTotal: 45000,
+          invoiceItems: [
+            invoiceItem(
+              quantity: 2,
+              price: 25000,
+              discountAmount: 5000,
+              discountFormula: '10',
+              lineSubtotal: 45000,
+              lineTotal: 45000,
+            ),
+          ],
+          taxItems: const [(isTaxInclusive: false, lineTax: 0)],
+        ),
+        [
+          'Kopi Susu',
+          row('2 x Rp 25.000', 'Rp 50.000'),
+          row('Diskon (10%)', '-Rp 5.000'),
+          '-' * 32,
+          row('Subtotal', 'Rp 45.000'),
+          row('Total', 'Rp 45.000'),
+        ],
+      ),
+    ];
+
+    /// The rows from the first item to the Total.
+    List<String> slip(Uint8List bytes, String firstItem) {
+      final rows = _bodyOf(bytes).split('\n').map(_visible).toList();
+      final start = rows.indexOf(firstItem);
+      final end = rows.indexWhere((r) => r.startsWith('Total'), start);
+      return rows.sublist(start, end + 1);
+    }
+
+    for (final (name, sale, expected) in cases) {
+      test('receipt $name', () {
+        expect(
+          slip(formatReceiptEscPos(sale, 'Barang', receiptLabels),
+              expected.first),
+          expected,
+        );
+      });
+
+      test('bill $name', () {
+        final BillSale bill = (
+          printedAt: '2026-12-10T10:00:00Z',
+          outletName: null,
+          cashierName: null,
+          customerName: null,
+          tableNumber: null,
+          queueNumber: null,
+          subtotal: sale.subtotal,
+          discountAmount: sale.discountAmount,
+          discountPercent: sale.discountPercent,
+          taxAmount: sale.taxAmount,
+          grandTotal: sale.grandTotal,
+          invoiceItems: sale.invoiceItems,
+          taxItems: sale.taxItems,
+          promotionDiscountAmount: sale.promotionDiscountAmount,
+          promotions: sale.promotions,
+        );
+        expect(
+          slip(
+            formatBillEscPos(
+              bill,
+              'Barang',
+              const BillEscPosLabels(
+                title: 'TAGIHAN',
+                customer: 'Pelanggan',
+                receipt: receiptLabels,
+              ),
+            ),
+            expected.first,
+          ),
+          expected,
+        );
+      });
+    }
   });
 }

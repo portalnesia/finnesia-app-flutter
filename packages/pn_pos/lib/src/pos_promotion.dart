@@ -624,6 +624,34 @@ POSCheckoutItemDTO posCheckoutItem(CartLine line, {required bool taxEnabled}) {
   );
 }
 
+/// "Gunakan" on a cancelled starting discount: the line [lineId] is priced again as if it had
+/// never been changed ([priceCart] gives back its own starting discount), and every starting
+/// discount entry the log holds for it goes, so the sale posts as before.
+({List<CartLine> lines, List<CartDiscountOverride> overrides})
+    restoreInitialDiscount(
+  List<CartLine> lines,
+  List<CartDiscountOverride> overrides,
+  String lineId,
+) =>
+        (
+          lines: [
+            for (final l in lines)
+              if (l.id == lineId)
+                l.copyWith(
+                  initialDiscountOverridden: null,
+                  initialDiscount: null,
+                )
+              else
+                l,
+          ],
+          overrides: [
+            for (final o in overrides)
+              if (o.kind != POSDiscountOverrideKind.initialDiscount ||
+                  o.lineId != lineId)
+                o,
+          ],
+        );
+
 /// Changes ([formula]) or removes (null) the starting discount of one line. The source and label
 /// stay, so the receipt still says where it came from; pricing again keeps the cashier's choice.
 ({List<CartLine> lines, CartDiscountOverride? override})
@@ -674,6 +702,119 @@ CartDiscountOverride promotionOverride(
       promotionId: promotionId,
       before: formula,
     );
+
+/// "Gunakan" on a cancelled promotion: it is no longer taken off, and every promotion entry the
+/// log holds for it (on a line or on the sale) goes, so the sale posts as if it had never been
+/// taken off. A hand-picked one is picked again: taking it off unpicked it, and it could only be
+/// taken off while it was picked (`restorePromotionHeader` of the web).
+CartPromotionHeader restorePromotionHeader(
+  CartPromotionHeader header,
+  String promotionId,
+  List<POSPromotionRule>? rules,
+) {
+  final manual = (rules ?? const <POSPromotionRule>[])
+      .any((r) => r.id == promotionId && r.isManual);
+  return header.copyWith(
+    manualPromotionIds: [
+      ...header.manualPromotionIds,
+      if (manual && !header.manualPromotionIds.contains(promotionId))
+        promotionId,
+    ],
+    excludedPromotionIds: [
+      for (final id in header.excludedPromotionIds)
+        if (id != promotionId) id,
+    ],
+    discountOverrides: [
+      for (final o in header.discountOverrides)
+        if (o.kind != POSDiscountOverrideKind.promotion ||
+            o.promotionId != promotionId)
+          o,
+    ],
+  );
+}
+
+/// The cancelled promotions of a basket that can be used again ([releasedPromotions]).
+class ReleasedPromotions {
+  const ReleasedPromotions({
+    this.transaction = const [],
+    this.lines = const {},
+  });
+
+  /// Transaction promotions taken off, in the order they were taken off.
+  final List<POSPromotionRule> transaction;
+
+  /// By line id: the line promotions taken off that the line would hold, or that were taken off
+  /// it.
+  final Map<String, List<POSPromotionRule>> lines;
+}
+
+const _resultTransactionDiscount = 'TRANSACTION_DISCOUNT';
+
+/// The promotions cancelled ("Batalkan") on this basket that can be used again
+/// (`releasedPromotions` of the web). The synced rule names them, so one that no longer applies is
+/// still named; an id the rules do not have (deleted, add-on off) is not offered, since it could
+/// not apply again anyway. A transaction promotion is one whose result is a transaction discount.
+///
+/// A line promotion is offered on every line that would hold it were it not taken off ([evaluate]
+/// is asked once, with every one taken off used again), and on the line it was taken off, whose
+/// log entry says so even when the line no longer reaches it. [evaluate] is not asked while no
+/// line promotion was taken off.
+ReleasedPromotions releasedPromotions(
+  List<POSPromotionRule>? rules,
+  CartPromotionHeader header,
+  CartPromotionResult Function(CartPromotionHeader header) evaluate,
+) {
+  final byId = {for (final r in rules ?? const <POSPromotionRule>[]) r.id: r};
+  final excluded = [
+    for (final id in header.excludedPromotionIds)
+      if (byId.containsKey(id)) id,
+  ];
+  bool isTransaction(String id) =>
+      byId[id]!.resultType == _resultTransactionDiscount;
+  final transaction = [
+    for (final id in excluded)
+      if (isTransaction(id)) byId[id]!,
+  ];
+  final lineIds = {
+    for (final id in excluded)
+      if (!isTransaction(id)) id,
+  };
+  if (lineIds.isEmpty) return ReleasedPromotions(transaction: transaction);
+
+  final unreleased = evaluate(
+    lineIds.fold(
+      header,
+      (h, id) => restorePromotionHeader(h, id, rules),
+    ),
+  );
+  final takenOffLine = <String, Set<String>>{};
+  for (final o in header.discountOverrides) {
+    final lineId = o.lineId;
+    final id = o.promotionId;
+    if (o.kind != POSDiscountOverrideKind.promotion ||
+        lineId == null ||
+        id == null ||
+        !lineIds.contains(id)) {
+      continue;
+    }
+    (takenOffLine[lineId] ??= {}).add(id);
+  }
+  final lines = <String, List<POSPromotionRule>>{};
+  for (final line in unreleased.lines) {
+    final ids = {
+      for (final p in line.promotions ?? const <AppliedLinePromo>[])
+        if (lineIds.contains(p.promotionId)) p.promotionId,
+      ...?takenOffLine[line.id],
+    };
+    if (ids.isEmpty) continue;
+    // In the order the cashier took them off, the same on every line.
+    lines[line.id] = [
+      for (final id in lineIds)
+        if (ids.contains(id)) byId[id]!,
+    ];
+  }
+  return ReleasedPromotions(transaction: transaction, lines: lines);
+}
 
 /// A split of a cart with prices or promotions; see [repricedSplit].
 final class PromotionSplitPlan extends SplitPlan {

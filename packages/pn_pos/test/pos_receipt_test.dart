@@ -394,6 +394,45 @@ void main() {
       expect(lines.single.discount, 1000);
     });
 
+    // The right of a receipt line is quantity x printed price, before the discounts under it;
+    // [ReceiptLine.total] stays the server's line total, which the sale history reads.
+    test('prints quantity x price at the right, the line total kept apart', () {
+      final lines = posReceiptLines(
+        invoiceItems: [
+          // (a) 2 x 25.000, a 25.000 promotion, 11% added on top.
+          invoiceItem(
+            quantity: 2,
+            price: 25000,
+            lineSubtotal: 25000,
+            lineTotal: 27750,
+            promotions: [trail(discountAmount: 25000)],
+          ),
+          // (b) 2 x 11.100 with 11% inside the price.
+          invoiceItem(
+            id: 'itm_2',
+            quantity: 2,
+            price: 11100,
+            lineSubtotal: 20000,
+            lineTotal: 22200,
+          ),
+          // (d) untaxed, the cashier's 10%.
+          invoiceItem(
+            id: 'itm_3',
+            quantity: 2,
+            price: 25000,
+            discountPercent: 10,
+            discountFormula: '10',
+            lineSubtotal: 45000,
+            lineTotal: 45000,
+          ),
+        ],
+        fallbackName: 'Barang',
+      );
+
+      expect(lines.map((l) => l.gross), [50000, 22200, 50000]);
+      expect(lines.map((l) => l.total), [27750, 22200, 45000]);
+    });
+
     test('does not treat inclusive tax carved from the line as a discount', () {
       final lines = posReceiptLines(
         invoiceItems: [

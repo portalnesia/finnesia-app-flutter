@@ -963,6 +963,49 @@ void main() {
     });
   });
 
+  // KONTRAK-PERBAIKAN-AKHIR TAMBAHAN: Gunakan on a cancelled starting discount.
+  group('restoreInitialDiscount', () {
+    test('the line is priced again and its log entries go', () {
+      final changed = line('a').copyWith(
+        initialDiscountOverridden: true,
+        initialDiscount: null,
+      );
+      const entries = [
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.initialDiscount,
+          lineId: 'a',
+          before: '5',
+          after: '3',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.initialDiscount,
+          lineId: 'a',
+          before: '3',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.initialDiscount,
+          lineId: 'b',
+          before: '5',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          lineId: 'a',
+          promotionId: 'p',
+        ),
+      ];
+      final r = restoreInitialDiscount([changed, line('b')], entries, 'a');
+      expect(r.lines.first.initialDiscountOverridden, isNull);
+      expect(r.lines.last, line('b'));
+      expect(r.overrides, [entries[2], entries[3]]);
+    });
+
+    test('an unknown line changes nothing', () {
+      final r = restoreInitialDiscount([line('a')], const [], 'x');
+      expect(r.lines, [line('a')]);
+      expect(r.overrides, isEmpty);
+    });
+  });
+
   group('overrideInitialDiscount', () {
     test(
         'changes the starting discount, keeps where it came from and logs the change',
@@ -1024,6 +1067,150 @@ void main() {
         ),
       );
       expect(promotionOverride('t', '#5000').lineId, isNull);
+    });
+  });
+
+  // KONTRAK-PERBAIKAN-AKHIR "Promo yang dilepas bisa dipakai lagi".
+  group('restorePromotionHeader', () {
+    const header = CartPromotionHeader(
+      manualPromotionIds: ['m'],
+      excludedPromotionIds: ['p', 'q'],
+      discountOverrides: [
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          lineId: 'a',
+          promotionId: 'p',
+          before: '10',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          promotionId: 'p',
+          before: '10',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.promotion,
+          lineId: 'b',
+          promotionId: 'q',
+          before: '5',
+        ),
+        CartDiscountOverride(
+          kind: POSDiscountOverrideKind.initialDiscount,
+          lineId: 'a',
+          before: '3',
+        ),
+      ],
+    );
+
+    test('takes the id off and every promotion entry of it from the log', () {
+      final next = restorePromotionHeader(header, 'p', [rule(id: 'p')]);
+      expect(next.excludedPromotionIds, ['q']);
+      expect(next.manualPromotionIds, ['m']);
+      expect(next.discountOverrides, [
+        header.discountOverrides[2],
+        header.discountOverrides[3],
+      ]);
+    });
+
+    test('a hand-picked one is picked again, once', () {
+      final manual = [rule(id: 'q', isManual: true)];
+      expect(
+        restorePromotionHeader(header, 'q', manual).manualPromotionIds,
+        ['m', 'q'],
+      );
+      expect(
+        restorePromotionHeader(
+          header.copyWith(manualPromotionIds: ['q']),
+          'q',
+          manual,
+        ).manualPromotionIds,
+        ['q'],
+      );
+    });
+  });
+
+  group('releasedPromotions', () {
+    final item = rule(id: 'p', name: 'Promo Baris');
+    final whole = rule(
+      id: 't',
+      name: 'Promo Nota',
+      resultType: 'TRANSACTION_DISCOUNT',
+    );
+    final lines = [line('a'), line('b', p: product(id: 'prd_teh'))];
+    var asked = 0;
+    ReleasedPromotions released(
+      CartPromotionHeader header, [
+      List<POSPromotionRule>? rules,
+    ]) =>
+        releasedPromotions(rules ?? [item, whole], header, (h) {
+          asked++;
+          return applyCartPromotions(
+            lines,
+            rules ?? [item, whole],
+            ctx(
+              manualPromotionIds: h.manualPromotionIds,
+              excludedPromotionIds: h.excludedPromotionIds,
+            ),
+          );
+        });
+    setUp(() => asked = 0);
+
+    test('nothing taken off is nothing listed, and nothing evaluated', () {
+      final r = released(const CartPromotionHeader());
+      expect(r.transaction, isEmpty);
+      expect(r.lines, isEmpty);
+      expect(asked, 0);
+    });
+
+    test('a transaction one by its result type, a line one where it lands', () {
+      final r = released(
+        const CartPromotionHeader(excludedPromotionIds: ['t', 'p']),
+      );
+      expect(r.transaction.map((p) => p.name), ['Promo Nota']);
+      expect(r.lines.keys, ['a']);
+      expect(r.lines['a']!.single.name, 'Promo Baris');
+      expect(asked, 1);
+    });
+
+    test('a transaction one that would not land now is still listed', () {
+      final r = released(
+        const CartPromotionHeader(excludedPromotionIds: ['t']),
+        [rule(id: 't', minQty: 5, resultType: 'TRANSACTION_DISCOUNT')],
+      );
+      expect(r.transaction.single.id, 't');
+      expect(asked, 0);
+    });
+
+    test('the line it was taken off keeps it, though it no longer lands', () {
+      final r = released(
+        const CartPromotionHeader(
+          excludedPromotionIds: ['p'],
+          discountOverrides: [
+            CartDiscountOverride(
+              kind: POSDiscountOverrideKind.promotion,
+              lineId: 'b',
+              promotionId: 'p',
+            ),
+          ],
+        ),
+        [rule(id: 'p', minQty: 5)],
+      );
+      expect(r.lines.keys, ['b']);
+    });
+
+    test('a promotion no longer synced is not offered', () {
+      final r = released(
+        const CartPromotionHeader(excludedPromotionIds: ['x']),
+      );
+      expect(r.transaction, isEmpty);
+      expect(r.lines, isEmpty);
+    });
+
+    test('a hand-picked one is tried picked', () {
+      final r = released(
+        const CartPromotionHeader(excludedPromotionIds: ['m']),
+        [rule(id: 'm', isManual: true)],
+      );
+      expect(r.lines['a']!.single.id, 'm');
     });
   });
 

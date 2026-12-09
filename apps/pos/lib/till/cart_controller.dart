@@ -14,6 +14,7 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_cart.dart' as pos_cart;
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_promotion.dart' as pos_promotion;
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
@@ -108,8 +109,20 @@ class CartController extends ChangeNotifier {
   @override
   void notifyListeners() {
     _summary = null;
+    _releasedPromotions = null;
     super.notifyListeners();
   }
+
+  /// The promotions cancelled on this basket (Batalkan) that are still synced: on the sale, and
+  /// on the lines that would hold them again ([releasedPromotions] of `pn_pos`). Worked out once
+  /// per change.
+  ReleasedPromotions get releasedPromotions =>
+      _releasedPromotions ??= pos_promotion.releasedPromotions(
+        promotionRules,
+        _header,
+        (header) => evaluate(_entered, header),
+      );
+  ReleasedPromotions? _releasedPromotions;
 
   /// The promotions on the whole sale, in the order they were applied.
   List<AppliedTransactionPromo> get transactionPromotions =>
@@ -117,6 +130,10 @@ class CartController extends ChangeNotifier {
 
   /// Hand-picked promotions that apply here and now, picked or not ("Promo Transaksi").
   List<POSPromotionRule> get manualPromotions => _evaluated.manualPromotions;
+
+  /// The synced promotions, in the order the sync lists them; empty while the add-on is off.
+  List<POSPromotionRule> get promotionRules =>
+      _pricing.promotions?.promotions ?? const [];
 
   /// What was picked, taken off and logged for promotions in this basket.
   CartPromotionHeader get promotionHeader => _header;
@@ -144,7 +161,41 @@ class CartController extends ChangeNotifier {
   CartPromotionResult evaluate(
     List<CartLine> lines, [
     CartPromotionHeader? header,
-  ]) {
+  ]) => _evaluateFor(lines, header ?? _header, _customer);
+
+  /// What a basket that is not on the till comes to here and now, as it would once resumed:
+  /// [lines] (a held basket's, as entered) priced for [customer] (the basket's own, a walk-in
+  /// when it has none), with its [header] and its [billDiscount]. The basket on the till is not
+  /// touched and no listener is told: it is for a held basket's bill (KONTRAK-POS-FLUTTER §12).
+  ({
+    List<CartLine> lines,
+    List<AppliedTransactionPromo> transactionPromotions,
+    CartSummary summary,
+  })
+  summarizeBasket(
+    List<CartLine> lines, {
+    required BillDiscount billDiscount,
+    CartPromotionHeader header = const CartPromotionHeader(),
+    PricingCustomer customer = const PricingCustomer(),
+  }) {
+    final evaluated = _evaluateFor(lines, header, customer);
+    return (
+      lines: evaluated.lines,
+      transactionPromotions: evaluated.transactionPromotions,
+      summary: summarizeCart(
+        evaluated.lines,
+        evaluated.transactionPromotions,
+        pos_cart.setBillDiscount(billDiscount),
+        _preferences,
+      ),
+    );
+  }
+
+  CartPromotionResult _evaluateFor(
+    List<CartLine> lines,
+    CartPromotionHeader picks,
+    PricingCustomer customer,
+  ) {
     final rules = _pricing.promotions?.promotions;
     final pricing = _cartPricing;
     if (rules == null && pricing == null && !lines.any(hasPricingParts)) {
@@ -156,9 +207,8 @@ class CartController extends ChangeNotifier {
     }
     final at = _now();
     final date = _isoDate(at);
-    final picks = header ?? _header;
     return applyCartPromotions(
-      priceCart(lines, date: date, pricing: pricing, customer: _customer),
+      priceCart(lines, date: date, pricing: pricing, customer: customer),
       rules,
       PromotionContext(
         date: date,
@@ -223,7 +273,7 @@ class CartController extends ChangeNotifier {
     _changed();
   }
 
-  /// "Lepas promo": the promotion stays off for this basket, and the taking-off is logged for
+  /// "Batalkan" on a promotion: it stays off for this basket, and the taking-off is logged for
   /// the server ([lineId] for a line's promotion, none for one on the whole sale).
   void removePromotion(String promotionId, String formula, {String? lineId}) {
     _header = CartPromotionHeader(
@@ -243,6 +293,14 @@ class CartController extends ChangeNotifier {
     _changed();
   }
 
+  /// "Gunakan" on a cancelled promotion: it is no longer taken off, and its entries leave the
+  /// override log ([restorePromotionHeader]). A hand-picked one is picked again. Where its
+  /// conditions still hold it lands as it did before it was taken off.
+  void restorePromotion(String promotionId) {
+    _header = restorePromotionHeader(_header, promotionId, promotionRules);
+    _changed();
+  }
+
   /// Changes ([formula]) or removes (null) the starting discount of a line, and logs it.
   ///
   /// Worked on [inputLines], not [lines]: the other lines go back as the cashier left them, so a
@@ -256,6 +314,33 @@ class CartController extends ChangeNotifier {
       discountOverrides: [..._header.discountOverrides, override],
     );
     _changed();
+  }
+
+  /// "Gunakan" on a cancelled starting discount: the line takes its own starting discount again
+  /// and its entries leave the log ([restoreInitialDiscount] of `pn_pos`).
+  void restoreInitialDiscount(String lineId) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    final result = pos_promotion.restoreInitialDiscount(
+      inputLines,
+      _header.discountOverrides,
+      lineId,
+    );
+    _entered = result.lines;
+    _header = _header.copyWith(discountOverrides: result.overrides);
+    _changed();
+  }
+
+  /// The starting discount [lineId] has of its own, before the cashier changed or cancelled it:
+  /// the line priced now as if untouched. Null when it has none, or the line is gone.
+  LineInitialDiscount? originalInitialDiscount(String lineId) {
+    final line = _entered.where((l) => l.id == lineId).firstOrNull;
+    if (line == null) return null;
+    return priceCart(
+      [line.copyWith(initialDiscountOverridden: null, initialDiscount: null)],
+      date: _isoDate(_now()),
+      pricing: _cartPricing,
+      customer: _customer,
+    ).single.initialDiscount;
   }
 
   /// The plan of a part of a split bill for [selection]. A priced or promoted cart works each side

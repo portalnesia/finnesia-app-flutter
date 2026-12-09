@@ -71,3 +71,13 @@ TaxPresentation taxInclusivePresentation(
     hasIncludedTax: true,
   );
 }
+
+/// The subtotal a printed slip shows: what its lines come to after their own discounts, in the
+/// prices it printed.
+///
+/// [subtotal] is the sale's `subtotal` (net line subtotals, before tax). A tax-inclusive line
+/// prints its price with the tax inside, so that tax ([TaxPresentation.includedTax]) is added
+/// back; a sale with only tax-exclusive lines prints [subtotal] as it is. The rows under it are
+/// unchanged: the added tax as "Pajak", the included tax as a note, and the sale's total.
+num printedSubtotal(num subtotal, TaxPresentation tax) =>
+    subtotal + tax.includedTax;

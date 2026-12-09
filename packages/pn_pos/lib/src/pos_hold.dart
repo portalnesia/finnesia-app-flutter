@@ -37,6 +37,11 @@ abstract class HeldOrder with _$HeldOrder {
     String? customerPriceCategoryId,
     String? customerDiscountCategoryId,
     String? customerDiscountFormula,
+
+    /// The name of [customerId] when the basket was held, so its bill names the customer and
+    /// the resumed basket shows them without a read (KONTRAK-POS-FLUTTER §12). Null on a basket
+    /// held before it was kept, or while the name was not known yet.
+    String? customerName,
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
@@ -79,6 +84,9 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
     String? customerPriceCategoryId,
     String? customerDiscountCategoryId,
     String? customerDiscountFormula,
+
+    /// The name of [customerId]; see [HeldOrder.customerName].
+    String? customerName,
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
@@ -180,6 +188,7 @@ Future<HeldOrder> holdOrder(
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,
     customerDiscountFormula: draft.customerDiscountFormula,
+    customerName: draft.customerName,
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
@@ -242,6 +251,7 @@ Future<HeldOrder?> updateHeldOrder(
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,
     customerDiscountFormula: draft.customerDiscountFormula,
+    customerName: draft.customerName,
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,

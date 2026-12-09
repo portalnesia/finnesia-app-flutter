@@ -837,6 +837,98 @@ void main() {
       expect(c.lines.single.promotions, isNull);
     });
 
+    // KONTRAK-PERBAIKAN-AKHIR "Promo yang dilepas bisa dipakai lagi".
+    group('a promotion taken off is used again', () {
+      // The payload as text: the lists in it compare by identity.
+      ({num payable, String payload}) state(CartController c) => (
+        payable: c.payable,
+        payload: posCheckoutHeader(
+          c.lines,
+          c.transactionPromotions,
+          c.promotionHeader.discountOverrides,
+        ).toString(),
+      );
+
+      test('on a line: the figures and the payload are as before', () {
+        final c = cart()
+          ..setPricing(promos([promo()]))
+          ..add(product('a'))
+          ..add(product('b'));
+        final before = state(c);
+        final lineId = c.lines.first.id;
+        c.removePromotion('prm_1', '10', lineId: lineId);
+        expect(c.releasedPromotions.lines.keys, [lineId]);
+        expect(c.releasedPromotions.transaction, isEmpty);
+
+        c.restorePromotion('prm_1');
+        expect(state(c), before);
+        expect(c.promotionHeader, const CartPromotionHeader());
+        expect(c.releasedPromotions.lines, isEmpty);
+        expect(c.lines.first.promotions?.single.promotionId, 'prm_1');
+      });
+
+      test('on the sale: the figures and the payload are as before', () {
+        final c = cart()
+          ..setPricing(promos([promo(resultType: 'TRANSACTION_DISCOUNT')]))
+          ..add(product('a'));
+        final before = state(c);
+        c.removePromotion('prm_1', '10');
+        expect(c.payable, 10000);
+        expect(c.releasedPromotions.lines, isEmpty);
+        expect(c.releasedPromotions.transaction.single.name, 'Promo prm_1');
+
+        c.restorePromotion('prm_1');
+        expect(state(c), before);
+        expect(c.promotionHeader.discountOverrides, isEmpty);
+      });
+
+      test('a hand-picked one comes back picked', () {
+        final c = cart()
+          ..setPricing(promos([promo(isManual: true)]))
+          ..add(product('a'))
+          ..setPromotionPicked('prm_1', picked: true);
+        expect(c.payable, 9000);
+        c.removePromotion('prm_1', '10', lineId: c.lines.single.id);
+        expect(c.payable, 10000);
+        c.restorePromotion('prm_1');
+        expect(c.payable, 9000);
+        expect(c.promotionHeader.manualPromotionIds, ['prm_1']);
+      });
+
+      test('only that promotion comes back; other entries stay', () {
+        final c = cart()
+          ..setPricing(
+            promos([
+              promo(),
+              promo(id: 'prm_2', resultType: 'TRANSACTION_DISCOUNT'),
+            ]),
+          )
+          ..add(product('a'));
+        c.removePromotion('prm_1', '10', lineId: c.lines.single.id);
+        c.removePromotion('prm_2', '10');
+        c.restorePromotion('prm_1');
+        expect(c.promotionHeader.excludedPromotionIds, ['prm_2']);
+        expect(c.promotionHeader.discountOverrides.single.promotionId, 'prm_2');
+      });
+
+      test('after holding and resuming the basket', () {
+        final c = cart()
+          ..setPricing(promos([promo()]))
+          ..add(product('a'));
+        final payable = c.payable;
+        c.removePromotion('prm_1', '10', lineId: c.lines.single.id);
+        final held = (lines: c.inputLines, header: c.promotionHeader);
+        c
+          ..clear()
+          ..replaceAll(held.lines, promotionHeader: held.header);
+        expect(c.releasedPromotions.lines.keys, [c.lines.single.id]);
+
+        c.restorePromotion('prm_1');
+        expect(c.payable, payable);
+        expect(c.promotionHeader.discountOverrides, isEmpty);
+      });
+    });
+
     test('a starting discount changed by the cashier stays and is logged', () {
       final c = cart()
         ..setPricing(
@@ -853,6 +945,59 @@ void main() {
       expect(c.lines.single.initialDiscount, isNull);
       expect(c.payable, 10000);
       expect(c.promotionHeader.discountOverrides.single.before, '10');
+    });
+
+    // KONTRAK-PERBAIKAN-AKHIR TAMBAHAN: a cancelled starting discount is used again.
+    group('a cancelled starting discount is used again', () {
+      CartController priced() => cart()
+        ..setPricing(
+          const PricingSnapshot(
+            priceAdjustments: POSPriceAdjustmentSyncResponse(
+              enabled: true,
+              generalCategoryId: 'umum',
+            ),
+          ),
+        )
+        ..add(product('a').copyWith(defaultDiscountFormula: '10'))
+        ..add(product('b').copyWith(defaultDiscountFormula: '5'));
+
+      test('the figures and the log are as before', () {
+        final c = priced();
+        final id = c.lines.first.id;
+        final payable = c.payable;
+        c.changeInitialDiscount(id, '3');
+        c.changeInitialDiscount(id, null);
+        c.changeInitialDiscount(c.lines.last.id, null);
+        expect(c.originalInitialDiscount(id)?.formula, '10');
+
+        c.restoreInitialDiscount(id);
+        expect(c.lines.first.initialDiscount?.formula, '10');
+        expect(c.lines.first.initialDiscountOverridden, isNull);
+        expect(c.originalInitialDiscount(id)?.formula, '10');
+        // Only the other line's entry stays.
+        expect(
+          c.promotionHeader.discountOverrides.single.lineId,
+          c.lines.last.id,
+        );
+        c.restoreInitialDiscount(c.lines.last.id);
+        expect(c.payable, payable);
+        expect(c.promotionHeader.discountOverrides, isEmpty);
+      });
+
+      test('after holding and resuming the basket', () {
+        final c = priced();
+        final payable = c.payable;
+        c.changeInitialDiscount(c.lines.first.id, null);
+        final held = (lines: c.inputLines, header: c.promotionHeader);
+        c
+          ..clear()
+          ..replaceAll(held.lines, promotionHeader: held.header);
+        final id = c.lines.first.id;
+        expect(c.originalInitialDiscount(id)?.formula, '10');
+        c.restoreInitialDiscount(id);
+        expect(c.payable, payable);
+        expect(c.promotionHeader.discountOverrides, isEmpty);
+      });
     });
 
     test('emptying the till forgets the picks and the log', () {
@@ -881,6 +1026,84 @@ void main() {
       c.setPricing(const PricingSnapshot());
       expect(c.lines.single.promotions, isNull);
       expect(c.payable, 10000);
+    });
+
+    // KONTRAK-POS-FLUTTER §12: a held basket's bill, printed from the list without resuming it,
+    // shows what the basket would show on the till now.
+    group('summarizeBasket', () {
+      const grosir = PricingSnapshot(
+        priceAdjustments: POSPriceAdjustmentSyncResponse(
+          enabled: true,
+          generalCategoryId: 'umum',
+          priceRows: [
+            POSPriceCandidate(
+              categoryId: 'grosir',
+              adjustmentId: 'adj_1',
+              effectiveDate: '2026-12-01',
+              productId: 'a',
+              price: 8000,
+            ),
+          ],
+        ),
+      );
+
+      test('is what the basket comes to once resumed, with its promotions '
+          'and its bill discount', () {
+        final c = cart()
+          ..setPricing(promos([promo(resultType: 'TRANSACTION_DISCOUNT')]));
+        final basket = [CartLine(id: 'x', product: product('a'), qty: 2)];
+        const discount = BillDiscount(amount: 1000);
+
+        final held = c.summarizeBasket(basket, billDiscount: discount);
+        c.replaceAll(basket, billDiscount: discount);
+
+        expect(held.transactionPromotions.single.discountAmount, 2000);
+        expect(held.summary.grandTotal, c.payable);
+        expect(held.summary.grandTotal, 17000);
+        expect(held.lines.length, c.lines.length);
+      });
+
+      test('prices for the basket\'s own customer, not the till\'s', () {
+        final c = cart()
+          ..setPricing(grosir)
+          ..add(product('b'))
+          ..setCustomer(const PricingCustomer(priceCategoryId: 'grosir'));
+        final basket = [CartLine(id: 'x', product: product('a'), qty: 1)];
+
+        final walkIn = c.summarizeBasket(
+          basket,
+          billDiscount: const BillDiscount(),
+        );
+        final wholesale = c.summarizeBasket(
+          basket,
+          billDiscount: const BillDiscount(),
+          customer: const PricingCustomer(priceCategoryId: 'grosir'),
+        );
+
+        expect(walkIn.summary.grandTotal, 10000);
+        expect(wholesale.summary.grandTotal, 8000);
+      });
+
+      test('leaves the basket on the till as it was, and tells no one', () {
+        final c = cart()
+          ..setPricing(promos([promo(isManual: true)]))
+          ..add(product('b'));
+        var told = 0;
+        c.addListener(() => told++);
+
+        final held = c.summarizeBasket(
+          [CartLine(id: 'x', product: product('a'), qty: 1)],
+          billDiscount: const BillDiscount(percent: 10),
+          header: const CartPromotionHeader(manualPromotionIds: ['prm_1']),
+        );
+
+        // The hand-picked promotion of the held basket (10%), then 10% of what is left.
+        expect(held.summary.grandTotal, 8100);
+        expect(told, 0);
+        expect(c.lines.single.product.id, 'b');
+        expect(c.promotionHeader, const CartPromotionHeader());
+        expect(c.payable, 10000);
+      });
     });
   });
 
