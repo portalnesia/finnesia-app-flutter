@@ -9,12 +9,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
+import 'package:pn_types/src/master_data.dart';
+import 'package:pn_types/src/pos.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/till/quick_create.dart';
+import 'package:pos/till/till_copy.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 // Written new. The detail and the picker's two reads are one component's state, so there is no
@@ -1178,6 +1183,269 @@ void restoring() {
       transport.release(3, ok(contactJson('cz', 'Zaki')));
       await retryingZ;
       expect(controller.detail.customerName, 'Zaki');
+    });
+  });
+
+  // The till's refresh reads the POS settings again and puts them on the detail: a table number
+  // switched on, or another default customer, reaches the till without a new shift.
+  group('applying the settings again', () {
+    test('switches the table and queue fields, and says so', () {
+      final (:controller, transport: _) = rig();
+      var told = 0;
+      controller.addListener(() => told++);
+
+      controller.applyPreferences(
+        const POSPreferences(
+          requireShift: true,
+          showTableNumber: true,
+          showQueueNumber: true,
+        ),
+      );
+
+      expect(controller.showTableNumber, isTrue);
+      expect(controller.showQueueNumber, isTrue);
+      expect(told, 1);
+    });
+
+    test('the same settings change nothing and ask nothing', () {
+      final (:controller, :transport) = rig(showTableNumber: true);
+      var told = 0;
+      controller.addListener(() => told++);
+
+      controller.applyPreferences(
+        const POSPreferences(requireShift: true, showTableNumber: true),
+      );
+
+      expect(told, 0);
+      expect(transport.requests, isEmpty);
+    });
+
+    test('a new default customer takes the place of the old one, and is '
+        'named', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c1');
+      transport.respond(ok(contactJson('c2', 'UMUM BARU')));
+
+      controller.applyPreferences(
+        const POSPreferences(requireShift: true, defaultCustomerId: 'c2'),
+      );
+      await settle();
+
+      expect(controller.defaultCustomerId, 'c2');
+      expect(controller.detail.customerId, 'c2');
+      expect(controller.detail.customerName, 'UMUM BARU');
+      // The next sale starts from the new default too.
+      controller.reset();
+      expect(controller.detail.customerId, 'c2');
+    });
+
+    test(
+      'a customer the cashier picked stays when the default changes',
+      () async {
+        final (:controller, :transport) = rig(defaultCustomerId: 'c1');
+        controller.pickCustomer(
+          const TransactionDetail(customerId: 'c7', customerName: 'Budi'),
+        );
+        transport.respond(ok(contactJson('c2', 'UMUM BARU')));
+
+        controller.applyPreferences(
+          const POSPreferences(requireShift: true, defaultCustomerId: 'c2'),
+        );
+        await settle();
+
+        expect(controller.detail.customerId, 'c7');
+      },
+    );
+
+    test('a default taken away leaves a fresh sale without one', () {
+      final (:controller, transport: _) = rig(defaultCustomerId: 'c1');
+
+      controller.applyPreferences(const POSPreferences(requireShift: true));
+
+      expect(controller.detail.customerId, '');
+    });
+
+    test('queue numbering switched on reads the next number', () async {
+      final (:controller, :transport) = rig(showQueueNumber: true);
+      transport.respond(ok({'next_queue_number': '12'}));
+
+      controller.applyPreferences(
+        const POSPreferences(
+          requireShift: true,
+          showQueueNumber: true,
+          queueNumberAuto: true,
+        ),
+      );
+      await settle();
+
+      expect(controller.detail.queueNumber, '12');
+    });
+  });
+
+  group('refreshing', () {
+    test('reads the default customer and the picker\'s page again', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c1');
+      opening(transport, customers: [contactJson('c1', 'UMUM')]);
+      await controller.open();
+
+      transport
+        ..respond(ok(contactJson('c1', 'UMUM (baru)')))
+        ..respond(
+          page([contactJson('c1', 'UMUM (baru)'), contactJson('c3', 'Sari')]),
+        );
+      expect(await controller.refresh(), isNull);
+
+      expect(controller.detail.customerName, 'UMUM (baru)');
+      final rows = (controller.state as Ready<List<TransactionDetail>>).data;
+      expect(rows.map((r) => r.customerName), ['UMUM (baru)', 'Sari']);
+    });
+
+    test(
+      'keeps the picker\'s rows when the read fails, and answers why',
+      () async {
+        final (:controller, :transport) = rig();
+        opening(transport, customers: [contactJson('c1', 'Budi')]);
+        await controller.open();
+
+        transport.fail(TransportException('offline'));
+        final failure = await controller.refresh();
+
+        expect(failure, isA<TransportException>());
+        final rows = (controller.state as Ready<List<TransactionDetail>>).data;
+        expect(rows.map((r) => r.customerName), ['Budi']);
+      },
+    );
+
+    test(
+      'a default customer that could not be read is a failure too',
+      () async {
+        final (:controller, :transport) = rig(defaultCustomerId: 'c1');
+        transport
+          ..respond(
+            TransportResponse(
+              status: 503,
+              headers: _json,
+              body: '{"error":{"message":"down"}}',
+            ),
+          )
+          ..respond(page([contactJson('c1', 'UMUM')]));
+
+        expect(await controller.refresh(), isNotNull);
+      },
+    );
+  });
+
+  group('the copy kept on the tablet', () {
+    final savedAt = DateTime.utc(2026, 12, 13, 9);
+
+    ({TransactionDetailController controller, FakeApiTransport transport})
+    copied(FakeTillCacheStore store, {String? defaultCustomerId}) {
+      final transport = FakeApiTransport();
+      final controller = TransactionDetailController(
+        client: ApiClient(transport: transport, language: () => 'id'),
+        outletId: 'out_1',
+        defaultCustomerId: defaultCustomerId,
+        debounce: const Duration(milliseconds: 20),
+        copy: TillCopy(
+          store: store,
+          companyId: 'comp_1',
+          outletId: 'out_1',
+          now: () => savedAt,
+        ),
+      );
+      addTearDown(controller.dispose);
+      return (controller: controller, transport: transport);
+    }
+
+    test('keeps the picker\'s first page and the default customer', () async {
+      final store = FakeTillCacheStore();
+      final (:controller, :transport) = copied(store, defaultCustomerId: 'c1');
+      transport.respond(ok(contactJson('c1', 'UMUM')));
+      await controller.loadDefault();
+      opening(transport, customers: [contactJson('c1', 'UMUM')]);
+      await controller.open();
+      await settle(10);
+
+      final kept = await store.read('comp_1', 'out_1');
+      expect(kept.defaultCustomer?.value.name, 'UMUM');
+      expect(kept.customers?.value.map((c) => c.name), ['UMUM']);
+    });
+
+    test('offline, the picker offers the copy, searched by name', () async {
+      final store = FakeTillCacheStore();
+      await store.write(
+        'comp_1',
+        'out_1',
+        TillCache(
+          customers: TillCachePart(
+            value: const [
+              Contact(id: 'c1', name: 'Budi'),
+              Contact(id: 'c2', name: 'Sari'),
+            ],
+            savedAt: savedAt,
+          ),
+        ),
+      );
+      final (:controller, :transport) = copied(store);
+      transport.fail(TransportException('offline'));
+
+      await controller.open();
+      expect(
+        (controller.state as Ready<List<TransactionDetail>>).data.map(
+          (r) => r.customerName,
+        ),
+        ['Budi', 'Sari'],
+      );
+
+      transport.fail(TransportException('offline'));
+      controller.setSearch('sar');
+      await settle();
+      expect(
+        (controller.state as Ready<List<TransactionDetail>>).data.map(
+          (r) => r.customerName,
+        ),
+        ['Sari'],
+      );
+    });
+
+    test('offline, the default customer is named from the copy', () async {
+      final store = FakeTillCacheStore();
+      await store.write(
+        'comp_1',
+        'out_1',
+        TillCache(
+          defaultCustomer: TillCachePart(
+            value: const Contact(id: 'c1', name: 'UMUM'),
+            savedAt: savedAt,
+          ),
+        ),
+      );
+      final (:controller, :transport) = copied(store, defaultCustomerId: 'c1');
+      transport.fail(TransportException('offline'));
+
+      await controller.loadDefault();
+
+      expect(controller.detail.customerName, 'UMUM');
+    });
+
+    // The copy of another default is not this one's name.
+    test('a kept default of another customer is not used', () async {
+      final store = FakeTillCacheStore();
+      await store.write(
+        'comp_1',
+        'out_1',
+        TillCache(
+          defaultCustomer: TillCachePart(
+            value: const Contact(id: 'c9', name: 'LAMA'),
+            savedAt: savedAt,
+          ),
+        ),
+      );
+      final (:controller, :transport) = copied(store, defaultCustomerId: 'c1');
+      transport.fail(TransportException('offline'));
+
+      await controller.loadDefault();
+
+      expect(controller.detail.customerName, isNull);
     });
   });
 }

@@ -35,19 +35,24 @@ class GrantedPermissions extends ChangeNotifier {
       Permissions.of(membership: membership, granted: _granted);
 
   /// Reads what the server allows this cashier, unless they own the company and need no asking.
-  Future<void> load() async {
-    if (permissions.isOwner) return;
+  /// Read again (the till's refresh), the new answer replaces the old one.
+  ///
+  /// Answers why the read failed, or null. A failure keeps what was granted before: nothing on a
+  /// first read, the last answer on a later one.
+  Future<Object?> load() async {
+    if (permissions.isOwner) return null;
     try {
       _granted = await TeamApi.permissionsMy(client);
-    } on ApiError {
-      // Left as "nothing granted": the screen still works, and the buttons stay away.
-      return;
-    } on TransportException {
-      // Same: no answer means nothing extra, and the safe direction is to withhold it.
-      return;
+    } on ApiError catch (error) {
+      // Left as it was: the screen still works, and on a first read the buttons stay away.
+      return error;
+    } on TransportException catch (error) {
+      // Same: no answer means nothing new, and the safe direction is to withhold it.
+      return error;
     }
-    if (_disposed) return;
+    if (_disposed) return null;
     notifyListeners();
+    return null;
   }
 
   @override

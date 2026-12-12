@@ -15,7 +15,7 @@ import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_shift_report.dart';
 import 'package:pos/screens/common/print_flow.dart';
@@ -108,9 +108,9 @@ class _ShiftScreenState extends State<ShiftScreen> {
                   children: [
                     // Wrapped, not replaced: the shift's own status stays where it was, and the
                     // avatar sits after it. A null status (nothing read yet) draws nothing at
-                    // all, and the avatar is still the company this tablet is on.
+                    // all, and the avatar is still the cashier signed in.
                     ?_statusBadge(controller, l10n),
-                    const CompanyAvatar(),
+                    const UserAvatar(),
                   ],
                 ),
               ),

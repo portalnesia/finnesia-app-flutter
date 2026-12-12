@@ -2478,4 +2478,48 @@ class L10nEn extends L10n {
   String serialZeroQuantity(String number) {
     return 'Number $number still has a quantity of 0. Enter how many, or remove the number.';
   }
+
+  @override
+  String get tillRefresh => 'Refresh data';
+
+  @override
+  String tillRefreshFailed(String parts) {
+    return 'Could not refresh $parts. The till keeps using the last data it read; try again once the connection is back.';
+  }
+
+  @override
+  String get tillRefreshPartProducts => 'products';
+
+  @override
+  String get tillRefreshPartStock => 'stock';
+
+  @override
+  String get tillRefreshPartPricing => 'promotions and special prices';
+
+  @override
+  String get tillRefreshPartCustomers => 'customers';
+
+  @override
+  String get tillRefreshPartSettings => 'till settings';
+
+  @override
+  String get tillRefreshPartSerials => 'serial numbers';
+
+  @override
+  String get tillRefreshPartPermissions => 'cashier permissions';
+
+  @override
+  String get tillRefreshPartPaymentMethods => 'payment methods';
+
+  @override
+  String get tillRefreshPartProfile => 'profile';
+
+  @override
+  String get tillPricingStale =>
+      'Promotions and special prices could not be updated. The till is using the last ones it saved.';
+
+  @override
+  String tillStatusCopy(String time) {
+    return 'Data last updated $time';
+  }
 }

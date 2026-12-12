@@ -231,4 +231,94 @@ void main() {
       expect(asked, 1);
     });
   });
+
+  // A failed ask used to fall back to the cache in silence. The till now says it is pricing from
+  // the last lists it read, once, and not again at every five-minute ask that fails too.
+  group('telling the till it prices from the last lists', () {
+    test('says so when an ask could not be answered, and why', () {
+      fakeAsync((async) {
+        failure = TransportException('offline');
+        final sync = rig();
+        var told = 0;
+        sync.addListener(() => told++);
+
+        sync.start();
+        async.flushMicrotasks();
+
+        expect(sync.isUsingStored, isTrue);
+        expect(sync.lastFailure, isA<TransportException>());
+        expect(told, greaterThan(0));
+        sync.dispose();
+      });
+    });
+
+    test('a server error counts too', () {
+      fakeAsync((async) {
+        failure = ApiError('down', status: 503);
+        final sync = rig();
+
+        sync.start();
+        async.flushMicrotasks();
+
+        expect(sync.isUsingStored, isTrue);
+        sync.dispose();
+      });
+    });
+
+    // A role or a server without promotions answers the same every time: the till prices as it
+    // always did without them, and there is nothing to point out.
+    for (final status in [403, 404]) {
+      test('a $status is not a failure to point out', () {
+        fakeAsync((async) {
+          failure = ApiError('no', status: status);
+          final sync = rig();
+
+          sync.start();
+          async.flushMicrotasks();
+
+          expect(sync.isUsingStored, isFalse);
+          expect(sync.lastFailure, isNull);
+          sync.dispose();
+        });
+      });
+    }
+
+    test('stays said, without telling again, while the asks keep failing', () {
+      fakeAsync((async) {
+        failure = TransportException('offline');
+        final sync = rig();
+        sync.start();
+        async.flushMicrotasks();
+        var flips = 0;
+        var was = sync.isUsingStored;
+        sync.addListener(() {
+          if (sync.isUsingStored != was) flips++;
+          was = sync.isUsingStored;
+        });
+
+        async.elapse(minute * 10);
+
+        expect(asked, greaterThan(5));
+        expect(sync.isUsingStored, isTrue);
+        expect(flips, 0);
+        sync.dispose();
+      });
+    });
+
+    test('is over once an ask gets through', () {
+      fakeAsync((async) {
+        failure = TransportException('offline');
+        final sync = rig();
+        sync.start();
+        async.flushMicrotasks();
+
+        failure = null;
+        async.elapse(minute);
+
+        expect(sync.isUsingStored, isFalse);
+        expect(sync.lastFailure, isNull);
+        sync.dispose();
+      });
+    });
+  });
 }

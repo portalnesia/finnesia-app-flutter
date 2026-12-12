@@ -9,19 +9,26 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/endpoints/products.dart';
+import 'package:pn_types/src/api/page.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/state/paged_loadable.dart';
+import 'package:pos/till/till_copy.dart';
 
 /// One page of the grid. The server does the searching and the paging, so a shop with more
 /// products than fit on a screen still shows all of them.
 const _pageSize = 50;
+
+/// The parts of the grid that can be the copy kept on the tablet.
+enum _CopiedPart { categories, products, stock }
 
 /// What the till sells from: the categories, the products (searched, filtered, paged) and the
 /// stock of the outlet.
@@ -36,6 +43,7 @@ class CatalogController extends ChangeNotifier {
     required this.outletId,
     required this._analytics,
     this.debounce = const Duration(milliseconds: 300),
+    this.copy,
   });
 
   final ApiClient client;
@@ -48,34 +56,144 @@ class CatalogController extends ChangeNotifier {
   /// types a letter at a time, and a request per letter is what N+1 looks like from the UI.
   final Duration debounce;
 
+  /// The copy of the first screen kept on the tablet: shown while the first answers are out, and
+  /// instead of them when the server cannot be reached. Null: no copy, as before.
+  final TillCopy? copy;
+
   late final categories = Loadable<List<Category>>(
-    // A category can opt out of the till's strip the same way a product opts out of the grid:
-    // raw materials and back-office groupings are not things a cashier sells.
-    () => MasterApi.categoriesList(
-      client,
-      query: {'pos_visible': 'true', 'page_size': 50},
+    () => _orCopy(
+      _CopiedPart.categories,
+      // A category can opt out of the till's strip the same way a product opts out of the grid:
+      // raw materials and back-office groupings are not things a cashier sells.
+      () => MasterApi.categoriesList(
+        client,
+        query: {'pos_visible': 'true', 'page_size': 50},
+      ),
+      copied: (kept) => kept.categories,
+      keep: (value) => copy?.keep(categories: value),
     ),
   );
 
-  late final products = PagedLoadable<Product>(
-    (cursor) => ProductsApi.list(
-      client,
-      cursor: cursor,
-      query: {
-        if (_applied.isNotEmpty) 'q': _applied,
-        if (_categoryId != null) 'category_id': _categoryId,
-        // Raw materials and packaging exist as products but are never rung up.
-        'sellable': 'true',
-        'page_size': _pageSize,
-      },
-    ),
-  );
+  late final products = PagedLoadable<Product>(_readProducts);
 
   /// One request for the whole grid: product id to quantity on hand. A count fetched per card
   /// would be N+1 by construction, and the grid redraws on every keystroke.
   late final stock = Loadable<Map<String, num>>(
-    () => PosApi.stock(client, query: {'outlet_id': outletId}),
+    () => _orCopy(
+      _CopiedPart.stock,
+      () => PosApi.stock(client, query: {'outlet_id': outletId}),
+      copied: (kept) => kept.stock,
+      keep: (value) => copy?.keep(stock: value),
+    ),
   );
+
+  /// When each part on screen that is the copy, for want of a connection, was read.
+  final _copiedAt = <_CopiedPart, DateTime>{};
+
+  /// Why the last read of each part fell back to the copy, for [refreshProducts] and
+  /// [refreshStock] to report: the copy on screen is not the refresh the cashier asked for.
+  final _fellBack = <_CopiedPart, Object>{};
+
+  /// When the oldest part on screen that is the copy was read, or null when everything on screen
+  /// came from the server. The copy shown while the first answers are out does not count: it is
+  /// replaced a moment later, and only a till that could not reach the server has anything to
+  /// point out.
+  DateTime? get copySavedAt {
+    if (_copiedAt.isEmpty) return null;
+    return _copiedAt.values.reduce((a, b) => a.isBefore(b) ? a : b);
+  }
+
+  Future<CursorPage<Product>> _readProducts(String? cursor) {
+    // Read now: the cashier may type on while the answer is out.
+    final search = _applied;
+    final categoryId = _categoryId;
+    Future<CursorPage<Product>> ask() => ProductsApi.list(
+      client,
+      cursor: cursor,
+      query: {
+        if (search.isNotEmpty) 'q': search,
+        'category_id': ?categoryId,
+        // Raw materials and packaging exist as products but are never rung up.
+        'sellable': 'true',
+        'page_size': _pageSize,
+      },
+    );
+    // A next page has no copy: only the first screen is kept.
+    if (cursor != null) return ask();
+    final isFirstScreen = search.isEmpty && categoryId == null;
+    return _orCopy(
+      _CopiedPart.products,
+      ask,
+      copied: (kept) {
+        final stored = kept.products;
+        if (stored == null) return null;
+        return TillCachePart(
+          value: CursorPage<Product>(
+            items: filterCachedProducts(
+              stored.value,
+              query: search,
+              categoryId: categoryId,
+            ),
+          ),
+          savedAt: stored.savedAt,
+        );
+      },
+      keep: (page) => isFirstScreen ? copy?.keep(products: page.items) : null,
+    );
+  }
+
+  /// [fetch]'s answer, kept as the copy by [keep]; or, when the server cannot be reached, the
+  /// copy from [copied], marked as such. A server error is not hidden behind the copy: it is an
+  /// answer, and the screen shows it as before.
+  Future<T> _orCopy<T>(
+    _CopiedPart part,
+    Future<T> Function() fetch, {
+    required TillCachePart<T>? Function(TillCache kept) copied,
+    required Future<void>? Function(T value) keep,
+  }) async {
+    final T value;
+    try {
+      value = await fetch();
+    } on TransportException catch (error) {
+      final copy = this.copy;
+      final kept = copy == null ? null : copied(await copy.read());
+      if (kept == null) rethrow;
+      _fellBack[part] = error;
+      _markCopied(part, kept.savedAt);
+      return kept.value;
+    }
+    _fellBack.remove(part);
+    _markCopied(part, null);
+    // Not awaited: the store's contract swallows a failed write, and the grid should not wait
+    // for the disk.
+    unawaited(keep(value));
+    return value;
+  }
+
+  void _markCopied(_CopiedPart part, DateTime? savedAt) {
+    final before = copySavedAt;
+    if (savedAt == null) {
+      _copiedAt.remove(part);
+    } else {
+      _copiedAt[part] = savedAt;
+    }
+    if (!_disposed && copySavedAt != before) notifyListeners();
+  }
+
+  /// Shows the copy while the first answers are out. The search and the category are empty when
+  /// the till opens, so the kept first screen is what the grid would show.
+  Future<void> _showCopy() async {
+    final copy = this.copy;
+    if (copy == null) return;
+    final kept = await copy.read();
+    if (_disposed) return;
+    if (kept.categories case final part?) categories.seed(part.value);
+    if (kept.products case final part?
+        when _applied.isEmpty && _categoryId == null) {
+      products.seed(part.value);
+    }
+    if (kept.stock case final part?) stock.seed(part.value);
+  }
 
   String _search = '';
   // The trimmed text the products on screen were asked for. Apart from [_search] so that a
@@ -98,9 +216,42 @@ class CatalogController extends ChangeNotifier {
     _ => const [],
   };
 
-  /// Reads everything the grid shows, together, one request each.
-  Future<void> load() =>
-      Future.wait([categories.load(), products.load(), stock.load()]);
+  /// Reads everything the grid shows, together, one request each, with the copy kept on the
+  /// tablet on screen until the answers are in.
+  Future<void> load() {
+    final loading = Future.wait([
+      categories.load(),
+      products.load(),
+      stock.load(),
+    ]);
+    unawaited(_showCopy());
+    return loading;
+  }
+
+  /// Reads the categories and the grid again in the background, for the search and the category
+  /// in use, keeping both on screen meanwhile. Answers why it failed (null when it worked); an
+  /// answer replaced by the copy for want of a connection is a failure too.
+  Future<Object?> refreshProducts() async {
+    final (categoriesFailed, productsFailed) = await (
+      _refreshPart(_CopiedPart.categories, categories.refresh),
+      _refreshPart(_CopiedPart.products, products.refresh),
+    ).wait;
+    return categoriesFailed ?? productsFailed;
+  }
+
+  /// Reads the stock again (after a sale, and on a refresh), keeping the counts on screen
+  /// meanwhile. Answers why it failed, as [refreshProducts] does.
+  Future<Object?> refreshStock() =>
+      _refreshPart(_CopiedPart.stock, stock.refresh);
+
+  Future<Object?> _refreshPart(
+    _CopiedPart part,
+    Future<Object?> Function() refresh,
+  ) async {
+    _fellBack.remove(part);
+    final failed = await refresh();
+    return failed ?? _fellBack[part];
+  }
 
   Future<void> loadMore() => products.loadMore();
 

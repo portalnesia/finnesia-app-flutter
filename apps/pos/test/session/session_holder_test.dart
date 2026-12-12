@@ -292,6 +292,72 @@ void main() {
     });
   });
 
+  // The till reads the cashier's profile again when it refreshes its data: a new name or photo
+  // reaches the header without a sign-out. Only the profile of the cashier signed in now is kept.
+  group('updateUser', () {
+    test('keeps the new name and photo, and persists them', () async {
+      final store = seeded(signedIn);
+      final holder = SessionHolder(store);
+      await holder.hydrate();
+
+      final changed = await holder.updateUser(
+        const SessionUser(
+          id: 'usr_1',
+          name: 'Budi Santoso',
+          picture: 'https://content.portalnesia.com/u/budi.jpg',
+        ),
+      );
+
+      expect(changed, isTrue);
+      expect(holder.current?.user?.name, 'Budi Santoso');
+      expect(
+        stored(store)?.user?.picture,
+        'https://content.portalnesia.com/u/budi.jpg',
+      );
+      // Nothing else about the session moves.
+      expect(stored(store)?.sessionToken, 'tok_1');
+      expect(stored(store)?.companies, signedIn.companies);
+    });
+
+    test('writes nothing when the profile is the same', () async {
+      final store = seeded(signedIn);
+      final holder = SessionHolder(store);
+      await holder.hydrate();
+      final operationsBefore = store.operations.length;
+
+      final changed = await holder.updateUser(signedIn.user!);
+
+      expect(changed, isFalse);
+      expect(store.operations, hasLength(operationsBefore));
+    });
+
+    // The answer arrived after a sign-out, or after another cashier signed in: it is not theirs.
+    test('ignores the profile of another cashier', () async {
+      final store = seeded(signedIn);
+      final holder = SessionHolder(store);
+      await holder.hydrate();
+
+      final changed = await holder.updateUser(
+        const SessionUser(id: 'usr_2', name: 'Sari'),
+      );
+
+      expect(changed, isFalse);
+      expect(holder.current?.user?.name, 'Budi');
+    });
+
+    test('ignores it when nobody is signed in', () async {
+      final holder = SessionHolder(seeded(paired));
+      await holder.hydrate();
+
+      final changed = await holder.updateUser(
+        const SessionUser(id: 'usr_1', name: 'Budi'),
+      );
+
+      expect(changed, isFalse);
+      expect(holder.current?.user, isNull);
+    });
+  });
+
   // What the server says when a tablet is deleted from the dashboard. The tablet has to stop
   // transacting and go back to pairing — but the cashier's login is not the server's business
   // here, and signing them out would make them sign in again for nothing.

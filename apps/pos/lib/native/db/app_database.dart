@@ -14,6 +14,7 @@ import 'package:pos/native/pricing/pricing_cache_sqlite.dart';
 import 'package:pos/native/queue/pending_sale_sqlite.dart';
 import 'package:pos/native/serial/serial_cache_sqlite.dart';
 import 'package:pos/native/serial/serial_warning_sqlite.dart';
+import 'package:pos/native/till_cache/till_cache_sqlite.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -82,8 +83,9 @@ Future<String> _fileInSupportDirectory(
 /// Bumped with every migration. Version 1 is the held orders and the pending-sale queue;
 /// version 2 adds the promotions and price adjustments cache (`plan/promo-diskon`);
 /// version 3 adds the serial number cache and the dropped-number notes (`plan/nomor-seri`);
-/// version 4 adds the till's last loaded payment methods.
-const _version = 4;
+/// version 4 adds the till's last loaded payment methods; version 5 adds the copy of the till's
+/// first screen (categories, products, stock, customers, settings).
+const _version = 5;
 
 Future<void> _create(Database db) async {
   await SqliteHoldOrderStore.createTable(db);
@@ -91,6 +93,7 @@ Future<void> _create(Database db) async {
   await SqlitePricingCacheStore.createTable(db);
   await _createSerialTables(db);
   await SqlitePaymentMethodCacheStore.createTable(db);
+  await SqliteTillCacheStore.createTable(db);
 }
 
 /// Released tablets hold version 1 files with sales in them, so a new table arrives as an
@@ -99,6 +102,7 @@ Future<void> _upgrade(Database db, int from, int to) async {
   if (from < 2) await SqlitePricingCacheStore.createTable(db);
   if (from < 3) await _createSerialTables(db);
   if (from < 4) await SqlitePaymentMethodCacheStore.createTable(db);
+  if (from < 5) await SqliteTillCacheStore.createTable(db);
 }
 
 /// Version 3's tables, one place for [_create] and [_upgrade] so they cannot drift apart.

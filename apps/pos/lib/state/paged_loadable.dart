@@ -76,6 +76,43 @@ class PagedLoadable<T> extends ChangeNotifier with RequestGuard {
     }
   }
 
+  /// Reads the first page again in the background, and answers why it failed (null when it
+  /// worked). Unlike [load], a failure leaves the rows on screen, as [Loadable.refresh] does.
+  Future<Object?> refresh() async {
+    final shown = _state;
+    if (shown is! Ready<PagedItems<T>>) {
+      await load();
+      return switch (_state) {
+        Failed(:final error) => error,
+        _ => null,
+      };
+    }
+    final request = startRequest();
+    final kept = PagedItems<T>(
+      items: shown.data.items,
+      hasMore: shown.data.hasMore,
+    );
+    _set(Ready(kept, refreshing: true));
+    try {
+      final page = await _fetch(null);
+      if (!isCurrent(request)) return null;
+      _cursor = page.nextCursor;
+      _set(Ready(PagedItems(items: page.items, hasMore: _cursor != null)));
+      return null;
+    } on Object catch (error) {
+      if (isCurrent(request)) _set(Ready(kept));
+      if (!isServerOrNetworkFailure(error)) rethrow;
+      return error;
+    }
+  }
+
+  /// Shows [items] (the copy kept on the tablet) as a list with no next page while the first
+  /// answer is on its way. Never replaces a page that is already in, nor a failure.
+  void seed(List<T> items) {
+    if (_state is! Loading<PagedItems<T>>) return;
+    _set(Ready(PagedItems(items: items, hasMore: false), refreshing: true));
+  }
+
   /// Fetches the page after the last one shown, once.
   ///
   /// Asked again while a request is out, or after the last page, it does nothing: a scroll view

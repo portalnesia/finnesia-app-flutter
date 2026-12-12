@@ -138,6 +138,44 @@ void main() {
       expect(cart.totals.tax, 10000 - 10000 / 1.11);
       expect(cart.totals.grandTotal, 10000);
     });
+
+    // The till's refresh reads the settings again: tax switched on at the web reaches the cart
+    // on the till, the basket on it included.
+    test('follows the settings read again, and tells listeners', () {
+      const taxedProduct = Product(
+        id: 'p_tax',
+        name: 'Kopi',
+        unitId: 'unit_1',
+        sellPrice: 10000,
+        taxId: 'tax_1',
+        tax: ProductTax(id: 'tax_1', rate: 11),
+      );
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(taxedProduct);
+      var told = 0;
+      cart.addListener(() => told++);
+      expect(cart.totals.tax, 0);
+
+      cart.preferences = const POSPreferences(
+        requireShift: false,
+        taxEnabled: true,
+      );
+
+      expect(cart.preferences?.taxEnabled, isTrue);
+      expect(cart.totals.tax, 1100);
+      expect(told, 1);
+    });
+
+    test('the same settings again change nothing', () {
+      const settings = POSPreferences(requireShift: false, taxEnabled: true);
+      final cart = cartWithPreferences(settings);
+      var told = 0;
+      cart.addListener(() => told++);
+
+      cart.preferences = settings;
+
+      expect(told, 0);
+    });
   });
 
   group('taking things out', () {

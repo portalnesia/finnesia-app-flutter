@@ -1,0 +1,162 @@
+/*
+ * Copyright (c) Portalnesia - All Rights Reserved
+ * Unauthorized copying of this file, via any medium is strictly prohibited
+ * Proprietary and confidential
+ * Written by Putu Aditya <aditya@portalnesia.com>
+ */
+
+import 'dart:convert';
+
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_types/src/category.dart';
+import 'package:pn_types/src/master_data.dart';
+import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/product.dart';
+import 'package:sqflite/sqflite.dart';
+
+/// The copy of the till's first screen, in SQLite: one row per company, outlet and part, the part
+/// kept as JSON with when it was read. One row per part so the reads that fill it, which answer
+/// apart, each replace their own row without reading the others first.
+class SqliteTillCacheStore implements TillCacheStore {
+  SqliteTillCacheStore(this._open);
+
+  final Future<Database> Function() _open;
+
+  static const _table = 'till_cache';
+
+  /// Called by `openAppDatabase` on create and on the upgrade to version 5.
+  static Future<void> createTable(DatabaseExecutor db) => db.execute('''
+    CREATE TABLE IF NOT EXISTS $_table (
+      company_id TEXT NOT NULL,
+      outlet_id TEXT NOT NULL,
+      part TEXT NOT NULL,
+      saved_at TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      PRIMARY KEY (company_id, outlet_id, part)
+    )
+  ''');
+
+  /// An unreadable database reads as nothing kept, and an unreadable row as that part not kept:
+  /// the till then shows what the server answers, as it did before there was a copy.
+  @override
+  Future<TillCache> read(String companyId, String outletId) async {
+    final List<Map<String, Object?>> rows;
+    try {
+      final db = await _open();
+      rows = await db.query(
+        _table,
+        where: 'company_id = ? AND outlet_id = ?',
+        whereArgs: [companyId, outletId],
+      );
+    } on Object {
+      // The port's contract: unreadable looks like nothing kept.
+      return const TillCache();
+    }
+    var cache = const TillCache();
+    for (final row in rows) {
+      cache = _withRow(cache, row);
+    }
+    return cache;
+  }
+
+  /// One batch for every part given, so a write is one commit. A failure is swallowed (the
+  /// port's contract): the till still shows what it read, and the next read writes again.
+  @override
+  Future<void> write(String companyId, String outletId, TillCache parts) async {
+    final rows = _rowsOf(parts);
+    if (rows.isEmpty) return;
+    try {
+      final db = await _open();
+      final batch = db.batch();
+      for (final (part, savedAt, payload) in rows) {
+        batch.insert(_table, {
+          'company_id': companyId,
+          'outlet_id': outletId,
+          'part': part,
+          'saved_at': savedAt.toUtc().toIso8601String(),
+          'payload': payload,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await batch.commit(noResult: true);
+    } on Object {
+      // See above: a copy that could not be kept is not worth interrupting a sale for.
+    }
+  }
+
+  /// A failure is swallowed like [write]'s: the reset that calls this has already cleared the
+  /// session, and rows are keyed by company and outlet, so no other tenant reads them.
+  @override
+  Future<void> clearAll() async {
+    try {
+      final db = await _open();
+      await db.delete(_table);
+    } on Object {
+      // See above: never taken down by the copy.
+    }
+  }
+}
+
+const _categories = 'categories';
+const _products = 'products';
+const _stock = 'stock';
+const _customers = 'customers';
+const _defaultCustomer = 'default_customer';
+const _preferences = 'preferences';
+
+List<(String, DateTime, String)> _rowsOf(TillCache parts) => [
+  if (parts.categories case final p?)
+    (_categories, p.savedAt, jsonEncode(p.value)),
+  if (parts.products case final p?) (_products, p.savedAt, jsonEncode(p.value)),
+  if (parts.stock case final p?) (_stock, p.savedAt, jsonEncode(p.value)),
+  if (parts.customers case final p?)
+    (_customers, p.savedAt, jsonEncode(p.value)),
+  if (parts.defaultCustomer case final p?)
+    (_defaultCustomer, p.savedAt, jsonEncode(p.value)),
+  if (parts.preferences case final p?)
+    (_preferences, p.savedAt, jsonEncode(p.value)),
+];
+
+/// [cache] with the part [row] holds, or unchanged when the row cannot be read: a part another
+/// build wrote, or a payload that is not what this build expects.
+TillCache _withRow(TillCache cache, Map<String, Object?> row) {
+  final savedAt = DateTime.tryParse('${row['saved_at']}');
+  final text = row['payload'];
+  if (savedAt == null || text is! String) return cache;
+  try {
+    final json = jsonDecode(text);
+    TillCachePart<T> part<T>(T value) =>
+        TillCachePart(value: value, savedAt: savedAt);
+    return switch (row['part']) {
+      _categories => cache.copyWith(
+        categories: part(_list(json, Category.fromJson)),
+      ),
+      _products => cache.copyWith(
+        products: part(_list(json, Product.fromJson)),
+      ),
+      _stock => cache.copyWith(stock: part(_stockOf(json))),
+      _customers => cache.copyWith(
+        customers: part(_list(json, Contact.fromJson)),
+      ),
+      _defaultCustomer => cache.copyWith(
+        defaultCustomer: part(Contact.fromJson(_map(json))),
+      ),
+      _preferences => cache.copyWith(
+        preferences: part(POSPreferences.fromJson(_map(json))),
+      ),
+      _ => cache,
+    };
+  } on Object {
+    // One unreadable part is left out alone; the others still show.
+    return cache;
+  }
+}
+
+List<T> _list<T>(Object? json, T Function(Map<String, dynamic>) read) => [
+  for (final item in json as List) read(_map(item)),
+];
+
+Map<String, dynamic> _map(Object? json) => json as Map<String, dynamic>;
+
+Map<String, num> _stockOf(Object? json) => {
+  for (final MapEntry(:key, :value) in _map(json).entries) key: value as num,
+};

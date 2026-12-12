@@ -14,7 +14,7 @@ import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/queue/pending_sales_controller.dart';
 import 'package:pos/screens/common/screen_header.dart';
@@ -127,7 +127,7 @@ class _PendingSalesScreenState extends State<PendingSalesScreen> {
                       child: Text(l10n.queueSendNow),
                     ),
                   ),
-                  const CompanyAvatar(),
+                  const UserAvatar(),
                 ],
               ),
             ),

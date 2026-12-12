@@ -266,6 +266,47 @@ void main() {
       expect(user.toString(), isNot(contains('Budi')));
       expect(user.toString(), isNot(contains('budi@example.com')));
     });
+
+    test('does not print the picture either', () {
+      const user = SessionUser(
+        id: 'usr_1',
+        picture: 'https://content.portalnesia.com/u/budi.jpg',
+      );
+
+      expect(user.toString(), isNot(contains('portalnesia')));
+    });
+  });
+
+  // The header avatar is the cashier's photo. A session stored by a build that did not keep the
+  // photo has to read as "no photo", not fail: failing would sign every tablet out on update.
+  group('SessionUser.picture', () {
+    test('survives a round trip through JSON text', () {
+      final session = signedIn.copyWith(
+        user: const SessionUser(
+          id: 'usr_1',
+          name: 'Budi',
+          picture: 'https://content.portalnesia.com/u/budi.jpg',
+        ),
+      );
+
+      final back = PosSession.fromJson(
+        jsonDecode(jsonEncode(session.toJson())) as Map<String, dynamic>,
+      );
+
+      expect(back.user?.picture, 'https://content.portalnesia.com/u/budi.jpg');
+    });
+
+    test('a session stored without a picture reads as having none', () {
+      final stored =
+          jsonDecode(jsonEncode(signedIn.toJson())) as Map<String, dynamic>;
+      final user = stored['user'] as Map<String, dynamic>;
+      user.remove('picture');
+
+      final back = PosSession.fromJson(stored);
+
+      expect(back.user?.name, 'Budi');
+      expect(back.user?.picture, isNull);
+    });
   });
 
   group('isSamePairing', () {

@@ -13,6 +13,7 @@ import 'package:pn_pos/src/pos_serial_cache.dart';
 import 'package:pn_pos/src/pos_serial_cache_store.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/pos_serial.dart';
+import 'package:pos/till/till_refresh.dart';
 
 /// Keeps the serial and production numbers on hand where the shift sells from current on the
 /// device (`plan/nomor-seri`, KONTRAK-POS-FLUTTER §4.4), after [PricingSync].
@@ -84,6 +85,12 @@ class SerialSync extends ChangeNotifier {
 
   /// The warehouse the shift sells from, or null when not known.
   String? get warehouseId => _warehouseId;
+
+  Object? _lastFailure;
+
+  /// Why the last ask kept the list in use (no answer, or a server error), or null when it got
+  /// through. A 403 or a 404 is an answer, not a failure.
+  Object? get lastFailure => _lastFailure;
 
   /// Reads the stored list, then asks the server, and keeps asking on its own timer. A till that
   /// is not paired to an outlet asks nothing.
@@ -177,8 +184,10 @@ class SerialSync extends ChangeNotifier {
         stillWanted: wanted,
       );
       if (wanted()) _apply(next);
-    } on Object {
+      _lastFailure = null;
+    } on Object catch (error) {
       // Offline or a failed call: the list in use stays, as the web keeps its stored one.
+      _lastFailure = isReportableRefreshFailure(error) ? error : null;
     }
     if (_disposed) return;
     _timer?.cancel();

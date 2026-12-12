@@ -349,4 +349,75 @@ void main() {
       await expectLater(more, completes);
     });
   });
+
+  // The till's refresh: the grid on screen stays while the first page is read again, and stays
+  // when that read fails.
+  group('refreshing', () {
+    test('reads the first page again and shows it', () async {
+      final fetch = PagedFetch();
+      final l = await firstPage(fetch);
+
+      final refreshing = l.refresh();
+      expect(itemsOf(l).items, ['a', 'b']);
+      fetch.page(['x'], next: null, call: 1);
+
+      expect(await refreshing, isNull);
+      expect(fetch.cursors[1], isNull);
+      expect(itemsOf(l).items, ['x']);
+      expect(itemsOf(l).hasMore, isFalse);
+    });
+
+    test('keeps the rows when it fails, and answers why', () async {
+      final fetch = PagedFetch();
+      final l = await firstPage(fetch);
+
+      final refreshing = l.refresh();
+      final failure = TransportException('offline');
+      fetch.fail(failure, call: 1);
+
+      expect(await refreshing, same(failure));
+      expect(itemsOf(l).items, ['a', 'b']);
+      expect(itemsOf(l).hasMore, isTrue);
+      expect((l.state as Ready<PagedItems<String>>).refreshing, isFalse);
+    });
+
+    test('with nothing on screen yet, fails the way a load does', () async {
+      final fetch = PagedFetch();
+      final l = over(fetch);
+
+      final refreshing = l.refresh();
+      final failure = ApiError('down', status: 503);
+      fetch.fail(failure);
+
+      expect(await refreshing, same(failure));
+      expect(l.state, isA<Failed<PagedItems<String>>>());
+    });
+  });
+
+  group('seeding', () {
+    test(
+      'shows the copy, with no next page, while the first answer is out',
+      () {
+        final fetch = PagedFetch();
+        final l = over(fetch);
+        final loading = l.load();
+
+        l.seed(['copy']);
+
+        expect(itemsOf(l).items, ['copy']);
+        expect(itemsOf(l).hasMore, isFalse);
+        expect((l.state as Ready<PagedItems<String>>).refreshing, isTrue);
+        loading.ignore();
+      },
+    );
+
+    test('never replaces a page that is already in', () async {
+      final fetch = PagedFetch();
+      final l = await firstPage(fetch);
+
+      l.seed(['copy']);
+
+      expect(itemsOf(l).items, ['a', 'b']);
+    });
+  });
 }

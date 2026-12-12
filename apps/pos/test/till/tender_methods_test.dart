@@ -61,6 +61,41 @@ void main() {
     return m;
   }
 
+  // The till's refresh says which lists it could not read again; the methods are one of them.
+  group('the last failure', () {
+    test('is why the last load kept the stored list', () async {
+      await store.write('co_1', const [cash]);
+      final m = methods(() async => throw ApiError('down', status: 503));
+
+      await m.load();
+
+      expect(m.lastFailure, isA<ApiError>());
+      expect(m.options, const [cash]);
+    });
+
+    test('is cleared by a load that gets through', () async {
+      var fail = true;
+      final m = methods(() async {
+        if (fail) throw ApiError('down', status: 503);
+        return const [cashMethod];
+      });
+      await m.load();
+
+      fail = false;
+      await m.load();
+
+      expect(m.lastFailure, isNull);
+    });
+
+    test('a server without the list (404) is not a failure', () async {
+      final m = methods(() async => throw ApiError('none', status: 404));
+
+      await m.load();
+
+      expect(m.lastFailure, isNull);
+    });
+  });
+
   test('knows no list before it has loaded one', () {
     final m = methods(() async => const [cashMethod]);
 

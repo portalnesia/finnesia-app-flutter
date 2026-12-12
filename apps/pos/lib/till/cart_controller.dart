@@ -70,7 +70,18 @@ class CartController extends ChangeNotifier {
   }) : _now = now ?? DateTime.now;
 
   final AnalyticsPort _analytics;
-  final POSPreferences? _preferences;
+  POSPreferences? _preferences;
+
+  /// The company's POS settings the cart is worked out with (tax, mostly).
+  POSPreferences? get preferences => _preferences;
+
+  /// The settings were read again (the till's refresh): the basket is worked out with them at
+  /// once. The same settings change nothing.
+  set preferences(POSPreferences? next) {
+    if (next == _preferences) return;
+    _preferences = next;
+    _changed();
+  }
 
   /// The outlet this till sells from: a promotion may be limited to some outlets.
   final String outletId;

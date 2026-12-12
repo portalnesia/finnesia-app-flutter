@@ -852,6 +852,22 @@ void main() {
       },
     );
 
+    // The header avatar is the cashier's photo, from the OIDC `picture` claim.
+    test('stores the photo of the account', () async {
+      final ready = readyWith({
+        'user': {
+          'id': 'user_1',
+          'name': 'Budi',
+          'picture': 'https://content.portalnesia.com/u/budi.jpg',
+        },
+      });
+
+      expect(
+        (await loggedIn(ready)).user!.picture,
+        'https://content.portalnesia.com/u/budi.jpg',
+      );
+    });
+
     test('drops an email that is not a string rather than storing a shape the UI cannot read', () async {
       final ready = readyWith({
         'user': {'id': 'user_1', 'name': 'Budi', 'email': 42},

@@ -19,6 +19,8 @@ import 'package:pos/native/pricing/pricing_cache_sqlite.dart';
 import 'package:pos/native/queue/pending_sale_sqlite.dart';
 import 'package:pos/native/serial/serial_cache_sqlite.dart';
 import 'package:pos/native/serial/serial_warning_sqlite.dart';
+import 'package:pos/native/till_cache/till_cache_sqlite.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 // Where the database file goes, and that what is written to it is still there when it is opened
@@ -161,7 +163,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 4);
+      expect(await after.getVersion(), 5);
       expect(
         await _tableNames(after),
         containsAll(['serial_cache', 'pos_serial_warnings']),
@@ -182,7 +184,7 @@ void main() {
 
         final after = await reopen();
 
-        expect(await after.getVersion(), 4);
+        expect(await after.getVersion(), 5);
         expect(await after.query('held_orders'), hasLength(1));
         expect(
           await _tableNames(after),
@@ -262,7 +264,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 4);
+      expect(await after.getVersion(), 5);
       expect(await _tableNames(after), contains('payment_method_cache'));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -290,7 +292,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 4);
+      expect(await after.getVersion(), 5);
       expect(await _tableNames(after), contains('payment_method_cache'));
     });
 
@@ -311,6 +313,134 @@ void main() {
     );
   });
 
+  group('the upgrade to version 5 (the till copy)', () {
+    Future<Database> reopen() async {
+      final after = await openAppDatabase(
+        factory: databaseFactoryFfi,
+        supportDirectory: () async => support,
+      );
+      addTearDown(after.close);
+      return after;
+    }
+
+    test('a version 4 file keeps every table and row, and gains the till '
+        'copy', () async {
+      final before = await databaseFactoryFfi.openDatabase(
+        '${support.path}/finnesia_pos.db',
+        options: OpenDatabaseOptions(
+          version: 4,
+          onCreate: (db, _) async {
+            await SqliteHoldOrderStore.createTable(db);
+            await SqlitePendingSaleStore.createTable(db);
+            await SqlitePricingCacheStore.createTable(db);
+            await SqliteSerialCacheStore.createTable(db);
+            await SqliteSerialWarningStore.createTable(db);
+            await SqlitePaymentMethodCacheStore.createTable(db);
+          },
+        ),
+      );
+      // Money already taken by an older build, and the lists the till kept.
+      await before.insert('pending_sales', {
+        'client_ref': 'ref_1',
+        'company_id': 'co_1',
+        'outlet_id': 'out_1',
+        'cashier_id': 'u_1',
+        'status': 'pending',
+        'paid_at': '2026-12-12T03:00:00.000Z',
+        'created_at': '2026-12-12T03:00:00.000Z',
+        'payload': '{"payments":[{"method":"CASH","amount":1000}]}',
+        'receipt': '{}',
+      });
+      await before.insert('held_orders', {
+        'id': 'h1',
+        'label': 'Meja 1',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '[]',
+      });
+      await before.insert('payment_method_cache', {
+        'company_id': 'co_1',
+        'methods': '[]',
+      });
+      await before.close();
+
+      final after = await reopen();
+
+      expect(await after.getVersion(), 5);
+      expect(await _tableNames(after), contains('till_cache'));
+      expect(
+        (await after.query('pending_sales')).single['payload'],
+        '{"payments":[{"method":"CASH","amount":1000}]}',
+      );
+      expect(await after.query('held_orders'), hasLength(1));
+      expect(await after.query('payment_method_cache'), hasLength(1));
+      final store = SqliteTillCacheStore(() async => after);
+      final at = DateTime.utc(2026, 12, 13);
+      await store.write(
+        'co_1',
+        'out_1',
+        TillCache(
+          stock: TillCachePart(value: const {'a': 1}, savedAt: at),
+        ),
+      );
+      expect(
+        (await store.read('co_1', 'out_1')).stock,
+        TillCachePart<Map<String, num>>(value: const {'a': 1}, savedAt: at),
+      );
+    });
+
+    test(
+      'a version 1 file gains the till copy and keeps its baskets',
+      () async {
+        final before = await databaseFactoryFfi.openDatabase(
+          '${support.path}/finnesia_pos.db',
+          options: OpenDatabaseOptions(
+            version: 1,
+            onCreate: (db, _) => SqliteHoldOrderStore.createTable(db),
+          ),
+        );
+        await before.insert('held_orders', {
+          'id': 'h1',
+          'label': 'Meja 1',
+          'outlet_id': 'out_1',
+          'header_discount': 0,
+          'held_at': '2026-09-21T03:00:00.000Z',
+          'lines': '[]',
+        });
+        await before.close();
+
+        final after = await reopen();
+
+        expect(await after.getVersion(), 5);
+        expect(await after.query('held_orders'), hasLength(1));
+        expect(
+          await _tableNames(after),
+          containsAll(['payment_method_cache', 'till_cache']),
+        );
+      },
+    );
+
+    test(
+      'opening a version 5 file again does not fail or empty the copy',
+      () async {
+        final first = await reopen();
+        await first.insert('till_cache', {
+          'company_id': 'co_1',
+          'outlet_id': 'out_1',
+          'part': 'stock',
+          'saved_at': '2026-12-13T00:00:00.000Z',
+          'payload': '{}',
+        });
+        await first.close();
+
+        final again = await reopen();
+
+        expect(await again.query('till_cache'), hasLength(1));
+      },
+    );
+  });
+
   group('the pending sales table', () {
     test('a new database has both tables', () async {
       final db = await _inMemory();
@@ -324,6 +454,7 @@ void main() {
           'serial_cache',
           'pos_serial_warnings',
           'payment_method_cache',
+          'till_cache',
         ]),
       );
     });
@@ -528,7 +659,7 @@ void main() {
         );
         addTearDown(after.close);
 
-        expect(await after.getVersion(), 4);
+        expect(await after.getVersion(), 5);
         expect(await _tableNames(after), isNot(contains('pending_sales')));
         expect(await _tableNames(after), contains('pricing_cache'));
         expect(await _tableNames(after), contains('serial_cache'));

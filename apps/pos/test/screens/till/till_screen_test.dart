@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache_fake.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_hold.dart';
@@ -28,6 +31,7 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pos/bootstrap.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_receipt.dart' show saveOutletName;
 import 'package:pos/printer/printer_failure_text.dart';
@@ -100,8 +104,17 @@ void catalog(
     ]),
   );
   http.respond(productsPath, page(products ?? [kopi, teh, jasa], next: next));
-  http.respond(stockPath, ok(stock));
+  // The opening read, and the reads after each sale the server records (a split bill is up to
+  // three sales); an answer left over is never asked for.
+  for (var read = 0; read < 4; read++) {
+    http.respond(stockPath, ok(stock));
+  }
 }
+
+/// The last sale sent to the server: the stock read after it may have gone out since.
+TransportRequest lastCheckout(RoutedHttp http) => http.calls.lastWhere(
+  (call) => call.path.startsWith('/api/v1/pos/sales/checkout'),
+);
 
 final signedIn = paired.copyWith(
   user: const SessionUser(id: 'user_1', name: 'Budi'),
@@ -1332,7 +1345,8 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm-payment')));
       await tester.pumpAndSettle();
 
-      final request = jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+      final request =
+          jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
       final requestItem =
           (request['items'] as List<dynamic>).single as Map<String, dynamic>;
       final queued = (await rig.pendingSaleStore.readAll()).single;
@@ -1379,7 +1393,8 @@ void main() {
         await tester.tap(find.byKey(const Key('confirm-payment')));
         await tester.pumpAndSettle();
 
-        final sent = jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+        final sent =
+            jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
         expect(sent['shift_id'], 's1');
         expect(sent['outlet_id'], 'out_1');
         expect(sent['transaction_date'], isA<String>());
@@ -1432,7 +1447,7 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm-payment')));
       await tester.pumpAndSettle();
 
-      final sent = jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+      final sent = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
       expect(sent['discount_percent'], 10);
       expect(sent.containsKey('discount_amount'), isFalse);
       expect((sent['items'] as List).single['note'], 'tanpa gula');
@@ -1463,7 +1478,7 @@ void main() {
     final splitButton = find.byKey(const Key('split-bill'));
 
     Map<String, dynamic> lastSent(RoutedHttp http) =>
-        jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+        jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
 
     /// Two Kopi (15.000 each) and one Teh (8.000) on the till.
     Future<void> fill(WidgetTester tester) async {
@@ -3583,6 +3598,313 @@ void main() {
           '${signedIn.baseUrl}/static/p/kopi.png?signature=s&expired=1',
         ),
       );
+    });
+  });
+
+  // The refresh beside the shift detail (and on coming back to the app): everything the till
+  // shows read again in the background, the old data on screen until the new arrives.
+  group("refreshing the till's data", () {
+    AppServices servicesOf(WidgetTester tester) =>
+        AppScope.of(tester.element(find.byType(TillScreen)));
+
+    /// What a refresh reads again beside the catalogue: the settings, the cashier's permissions,
+    /// the customers' first page and the profile.
+    void refreshAnswers(
+      RoutedHttp http, {
+      Map<String, Object?> settings = const {'require_shift': true},
+      String name = 'Budi',
+    }) {
+      http
+        ..respond(settingsPath, ok(settings))
+        ..respond(permissionsPath, ok(['pos.cashier.access']))
+        ..respond(contactsPath, ok(<Object?>[]))
+        ..respond(
+          '/api/auth/me',
+          ok({
+            'user': {'id': 'user_1', 'name': name},
+          }),
+        );
+    }
+
+    Future<void> refresh(WidgetTester tester) async {
+      unawaited(servicesOf(tester).tillRefresh.refresh());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is offered while the till is open, and not after', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      final services = servicesOf(tester);
+
+      expect(services.tillRefresh.isAvailable, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      expect(services.tillRefresh.isAvailable, isFalse);
+    });
+
+    testWidgets('reads the catalogue again for the search in use', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      http.respond(productsPath, page([kopi]));
+      await tester.enterText(find.byType(TextField).first, 'Kop');
+      await tester.pumpAndSettle();
+
+      catalog(http, products: [kopi], stock: const {'a': 2});
+      refreshAnswers(http);
+      await refresh(tester);
+
+      final products = http.calls
+          .where((c) => c.path.startsWith(productsPath))
+          .toList();
+      expect(products, hasLength(3));
+      expect(products.last.path, contains('q=Kop'));
+      expect(http.count(stockPath), 2);
+      expect(http.count(settingsPath), 1);
+      expect(find.text('Kopi'), findsWidgets);
+    });
+
+    testWidgets('applies the settings it read again to the cart', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(
+        http,
+        products: [
+          {
+            ...kopi,
+            'tax_id': 'tax_1',
+            'tax': {'id': 'tax_1', 'name': 'PPN', 'rate': 11},
+          },
+        ],
+      );
+      await pumpTill(
+        tester,
+        http,
+        preferences: const POSPreferences(requireShift: false),
+      );
+      await tapProduct(tester, 'Kopi');
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 15.000');
+
+      catalog(http);
+      refreshAnswers(
+        http,
+        settings: {'require_shift': false, 'tax_enabled': true},
+      );
+      await refresh(tester);
+
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 16.650');
+    });
+
+    testWidgets('takes the profile it read again', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+
+      catalog(http);
+      refreshAnswers(http, name: 'Budi Santoso');
+      await refresh(tester);
+
+      expect(servicesOf(tester).session.current?.user?.name, 'Budi Santoso');
+      expect(find.text(l10n.tillStatusCashier('Budi Santoso')), findsOneWidget);
+    });
+
+    testWidgets(
+      'says which parts could not be read, and keeps them on screen',
+      (tester) async {
+        // One stock answer, for the opening read: the refresh's is the one that fails.
+        final http = RoutedHttp()
+          ..respond(
+            categoriesPath,
+            ok([
+              {'id': 'cat_1', 'name': 'Minuman'},
+            ]),
+          )
+          ..respond(productsPath, page([kopi, teh, jasa]))
+          ..respond(stockPath, ok({'a': 5, 'b': 0}));
+        await pumpTill(tester, http);
+
+        http
+          ..respond(
+            categoriesPath,
+            ok([
+              {'id': 'cat_1', 'name': 'Minuman'},
+            ]),
+          )
+          ..fail(productsPath)
+          ..fail(stockPath);
+        refreshAnswers(http);
+        await refresh(tester);
+
+        expect(
+          find.text(
+            l10n.tillRefreshFailed(
+              '${l10n.tillRefreshPartProducts}, ${l10n.tillRefreshPartStock}',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Kopi'), findsWidgets);
+        expect(find.text('Teh'), findsWidgets);
+      },
+    );
+
+    testWidgets('says nothing when every part was read', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+
+      catalog(http);
+      refreshAnswers(http);
+      await refresh(tester);
+
+      expect(find.textContaining(l10n.tillRefreshPartStock), findsNothing);
+    });
+
+    testWidgets('reads the stock again after a recorded sale', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(
+        '/api/v1/pos/sales/checkout',
+        ok({
+          'id': 'x1',
+          'number': 'POS-0001',
+          'shift_id': 's1',
+          'outlet_id': 'out_1',
+          'cashier_id': 'user_1',
+          'transaction_date': '2026-09-20',
+          'subtotal': 15000,
+          'discount_amount': 0,
+          'tax_amount': 0,
+          'grand_total': 15000,
+          'tendered_amount': 15000,
+          'change_amount': 0,
+          'status': 'POSTED',
+          'created_at': '2026-09-20T03:00:00Z',
+        }),
+      );
+      await pumpTill(tester, http);
+      expect(http.count(stockPath), 1);
+      http.respond(stockPath, ok({'a': 4, 'b': 0}));
+      await tapProduct(tester, 'Kopi');
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(http.count(stockPath), 2);
+    });
+
+    testWidgets(
+      'shows when the data on screen is from, when the server cannot be reached',
+      (tester) async {
+        final keptAt = DateTime(2026, 12, 13, 8, 5);
+        final store = FakeTillCacheStore();
+        await store.write(
+          'comp_1',
+          'out_1',
+          TillCache(
+            categories: TillCachePart(value: const [], savedAt: keptAt),
+            products: TillCachePart(
+              value: [model.Product.fromJson(kopi)],
+              savedAt: keptAt,
+            ),
+            stock: TillCachePart(value: const {'a': 3}, savedAt: keptAt),
+          ),
+        );
+        final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+        final http = RoutedHttp()
+          ..fail(categoriesPath)
+          ..fail(productsPath)
+          ..fail(stockPath);
+
+        await pumpTill(
+          tester,
+          http,
+          rig: rig,
+          now: () => DateTime(2026, 12, 13, 9),
+        );
+
+        expect(find.text('Kopi'), findsWidgets);
+        expect(find.text(l10n.tillStatusCopy('08.05')), findsOneWidget);
+      },
+    );
+
+    testWidgets('a copy read the day before says the day too', (tester) async {
+      final keptAt = DateTime(2026, 12, 12, 17, 30);
+      final store = FakeTillCacheStore();
+      await store.write(
+        'comp_1',
+        'out_1',
+        TillCache(
+          products: TillCachePart(
+            value: [model.Product.fromJson(kopi)],
+            savedAt: keptAt,
+          ),
+        ),
+      );
+      final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+      final http = RoutedHttp()
+        ..respond(
+          categoriesPath,
+          ok([
+            {'id': 'cat_1', 'name': 'Minuman'},
+          ]),
+        )
+        ..fail(productsPath)
+        ..respond(stockPath, ok({'a': 5}));
+
+      await pumpTill(
+        tester,
+        http,
+        rig: rig,
+        now: () => DateTime(2026, 12, 13, 9),
+      );
+
+      expect(find.text(l10n.tillStatusCopy('12 Des, 17.30')), findsOneWidget);
+    });
+
+    testWidgets('says nothing about a copy once the server answers', (
+      tester,
+    ) async {
+      final store = FakeTillCacheStore();
+      final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+      final http = RoutedHttp();
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(find.textContaining('Data terakhir diperbarui'), findsNothing);
+      // What it read is kept for the next time the server cannot be reached.
+      final kept = await store.read('comp_1', 'out_1');
+      expect(kept.products?.value.map((p) => p.name), [
+        'Kopi',
+        'Teh',
+        'Jasa antar',
+      ]);
+      expect(kept.stock?.value, {'a': 5, 'b': 0});
+    });
+
+    // Pricing from the last lists is said once, not at every five-minute ask that fails.
+    testWidgets('says once that promotions are priced from the last lists', (
+      tester,
+    ) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..fail('/api/v1/pos/promotions')
+        ..fail('/api/v1/pos/price-adjustments');
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(find.text(l10n.tillPricingStale), findsOneWidget);
     });
   });
 }

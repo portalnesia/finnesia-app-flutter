@@ -420,4 +420,50 @@ void main() {
       sync.dispose();
     });
   });
+
+  // The till's refresh says which lists it could not read again; the numbers are one of them.
+  group('the last failure', () {
+    test('is why the last ask could not bring the list in', () {
+      fakeAsync((async) {
+        failure = TransportException('offline');
+        final sync = rig();
+
+        sync.start();
+        async.flushMicrotasks();
+
+        expect(sync.lastFailure, isA<TransportException>());
+        sync.dispose();
+      });
+    });
+
+    test('is cleared by an ask that gets through', () {
+      fakeAsync((async) {
+        failure = ApiError('down', status: 503);
+        final sync = rig();
+        sync.start();
+        async.flushMicrotasks();
+        expect(sync.lastFailure, isA<ApiError>());
+
+        failure = null;
+        sync.sync();
+        async.flushMicrotasks();
+
+        expect(sync.lastFailure, isNull);
+        sync.dispose();
+      });
+    });
+
+    test('a 403 is an answer, not a failure', () {
+      fakeAsync((async) {
+        failure = ApiError('no', status: 403);
+        final sync = rig();
+
+        sync.start();
+        async.flushMicrotasks();
+
+        expect(sync.lastFailure, isNull);
+        sync.dispose();
+      });
+    });
+  });
 }

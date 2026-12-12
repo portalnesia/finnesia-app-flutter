@@ -178,4 +178,116 @@ void main() {
       expect(find.text('Anything the caller says'), findsOneWidget);
     });
   });
+
+  // The refresh: an icon right beside the shift detail, named for a screen reader, spinning while
+  // the data is read and taking no second tap meanwhile.
+  group('the refresh action', () {
+    Widget bar({
+      VoidCallback? onRefresh,
+      bool isRefreshing = false,
+      bool withDetail = true,
+    }) =>
+        wrap(
+          TillBar(
+            label: 'Menu',
+            onOpen: () {},
+            trailingLabel: withDetail ? 'Detail shift' : null,
+            trailingIcon: withDetail ? Icons.receipt_long_outlined : null,
+            onTrailing: withDetail ? () {} : null,
+            refreshLabel: 'Perbarui data',
+            onRefresh: onRefresh,
+            isRefreshing: isRefreshing,
+          ),
+        );
+
+    testWidgets('refreshes when tapped, beside the shift detail', (
+      tester,
+    ) async {
+      var refreshed = 0;
+      await tester.pumpWidget(bar(onRefresh: () => refreshed++));
+
+      await tester.tap(find.byTooltip('Perbarui data'));
+      await tester.pump();
+
+      expect(refreshed, 1);
+      final refresh = tester.getCenter(find.byIcon(Icons.refresh));
+      final detail = tester.getCenter(find.text('Detail shift'));
+      expect(refresh.dy, detail.dy);
+      // Just before it, with nothing between the two.
+      expect(refresh.dx, lessThan(detail.dx));
+      expect(
+        tester.getSize(find.byTooltip('Perbarui data')).shortestSide,
+        greaterThanOrEqualTo(PnTouch.min),
+      );
+    });
+
+    testWidgets('is named for a screen reader', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(bar(onRefresh: () {}));
+
+      expect(find.bySemanticsLabel('Perbarui data'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('takes no tap while it is refreshing, and spins', (
+      tester,
+    ) async {
+      var refreshed = 0;
+      await tester.pumpWidget(
+        bar(onRefresh: () => refreshed++, isRefreshing: true),
+      );
+
+      await tester.tap(find.byTooltip('Perbarui data'), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(refreshed, 0);
+      final turns = tester
+          .widget<RotationTransition>(
+            find.ancestor(
+              of: find.byIcon(Icons.refresh),
+              matching: find.byType(RotationTransition),
+            ),
+          )
+          .turns;
+      expect(turns.value, isNot(0));
+    });
+
+    // A cashier who asked the device for less motion gets a still icon; the disabled button
+    // still says the refresh is on its way.
+    testWidgets('does not spin when the device asks for less motion', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: bar(onRefresh: () {}, isRefreshing: true),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final turns = tester
+          .widget<RotationTransition>(
+            find.ancestor(
+              of: find.byIcon(Icons.refresh),
+              matching: find.byType(RotationTransition),
+            ),
+          )
+          .turns;
+      expect(turns.value, 0);
+    });
+
+    testWidgets('stands at the far end when there is no shift detail', (
+      tester,
+    ) async {
+      await tester.pumpWidget(bar(onRefresh: () {}, withDetail: false));
+
+      expect(find.byIcon(Icons.refresh), findsOneWidget);
+    });
+
+    testWidgets('is not drawn unless it is given a label', (tester) async {
+      await tester.pumpWidget(wrap(TillBar(label: 'Menu', onOpen: () {})));
+
+      expect(find.byIcon(Icons.refresh), findsNothing);
+    });
+  });
 }

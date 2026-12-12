@@ -1512,5 +1512,32 @@
         "type": "String"
       }
     }
+  },
+  "tillRefresh": "Perbarui data",
+  "tillRefreshFailed": "Belum bisa memperbarui {parts}. Kasir tetap memakai data terakhir; coba lagi saat koneksi kembali.",
+  "@tillRefreshFailed": {
+    "placeholders": {
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
+  "tillRefreshPartProducts": "produk",
+  "tillRefreshPartStock": "stok",
+  "tillRefreshPartPricing": "promo dan harga khusus",
+  "tillRefreshPartCustomers": "pelanggan",
+  "tillRefreshPartSettings": "pengaturan kasir",
+  "tillRefreshPartSerials": "nomor seri",
+  "tillRefreshPartPermissions": "izin kasir",
+  "tillRefreshPartPaymentMethods": "metode pembayaran",
+  "tillRefreshPartProfile": "profil",
+  "tillPricingStale": "Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.",
+  "tillStatusCopy": "Data terakhir diperbarui {time}",
+  "@tillStatusCopy": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

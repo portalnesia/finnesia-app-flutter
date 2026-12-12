@@ -281,4 +281,103 @@ void main() {
       );
     });
   });
+
+  // The till's refresh button: the data on screen stays while the answer is out, and stays when
+  // it fails, so a refresh never empties the screen the cashier is selling from.
+  group('refreshing', () {
+    test('keeps the data on screen while the answer is out', () async {
+      final fetch = Fetch<String>();
+      final loadable = over(fetch);
+      final first = loadable.load();
+      fetch.succeed('old');
+      await first;
+
+      final refreshing = loadable.refresh();
+      expect(loadable.state, isA<Ready<String>>());
+      expect((loadable.state as Ready<String>).refreshing, isTrue);
+      fetch.succeed('new', call: 1);
+
+      expect(await refreshing, isNull);
+      expect(readyData(loadable.state), 'new');
+    });
+
+    test('keeps the data on screen when it fails, and answers why', () async {
+      final fetch = Fetch<String>();
+      final loadable = over(fetch);
+      final first = loadable.load();
+      fetch.succeed('old');
+      await first;
+
+      final refreshing = loadable.refresh();
+      final failure = TransportException('offline');
+      fetch.fail(failure, call: 1);
+
+      expect(await refreshing, same(failure));
+      expect(readyData(loadable.state), 'old');
+      expect((loadable.state as Ready<String>).refreshing, isFalse);
+    });
+
+    test('with nothing on screen yet, fails the way a load does', () async {
+      final fetch = Fetch<String>();
+      final loadable = over(fetch);
+
+      final refreshing = loadable.refresh();
+      final failure = ApiError('down', status: 503);
+      fetch.fail(failure);
+
+      expect(await refreshing, same(failure));
+      expect(loadable.state, isA<Failed<String>>());
+    });
+
+    test('a bug stays loud', () async {
+      final fetch = Fetch<String>();
+      final loadable = over(fetch);
+      final first = loadable.load();
+      fetch.succeed('old');
+      await first;
+
+      final refreshing = loadable.refresh();
+      fetch.fail(StateError('bug'), call: 1);
+
+      await expectLater(refreshing, throwsStateError);
+    });
+  });
+
+  // The copy kept on the tablet is shown before the server answers.
+  group('seeding', () {
+    test('shows the copy while the first answer is out', () {
+      final loadable = over(Fetch<String>());
+      final loading = loadable.load();
+
+      loadable.seed('copy');
+
+      expect(readyData(loadable.state), 'copy');
+      expect((loadable.state as Ready<String>).refreshing, isTrue);
+      loading.ignore();
+    });
+
+    test('never replaces an answer that is already in', () async {
+      final fetch = Fetch<String>();
+      final loadable = over(fetch);
+      final loading = loadable.load();
+      fetch.succeed('server');
+      await loading;
+
+      loadable.seed('copy');
+
+      expect(readyData(loadable.state), 'server');
+    });
+
+    test('is replaced by the answer when it comes', () async {
+      final fetch = Fetch<String>();
+      final loadable = over(fetch);
+      final loading = loadable.load();
+      loadable.seed('copy');
+
+      fetch.succeed('server');
+      await loading;
+
+      expect(readyData(loadable.state), 'server');
+    });
+  });
 }

@@ -135,6 +135,21 @@ class SessionHolder {
     );
   }
 
+  /// Keeps [user] as the signed-in cashier's profile (a new name or photo), and answers whether
+  /// anything changed.
+  ///
+  /// Only for the cashier signed in now: a profile read before a sign-out, or before another
+  /// cashier signed in, is someone else's and is dropped. The same profile writes nothing. A
+  /// [StoreException] is not swallowed; the caller decides what a profile that could not be kept
+  /// is worth.
+  Future<bool> updateUser(SessionUser user) async {
+    final current = _current;
+    if (current == null || current.sessionToken.isEmpty) return false;
+    if (current.user?.id != user.id || current.user == user) return false;
+    await save(current.copyWith(user: user));
+    return true;
+  }
+
   /// Records that the server no longer knows this tablet, so the gate sends it back to pairing.
   ///
   /// Called when the server answers `pos_device_unregistered` — the device was deleted from the

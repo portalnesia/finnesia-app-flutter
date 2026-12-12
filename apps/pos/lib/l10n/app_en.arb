@@ -1088,5 +1088,18 @@
   "serialSearchEmpty": "No matching numbers in this warehouse.",
   "serialAvailable": "{quantity} left",
   "serialExpired": "Expired",
-  "serialZeroQuantity": "Number {number} still has a quantity of 0. Enter how many, or remove the number."
+  "serialZeroQuantity": "Number {number} still has a quantity of 0. Enter how many, or remove the number.",
+  "tillRefresh": "Refresh data",
+  "tillRefreshFailed": "Could not refresh {parts}. The till keeps using the last data it read; try again once the connection is back.",
+  "tillRefreshPartProducts": "products",
+  "tillRefreshPartStock": "stock",
+  "tillRefreshPartPricing": "promotions and special prices",
+  "tillRefreshPartCustomers": "customers",
+  "tillRefreshPartSettings": "till settings",
+  "tillRefreshPartSerials": "serial numbers",
+  "tillRefreshPartPermissions": "cashier permissions",
+  "tillRefreshPartPaymentMethods": "payment methods",
+  "tillRefreshPartProfile": "profile",
+  "tillPricingStale": "Promotions and special prices could not be updated. The till is using the last ones it saved.",
+  "tillStatusCopy": "Data last updated {time}"
 }

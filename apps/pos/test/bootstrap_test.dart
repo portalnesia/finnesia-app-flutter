@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_types/src/api/environment.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/http_method.dart';
@@ -534,6 +535,43 @@ void main() {
       await Future.delayed(const Duration(milliseconds: 80));
 
       expect(await rig.pendingSaleStore.readAll(), isEmpty);
+    });
+
+    // The till's data is read again when the app comes back, but only after a pause: switching
+    // apps for a moment must not reload a till that is current.
+    test(
+      'refreshes the till once 30 minutes have passed, not before',
+      () async {
+        final rig = Rig(storedSession(signedIn));
+        final services = await rig.ready();
+        addTearDown(services.dispose);
+        var runs = 0;
+        services.tillRefresh.attach(() async {
+          runs++;
+          return true;
+        });
+
+        rig.now = rig.now.add(const Duration(minutes: 10));
+        services.onForeground();
+        await Future<void>.delayed(Duration.zero);
+        expect(runs, 0);
+
+        rig.now = rig.now.add(const Duration(minutes: 20));
+        services.onForeground();
+        await Future<void>.delayed(Duration.zero);
+        expect(runs, 1);
+      },
+    );
+  });
+
+  group('resetting the device', () {
+    test('takes the copy of the till with the other stores', () async {
+      final rig = Rig(storedSession(signedIn))
+        ..tillCacheStore = FakeTillCacheStore();
+      final services = await rig.ready();
+      addTearDown(services.dispose);
+
+      expect(services.deviceResetDeps.tillCache, same(rig.tillCacheStore));
     });
   });
 

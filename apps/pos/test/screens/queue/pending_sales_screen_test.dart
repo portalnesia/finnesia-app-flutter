@@ -15,7 +15,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/pos_app.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
@@ -153,12 +153,10 @@ void main() {
 
     // The avatar went into a trailing slot that already held Kirim sekarang. Wrapping rather
     // than replacing keeps the button a cashier pushes to flush the queue by hand.
-    testWidgets('keeps Kirim sekarang beside the company avatar', (
-      tester,
-    ) async {
+    testWidgets('keeps Kirim sekarang beside the user avatar', (tester) async {
       await pumpQueue(tester);
 
-      expect(find.byType(CompanyAvatar), findsOneWidget);
+      expect(find.byType(UserAvatar), findsOneWidget);
       expect(
         find.widgetWithText(TextButton, l10n.queueSendNow),
         findsOneWidget,

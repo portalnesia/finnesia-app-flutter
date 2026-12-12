@@ -14,6 +14,9 @@ import 'package:pn_pos/src/pos_serial_cache.dart';
 import 'package:pn_pos/src/pos_serial_cache_fake.dart';
 import 'package:pn_pos/src/pos_serial_warning.dart';
 import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
+import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_hold.dart';
@@ -67,6 +70,7 @@ class Rig {
   final paymentMethodCache = FakePaymentMethodCacheStore();
   final serialCache = FakeSerialCacheStore();
   final serialWarnings = FakeSerialWarningStore();
+  final tillCache = FakeTillCacheStore();
   final analytics = FakeAnalytics();
 
   DeviceResetDeps get deps => (
@@ -78,6 +82,7 @@ class Rig {
     paymentMethodCache: paymentMethodCache,
     serialCache: serialCache,
     serialWarnings: serialWarnings,
+    tillCache: tillCache,
     analytics: analytics,
   );
 
@@ -255,6 +260,43 @@ void main() {
       await resetDevice(rig.deps);
 
       expect(await rig.holdStore.readAll(), isEmpty);
+    });
+
+    // The copy of the till's first screen holds the tenant's products, stock and customers.
+    test('the copy of the till goes with them, every company of it', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      final at = DateTime.utc(2026, 12, 13);
+      for (final (company, outlet) in [('comp_1', 'out_1'), ('comp_9', 'x')]) {
+        await rig.tillCache.write(
+          company,
+          outlet,
+          TillCache(
+            customers: TillCachePart(
+              value: const [Contact(id: 'c1', name: 'Budi')],
+              savedAt: at,
+            ),
+          ),
+        );
+      }
+
+      await resetDevice(rig.deps);
+
+      expect(await rig.tillCache.read('comp_1', 'out_1'), const TillCache());
+      expect(await rig.tillCache.read('comp_9', 'x'), const TillCache());
+      expect(rig.tillCache.clears, 1);
+    });
+
+    // Nothing is touched while a sale is still queued, the copy included.
+    test('the copy stays while the queue blocks the reset', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.pendingSaleStore.enqueue(_queued());
+
+      final outcome = await resetDevice(rig.deps);
+
+      expect(outcome, DeviceResetOutcome.queueNotEmpty);
+      expect(rig.tillCache.clears, 0);
     });
   });
 

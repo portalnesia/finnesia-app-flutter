@@ -4264,6 +4264,84 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Kuantitas nomor {number} masih 0. Isi jumlahnya, atau hapus nomornya.'**
   String serialZeroQuantity(String number);
+
+  /// No description provided for @tillRefresh.
+  ///
+  /// In id, this message translates to:
+  /// **'Perbarui data'**
+  String get tillRefresh;
+
+  /// No description provided for @tillRefreshFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum bisa memperbarui {parts}. Kasir tetap memakai data terakhir; coba lagi saat koneksi kembali.'**
+  String tillRefreshFailed(String parts);
+
+  /// No description provided for @tillRefreshPartProducts.
+  ///
+  /// In id, this message translates to:
+  /// **'produk'**
+  String get tillRefreshPartProducts;
+
+  /// No description provided for @tillRefreshPartStock.
+  ///
+  /// In id, this message translates to:
+  /// **'stok'**
+  String get tillRefreshPartStock;
+
+  /// No description provided for @tillRefreshPartPricing.
+  ///
+  /// In id, this message translates to:
+  /// **'promo dan harga khusus'**
+  String get tillRefreshPartPricing;
+
+  /// No description provided for @tillRefreshPartCustomers.
+  ///
+  /// In id, this message translates to:
+  /// **'pelanggan'**
+  String get tillRefreshPartCustomers;
+
+  /// No description provided for @tillRefreshPartSettings.
+  ///
+  /// In id, this message translates to:
+  /// **'pengaturan kasir'**
+  String get tillRefreshPartSettings;
+
+  /// No description provided for @tillRefreshPartSerials.
+  ///
+  /// In id, this message translates to:
+  /// **'nomor seri'**
+  String get tillRefreshPartSerials;
+
+  /// No description provided for @tillRefreshPartPermissions.
+  ///
+  /// In id, this message translates to:
+  /// **'izin kasir'**
+  String get tillRefreshPartPermissions;
+
+  /// No description provided for @tillRefreshPartPaymentMethods.
+  ///
+  /// In id, this message translates to:
+  /// **'metode pembayaran'**
+  String get tillRefreshPartPaymentMethods;
+
+  /// No description provided for @tillRefreshPartProfile.
+  ///
+  /// In id, this message translates to:
+  /// **'profil'**
+  String get tillRefreshPartProfile;
+
+  /// No description provided for @tillPricingStale.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.'**
+  String get tillPricingStale;
+
+  /// No description provided for @tillStatusCopy.
+  ///
+  /// In id, this message translates to:
+  /// **'Data terakhir diperbarui {time}'**
+  String tillStatusCopy(String time);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

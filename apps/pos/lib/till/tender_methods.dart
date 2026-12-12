@@ -10,6 +10,7 @@ import 'package:pn_pos/src/pos_method_label.dart';
 import 'package:pn_pos/src/pos_payment_method_cache.dart';
 import 'package:pn_pos/src/pos_tender.dart';
 import 'package:pn_types/src/master_data.dart';
+import 'package:pos/till/till_refresh.dart';
 
 /// The query the till asks the method list with: active methods ticked for the till, one page
 /// (the endpoint's page holds at most 50, more buttons than a till shows).
@@ -67,16 +68,31 @@ class TenderMethods extends ChangeNotifier {
     if (store == null || companyId.isEmpty) return;
     final cached = await store.read(companyId);
     _apply(cached);
+    Object? failed;
     final next = await syncTillMethods(
       store,
       companyId: companyId,
       cached: cached,
-      fetch: fetch,
+      fetch: () async {
+        try {
+          return await fetch();
+        } on Object catch (error) {
+          if (isReportableRefreshFailure(error)) failed = error;
+          rethrow;
+        }
+      },
       // A reset may have cleared the cache while the answer was on its way.
       stillWanted: () => !_disposed,
     );
+    _lastFailure = failed;
     _apply(next);
   }
+
+  Object? _lastFailure;
+
+  /// Why the last load kept the stored list (no answer, or a server error), or null when the
+  /// server's list came in. A 404 (a server without the list) is an answer, not a failure.
+  Object? get lastFailure => _lastFailure;
 
   void _apply(List<TenderMethodOption>? next) {
     if (_disposed || next == null || listEquals(next, _options)) return;

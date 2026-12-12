@@ -16,6 +16,7 @@ import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_serial_cache_store.dart';
 import 'package:pn_pos/src/pos_serial_warning_store.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/environment.dart';
@@ -43,6 +44,7 @@ import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
 import 'package:pos/session/session_holder.dart';
 import 'package:pos/till/tender_methods.dart';
+import 'package:pos/till/till_refresh.dart';
 
 /// What the app is made of once it is up: the pieces this layer wires together.
 ///
@@ -71,6 +73,7 @@ class AppServices extends ChangeNotifier {
     this.paymentMethodCacheStore,
     this.serialCacheStore,
     this.serialWarningStore,
+    this.tillCacheStore,
   }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? ''),
        pushController = pushMessaging == null
            ? null
@@ -211,6 +214,15 @@ class AppServices extends ChangeNotifier {
   /// them. Null: they are not kept.
   final SerialWarningStore? serialWarningStore;
 
+  /// Where the copy of the till's first screen is kept, so a till that cannot reach the server
+  /// still shows the shop. Null: the till keeps no copy, which is what a test that boots the app
+  /// without one wants.
+  final TillCacheStore? tillCacheStore;
+
+  /// When the till's data is read again: the refresh button, and the return to the front
+  /// ([onForeground]). The till screen attaches the work while it is open.
+  late final tillRefresh = TillRefresh(now: loginDeps.now);
+
   /// Drains [pendingSaleStore] in the background (`plan/offline-queue/README.md` §5.2, step Q6).
   late final QueueSync queueSync;
 
@@ -293,6 +305,7 @@ class AppServices extends ChangeNotifier {
     activeShift.dispose();
     shiftLeaveReminder.dispose();
     tenderMethods.dispose();
+    tillRefresh.dispose();
     super.dispose();
   }
 
@@ -316,6 +329,7 @@ class AppServices extends ChangeNotifier {
     paymentMethodCache: paymentMethodCacheStore,
     serialCache: serialCacheStore,
     serialWarnings: serialWarningStore,
+    tillCache: tillCacheStore,
     analytics: analytics,
   );
 
@@ -361,9 +375,15 @@ class AppServices extends ChangeNotifier {
   /// It is also a moment to try the offline queue (D-Q8): a tablet that spent the afternoon out
   /// of coverage gets its pending sales sent the moment a cashier picks it back up, rather than
   /// waiting out whatever is left of the periodic interval.
+  ///
+  /// And a moment to read the till's data again, once [TillRefresh.autoAfter] has passed since
+  /// the last refresh that read everything: products, promotions and customers changed on the
+  /// web reach a till that was left in the background. Not awaited: the till keeps working while
+  /// it runs.
   void onForeground() {
     login.pollNow();
     queueSync.sync();
+    unawaited(tillRefresh.refreshIfStale());
   }
 }
 
@@ -434,6 +454,7 @@ Future<BootResult> bootstrap({
   PaymentMethodCacheStore? paymentMethodCacheStore,
   SerialCacheStore? serialCacheStore,
   SerialWarningStore? serialWarningStore,
+  TillCacheStore? tillCacheStore,
   Future<void> Function() delay = _pollEvery2Seconds,
   Duration pollTimeout = _pollFor,
   DateTime Function() now = DateTime.now,
@@ -495,6 +516,7 @@ Future<BootResult> bootstrap({
       paymentMethodCacheStore: paymentMethodCacheStore,
       serialCacheStore: serialCacheStore,
       serialWarningStore: serialWarningStore,
+      tillCacheStore: tillCacheStore,
     ),
   );
 }

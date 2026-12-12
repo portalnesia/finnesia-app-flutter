@@ -29,6 +29,7 @@ import 'package:pos/native/queue/active.dart';
 import 'package:pos/native/scanner/active.dart';
 import 'package:pos/native/serial/active.dart';
 import 'package:pos/native/store/active.dart';
+import 'package:pos/native/till_cache/active.dart';
 import 'package:pos/native/updater/active.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/screens/login/login_screen.dart';
@@ -91,6 +92,7 @@ Future<void> main() async {
         paymentMethodCacheStore: paymentMethodCacheStore,
         serialCacheStore: serialCacheStore,
         serialWarningStore: serialWarningStore,
+        tillCacheStore: tillCacheStore,
         pendingSaleStore: pendingSaleStoreFor,
         analytics: analytics,
         language: language,

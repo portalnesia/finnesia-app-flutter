@@ -319,7 +319,9 @@ $FileRefCopyWith<$Res>? get logo {
 /// @nodoc
 mixin _$SessionUser {
 
- String get id; String? get name; String? get email;
+ String get id; String? get name; String? get email;/// The photo of the account, as the server has it: the OIDC `picture` claim, so a full URL
+/// today, or absent. Null on a session stored before the photo was kept.
+ String? get picture;
 /// Create a copy of SessionUser
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -333,14 +335,14 @@ $SessionUserCopyWith<SessionUser> get copyWith => _$SessionUserCopyWithImpl<Sess
 @override
 bool operator ==(Object other) {
   final _this = this as SessionUser;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionUser&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionUser&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.picture, _this.picture) || other.picture == _this.picture));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SessionUser;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.email);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.email,_this.picture);
 }
 
 
@@ -352,7 +354,7 @@ abstract mixin class $SessionUserCopyWith<$Res>  {
   factory $SessionUserCopyWith(SessionUser value, $Res Function(SessionUser) _then) = _$SessionUserCopyWithImpl;
 @useResult
 $Res call({
- String id, String? name, String? email
+ String id, String? name, String? email, String? picture
 });
 
 
@@ -369,11 +371,12 @@ class _$SessionUserCopyWithImpl<$Res>
 
 /// Create a copy of SessionUser
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = freezed,Object? email = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = freezed,Object? email = freezed,Object? picture = freezed,}) {
   return _then(SessionUser(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String?,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,picture: freezed == picture ? _self.picture : picture // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -459,10 +462,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? name,  String? email)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? name,  String? email,  String? picture)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SessionUser() when $default != null:
-return $default(_that.id,_that.name,_that.email);case _:
+return $default(_that.id,_that.name,_that.email,_that.picture);case _:
   return orElse();
 
 }
@@ -480,10 +483,10 @@ return $default(_that.id,_that.name,_that.email);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? name,  String? email)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? name,  String? email,  String? picture)  $default,) {final _that = this;
 switch (_that) {
 case _SessionUser():
-return $default(_that.id,_that.name,_that.email);case _:
+return $default(_that.id,_that.name,_that.email,_that.picture);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -500,10 +503,10 @@ return $default(_that.id,_that.name,_that.email);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? name,  String? email)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? name,  String? email,  String? picture)?  $default,) {final _that = this;
 switch (_that) {
 case _SessionUser() when $default != null:
-return $default(_that.id,_that.name,_that.email);case _:
+return $default(_that.id,_that.name,_that.email,_that.picture);case _:
   return null;
 
 }
@@ -515,12 +518,15 @@ return $default(_that.id,_that.name,_that.email);case _:
 @JsonSerializable()
 
 class _SessionUser extends SessionUser {
-  const _SessionUser({required this.id, this.name, this.email}): super._();
+  const _SessionUser({required this.id, this.name, this.email, this.picture}): super._();
   factory _SessionUser.fromJson(Map<String, dynamic> json) => _$SessionUserFromJson(json);
 
 @override final  String id;
 @override final  String? name;
 @override final  String? email;
+/// The photo of the account, as the server has it: the OIDC `picture` claim, so a full URL
+/// today, or absent. Null on a session stored before the photo was kept.
+@override final  String? picture;
 
 /// Create a copy of SessionUser
 /// with the given fields replaced by the non-null parameter values.
@@ -535,13 +541,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionUser&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SessionUser&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.picture, picture) || other.picture == picture));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,email);
+    return Object.hash(runtimeType,id,name,email,picture);
 }
 
 
@@ -553,7 +559,7 @@ abstract mixin class _$SessionUserCopyWith<$Res> implements $SessionUserCopyWith
   factory _$SessionUserCopyWith(_SessionUser value, $Res Function(_SessionUser) _then) = __$SessionUserCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? name, String? email
+ String id, String? name, String? email, String? picture
 });
 
 
@@ -570,11 +576,12 @@ class __$SessionUserCopyWithImpl<$Res>
 
 /// Create a copy of SessionUser
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? email = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? email = freezed,Object? picture = freezed,}) {
   return _then(_SessionUser(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String?,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
+as String?,picture: freezed == picture ? _self.picture : picture // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

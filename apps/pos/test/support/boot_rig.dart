@@ -12,6 +12,7 @@ import 'package:pn_pos/src/pos_payment_method_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_serial_cache_store.dart';
 import 'package:pn_pos/src/pos_serial_warning_store.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
@@ -92,6 +93,10 @@ class Rig {
   SerialCacheStore? serialCacheStore;
   SerialWarningStore? serialWarningStore;
 
+  /// The copy of the till's first screen. Null, as most tests want: the till then keeps no copy
+  /// and shows only what the server answers.
+  TillCacheStore? tillCacheStore;
+
   // The same objects the app is given, so a test can pick a language the way a cashier does.
   late final EnumPreference<AppLanguage> language = languagePreference(
     preferences,
@@ -150,6 +155,7 @@ class Rig {
     paymentMethodCacheStore: paymentMethodCacheStore,
     serialCacheStore: serialCacheStore,
     serialWarningStore: serialWarningStore,
+    tillCacheStore: tillCacheStore,
     language: language,
     theme: theme,
     link: link,

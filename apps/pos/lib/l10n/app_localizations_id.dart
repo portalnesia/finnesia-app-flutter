@@ -2466,4 +2466,48 @@ class L10nId extends L10n {
   String serialZeroQuantity(String number) {
     return 'Kuantitas nomor $number masih 0. Isi jumlahnya, atau hapus nomornya.';
   }
+
+  @override
+  String get tillRefresh => 'Perbarui data';
+
+  @override
+  String tillRefreshFailed(String parts) {
+    return 'Belum bisa memperbarui $parts. Kasir tetap memakai data terakhir; coba lagi saat koneksi kembali.';
+  }
+
+  @override
+  String get tillRefreshPartProducts => 'produk';
+
+  @override
+  String get tillRefreshPartStock => 'stok';
+
+  @override
+  String get tillRefreshPartPricing => 'promo dan harga khusus';
+
+  @override
+  String get tillRefreshPartCustomers => 'pelanggan';
+
+  @override
+  String get tillRefreshPartSettings => 'pengaturan kasir';
+
+  @override
+  String get tillRefreshPartSerials => 'nomor seri';
+
+  @override
+  String get tillRefreshPartPermissions => 'izin kasir';
+
+  @override
+  String get tillRefreshPartPaymentMethods => 'metode pembayaran';
+
+  @override
+  String get tillRefreshPartProfile => 'profil';
+
+  @override
+  String get tillPricingStale =>
+      'Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.';
+
+  @override
+  String tillStatusCopy(String time) {
+    return 'Data terakhir diperbarui $time';
+  }
 }
