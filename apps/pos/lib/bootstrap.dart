@@ -11,11 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
+import 'package:pn_pos/src/pos_payment_method_cache.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_serial_cache_store.dart';
 import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_types/src/api/client.dart';
+import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/environment.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/native/app_info_port.dart';
@@ -40,6 +42,7 @@ import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
 import 'package:pos/session/session_holder.dart';
+import 'package:pos/till/tender_methods.dart';
 
 /// What the app is made of once it is up: the pieces this layer wires together.
 ///
@@ -65,6 +68,7 @@ class AppServices extends ChangeNotifier {
     LinkPort? link,
     PushMessagingPort? pushMessaging,
     this.pricingCacheStore,
+    this.paymentMethodCacheStore,
     this.serialCacheStore,
     this.serialWarningStore,
   }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? ''),
@@ -184,6 +188,20 @@ class AppServices extends ChangeNotifier {
   /// take answers its fake transport queued for other requests.
   final PricingCacheStore? pricingCacheStore;
 
+  /// Where the till's last loaded payment methods are kept for offline use. Null: the till asks
+  /// for no list and offers the five methods the server has always accepted, which is what a
+  /// test that boots the app without one wants, for the reason given at [pricingCacheStore].
+  final PaymentMethodCacheStore? paymentMethodCacheStore;
+
+  /// The company's payment methods for the till. Loaded when the till opens ([TenderMethods]);
+  /// built once, like [pendingSaleStore], because the company is fixed for this object's life.
+  late final tenderMethods = TenderMethods(
+    store: paymentMethodCacheStore,
+    companyId: session.current?.companyId ?? '',
+    fetch: () =>
+        MasterApi.paymentMethodsList(client, query: tillPaymentMethodsQuery),
+  );
+
   /// Where the numbers on hand are kept for checking a number offline (`plan/nomor-seri`). Null:
   /// the till does not sync them and sells without numbers, which is what a test that boots the
   /// app without one wants.
@@ -274,6 +292,7 @@ class AppServices extends ChangeNotifier {
     shiftClosed.dispose();
     activeShift.dispose();
     shiftLeaveReminder.dispose();
+    tenderMethods.dispose();
     super.dispose();
   }
 
@@ -294,6 +313,7 @@ class AppServices extends ChangeNotifier {
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
     pricingCache: pricingCacheStore,
+    paymentMethodCache: paymentMethodCacheStore,
     serialCache: serialCacheStore,
     serialWarnings: serialWarningStore,
     analytics: analytics,
@@ -411,6 +431,7 @@ Future<BootResult> bootstrap({
   LinkPort? link,
   PushMessagingPort? pushMessaging,
   PricingCacheStore? pricingCacheStore,
+  PaymentMethodCacheStore? paymentMethodCacheStore,
   SerialCacheStore? serialCacheStore,
   SerialWarningStore? serialWarningStore,
   Future<void> Function() delay = _pollEvery2Seconds,
@@ -471,6 +492,7 @@ Future<BootResult> bootstrap({
       link: link,
       pushMessaging: pushMessaging,
       pricingCacheStore: pricingCacheStore,
+      paymentMethodCacheStore: paymentMethodCacheStore,
       serialCacheStore: serialCacheStore,
       serialWarningStore: serialWarningStore,
     ),

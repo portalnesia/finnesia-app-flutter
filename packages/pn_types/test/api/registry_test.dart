@@ -26,7 +26,7 @@ import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:test/test.dart';
 
-// The table is the contract: the 37 endpoints the POS uses, with the method and path the
+// The table is the contract: the 38 endpoints the POS uses, with the method and path the
 // monorepo's own registry (`packages/shared/src/api/all-endpoints/`) declares. Each
 // `path` below was copied from that registry's output, and `plan/api-client/findings.md`
 // records the comparison of this table against it. `:id` marks a path parameter.
@@ -141,6 +141,11 @@ void main() {
       MasterApi.contactsGet,
     ),
     read('master.units.list', '/api/v1/master/units', MasterApi.unitsList),
+    read(
+      'master.paymentMethods.list',
+      '/api/v1/master/payment-methods',
+      MasterApi.paymentMethodsList,
+    ),
     read('pos.queue.next', '/api/v1/pos/queue/next', PosApi.queueNext),
     write(
       'pos.products.create',
@@ -260,8 +265,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 37 endpoints the POS uses', () {
-      expect(rows, hasLength(37));
+    test('has the 38 endpoints the POS uses', () {
+      expect(rows, hasLength(38));
     });
 
     test(
@@ -348,9 +353,7 @@ void main() {
                 price: 7500,
               ),
             ],
-            payments: [
-              POSTenderDTO(method: POSTenderMethod.cash, amount: 20000),
-            ],
+            payments: [POSTenderDTO(method: 'CASH', amount: 20000)],
             clientRef: '01J8ZV0000000000000000ABCD',
           ),
         );
@@ -627,6 +630,28 @@ void main() {
         'sell_price': 0,
         'unit_id': 'u7',
       });
+    });
+
+    // The till asks for what it shows: active methods ticked for the till, one page.
+    test('payment methods come back typed, filtered for the till', () async {
+      final t = makeClient(
+        '{"data":[{"id":"01JPM","company_id":"co1","code":"01JPM",'
+        '"is_builtin":false,"name":"Dompet Toko","account_id":null,'
+        '"effective_account":null,"show_in_pos":true,"show_in_backoffice":true,'
+        '"is_active":true,"sort_order":3}]}',
+      );
+
+      final methods = await MasterApi.paymentMethodsList(
+        t.client,
+        query: {'show_in': 'pos', 'active_only': true, 'page_size': 50},
+      );
+
+      expect(methods.single.code, '01JPM');
+      expect(methods.single.name, 'Dompet Toko');
+      expect(
+        t.transport.requests.single.path,
+        '/api/v1/master/payment-methods?show_in=pos&active_only=true&page_size=50',
+      );
     });
 
     test('units come back as Units, filtered by the query', () async {

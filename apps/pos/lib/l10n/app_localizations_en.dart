@@ -1299,6 +1299,9 @@ class L10nEn extends L10n {
   String get posTenderMethodKOMPLIMEN => 'Complimentary';
 
   @override
+  String get posTenderMethodGIRO => 'Giro';
+
+  @override
   String get posTenderAmount => 'Payment Amount';
 
   @override

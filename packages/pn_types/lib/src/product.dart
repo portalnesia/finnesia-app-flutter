@@ -27,7 +27,7 @@ part 'product.g.dart';
 /// "enum dengan nilai wire" as something codegen does not produce.
 ///
 /// `valueField: 'wire'` makes json_serializable read and write [wire] instead of the
-/// Dart name — see `POSTenderMethod`.
+/// Dart name — see `POSSaleStatus`.
 @JsonEnum(valueField: 'wire')
 enum ProductType {
   /// Stocked and counted. An absent entry in the stock map means zero.
@@ -46,7 +46,7 @@ enum ProductType {
 
   /// Returns `null` for a wire value this enum does not know.
   ///
-  /// Same shape as `POSTenderMethod.tryParse`: a catalogue from a newer API must not
+  /// Same shape as `POSSaleStatus.tryParse`: a catalogue from a newer API must not
   /// crash the till just because it carries a product type this build has not heard of.
   static ProductType? tryParse(String wire) {
     for (final t in ProductType.values) {

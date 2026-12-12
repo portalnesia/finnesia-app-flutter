@@ -17,7 +17,7 @@ part 'pos_shift.g.dart';
 /// Whether a drawer is still counting sales.
 ///
 /// Ported from `status: 'OPEN' | 'CLOSED'` in `pos.ts`. `valueField: 'wire'` for the same
-/// reason as `POSTenderMethod`: without it the generated map uses the Dart name (`open`).
+/// reason as `POSSaleStatus`: without it the generated map uses the Dart name (`open`).
 @JsonEnum(valueField: 'wire')
 enum ShiftStatus {
   open('OPEN'),
@@ -31,14 +31,17 @@ enum ShiftStatus {
 
 /// One itemized non-cash tender in the closing report.
 ///
-/// [method] is a plain string, not `POSTenderMethod`: a shift closed before 2026-09-09 can
-/// still carry a `GIRO` tender the enum no longer offers, and the report must print it
+/// [method] is the code as recorded: a built-in code, the id of a method the company added,
+/// or a `GIRO` from a shift closed before 2026-09-09, which the report must still print
 /// (`NonCashTenderLine` in `pos.ts`). Not the record of the same name in `pn_pos`: that one
 /// is the formatter's input, this is the wire shape it is built from.
 @freezed
 abstract class NonCashTenderLine with _$NonCashTenderLine {
   const factory NonCashTenderLine({
     required String method,
+
+    /// The method's name as the server resolved it; absent from an older server.
+    @JsonKey(name: 'method_name') String? methodName,
     String? reference,
     required num amount,
     @JsonKey(name: 'sale_number') required String saleNumber,
@@ -100,6 +103,10 @@ abstract class ShiftSummaryResponse with _$ShiftSummaryResponse {
     @JsonKey(name: 'sales_by_method')
     @Default(<String, num>{})
     Map<String, num> salesByMethod,
+
+    /// Code to name for every key of [salesByMethod], as the server resolved them. Null from
+    /// an older server, which the label falls back from.
+    @JsonKey(name: 'method_names') Map<String, String>? methodNames,
     @JsonKey(name: 'non_cash_tenders')
     @Default(<NonCashTenderLine>[])
     List<NonCashTenderLine> nonCashTenders,

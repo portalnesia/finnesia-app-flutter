@@ -268,6 +268,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
         l10n: l10n,
         now: DateTime.now(),
         platform: defaultTargetPlatform,
+        methodNames: services.tenderMethods.names,
       ),
     );
   }
@@ -283,7 +284,10 @@ class _ShiftScreenState extends State<ShiftScreen> {
     // screen turned from narrow to wide while they were showing lands on the sales.
     final tab = sideBySide && _tab == _Tab.figures ? _Tab.sales : _tab;
 
-    final figures = FiguresPane(summary: controller.summary);
+    final figures = FiguresPane(
+      summary: controller.summary,
+      methodNames: AppScope.of(context).tenderMethods.names,
+    );
     final list = switch (tab) {
       _Tab.movements => MovementsPane(movements: controller.movements),
       _ => SalesPane(

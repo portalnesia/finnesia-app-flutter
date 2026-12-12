@@ -1286,6 +1286,9 @@ class L10nId extends L10n {
   String get posTenderMethodKOMPLIMEN => 'Komplimen';
 
   @override
+  String get posTenderMethodGIRO => 'Giro';
+
+  @override
   String get posTenderAmount => 'Jumlah Pembayaran';
 
   @override

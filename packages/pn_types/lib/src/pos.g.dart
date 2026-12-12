@@ -18,6 +18,7 @@ _POSSalePayment _$POSSalePaymentFromJson(Map<String, dynamic> json) =>
     _POSSalePayment(
       id: json['id'] as String,
       method: json['method'] as String,
+      methodName: json['method_name'] as String?,
       amount: json['amount'] as num,
       reference: json['reference'] as String?,
     );
@@ -26,6 +27,7 @@ Map<String, dynamic> _$POSSalePaymentToJson(_POSSalePayment instance) =>
     <String, dynamic>{
       'id': instance.id,
       'method': instance.method,
+      'method_name': instance.methodName,
       'amount': instance.amount,
       'reference': instance.reference,
     };
@@ -374,7 +376,7 @@ Map<String, dynamic> _$POSPreferencesToJson(_POSPreferences instance) =>
 
 _POSTenderDTO _$POSTenderDTOFromJson(Map<String, dynamic> json) =>
     _POSTenderDTO(
-      method: $enumDecode(_$POSTenderMethodEnumMap, json['method']),
+      method: json['method'] as String,
       amount: json['amount'] as num,
       accountId: json['account_id'] as String?,
       reference: json['reference'] as String?,
@@ -382,19 +384,11 @@ _POSTenderDTO _$POSTenderDTOFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$POSTenderDTOToJson(_POSTenderDTO instance) =>
     <String, dynamic>{
-      'method': _$POSTenderMethodEnumMap[instance.method]!,
+      'method': instance.method,
       'amount': instance.amount,
       'account_id': ?instance.accountId,
       'reference': ?instance.reference,
     };
-
-const _$POSTenderMethodEnumMap = {
-  POSTenderMethod.cash: 'CASH',
-  POSTenderMethod.transfer: 'TRANSFER',
-  POSTenderMethod.edc: 'EDC',
-  POSTenderMethod.qris: 'QRIS',
-  POSTenderMethod.komplimen: 'KOMPLIMEN',
-};
 
 _POSQuickCustomerDTO _$POSQuickCustomerDTOFromJson(Map<String, dynamic> json) =>
     _POSQuickCustomerDTO(

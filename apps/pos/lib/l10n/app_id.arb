@@ -590,6 +590,7 @@
   "posTenderMethodEDC": "EDC",
   "posTenderMethodQRIS": "QRIS",
   "posTenderMethodKOMPLIMEN": "Komplimen",
+  "posTenderMethodGIRO": "Giro",
   "posTenderAmount": "Jumlah Pembayaran",
   "posTenderReference": "Memo",
   "posCashTendered": "Bayar",

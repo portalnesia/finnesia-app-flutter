@@ -2922,7 +2922,7 @@ void main() {
           price: 15000,
         ),
       ],
-      payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+      payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
     );
 
     PendingSale pendingEntry({

@@ -18,9 +18,9 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/printer/windows_receipt_pdf.dart';
 
-String _tenderMethod(String method) => method;
+String _tenderMethod(String method, String? _) => method;
 
-String _paidByMethod(String method) => 'Paid by $method';
+String _paidByMethod(String method, String? _) => 'Paid by $method';
 
 String _discountPercent(String percent) => 'Discount ($percent%)';
 
@@ -108,7 +108,7 @@ ReceiptSale _sale({
         ),
       ],
   taxItems: taxItems,
-  payments: const [(method: 'CASH', amount: 50000)],
+  payments: const [(method: 'CASH', methodName: null, amount: 50000)],
   promotionDiscountAmount: null,
   promotions: null,
 );
@@ -131,7 +131,7 @@ ReceiptSale _pendingSale() => (
   status: '',
   invoiceItems: _sale().invoiceItems,
   taxItems: null,
-  payments: const [(method: 'CASH', amount: 50000)],
+  payments: const [(method: 'CASH', methodName: null, amount: 50000)],
   promotionDiscountAmount: null,
   promotions: null,
 );
@@ -388,7 +388,7 @@ void main() {
       status: POSSaleStatus.posted.wire,
       invoiceItems: items,
       taxItems: taxItems,
-      payments: const [(method: 'CASH', amount: 0)],
+      payments: const [(method: 'CASH', methodName: null, amount: 0)],
       promotionDiscountAmount: null,
       promotions: null,
     );

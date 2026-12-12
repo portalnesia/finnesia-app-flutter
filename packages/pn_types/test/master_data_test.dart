@@ -94,6 +94,52 @@ void main() {
     });
   });
 
+  group('PaymentMethod', () {
+    test('reads the fields the till builds its buttons from, and ignores the '
+        'accounts', () {
+      final m = PaymentMethod.fromJson(
+        obj(
+          '{"id":"01JPM","company_id":"co1","code":"01JPM","is_builtin":false,'
+          '"name":"Dompet Toko","account_id":"a1",'
+          '"account":{"id":"a1","code":"1-1100","name":"Kas"},'
+          '"effective_account":null,"show_in_pos":true,"show_in_backoffice":false,'
+          '"is_active":true,"sort_order":7,"created_at":"2026-12-12T00:00:00Z"}',
+        ),
+      );
+
+      expect(m.id, '01JPM');
+      expect(m.code, '01JPM');
+      expect(m.name, 'Dompet Toko');
+      expect(m.isBuiltin, isFalse);
+      expect(m.showInPos, isTrue);
+      expect(m.isActive, isTrue);
+      expect(m.sortOrder, 7);
+    });
+
+    // The list endpoint already filters for the till; a row that leaves a flag out or sends
+    // it as null still reads, as an active method shown on the till, ordered first.
+    test('tolerates missing or null flags and order', () {
+      final m = PaymentMethod.fromJson(
+        obj(
+          '{"id":"m1","code":"CASH","name":"Tunai","is_builtin":null,'
+          '"show_in_pos":null,"sort_order":null}',
+        ),
+      );
+
+      expect(m.isBuiltin, isFalse);
+      expect(m.showInPos, isTrue);
+      expect(m.isActive, isTrue);
+      expect(m.sortOrder, 0);
+    });
+
+    test('refuses a method without a code rather than inventing one', () {
+      expect(
+        () => PaymentMethod.fromJson(obj('{"id":"m1","name":"Tunai"}')),
+        throwsA(isA<TypeError>()),
+      );
+    });
+  });
+
   group('ChartOfAccount', () {
     test('reads the code and the name the account picker labels with', () {
       final a = ChartOfAccount.fromJson(

@@ -10,12 +10,15 @@ import 'package:pn_types/src/pos.dart';
 import 'package:test/test.dart';
 
 // Oracle port of `finnesia-monorepo/packages/shared/src/pos/pos-tender.test.ts`.
-// Inputs and expectations copied unchanged. 26 cases.
+// Inputs and expectations copied unchanged. 34 cases, plus 1 added below (GIRO).
 TenderDraft cash(num amount) =>
-    TenderDraft(id: 't1', method: POSTenderMethod.cash, amount: amount);
+    TenderDraft(id: 't1', method: 'CASH', amount: amount);
 
 TenderDraft transfer(num amount, [String id = 't2']) =>
-    TenderDraft(id: id, method: POSTenderMethod.transfer, amount: amount);
+    TenderDraft(id: id, method: 'TRANSFER', amount: amount);
+
+TenderMethodOption option(String code) =>
+    TenderMethodOption(code: code, name: code);
 
 /// Unwraps a successful build, failing loudly on the other branch.
 ///
@@ -35,25 +38,77 @@ TenderProblem failed(TenderBuildResult r) => switch (r) {
     };
 
 void main() {
-  group('POS_TENDER_METHODS', () {
-    test('offers every method the server accepts', () {
+  group('isCashTender', () {
+    test('treats only cash as cash', () {
+      expect(isCashTender('CASH'), isTrue);
+      expect(isCashTender('QRIS'), isFalse);
+      expect(isCashTender('EDC'), isFalse);
+      expect(isCashTender('KOMPLIMEN'), isFalse);
+    });
+
+    test('treats a method the company added (its code is a ULID) as non-cash',
+        () {
+      expect(isCashTender('01JABCDEFGHJKMNPQRSTVWXYZ0'), isFalse);
+    });
+  });
+
+  group('firstTenderMethod', () {
+    test('starts a payment on cash when the till offers it', () {
       expect(
-        posTenderMethods,
-        equals([
-          POSTenderMethod.cash,
-          POSTenderMethod.transfer,
-          POSTenderMethod.edc,
-          POSTenderMethod.qris,
-          POSTenderMethod.komplimen,
-        ]),
+        firstTenderMethod([option('TRANSFER'), option('CASH')]),
+        equals('CASH'),
       );
     });
 
-    test('treats only cash as cash', () {
-      expect(isCashTender(POSTenderMethod.cash), isTrue);
-      expect(isCashTender(POSTenderMethod.qris), isFalse);
-      expect(isCashTender(POSTenderMethod.edc), isFalse);
-      expect(isCashTender(POSTenderMethod.komplimen), isFalse);
+    test('starts on the first listed method when cash is not offered', () {
+      expect(
+        firstTenderMethod([option('QRIS'), option('TRANSFER')]),
+        equals('QRIS'),
+      );
+    });
+
+    test('falls back to cash for an empty list', () {
+      expect(firstTenderMethod(const []), equals('CASH'));
+    });
+  });
+
+  group('nextTenderMethod', () {
+    test('picks the first non-cash method in list order for an added row', () {
+      expect(
+        nextTenderMethod([option('CASH'), option('01JPM'), option('TRANSFER')]),
+        equals('01JPM'),
+      );
+    });
+
+    test('does not assume Transfer is on the list', () {
+      expect(
+        nextTenderMethod([option('CASH'), option('QRIS')]),
+        equals('QRIS'),
+      );
+    });
+
+    test('uses the first method when only cash is offered', () {
+      expect(nextTenderMethod([option('CASH')]), equals('CASH'));
+    });
+
+    test('falls back to cash for an empty list', () {
+      expect(nextTenderMethod(const []), equals('CASH'));
+    });
+  });
+
+  group('buildPOSTenders with an added method', () {
+    test(
+        'sends the method code unchanged and requires the bill to be paid exactly',
+        () {
+      const added = TenderDraft(id: 't9', method: '01JPM', amount: 50000);
+      expect(
+        ok(buildPOSTenders(const [added], 50000)),
+        equals(const [POSTenderDTO(method: '01JPM', amount: 50000)]),
+      );
+      expect(
+        failed(buildPOSTenders([added.copyWith(amount: 60000)], 50000)),
+        equals(TenderProblem.overpaidNonCash),
+      );
     });
   });
 
@@ -79,10 +134,8 @@ void main() {
 
     // Not in the oracle. The source feeds this function the wire strings from
     // `sales_by_method`, which can carry a GIRO from a shift closed before 2026-09-09 —
-    // a method `POSTenderMethod` no longer knows. Routing that through `tryParse` would
-    // collapse "unknown" and "not cash" into the same null, and the two are only
-    // accidentally equal here: GIRO is genuinely not cash, so the answer must be false
-    // rather than a throw or a misread.
+    // a method the till no longer offers. GIRO is genuinely not cash, so the answer must
+    // be false rather than a throw or a misread.
     test('treats an unknown historical method (GIRO) as not cash', () {
       expect(hasCashTender(const ['GIRO']), isFalse);
       expect(hasCashTender(const ['GIRO', 'CASH']), isTrue);
@@ -126,8 +179,8 @@ void main() {
       expect(
         ok(built),
         equals(const [
-          POSTenderDTO(method: POSTenderMethod.transfer, amount: 50000),
-          POSTenderDTO(method: POSTenderMethod.cash, amount: 30000),
+          POSTenderDTO(method: 'TRANSFER', amount: 50000),
+          POSTenderDTO(method: 'CASH', amount: 30000),
         ]),
       );
     });
@@ -136,7 +189,7 @@ void main() {
       final built = buildPOSTenders(const [
         TenderDraft(
           id: 't1',
-          method: POSTenderMethod.transfer,
+          method: 'TRANSFER',
           amount: 80000,
           reference: 'BCA 8891',
         ),
@@ -209,12 +262,12 @@ void main() {
     // non-cash tender for overpay/change purposes.
     test('accepts a complimentary tender that exactly covers the bill', () {
       final built = buildPOSTenders(const [
-        TenderDraft(id: 't1', method: POSTenderMethod.komplimen, amount: 80000),
+        TenderDraft(id: 't1', method: 'KOMPLIMEN', amount: 80000),
       ], 80000);
       expect(
         ok(built),
         equals(const [
-          POSTenderDTO(method: POSTenderMethod.komplimen, amount: 80000),
+          POSTenderDTO(method: 'KOMPLIMEN', amount: 80000),
         ]),
       );
     });
@@ -225,7 +278,7 @@ void main() {
           buildPOSTenders(const [
             TenderDraft(
               id: 't1',
-              method: POSTenderMethod.komplimen,
+              method: 'KOMPLIMEN',
               amount: 90000,
             ),
           ], 80000),
@@ -240,7 +293,7 @@ void main() {
   group('setTenderMethodAccount', () {
     test('sets the account for a method on an empty map', () {
       expect(
-        setTenderMethodAccount(null, POSTenderMethod.transfer, 'coa_1'),
+        setTenderMethodAccount(null, 'TRANSFER', 'coa_1'),
         equals({'TRANSFER': 'coa_1'}),
       );
     });
@@ -248,7 +301,7 @@ void main() {
     test('overwrites only the given method, leaving siblings untouched', () {
       const current = {'TRANSFER': 'coa_1', 'EDC': 'coa_2'};
       expect(
-        setTenderMethodAccount(current, POSTenderMethod.edc, 'coa_3'),
+        setTenderMethodAccount(current, 'EDC', 'coa_3'),
         equals({'TRANSFER': 'coa_1', 'EDC': 'coa_3'}),
       );
     });
@@ -258,15 +311,14 @@ void main() {
         () {
       const current = {'TRANSFER': 'coa_1', 'EDC': 'coa_2'};
       expect(
-        setTenderMethodAccount(current, POSTenderMethod.edc, ''),
+        setTenderMethodAccount(current, 'EDC', ''),
         equals({'TRANSFER': 'coa_1'}),
       );
     });
 
     test('is a no-op clearing a method that was never set', () {
       expect(
-        setTenderMethodAccount(
-            const {'TRANSFER': 'coa_1'}, POSTenderMethod.edc, ''),
+        setTenderMethodAccount(const {'TRANSFER': 'coa_1'}, 'EDC', ''),
         equals({'TRANSFER': 'coa_1'}),
       );
     });

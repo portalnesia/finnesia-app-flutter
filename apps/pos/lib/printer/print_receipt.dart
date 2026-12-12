@@ -39,6 +39,9 @@ import 'package:pos/sale/invoice_item.dart';
 /// The name of the outlet and the footer are the shop's, and optional: neither can be read
 /// without the network, and neither is a reason to send the customer away with no receipt. Windows
 /// renders the exact ESC/POS bytes used by Bluetooth into a PDF for the selected queue.
+///
+/// [methodNames] is the till's last loaded method list, for a payment the server sent without a
+/// name (an older server).
 Future<void> printReceipt(
   POSSale sale, {
   required ApiClient client,
@@ -47,6 +50,7 @@ Future<void> printReceipt(
   required StorePort store,
   required L10n l10n,
   required TargetPlatform platform,
+  Map<String, String> methodNames = const {},
 }) async {
   final complete = sale.invoice != null && sale.payments != null
       ? sale
@@ -64,6 +68,7 @@ Future<void> printReceipt(
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
+    methodNames: methodNames,
   );
   await printSelectedDocument(
     bluetoothBytes: bluetoothBytes,
@@ -204,6 +209,9 @@ String shortRef(String clientRef) => clientRef.length <= 6
 ///
 /// The goods come from the entry's own copy, written at the moment of payment: there is no server
 /// record to read them from, which is exactly why the copy exists. Nothing here reaches the network.
+///
+/// The queued payments carry codes only, so a method the company added is named from
+/// [methodNames], the till's last loaded list; without it the code prints as it is.
 Future<void> printPendingReceipt(
   PendingSale entry, {
   required PrinterPort printer,
@@ -211,6 +219,7 @@ Future<void> printPendingReceipt(
   required StorePort store,
   required L10n l10n,
   required TargetPlatform platform,
+  Map<String, String> methodNames = const {},
 }) async {
   final printerFormat = await readPrinterFormatSettings(store);
   final receipt = (
@@ -233,7 +242,7 @@ Future<void> printPendingReceipt(
     taxItems: entry.receipt.items.map(taxPresentationItemOf).toList(),
     payments: [
       for (final payment in entry.payload.payments)
-        (method: payment.method.wire, amount: payment.amount),
+        (method: payment.method, methodName: null, amount: payment.amount),
     ],
     promotionDiscountAmount: entry.receipt.promotionDiscountAmount,
     promotions: entry.receipt.promotions,
@@ -244,6 +253,7 @@ Future<void> printPendingReceipt(
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
+    methodNames: methodNames,
   );
   await printSelectedDocument(
     bluetoothBytes: bluetoothBytes,

@@ -2323,6 +2323,12 @@ abstract class L10n {
   /// **'Komplimen'**
   String get posTenderMethodKOMPLIMEN;
 
+  /// No description provided for @posTenderMethodGIRO.
+  ///
+  /// In id, this message translates to:
+  /// **'Giro'**
+  String get posTenderMethodGIRO;
+
   /// No description provided for @posTenderAmount.
   ///
   /// In id, this message translates to:

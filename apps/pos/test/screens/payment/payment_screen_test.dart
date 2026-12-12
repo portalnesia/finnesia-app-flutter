@@ -14,6 +14,7 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_tender.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -68,7 +69,7 @@ const queuedEntry = PendingSale(
     outletId: 'o1',
     transactionDate: '2026-09-20',
     items: [],
-    payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 20000)],
+    payments: [POSTenderDTO(method: 'CASH', amount: 20000)],
   ),
   receipt: PendingSaleReceipt(
     outletName: 'Outlet Pusat',
@@ -101,8 +102,10 @@ Widget paymentScreen({
   List<AppliedTransactionPromo> transactionPromotions = const [],
   List<CartDiscountOverride> discountOverrides = const [],
   bool? serials,
+  List<TenderMethodOption>? methods,
 }) => harness(
   PaymentScreen(
+    methods: methods,
     transactionPromotions: transactionPromotions,
     discountOverrides: discountOverrides,
     grandTotal: total,
@@ -193,6 +196,130 @@ void main() {
         find.byKey(const Key('confirm-payment')),
       );
       expect(button.onPressed, isNotNull);
+    });
+  });
+
+  // The buttons are the company's payment methods, as the till last loaded them.
+  group('the company list of methods', () {
+    const cash = TenderMethodOption(code: 'CASH', name: 'Tunai');
+    const wallet = TenderMethodOption(code: '01JPM', name: 'Dompet Toko');
+    const qris = TenderMethodOption(code: 'QRIS', name: 'QRIS');
+
+    testWidgets('shows one button per method, named by the list', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        paymentScreen(methods: const [cash, wallet, qris]),
+      );
+      await tester.pumpAndSettle();
+
+      for (final name in ['Tunai', 'Dompet Toko', 'QRIS']) {
+        expect(find.widgetWithText(OutlinedButton, name), findsOneWidget);
+      }
+      // Not on the company's list, so not on the till.
+      expect(find.widgetWithText(OutlinedButton, 'Transfer'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Komplimen'), findsNothing);
+    });
+
+    testWidgets('a method the company added is paid like any non-cash one, '
+        'and sent by its code', (tester) async {
+      POSCheckoutDTO? sent;
+      await tester.pumpWidget(
+        paymentScreen(
+          methods: const [cash, wallet],
+          submit: (p, {required entry}) async {
+            sent = p;
+            return CheckoutSynced(sale);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Dompet Toko'));
+      await tester.pumpAndSettle();
+      // The memo a non-cash row asks for, and no cash keypad shortcuts.
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(sent!.payments.single.method, '01JPM');
+      expect(sent!.payments.single.amount, 15000);
+    });
+
+    testWidgets(
+      'an added row starts on the first non-cash method of the list',
+      (tester) async {
+        await tester.useSize(const Size(1280, 800));
+        POSCheckoutDTO? sent;
+        await tester.pumpWidget(
+          paymentScreen(
+            methods: const [cash, wallet, qris],
+            submit: (p, {required entry}) async {
+              sent = p;
+              return CheckoutSynced(sale);
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('tender-amount')));
+        await tester.pumpAndSettle();
+        await type(tester, '5000');
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('confirm-payment')));
+        await tester.pumpAndSettle();
+
+        expect(sent!.payments.map((p) => p.method).toList(), ['CASH', '01JPM']);
+      },
+    );
+
+    testWidgets(
+      'many methods all stay reachable, at the size of a button today',
+      (tester) async {
+        await tester.useSize(const Size(1280, 800));
+        final many = [
+          cash,
+          for (var i = 1; i <= 14; i++)
+            TenderMethodOption(code: 'M$i', name: 'Metode Toko $i'),
+        ];
+        await tester.pumpWidget(paymentScreen(methods: many));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final cashSize = tester.getSize(
+          find.widgetWithText(OutlinedButton, 'Tunai'),
+        );
+        for (final m in many) {
+          final button = find.widgetWithText(OutlinedButton, m.name);
+          expect(button, findsOneWidget, reason: m.name);
+          expect(
+            tester.getSize(button).height,
+            cashSize.height,
+            reason: m.name,
+          );
+        }
+        await tester.ensureVisible(
+          find.widgetWithText(OutlinedButton, 'Metode Toko 14'),
+        );
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Metode Toko 14'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsOneWidget);
+      },
+    );
+
+    // Never loaded on this device, and offline: the five methods the server has always
+    // accepted, so the cashier is not left without a way to take money.
+    testWidgets('falls back to the built-in five without a list', (
+      tester,
+    ) async {
+      await tester.pumpWidget(paymentScreen());
+      await tester.pumpAndSettle();
+
+      for (final name in ['Tunai', 'Transfer', 'EDC', 'QRIS', 'Komplimen']) {
+        expect(find.widgetWithText(OutlinedButton, name), findsOneWidget);
+      }
     });
   });
 

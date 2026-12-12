@@ -13,43 +13,37 @@ import 'package:pn_types/src/pos_serial.dart';
 import 'package:test/test.dart';
 
 // Every input here is a string the API really sends, run through `jsonDecode` the way
-// the transport will. A test that builds the input from `POSTenderMethod.cash` would
-// pass on broken code: json_serializable once wrote the enum map from the Dart *name*
-// (`cash`) instead of the wire value (`CASH`), and every tender-bearing response threw.
+// the transport will: the offline queue reads its stored payload back through the same
+// `fromJson`, so a decode that throws would strand a sale that was already paid for.
 POSTenderDTO parse(String json) =>
     POSTenderDTO.fromJson(jsonDecode(json) as Map<String, dynamic>);
 
 void main() {
   group('POSTenderDTO wire format', () {
-    test('reads the uppercase wire value the API sends', () {
-      expect(
-        parse('{"method":"CASH","amount":1}').method,
-        POSTenderMethod.cash,
-      );
-      expect(
-        parse('{"method":"TRANSFER","amount":1}').method,
-        POSTenderMethod.transfer,
-      );
-      expect(parse('{"method":"EDC","amount":1}').method, POSTenderMethod.edc);
-      expect(
-        parse('{"method":"QRIS","amount":1}').method,
-        POSTenderMethod.qris,
-      );
-      expect(
-        parse('{"method":"KOMPLIMEN","amount":1}').method,
-        POSTenderMethod.komplimen,
-      );
-    });
-
-    test('accepts the wire value of every enum case', () {
-      for (final m in POSTenderMethod.values) {
-        expect(parse('{"method":"${m.wire}","amount":1}').method, m);
+    test('reads the code of a built-in method as the API sends it', () {
+      for (final code in ['CASH', 'TRANSFER', 'EDC', 'QRIS', 'KOMPLIMEN']) {
+        expect(parse('{"method":"$code","amount":1}').method, code);
       }
     });
 
-    test('writes the wire value back, not the Dart name', () {
-      const dto = POSTenderDTO(method: POSTenderMethod.qris, amount: 5);
+    // The methods are the company's own now: one it added is recorded by its id, and a
+    // payment queued before a method was retired still names it. Neither may throw.
+    test(
+      'reads a method the company added (its id) and a retired one (GIRO)',
+      () {
+        expect(
+          parse('{"method":"01JABCDEFGHJKMNPQRSTVWXYZ0","amount":1}').method,
+          '01JABCDEFGHJKMNPQRSTVWXYZ0',
+        );
+        expect(parse('{"method":"GIRO","amount":1}').method, 'GIRO');
+      },
+    );
+
+    test('writes the code back exactly as it was given', () {
+      const dto = POSTenderDTO(method: 'QRIS', amount: 5);
       expect(dto.toJson()['method'], 'QRIS');
+      const added = POSTenderDTO(method: '01JPM', amount: 5);
+      expect(added.toJson()['method'], '01JPM');
     });
 
     test('maps account_id and reference', () {
@@ -66,20 +60,14 @@ void main() {
       expect(dto.reference, isNull);
     });
 
-    test('rejects a method this enum does not offer', () {
-      // GIRO was removed on 2026-09-09; historical rows read a plain string instead
-      // (see `POSTenderMethod`). The checkout payload must never carry one.
-      expect(
-        () => parse('{"method":"GIRO","amount":1}'),
-        throwsA(isA<ArgumentError>()),
-      );
+    // The code is the server's key, compared exactly there; folding its case here would
+    // send a different method than the one recorded.
+    test('keeps the code as sent, without changing its case', () {
+      expect(parse('{"method":"cash","amount":1}').method, 'cash');
     });
 
-    test('rejects the lowercase Dart name', () {
-      expect(
-        () => parse('{"method":"cash","amount":1}'),
-        throwsA(isA<ArgumentError>()),
-      );
+    test('refuses a payment without a method', () {
+      expect(() => parse('{"amount":1}'), throwsA(isA<TypeError>()));
     });
   });
 
@@ -163,13 +151,35 @@ void main() {
     });
 
     test('reads payments with the method as a plain string', () {
-      // A sale from before 2026-09-09 can carry GIRO, which `POSTenderMethod` no longer
-      // has. The receipt prints the string as it is.
+      // A sale from before 2026-09-09 can carry GIRO, which the till no longer offers.
+      // The receipt prints the string as it is.
       final p = POSSale.fromJson(sale()).payments!.single;
 
       expect(p.method, 'GIRO');
       expect(p.amount, 87500.5);
       expect(p.reference, 'r-1');
+    });
+
+    test('reads the method name the server resolved for a payment', () {
+      final json = sale()
+        ..['payments'] = [
+          {
+            'id': 'p1',
+            'method': '01JPM',
+            'method_name': 'Dompet Toko',
+            'amount': 10000,
+          },
+        ];
+
+      final p = POSSale.fromJson(json).payments!.single;
+
+      expect(p.method, '01JPM');
+      expect(p.methodName, 'Dompet Toko');
+    });
+
+    // An older server sends no name: the label falls back to the till's own words.
+    test('leaves the method name null when the server sends none', () {
+      expect(POSSale.fromJson(sale()).payments!.single.methodName, isNull);
     });
 
     test('reads a sale with no payments loaded as null, not empty', () {
@@ -252,7 +262,7 @@ void main() {
       quantity: 2,
       price: 15000,
     );
-    const cash = POSTenderDTO(method: POSTenderMethod.cash, amount: 30000);
+    const cash = POSTenderDTO(method: 'CASH', amount: 30000);
     const minimal = POSCheckoutDTO(
       outletId: 'o1',
       transactionDate: '2026-09-20',

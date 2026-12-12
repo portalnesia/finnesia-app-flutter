@@ -140,7 +140,7 @@ void main() {
     );
     addTearDown(after.close);
 
-    expect(await after.getVersion(), 3);
+    expect(await after.getVersion(), 4);
     expect(await after.query('held_orders'), hasLength(1));
     final store = SqlitePricingCacheStore(() async => after);
     await store.write('co_1', 'out_1', snap);

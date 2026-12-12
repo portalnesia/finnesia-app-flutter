@@ -32,7 +32,8 @@ Future<void> logTenantSaleCompleted(
         'value': sale.grandTotal,
         'currency': 'IDR',
         'item_count': payload.items.length,
-        'payment_methods': payload.payments.map((p) => p.method.wire).join(','),
+        // Codes, as sent: a method the company added is its id, the same as on the web.
+        'payment_methods': payload.payments.map((p) => p.method).join(','),
         // Firebase's native SDK only accepts String/num, unlike web GA4.
         'offline': offline ? 1 : 0,
       },

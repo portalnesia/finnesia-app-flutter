@@ -726,7 +726,30 @@ void main() {
       expect(find.text(l10n.saleDetailTendered), findsNothing);
     });
 
-    testWidgets('prints a method this build no longer offers as it is', (
+    // GIRO is off the till but keeps a translation of its own, as on the web
+    // (`posMethodLabel`): a sale recorded with it still reads in the cashier's words.
+    testWidgets(
+      'names a method this build no longer offers in the cashier words',
+      (tester) async {
+        final http = RoutedHttp()
+          ..respond(
+            salePath,
+            ok(
+              sale(
+                payments: [payment('GIRO', 30000)],
+                tendered: 30000,
+                change: 0,
+              ),
+            ),
+          );
+
+        await openSheet(tester, http);
+
+        expect(find.text(l10n.posTenderMethodGIRO), findsOneWidget);
+      },
+    );
+
+    testWidgets('names a method the company added as the server named it', (
       tester,
     ) async {
       final http = RoutedHttp()
@@ -734,7 +757,9 @@ void main() {
           salePath,
           ok(
             sale(
-              payments: [payment('GIRO', 30000)],
+              payments: [
+                {...payment('01JPM', 30000), 'method_name': 'Dompet Toko'},
+              ],
               tendered: 30000,
               change: 0,
             ),
@@ -743,7 +768,28 @@ void main() {
 
       await openSheet(tester, http);
 
-      expect(find.text('GIRO'), findsOneWidget);
+      expect(find.text('Dompet Toko'), findsOneWidget);
+      expect(find.text('01JPM'), findsNothing);
+    });
+
+    testWidgets('prints an added method nothing names as its code', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              payments: [payment('01JPM', 30000)],
+              tendered: 30000,
+              change: 0,
+            ),
+          ),
+        );
+
+      await openSheet(tester, http);
+
+      expect(find.text('01JPM'), findsOneWidget);
     });
 
     testWidgets('a sale with no payments loaded lists none and shows no '

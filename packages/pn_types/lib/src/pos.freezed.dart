@@ -289,7 +289,9 @@ as String?,
 /// @nodoc
 mixin _$POSSalePayment {
 
- String get id; String get method; num get amount; String? get reference;
+ String get id; String get method;/// The method's name as the server resolved it. Absent from an older server: the label
+/// then falls back to the till's own words (`posMethodLabel` in `pn_pos`).
+@JsonKey(name: 'method_name') String? get methodName; num get amount; String? get reference;
 /// Create a copy of POSSalePayment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -303,20 +305,20 @@ $POSSalePaymentCopyWith<POSSalePayment> get copyWith => _$POSSalePaymentCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as POSSalePayment;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSSalePayment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.amount, _this.amount) || other.amount == _this.amount)&&(identical(other.reference, _this.reference) || other.reference == _this.reference));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSSalePayment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.methodName, _this.methodName) || other.methodName == _this.methodName)&&(identical(other.amount, _this.amount) || other.amount == _this.amount)&&(identical(other.reference, _this.reference) || other.reference == _this.reference));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSSalePayment;
-  return Object.hash(runtimeType,_this.id,_this.method,_this.amount,_this.reference);
+  return Object.hash(runtimeType,_this.id,_this.method,_this.methodName,_this.amount,_this.reference);
 }
 
 @override
 String toString() {
   final _this = this as POSSalePayment;
-  return 'POSSalePayment(id: ${_this.id}, method: ${_this.method}, amount: ${_this.amount}, reference: ${_this.reference})';
+  return 'POSSalePayment(id: ${_this.id}, method: ${_this.method}, methodName: ${_this.methodName}, amount: ${_this.amount}, reference: ${_this.reference})';
 }
 
 
@@ -327,7 +329,7 @@ abstract mixin class $POSSalePaymentCopyWith<$Res>  {
   factory $POSSalePaymentCopyWith(POSSalePayment value, $Res Function(POSSalePayment) _then) = _$POSSalePaymentCopyWithImpl;
 @useResult
 $Res call({
- String id, String method, num amount, String? reference
+ String id, String method,@JsonKey(name: 'method_name') String? methodName, num amount, String? reference
 });
 
 
@@ -344,11 +346,12 @@ class _$POSSalePaymentCopyWithImpl<$Res>
 
 /// Create a copy of POSSalePayment
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? method = null,Object? amount = null,Object? reference = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? method = null,Object? methodName = freezed,Object? amount = null,Object? reference = freezed,}) {
   return _then(POSSalePayment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
+as String,methodName: freezed == methodName ? _self.methodName : methodName // ignore: cast_nullable_to_non_nullable
+as String?,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
 as num,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -435,10 +438,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String method,  num amount,  String? reference)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String method, @JsonKey(name: 'method_name')  String? methodName,  num amount,  String? reference)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSSalePayment() when $default != null:
-return $default(_that.id,_that.method,_that.amount,_that.reference);case _:
+return $default(_that.id,_that.method,_that.methodName,_that.amount,_that.reference);case _:
   return orElse();
 
 }
@@ -456,10 +459,10 @@ return $default(_that.id,_that.method,_that.amount,_that.reference);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String method,  num amount,  String? reference)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String method, @JsonKey(name: 'method_name')  String? methodName,  num amount,  String? reference)  $default,) {final _that = this;
 switch (_that) {
 case _POSSalePayment():
-return $default(_that.id,_that.method,_that.amount,_that.reference);case _:
+return $default(_that.id,_that.method,_that.methodName,_that.amount,_that.reference);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -476,10 +479,10 @@ return $default(_that.id,_that.method,_that.amount,_that.reference);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String method,  num amount,  String? reference)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String method, @JsonKey(name: 'method_name')  String? methodName,  num amount,  String? reference)?  $default,) {final _that = this;
 switch (_that) {
 case _POSSalePayment() when $default != null:
-return $default(_that.id,_that.method,_that.amount,_that.reference);case _:
+return $default(_that.id,_that.method,_that.methodName,_that.amount,_that.reference);case _:
   return null;
 
 }
@@ -491,11 +494,14 @@ return $default(_that.id,_that.method,_that.amount,_that.reference);case _:
 @JsonSerializable()
 
 class _POSSalePayment implements POSSalePayment {
-  const _POSSalePayment({required this.id, required this.method, required this.amount, this.reference});
+  const _POSSalePayment({required this.id, required this.method, @JsonKey(name: 'method_name') this.methodName, required this.amount, this.reference});
   factory _POSSalePayment.fromJson(Map<String, dynamic> json) => _$POSSalePaymentFromJson(json);
 
 @override final  String id;
 @override final  String method;
+/// The method's name as the server resolved it. Absent from an older server: the label
+/// then falls back to the till's own words (`posMethodLabel` in `pn_pos`).
+@override@JsonKey(name: 'method_name') final  String? methodName;
 @override final  num amount;
 @override final  String? reference;
 
@@ -512,18 +518,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSSalePayment&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.reference, reference) || other.reference == reference));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSSalePayment&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.methodName, methodName) || other.methodName == methodName)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.reference, reference) || other.reference == reference));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,method,amount,reference);
+    return Object.hash(runtimeType,id,method,methodName,amount,reference);
 }
 
 @override
 String toString() {
-    return 'POSSalePayment(id: $id, method: $method, amount: $amount, reference: $reference)';
+    return 'POSSalePayment(id: $id, method: $method, methodName: $methodName, amount: $amount, reference: $reference)';
 }
 
 
@@ -534,7 +540,7 @@ abstract mixin class _$POSSalePaymentCopyWith<$Res> implements $POSSalePaymentCo
   factory _$POSSalePaymentCopyWith(_POSSalePayment value, $Res Function(_POSSalePayment) _then) = __$POSSalePaymentCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String method, num amount, String? reference
+ String id, String method,@JsonKey(name: 'method_name') String? methodName, num amount, String? reference
 });
 
 
@@ -551,11 +557,12 @@ class __$POSSalePaymentCopyWithImpl<$Res>
 
 /// Create a copy of POSSalePayment
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? method = null,Object? amount = null,Object? reference = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? method = null,Object? methodName = freezed,Object? amount = null,Object? reference = freezed,}) {
   return _then(_POSSalePayment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
+as String,methodName: freezed == methodName ? _self.methodName : methodName // ignore: cast_nullable_to_non_nullable
+as String?,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
 as num,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -3333,7 +3340,9 @@ as String?,
 /// @nodoc
 mixin _$POSTenderDTO {
 
- POSTenderMethod get method; num get amount;/// Required for every non-cash method: the money landed in a specific account.
+/// The method's code, sent as it is: the server accepts every code it ever offered, so
+/// a sale queued on an older list still goes through.
+ String get method; num get amount;/// Required for every non-cash method: the money landed in a specific account.
 @JsonKey(name: 'account_id') String? get accountId; String? get reference;
 /// Create a copy of POSTenderDTO
 /// with the given fields replaced by the non-null parameter values.
@@ -3372,7 +3381,7 @@ abstract mixin class $POSTenderDTOCopyWith<$Res>  {
   factory $POSTenderDTOCopyWith(POSTenderDTO value, $Res Function(POSTenderDTO) _then) = _$POSTenderDTOCopyWithImpl;
 @useResult
 $Res call({
- POSTenderMethod method, num amount,@JsonKey(name: 'account_id') String? accountId, String? reference
+ String method, num amount,@JsonKey(name: 'account_id') String? accountId, String? reference
 });
 
 
@@ -3392,7 +3401,7 @@ class _$POSTenderDTOCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') @override $Res call({Object? method = null,Object? amount = null,Object? accountId = freezed,Object? reference = freezed,}) {
   return _then(POSTenderDTO(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as POSTenderMethod,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
+as String,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
 as num,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String?,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -3480,7 +3489,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( POSTenderMethod method,  num amount, @JsonKey(name: 'account_id')  String? accountId,  String? reference)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String method,  num amount, @JsonKey(name: 'account_id')  String? accountId,  String? reference)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSTenderDTO() when $default != null:
 return $default(_that.method,_that.amount,_that.accountId,_that.reference);case _:
@@ -3501,7 +3510,7 @@ return $default(_that.method,_that.amount,_that.accountId,_that.reference);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( POSTenderMethod method,  num amount, @JsonKey(name: 'account_id')  String? accountId,  String? reference)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String method,  num amount, @JsonKey(name: 'account_id')  String? accountId,  String? reference)  $default,) {final _that = this;
 switch (_that) {
 case _POSTenderDTO():
 return $default(_that.method,_that.amount,_that.accountId,_that.reference);case _:
@@ -3521,7 +3530,7 @@ return $default(_that.method,_that.amount,_that.accountId,_that.reference);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( POSTenderMethod method,  num amount, @JsonKey(name: 'account_id')  String? accountId,  String? reference)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String method,  num amount, @JsonKey(name: 'account_id')  String? accountId,  String? reference)?  $default,) {final _that = this;
 switch (_that) {
 case _POSTenderDTO() when $default != null:
 return $default(_that.method,_that.amount,_that.accountId,_that.reference);case _:
@@ -3539,7 +3548,9 @@ class _POSTenderDTO implements POSTenderDTO {
   const _POSTenderDTO({required this.method, required this.amount, @JsonKey(name: 'account_id') this.accountId, this.reference});
   factory _POSTenderDTO.fromJson(Map<String, dynamic> json) => _$POSTenderDTOFromJson(json);
 
-@override final  POSTenderMethod method;
+/// The method's code, sent as it is: the server accepts every code it ever offered, so
+/// a sale queued on an older list still goes through.
+@override final  String method;
 @override final  num amount;
 /// Required for every non-cash method: the money landed in a specific account.
 @override@JsonKey(name: 'account_id') final  String? accountId;
@@ -3580,7 +3591,7 @@ abstract mixin class _$POSTenderDTOCopyWith<$Res> implements $POSTenderDTOCopyWi
   factory _$POSTenderDTOCopyWith(_POSTenderDTO value, $Res Function(_POSTenderDTO) _then) = __$POSTenderDTOCopyWithImpl;
 @override @useResult
 $Res call({
- POSTenderMethod method, num amount,@JsonKey(name: 'account_id') String? accountId, String? reference
+ String method, num amount,@JsonKey(name: 'account_id') String? accountId, String? reference
 });
 
 
@@ -3600,7 +3611,7 @@ class __$POSTenderDTOCopyWithImpl<$Res>
 @override @pragma('vm:prefer-inline') $Res call({Object? method = null,Object? amount = null,Object? accountId = freezed,Object? reference = freezed,}) {
   return _then(_POSTenderDTO(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as POSTenderMethod,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
+as String,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
 as num,accountId: freezed == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String?,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
 as String?,

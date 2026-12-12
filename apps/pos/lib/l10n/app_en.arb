@@ -545,6 +545,7 @@
   "posTenderMethodEDC": "EDC",
   "posTenderMethodQRIS": "QRIS",
   "posTenderMethodKOMPLIMEN": "Complimentary",
+  "posTenderMethodGIRO": "Giro",
   "posTenderAmount": "Payment Amount",
   "posTenderReference": "Memo",
   "posCashTendered": "Tendered",

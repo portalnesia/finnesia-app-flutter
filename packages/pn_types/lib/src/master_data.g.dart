@@ -52,6 +52,28 @@ Map<String, dynamic> _$UnitToJson(_Unit instance) => <String, dynamic>{
   'symbol': instance.symbol,
 };
 
+_PaymentMethod _$PaymentMethodFromJson(Map<String, dynamic> json) =>
+    _PaymentMethod(
+      id: json['id'] as String,
+      code: json['code'] as String,
+      name: json['name'] as String,
+      isBuiltin: json['is_builtin'] as bool? ?? false,
+      showInPos: json['show_in_pos'] as bool? ?? true,
+      isActive: json['is_active'] as bool? ?? true,
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+    );
+
+Map<String, dynamic> _$PaymentMethodToJson(_PaymentMethod instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'code': instance.code,
+      'name': instance.name,
+      'is_builtin': instance.isBuiltin,
+      'show_in_pos': instance.showInPos,
+      'is_active': instance.isActive,
+      'sort_order': instance.sortOrder,
+    };
+
 _ChartOfAccount _$ChartOfAccountFromJson(Map<String, dynamic> json) =>
     _ChartOfAccount(
       id: json['id'] as String,

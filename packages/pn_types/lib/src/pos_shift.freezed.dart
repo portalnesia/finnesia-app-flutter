@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$NonCashTenderLine {
 
- String get method; String? get reference; num get amount;@JsonKey(name: 'sale_number') String get saleNumber;
+ String get method;/// The method's name as the server resolved it; absent from an older server.
+@JsonKey(name: 'method_name') String? get methodName; String? get reference; num get amount;@JsonKey(name: 'sale_number') String get saleNumber;
 /// Create a copy of NonCashTenderLine
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +31,20 @@ $NonCashTenderLineCopyWith<NonCashTenderLine> get copyWith => _$NonCashTenderLin
 @override
 bool operator ==(Object other) {
   final _this = this as NonCashTenderLine;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is NonCashTenderLine&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.reference, _this.reference) || other.reference == _this.reference)&&(identical(other.amount, _this.amount) || other.amount == _this.amount)&&(identical(other.saleNumber, _this.saleNumber) || other.saleNumber == _this.saleNumber));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NonCashTenderLine&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.methodName, _this.methodName) || other.methodName == _this.methodName)&&(identical(other.reference, _this.reference) || other.reference == _this.reference)&&(identical(other.amount, _this.amount) || other.amount == _this.amount)&&(identical(other.saleNumber, _this.saleNumber) || other.saleNumber == _this.saleNumber));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as NonCashTenderLine;
-  return Object.hash(runtimeType,_this.method,_this.reference,_this.amount,_this.saleNumber);
+  return Object.hash(runtimeType,_this.method,_this.methodName,_this.reference,_this.amount,_this.saleNumber);
 }
 
 @override
 String toString() {
   final _this = this as NonCashTenderLine;
-  return 'NonCashTenderLine(method: ${_this.method}, reference: ${_this.reference}, amount: ${_this.amount}, saleNumber: ${_this.saleNumber})';
+  return 'NonCashTenderLine(method: ${_this.method}, methodName: ${_this.methodName}, reference: ${_this.reference}, amount: ${_this.amount}, saleNumber: ${_this.saleNumber})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $NonCashTenderLineCopyWith<$Res>  {
   factory $NonCashTenderLineCopyWith(NonCashTenderLine value, $Res Function(NonCashTenderLine) _then) = _$NonCashTenderLineCopyWithImpl;
 @useResult
 $Res call({
- String method, String? reference, num amount,@JsonKey(name: 'sale_number') String saleNumber
+ String method,@JsonKey(name: 'method_name') String? methodName, String? reference, num amount,@JsonKey(name: 'sale_number') String saleNumber
 });
 
 
@@ -71,10 +72,11 @@ class _$NonCashTenderLineCopyWithImpl<$Res>
 
 /// Create a copy of NonCashTenderLine
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? method = null,Object? reference = freezed,Object? amount = null,Object? saleNumber = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? method = null,Object? methodName = freezed,Object? reference = freezed,Object? amount = null,Object? saleNumber = null,}) {
   return _then(NonCashTenderLine(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
+as String,methodName: freezed == methodName ? _self.methodName : methodName // ignore: cast_nullable_to_non_nullable
+as String?,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
 as String?,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
 as num,saleNumber: null == saleNumber ? _self.saleNumber : saleNumber // ignore: cast_nullable_to_non_nullable
 as String,
@@ -162,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String method,  String? reference,  num amount, @JsonKey(name: 'sale_number')  String saleNumber)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String method, @JsonKey(name: 'method_name')  String? methodName,  String? reference,  num amount, @JsonKey(name: 'sale_number')  String saleNumber)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _NonCashTenderLine() when $default != null:
-return $default(_that.method,_that.reference,_that.amount,_that.saleNumber);case _:
+return $default(_that.method,_that.methodName,_that.reference,_that.amount,_that.saleNumber);case _:
   return orElse();
 
 }
@@ -183,10 +185,10 @@ return $default(_that.method,_that.reference,_that.amount,_that.saleNumber);case
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String method,  String? reference,  num amount, @JsonKey(name: 'sale_number')  String saleNumber)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String method, @JsonKey(name: 'method_name')  String? methodName,  String? reference,  num amount, @JsonKey(name: 'sale_number')  String saleNumber)  $default,) {final _that = this;
 switch (_that) {
 case _NonCashTenderLine():
-return $default(_that.method,_that.reference,_that.amount,_that.saleNumber);case _:
+return $default(_that.method,_that.methodName,_that.reference,_that.amount,_that.saleNumber);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +205,10 @@ return $default(_that.method,_that.reference,_that.amount,_that.saleNumber);case
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String method,  String? reference,  num amount, @JsonKey(name: 'sale_number')  String saleNumber)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String method, @JsonKey(name: 'method_name')  String? methodName,  String? reference,  num amount, @JsonKey(name: 'sale_number')  String saleNumber)?  $default,) {final _that = this;
 switch (_that) {
 case _NonCashTenderLine() when $default != null:
-return $default(_that.method,_that.reference,_that.amount,_that.saleNumber);case _:
+return $default(_that.method,_that.methodName,_that.reference,_that.amount,_that.saleNumber);case _:
   return null;
 
 }
@@ -218,10 +220,12 @@ return $default(_that.method,_that.reference,_that.amount,_that.saleNumber);case
 @JsonSerializable()
 
 class _NonCashTenderLine implements NonCashTenderLine {
-  const _NonCashTenderLine({required this.method, this.reference, required this.amount, @JsonKey(name: 'sale_number') required this.saleNumber});
+  const _NonCashTenderLine({required this.method, @JsonKey(name: 'method_name') this.methodName, this.reference, required this.amount, @JsonKey(name: 'sale_number') required this.saleNumber});
   factory _NonCashTenderLine.fromJson(Map<String, dynamic> json) => _$NonCashTenderLineFromJson(json);
 
 @override final  String method;
+/// The method's name as the server resolved it; absent from an older server.
+@override@JsonKey(name: 'method_name') final  String? methodName;
 @override final  String? reference;
 @override final  num amount;
 @override@JsonKey(name: 'sale_number') final  String saleNumber;
@@ -239,18 +243,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NonCashTenderLine&&(identical(other.method, method) || other.method == method)&&(identical(other.reference, reference) || other.reference == reference)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.saleNumber, saleNumber) || other.saleNumber == saleNumber));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NonCashTenderLine&&(identical(other.method, method) || other.method == method)&&(identical(other.methodName, methodName) || other.methodName == methodName)&&(identical(other.reference, reference) || other.reference == reference)&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.saleNumber, saleNumber) || other.saleNumber == saleNumber));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,method,reference,amount,saleNumber);
+    return Object.hash(runtimeType,method,methodName,reference,amount,saleNumber);
 }
 
 @override
 String toString() {
-    return 'NonCashTenderLine(method: $method, reference: $reference, amount: $amount, saleNumber: $saleNumber)';
+    return 'NonCashTenderLine(method: $method, methodName: $methodName, reference: $reference, amount: $amount, saleNumber: $saleNumber)';
 }
 
 
@@ -261,7 +265,7 @@ abstract mixin class _$NonCashTenderLineCopyWith<$Res> implements $NonCashTender
   factory _$NonCashTenderLineCopyWith(_NonCashTenderLine value, $Res Function(_NonCashTenderLine) _then) = __$NonCashTenderLineCopyWithImpl;
 @override @useResult
 $Res call({
- String method, String? reference, num amount,@JsonKey(name: 'sale_number') String saleNumber
+ String method,@JsonKey(name: 'method_name') String? methodName, String? reference, num amount,@JsonKey(name: 'sale_number') String saleNumber
 });
 
 
@@ -278,10 +282,11 @@ class __$NonCashTenderLineCopyWithImpl<$Res>
 
 /// Create a copy of NonCashTenderLine
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? method = null,Object? reference = freezed,Object? amount = null,Object? saleNumber = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? method = null,Object? methodName = freezed,Object? reference = freezed,Object? amount = null,Object? saleNumber = null,}) {
   return _then(_NonCashTenderLine(
 method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
-as String,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
+as String,methodName: freezed == methodName ? _self.methodName : methodName // ignore: cast_nullable_to_non_nullable
+as String?,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
 as String?,amount: null == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
 as num,saleNumber: null == saleNumber ? _self.saleNumber : saleNumber // ignore: cast_nullable_to_non_nullable
 as String,
@@ -580,7 +585,9 @@ mixin _$ShiftSummaryResponse {
 @JsonKey(name: 'shift_id') String get shiftId; String get number;/// An unknown value reads as `null`, the way `ProductType` does: a newer API must not
 /// take the closing screen down. `null` is treated as "not open", so no close action
 /// is offered for a shift whose state this build cannot read.
-@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? get status;@JsonKey(name: 'outlet_id') String get outletId;@JsonKey(name: 'cashier_id') String get cashierId;@JsonKey(name: 'cashier_name') String? get cashierName;@JsonKey(name: 'outlet_name') String? get outletName;@JsonKey(name: 'opened_at') String get openedAt;@JsonKey(name: 'closed_at') String? get closedAt; String? get notes;@JsonKey(name: 'total_transactions') int get totalTransactions;@JsonKey(name: 'total_sales') num get totalSales;@JsonKey(name: 'opening_cash') num get openingCash;@JsonKey(name: 'expected_cash') num get expectedCash;@JsonKey(name: 'counted_cash') num? get countedCash;@JsonKey(name: 'cash_variance') num? get cashVariance;@JsonKey(name: 'cash_in') num get cashIn;@JsonKey(name: 'cash_out') num get cashOut;@JsonKey(name: 'cash_drop') num get cashDrop;@JsonKey(name: 'sales_by_method') Map<String, num> get salesByMethod;@JsonKey(name: 'non_cash_tenders') List<NonCashTenderLine> get nonCashTenders;@JsonKey(name: 'product_sales') List<ProductSalesLine> get productSales;
+@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? get status;@JsonKey(name: 'outlet_id') String get outletId;@JsonKey(name: 'cashier_id') String get cashierId;@JsonKey(name: 'cashier_name') String? get cashierName;@JsonKey(name: 'outlet_name') String? get outletName;@JsonKey(name: 'opened_at') String get openedAt;@JsonKey(name: 'closed_at') String? get closedAt; String? get notes;@JsonKey(name: 'total_transactions') int get totalTransactions;@JsonKey(name: 'total_sales') num get totalSales;@JsonKey(name: 'opening_cash') num get openingCash;@JsonKey(name: 'expected_cash') num get expectedCash;@JsonKey(name: 'counted_cash') num? get countedCash;@JsonKey(name: 'cash_variance') num? get cashVariance;@JsonKey(name: 'cash_in') num get cashIn;@JsonKey(name: 'cash_out') num get cashOut;@JsonKey(name: 'cash_drop') num get cashDrop;@JsonKey(name: 'sales_by_method') Map<String, num> get salesByMethod;/// Code to name for every key of [salesByMethod], as the server resolved them. Null from
+/// an older server, which the label falls back from.
+@JsonKey(name: 'method_names') Map<String, String>? get methodNames;@JsonKey(name: 'non_cash_tenders') List<NonCashTenderLine> get nonCashTenders;@JsonKey(name: 'product_sales') List<ProductSalesLine> get productSales;
 /// Create a copy of ShiftSummaryResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -594,20 +601,20 @@ $ShiftSummaryResponseCopyWith<ShiftSummaryResponse> get copyWith => _$ShiftSumma
 @override
 bool operator ==(Object other) {
   final _this = this as ShiftSummaryResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShiftSummaryResponse&&(identical(other.shiftId, _this.shiftId) || other.shiftId == _this.shiftId)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.cashierId, _this.cashierId) || other.cashierId == _this.cashierId)&&(identical(other.cashierName, _this.cashierName) || other.cashierName == _this.cashierName)&&(identical(other.outletName, _this.outletName) || other.outletName == _this.outletName)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.closedAt, _this.closedAt) || other.closedAt == _this.closedAt)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.totalTransactions, _this.totalTransactions) || other.totalTransactions == _this.totalTransactions)&&(identical(other.totalSales, _this.totalSales) || other.totalSales == _this.totalSales)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.expectedCash, _this.expectedCash) || other.expectedCash == _this.expectedCash)&&(identical(other.countedCash, _this.countedCash) || other.countedCash == _this.countedCash)&&(identical(other.cashVariance, _this.cashVariance) || other.cashVariance == _this.cashVariance)&&(identical(other.cashIn, _this.cashIn) || other.cashIn == _this.cashIn)&&(identical(other.cashOut, _this.cashOut) || other.cashOut == _this.cashOut)&&(identical(other.cashDrop, _this.cashDrop) || other.cashDrop == _this.cashDrop)&&const DeepCollectionEquality().equals(other.salesByMethod, _this.salesByMethod)&&const DeepCollectionEquality().equals(other.nonCashTenders, _this.nonCashTenders)&&const DeepCollectionEquality().equals(other.productSales, _this.productSales));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShiftSummaryResponse&&(identical(other.shiftId, _this.shiftId) || other.shiftId == _this.shiftId)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.cashierId, _this.cashierId) || other.cashierId == _this.cashierId)&&(identical(other.cashierName, _this.cashierName) || other.cashierName == _this.cashierName)&&(identical(other.outletName, _this.outletName) || other.outletName == _this.outletName)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.closedAt, _this.closedAt) || other.closedAt == _this.closedAt)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.totalTransactions, _this.totalTransactions) || other.totalTransactions == _this.totalTransactions)&&(identical(other.totalSales, _this.totalSales) || other.totalSales == _this.totalSales)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.expectedCash, _this.expectedCash) || other.expectedCash == _this.expectedCash)&&(identical(other.countedCash, _this.countedCash) || other.countedCash == _this.countedCash)&&(identical(other.cashVariance, _this.cashVariance) || other.cashVariance == _this.cashVariance)&&(identical(other.cashIn, _this.cashIn) || other.cashIn == _this.cashIn)&&(identical(other.cashOut, _this.cashOut) || other.cashOut == _this.cashOut)&&(identical(other.cashDrop, _this.cashDrop) || other.cashDrop == _this.cashDrop)&&const DeepCollectionEquality().equals(other.salesByMethod, _this.salesByMethod)&&const DeepCollectionEquality().equals(other.methodNames, _this.methodNames)&&const DeepCollectionEquality().equals(other.nonCashTenders, _this.nonCashTenders)&&const DeepCollectionEquality().equals(other.productSales, _this.productSales));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ShiftSummaryResponse;
-  return Object.hashAll([runtimeType,_this.shiftId,_this.number,_this.status,_this.outletId,_this.cashierId,_this.cashierName,_this.outletName,_this.openedAt,_this.closedAt,_this.notes,_this.totalTransactions,_this.totalSales,_this.openingCash,_this.expectedCash,_this.countedCash,_this.cashVariance,_this.cashIn,_this.cashOut,_this.cashDrop,const DeepCollectionEquality().hash(_this.salesByMethod),const DeepCollectionEquality().hash(_this.nonCashTenders),const DeepCollectionEquality().hash(_this.productSales)]);
+  return Object.hashAll([runtimeType,_this.shiftId,_this.number,_this.status,_this.outletId,_this.cashierId,_this.cashierName,_this.outletName,_this.openedAt,_this.closedAt,_this.notes,_this.totalTransactions,_this.totalSales,_this.openingCash,_this.expectedCash,_this.countedCash,_this.cashVariance,_this.cashIn,_this.cashOut,_this.cashDrop,const DeepCollectionEquality().hash(_this.salesByMethod),const DeepCollectionEquality().hash(_this.methodNames),const DeepCollectionEquality().hash(_this.nonCashTenders),const DeepCollectionEquality().hash(_this.productSales)]);
 }
 
 @override
 String toString() {
   final _this = this as ShiftSummaryResponse;
-  return 'ShiftSummaryResponse(shiftId: ${_this.shiftId}, number: ${_this.number}, status: ${_this.status}, outletId: ${_this.outletId}, cashierId: ${_this.cashierId}, cashierName: ${_this.cashierName}, outletName: ${_this.outletName}, openedAt: ${_this.openedAt}, closedAt: ${_this.closedAt}, notes: ${_this.notes}, totalTransactions: ${_this.totalTransactions}, totalSales: ${_this.totalSales}, openingCash: ${_this.openingCash}, expectedCash: ${_this.expectedCash}, countedCash: ${_this.countedCash}, cashVariance: ${_this.cashVariance}, cashIn: ${_this.cashIn}, cashOut: ${_this.cashOut}, cashDrop: ${_this.cashDrop}, salesByMethod: ${_this.salesByMethod}, nonCashTenders: ${_this.nonCashTenders}, productSales: ${_this.productSales})';
+  return 'ShiftSummaryResponse(shiftId: ${_this.shiftId}, number: ${_this.number}, status: ${_this.status}, outletId: ${_this.outletId}, cashierId: ${_this.cashierId}, cashierName: ${_this.cashierName}, outletName: ${_this.outletName}, openedAt: ${_this.openedAt}, closedAt: ${_this.closedAt}, notes: ${_this.notes}, totalTransactions: ${_this.totalTransactions}, totalSales: ${_this.totalSales}, openingCash: ${_this.openingCash}, expectedCash: ${_this.expectedCash}, countedCash: ${_this.countedCash}, cashVariance: ${_this.cashVariance}, cashIn: ${_this.cashIn}, cashOut: ${_this.cashOut}, cashDrop: ${_this.cashDrop}, salesByMethod: ${_this.salesByMethod}, methodNames: ${_this.methodNames}, nonCashTenders: ${_this.nonCashTenders}, productSales: ${_this.productSales})';
 }
 
 
@@ -618,7 +625,7 @@ abstract mixin class $ShiftSummaryResponseCopyWith<$Res>  {
   factory $ShiftSummaryResponseCopyWith(ShiftSummaryResponse value, $Res Function(ShiftSummaryResponse) _then) = _$ShiftSummaryResponseCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'shift_id') String shiftId, String number,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'cashier_name') String? cashierName,@JsonKey(name: 'outlet_name') String? outletName,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'closed_at') String? closedAt, String? notes,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'expected_cash') num expectedCash,@JsonKey(name: 'counted_cash') num? countedCash,@JsonKey(name: 'cash_variance') num? cashVariance,@JsonKey(name: 'cash_in') num cashIn,@JsonKey(name: 'cash_out') num cashOut,@JsonKey(name: 'cash_drop') num cashDrop,@JsonKey(name: 'sales_by_method') Map<String, num> salesByMethod,@JsonKey(name: 'non_cash_tenders') List<NonCashTenderLine> nonCashTenders,@JsonKey(name: 'product_sales') List<ProductSalesLine> productSales
+@JsonKey(name: 'shift_id') String shiftId, String number,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'cashier_name') String? cashierName,@JsonKey(name: 'outlet_name') String? outletName,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'closed_at') String? closedAt, String? notes,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'expected_cash') num expectedCash,@JsonKey(name: 'counted_cash') num? countedCash,@JsonKey(name: 'cash_variance') num? cashVariance,@JsonKey(name: 'cash_in') num cashIn,@JsonKey(name: 'cash_out') num cashOut,@JsonKey(name: 'cash_drop') num cashDrop,@JsonKey(name: 'sales_by_method') Map<String, num> salesByMethod,@JsonKey(name: 'method_names') Map<String, String>? methodNames,@JsonKey(name: 'non_cash_tenders') List<NonCashTenderLine> nonCashTenders,@JsonKey(name: 'product_sales') List<ProductSalesLine> productSales
 });
 
 
@@ -635,7 +642,7 @@ class _$ShiftSummaryResponseCopyWithImpl<$Res>
 
 /// Create a copy of ShiftSummaryResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? shiftId = null,Object? number = null,Object? status = freezed,Object? outletId = null,Object? cashierId = null,Object? cashierName = freezed,Object? outletName = freezed,Object? openedAt = null,Object? closedAt = freezed,Object? notes = freezed,Object? totalTransactions = null,Object? totalSales = null,Object? openingCash = null,Object? expectedCash = null,Object? countedCash = freezed,Object? cashVariance = freezed,Object? cashIn = null,Object? cashOut = null,Object? cashDrop = null,Object? salesByMethod = null,Object? nonCashTenders = null,Object? productSales = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? shiftId = null,Object? number = null,Object? status = freezed,Object? outletId = null,Object? cashierId = null,Object? cashierName = freezed,Object? outletName = freezed,Object? openedAt = null,Object? closedAt = freezed,Object? notes = freezed,Object? totalTransactions = null,Object? totalSales = null,Object? openingCash = null,Object? expectedCash = null,Object? countedCash = freezed,Object? cashVariance = freezed,Object? cashIn = null,Object? cashOut = null,Object? cashDrop = null,Object? salesByMethod = null,Object? methodNames = freezed,Object? nonCashTenders = null,Object? productSales = null,}) {
   return _then(ShiftSummaryResponse(
 shiftId: null == shiftId ? _self.shiftId : shiftId // ignore: cast_nullable_to_non_nullable
 as String,number: null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
@@ -657,7 +664,8 @@ as num?,cashIn: null == cashIn ? _self.cashIn : cashIn // ignore: cast_nullable_
 as num,cashOut: null == cashOut ? _self.cashOut : cashOut // ignore: cast_nullable_to_non_nullable
 as num,cashDrop: null == cashDrop ? _self.cashDrop : cashDrop // ignore: cast_nullable_to_non_nullable
 as num,salesByMethod: null == salesByMethod ? _self.salesByMethod : salesByMethod // ignore: cast_nullable_to_non_nullable
-as Map<String, num>,nonCashTenders: null == nonCashTenders ? _self.nonCashTenders : nonCashTenders // ignore: cast_nullable_to_non_nullable
+as Map<String, num>,methodNames: freezed == methodNames ? _self.methodNames : methodNames // ignore: cast_nullable_to_non_nullable
+as Map<String, String>?,nonCashTenders: null == nonCashTenders ? _self.nonCashTenders : nonCashTenders // ignore: cast_nullable_to_non_nullable
 as List<NonCashTenderLine>,productSales: null == productSales ? _self.productSales : productSales // ignore: cast_nullable_to_non_nullable
 as List<ProductSalesLine>,
   ));
@@ -744,10 +752,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'shift_id')  String shiftId,  String number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'cashier_name')  String? cashierName, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'closed_at')  String? closedAt,  String? notes, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'expected_cash')  num expectedCash, @JsonKey(name: 'counted_cash')  num? countedCash, @JsonKey(name: 'cash_variance')  num? cashVariance, @JsonKey(name: 'cash_in')  num cashIn, @JsonKey(name: 'cash_out')  num cashOut, @JsonKey(name: 'cash_drop')  num cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders, @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'shift_id')  String shiftId,  String number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'cashier_name')  String? cashierName, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'closed_at')  String? closedAt,  String? notes, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'expected_cash')  num expectedCash, @JsonKey(name: 'counted_cash')  num? countedCash, @JsonKey(name: 'cash_variance')  num? cashVariance, @JsonKey(name: 'cash_in')  num cashIn, @JsonKey(name: 'cash_out')  num cashOut, @JsonKey(name: 'cash_drop')  num cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod, @JsonKey(name: 'method_names')  Map<String, String>? methodNames, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders, @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShiftSummaryResponse() when $default != null:
-return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cashierId,_that.cashierName,_that.outletName,_that.openedAt,_that.closedAt,_that.notes,_that.totalTransactions,_that.totalSales,_that.openingCash,_that.expectedCash,_that.countedCash,_that.cashVariance,_that.cashIn,_that.cashOut,_that.cashDrop,_that.salesByMethod,_that.nonCashTenders,_that.productSales);case _:
+return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cashierId,_that.cashierName,_that.outletName,_that.openedAt,_that.closedAt,_that.notes,_that.totalTransactions,_that.totalSales,_that.openingCash,_that.expectedCash,_that.countedCash,_that.cashVariance,_that.cashIn,_that.cashOut,_that.cashDrop,_that.salesByMethod,_that.methodNames,_that.nonCashTenders,_that.productSales);case _:
   return orElse();
 
 }
@@ -765,10 +773,10 @@ return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cas
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'shift_id')  String shiftId,  String number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'cashier_name')  String? cashierName, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'closed_at')  String? closedAt,  String? notes, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'expected_cash')  num expectedCash, @JsonKey(name: 'counted_cash')  num? countedCash, @JsonKey(name: 'cash_variance')  num? cashVariance, @JsonKey(name: 'cash_in')  num cashIn, @JsonKey(name: 'cash_out')  num cashOut, @JsonKey(name: 'cash_drop')  num cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders, @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'shift_id')  String shiftId,  String number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'cashier_name')  String? cashierName, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'closed_at')  String? closedAt,  String? notes, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'expected_cash')  num expectedCash, @JsonKey(name: 'counted_cash')  num? countedCash, @JsonKey(name: 'cash_variance')  num? cashVariance, @JsonKey(name: 'cash_in')  num cashIn, @JsonKey(name: 'cash_out')  num cashOut, @JsonKey(name: 'cash_drop')  num cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod, @JsonKey(name: 'method_names')  Map<String, String>? methodNames, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders, @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales)  $default,) {final _that = this;
 switch (_that) {
 case _ShiftSummaryResponse():
-return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cashierId,_that.cashierName,_that.outletName,_that.openedAt,_that.closedAt,_that.notes,_that.totalTransactions,_that.totalSales,_that.openingCash,_that.expectedCash,_that.countedCash,_that.cashVariance,_that.cashIn,_that.cashOut,_that.cashDrop,_that.salesByMethod,_that.nonCashTenders,_that.productSales);case _:
+return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cashierId,_that.cashierName,_that.outletName,_that.openedAt,_that.closedAt,_that.notes,_that.totalTransactions,_that.totalSales,_that.openingCash,_that.expectedCash,_that.countedCash,_that.cashVariance,_that.cashIn,_that.cashOut,_that.cashDrop,_that.salesByMethod,_that.methodNames,_that.nonCashTenders,_that.productSales);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -785,10 +793,10 @@ return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cas
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'shift_id')  String shiftId,  String number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'cashier_name')  String? cashierName, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'closed_at')  String? closedAt,  String? notes, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'expected_cash')  num expectedCash, @JsonKey(name: 'counted_cash')  num? countedCash, @JsonKey(name: 'cash_variance')  num? cashVariance, @JsonKey(name: 'cash_in')  num cashIn, @JsonKey(name: 'cash_out')  num cashOut, @JsonKey(name: 'cash_drop')  num cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders, @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'shift_id')  String shiftId,  String number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'cashier_name')  String? cashierName, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'closed_at')  String? closedAt,  String? notes, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'expected_cash')  num expectedCash, @JsonKey(name: 'counted_cash')  num? countedCash, @JsonKey(name: 'cash_variance')  num? cashVariance, @JsonKey(name: 'cash_in')  num cashIn, @JsonKey(name: 'cash_out')  num cashOut, @JsonKey(name: 'cash_drop')  num cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod, @JsonKey(name: 'method_names')  Map<String, String>? methodNames, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders, @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales)?  $default,) {final _that = this;
 switch (_that) {
 case _ShiftSummaryResponse() when $default != null:
-return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cashierId,_that.cashierName,_that.outletName,_that.openedAt,_that.closedAt,_that.notes,_that.totalTransactions,_that.totalSales,_that.openingCash,_that.expectedCash,_that.countedCash,_that.cashVariance,_that.cashIn,_that.cashOut,_that.cashDrop,_that.salesByMethod,_that.nonCashTenders,_that.productSales);case _:
+return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cashierId,_that.cashierName,_that.outletName,_that.openedAt,_that.closedAt,_that.notes,_that.totalTransactions,_that.totalSales,_that.openingCash,_that.expectedCash,_that.countedCash,_that.cashVariance,_that.cashIn,_that.cashOut,_that.cashDrop,_that.salesByMethod,_that.methodNames,_that.nonCashTenders,_that.productSales);case _:
   return null;
 
 }
@@ -800,7 +808,7 @@ return $default(_that.shiftId,_that.number,_that.status,_that.outletId,_that.cas
 @JsonSerializable()
 
 class _ShiftSummaryResponse implements ShiftSummaryResponse {
-  const _ShiftSummaryResponse({@JsonKey(name: 'shift_id') required this.shiftId, required this.number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, @JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'cashier_id') required this.cashierId, @JsonKey(name: 'cashier_name') this.cashierName, @JsonKey(name: 'outlet_name') this.outletName, @JsonKey(name: 'opened_at') required this.openedAt, @JsonKey(name: 'closed_at') this.closedAt, this.notes, @JsonKey(name: 'total_transactions') required this.totalTransactions, @JsonKey(name: 'total_sales') required this.totalSales, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'expected_cash') required this.expectedCash, @JsonKey(name: 'counted_cash') this.countedCash, @JsonKey(name: 'cash_variance') this.cashVariance, @JsonKey(name: 'cash_in') required this.cashIn, @JsonKey(name: 'cash_out') required this.cashOut, @JsonKey(name: 'cash_drop') required this.cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod = const <String, num>{}, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders = const <NonCashTenderLine>[], @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales = const <ProductSalesLine>[]}): _salesByMethod = salesByMethod,_nonCashTenders = nonCashTenders,_productSales = productSales;
+  const _ShiftSummaryResponse({@JsonKey(name: 'shift_id') required this.shiftId, required this.number, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, @JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'cashier_id') required this.cashierId, @JsonKey(name: 'cashier_name') this.cashierName, @JsonKey(name: 'outlet_name') this.outletName, @JsonKey(name: 'opened_at') required this.openedAt, @JsonKey(name: 'closed_at') this.closedAt, this.notes, @JsonKey(name: 'total_transactions') required this.totalTransactions, @JsonKey(name: 'total_sales') required this.totalSales, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'expected_cash') required this.expectedCash, @JsonKey(name: 'counted_cash') this.countedCash, @JsonKey(name: 'cash_variance') this.cashVariance, @JsonKey(name: 'cash_in') required this.cashIn, @JsonKey(name: 'cash_out') required this.cashOut, @JsonKey(name: 'cash_drop') required this.cashDrop, @JsonKey(name: 'sales_by_method')  Map<String, num> salesByMethod = const <String, num>{}, @JsonKey(name: 'method_names')  Map<String, String>? methodNames, @JsonKey(name: 'non_cash_tenders')  List<NonCashTenderLine> nonCashTenders = const <NonCashTenderLine>[], @JsonKey(name: 'product_sales')  List<ProductSalesLine> productSales = const <ProductSalesLine>[]}): _salesByMethod = salesByMethod,_methodNames = methodNames,_nonCashTenders = nonCashTenders,_productSales = productSales;
   factory _ShiftSummaryResponse.fromJson(Map<String, dynamic> json) => _$ShiftSummaryResponseFromJson(json);
 
 @override@JsonKey(name: 'shift_id') final  String shiftId;
@@ -832,6 +840,19 @@ class _ShiftSummaryResponse implements ShiftSummaryResponse {
   return EqualUnmodifiableMapView(_salesByMethod);
 }
 
+/// Code to name for every key of [salesByMethod], as the server resolved them. Null from
+/// an older server, which the label falls back from.
+ final  Map<String, String>? _methodNames;
+/// Code to name for every key of [salesByMethod], as the server resolved them. Null from
+/// an older server, which the label falls back from.
+@override@JsonKey(name: 'method_names') Map<String, String>? get methodNames {
+  final value = _methodNames;
+  if (value == null) return null;
+  if (_methodNames is EqualUnmodifiableMapView) return _methodNames;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
  final  List<NonCashTenderLine> _nonCashTenders;
 @override@JsonKey(name: 'non_cash_tenders') List<NonCashTenderLine> get nonCashTenders {
   if (_nonCashTenders is EqualUnmodifiableListView) return _nonCashTenders;
@@ -860,18 +881,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShiftSummaryResponse&&(identical(other.shiftId, shiftId) || other.shiftId == shiftId)&&(identical(other.number, number) || other.number == number)&&(identical(other.status, status) || other.status == status)&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.cashierId, cashierId) || other.cashierId == cashierId)&&(identical(other.cashierName, cashierName) || other.cashierName == cashierName)&&(identical(other.outletName, outletName) || other.outletName == outletName)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.totalTransactions, totalTransactions) || other.totalTransactions == totalTransactions)&&(identical(other.totalSales, totalSales) || other.totalSales == totalSales)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.expectedCash, expectedCash) || other.expectedCash == expectedCash)&&(identical(other.countedCash, countedCash) || other.countedCash == countedCash)&&(identical(other.cashVariance, cashVariance) || other.cashVariance == cashVariance)&&(identical(other.cashIn, cashIn) || other.cashIn == cashIn)&&(identical(other.cashOut, cashOut) || other.cashOut == cashOut)&&(identical(other.cashDrop, cashDrop) || other.cashDrop == cashDrop)&&const DeepCollectionEquality().equals(other.salesByMethod, _salesByMethod)&&const DeepCollectionEquality().equals(other.nonCashTenders, _nonCashTenders)&&const DeepCollectionEquality().equals(other.productSales, _productSales));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShiftSummaryResponse&&(identical(other.shiftId, shiftId) || other.shiftId == shiftId)&&(identical(other.number, number) || other.number == number)&&(identical(other.status, status) || other.status == status)&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.cashierId, cashierId) || other.cashierId == cashierId)&&(identical(other.cashierName, cashierName) || other.cashierName == cashierName)&&(identical(other.outletName, outletName) || other.outletName == outletName)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.totalTransactions, totalTransactions) || other.totalTransactions == totalTransactions)&&(identical(other.totalSales, totalSales) || other.totalSales == totalSales)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.expectedCash, expectedCash) || other.expectedCash == expectedCash)&&(identical(other.countedCash, countedCash) || other.countedCash == countedCash)&&(identical(other.cashVariance, cashVariance) || other.cashVariance == cashVariance)&&(identical(other.cashIn, cashIn) || other.cashIn == cashIn)&&(identical(other.cashOut, cashOut) || other.cashOut == cashOut)&&(identical(other.cashDrop, cashDrop) || other.cashDrop == cashDrop)&&const DeepCollectionEquality().equals(other.salesByMethod, _salesByMethod)&&const DeepCollectionEquality().equals(other.methodNames, _methodNames)&&const DeepCollectionEquality().equals(other.nonCashTenders, _nonCashTenders)&&const DeepCollectionEquality().equals(other.productSales, _productSales));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,shiftId,number,status,outletId,cashierId,cashierName,outletName,openedAt,closedAt,notes,totalTransactions,totalSales,openingCash,expectedCash,countedCash,cashVariance,cashIn,cashOut,cashDrop,const DeepCollectionEquality().hash(_salesByMethod),const DeepCollectionEquality().hash(_nonCashTenders),const DeepCollectionEquality().hash(_productSales)]);
+    return Object.hashAll([runtimeType,shiftId,number,status,outletId,cashierId,cashierName,outletName,openedAt,closedAt,notes,totalTransactions,totalSales,openingCash,expectedCash,countedCash,cashVariance,cashIn,cashOut,cashDrop,const DeepCollectionEquality().hash(_salesByMethod),const DeepCollectionEquality().hash(_methodNames),const DeepCollectionEquality().hash(_nonCashTenders),const DeepCollectionEquality().hash(_productSales)]);
 }
 
 @override
 String toString() {
-    return 'ShiftSummaryResponse(shiftId: $shiftId, number: $number, status: $status, outletId: $outletId, cashierId: $cashierId, cashierName: $cashierName, outletName: $outletName, openedAt: $openedAt, closedAt: $closedAt, notes: $notes, totalTransactions: $totalTransactions, totalSales: $totalSales, openingCash: $openingCash, expectedCash: $expectedCash, countedCash: $countedCash, cashVariance: $cashVariance, cashIn: $cashIn, cashOut: $cashOut, cashDrop: $cashDrop, salesByMethod: $salesByMethod, nonCashTenders: $nonCashTenders, productSales: $productSales)';
+    return 'ShiftSummaryResponse(shiftId: $shiftId, number: $number, status: $status, outletId: $outletId, cashierId: $cashierId, cashierName: $cashierName, outletName: $outletName, openedAt: $openedAt, closedAt: $closedAt, notes: $notes, totalTransactions: $totalTransactions, totalSales: $totalSales, openingCash: $openingCash, expectedCash: $expectedCash, countedCash: $countedCash, cashVariance: $cashVariance, cashIn: $cashIn, cashOut: $cashOut, cashDrop: $cashDrop, salesByMethod: $salesByMethod, methodNames: $methodNames, nonCashTenders: $nonCashTenders, productSales: $productSales)';
 }
 
 
@@ -882,7 +903,7 @@ abstract mixin class _$ShiftSummaryResponseCopyWith<$Res> implements $ShiftSumma
   factory _$ShiftSummaryResponseCopyWith(_ShiftSummaryResponse value, $Res Function(_ShiftSummaryResponse) _then) = __$ShiftSummaryResponseCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'shift_id') String shiftId, String number,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'cashier_name') String? cashierName,@JsonKey(name: 'outlet_name') String? outletName,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'closed_at') String? closedAt, String? notes,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'expected_cash') num expectedCash,@JsonKey(name: 'counted_cash') num? countedCash,@JsonKey(name: 'cash_variance') num? cashVariance,@JsonKey(name: 'cash_in') num cashIn,@JsonKey(name: 'cash_out') num cashOut,@JsonKey(name: 'cash_drop') num cashDrop,@JsonKey(name: 'sales_by_method') Map<String, num> salesByMethod,@JsonKey(name: 'non_cash_tenders') List<NonCashTenderLine> nonCashTenders,@JsonKey(name: 'product_sales') List<ProductSalesLine> productSales
+@JsonKey(name: 'shift_id') String shiftId, String number,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'cashier_name') String? cashierName,@JsonKey(name: 'outlet_name') String? outletName,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'closed_at') String? closedAt, String? notes,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'expected_cash') num expectedCash,@JsonKey(name: 'counted_cash') num? countedCash,@JsonKey(name: 'cash_variance') num? cashVariance,@JsonKey(name: 'cash_in') num cashIn,@JsonKey(name: 'cash_out') num cashOut,@JsonKey(name: 'cash_drop') num cashDrop,@JsonKey(name: 'sales_by_method') Map<String, num> salesByMethod,@JsonKey(name: 'method_names') Map<String, String>? methodNames,@JsonKey(name: 'non_cash_tenders') List<NonCashTenderLine> nonCashTenders,@JsonKey(name: 'product_sales') List<ProductSalesLine> productSales
 });
 
 
@@ -899,7 +920,7 @@ class __$ShiftSummaryResponseCopyWithImpl<$Res>
 
 /// Create a copy of ShiftSummaryResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? shiftId = null,Object? number = null,Object? status = freezed,Object? outletId = null,Object? cashierId = null,Object? cashierName = freezed,Object? outletName = freezed,Object? openedAt = null,Object? closedAt = freezed,Object? notes = freezed,Object? totalTransactions = null,Object? totalSales = null,Object? openingCash = null,Object? expectedCash = null,Object? countedCash = freezed,Object? cashVariance = freezed,Object? cashIn = null,Object? cashOut = null,Object? cashDrop = null,Object? salesByMethod = null,Object? nonCashTenders = null,Object? productSales = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? shiftId = null,Object? number = null,Object? status = freezed,Object? outletId = null,Object? cashierId = null,Object? cashierName = freezed,Object? outletName = freezed,Object? openedAt = null,Object? closedAt = freezed,Object? notes = freezed,Object? totalTransactions = null,Object? totalSales = null,Object? openingCash = null,Object? expectedCash = null,Object? countedCash = freezed,Object? cashVariance = freezed,Object? cashIn = null,Object? cashOut = null,Object? cashDrop = null,Object? salesByMethod = null,Object? methodNames = freezed,Object? nonCashTenders = null,Object? productSales = null,}) {
   return _then(_ShiftSummaryResponse(
 shiftId: null == shiftId ? _self.shiftId : shiftId // ignore: cast_nullable_to_non_nullable
 as String,number: null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
@@ -921,7 +942,8 @@ as num?,cashIn: null == cashIn ? _self.cashIn : cashIn // ignore: cast_nullable_
 as num,cashOut: null == cashOut ? _self.cashOut : cashOut // ignore: cast_nullable_to_non_nullable
 as num,cashDrop: null == cashDrop ? _self.cashDrop : cashDrop // ignore: cast_nullable_to_non_nullable
 as num,salesByMethod: null == salesByMethod ? _self._salesByMethod : salesByMethod // ignore: cast_nullable_to_non_nullable
-as Map<String, num>,nonCashTenders: null == nonCashTenders ? _self._nonCashTenders : nonCashTenders // ignore: cast_nullable_to_non_nullable
+as Map<String, num>,methodNames: freezed == methodNames ? _self._methodNames : methodNames // ignore: cast_nullable_to_non_nullable
+as Map<String, String>?,nonCashTenders: null == nonCashTenders ? _self._nonCashTenders : nonCashTenders // ignore: cast_nullable_to_non_nullable
 as List<NonCashTenderLine>,productSales: null == productSales ? _self._productSales : productSales // ignore: cast_nullable_to_non_nullable
 as List<ProductSalesLine>,
   ));

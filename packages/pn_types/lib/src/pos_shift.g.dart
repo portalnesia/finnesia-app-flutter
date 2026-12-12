@@ -9,6 +9,7 @@ part of 'pos_shift.dart';
 _NonCashTenderLine _$NonCashTenderLineFromJson(Map<String, dynamic> json) =>
     _NonCashTenderLine(
       method: json['method'] as String,
+      methodName: json['method_name'] as String?,
       reference: json['reference'] as String?,
       amount: json['amount'] as num,
       saleNumber: json['sale_number'] as String,
@@ -17,6 +18,7 @@ _NonCashTenderLine _$NonCashTenderLineFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$NonCashTenderLineToJson(_NonCashTenderLine instance) =>
     <String, dynamic>{
       'method': instance.method,
+      'method_name': instance.methodName,
       'reference': instance.reference,
       'amount': instance.amount,
       'sale_number': instance.saleNumber,
@@ -71,6 +73,9 @@ _ShiftSummaryResponse _$ShiftSummaryResponseFromJson(
         (k, e) => MapEntry(k, e as num),
       ) ??
       const <String, num>{},
+  methodNames: (json['method_names'] as Map<String, dynamic>?)?.map(
+    (k, e) => MapEntry(k, e as String),
+  ),
   nonCashTenders:
       (json['non_cash_tenders'] as List<dynamic>?)
           ?.map((e) => NonCashTenderLine.fromJson(e as Map<String, dynamic>))
@@ -106,6 +111,7 @@ Map<String, dynamic> _$ShiftSummaryResponseToJson(
   'cash_out': instance.cashOut,
   'cash_drop': instance.cashDrop,
   'sales_by_method': instance.salesByMethod,
+  'method_names': instance.methodNames,
   'non_cash_tenders': instance.nonCashTenders,
   'product_sales': instance.productSales,
 };

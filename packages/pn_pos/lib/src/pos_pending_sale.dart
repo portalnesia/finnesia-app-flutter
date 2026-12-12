@@ -25,8 +25,7 @@ part 'pos_pending_sale.g.dart';
 /// Ported from `PendingSaleStatus` in
 /// `finnesia-monorepo/apps/web/src/lib/pos-offline-queue.ts`.
 ///
-/// An enum with a wire value rather than a plain string, for the reason `POSTenderMethod`
-/// gives: the value is stored in a `TEXT` column and filtered on by a query, so a rename of
+/// An enum with a wire value rather than a plain string: the value is stored in a `TEXT` column and filtered on by a query, so a rename of
 /// the Dart case must not silently change what the database holds. [tryParse] answers `null`
 /// for a value it does not know — deliberately **not** a default, because a row whose status
 /// is unreadable is a row this app cannot act on, and the queue's contract is to throw rather

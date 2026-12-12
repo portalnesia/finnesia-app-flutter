@@ -24,7 +24,8 @@ import 'package:pos/printer/windows_shift_report_pdf.dart';
 /// Windows renders the same normalized summary and labels into PDF, then sends it through the
 /// selected installed system queue. Other platforms keep the existing BLE ESC/POS output. The
 /// tenant's settings decide whether the product breakdown and footer appear; unreadable settings
-/// still leave the core report printable.
+/// still leave the core report printable. [methodNames] is the till's last loaded method list, for
+/// a method the server sent without a name.
 Future<void> printShiftReport(
   ShiftSummaryResponse summary, {
   required ApiClient client,
@@ -34,6 +35,7 @@ Future<void> printShiftReport(
   required L10n l10n,
   required DateTime now,
   required TargetPlatform platform,
+  Map<String, String> methodNames = const {},
 }) async {
   final settings = await readPrintSettings(client);
   final showProductSales = settings?.showProductSalesSummary ?? false;
@@ -48,6 +50,7 @@ Future<void> printShiftReport(
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
+    methodNames: methodNames,
   );
   await printSelectedDocument(
     bluetoothBytes: bluetoothBytes,

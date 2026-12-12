@@ -8,6 +8,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache_fake.dart';
+import 'package:pn_pos/src/pos_payment_method_cache_fake.dart';
+import 'package:pn_pos/src/pos_tender.dart';
 import 'package:pn_pos/src/pos_serial_cache.dart';
 import 'package:pn_pos/src/pos_serial_cache_fake.dart';
 import 'package:pn_pos/src/pos_serial_warning.dart';
@@ -62,6 +64,7 @@ class Rig {
   final holdStore = FakeHoldOrderStore();
   final pendingSaleStore = FakePendingSaleStore();
   final pricingCache = FakePricingCacheStore();
+  final paymentMethodCache = FakePaymentMethodCacheStore();
   final serialCache = FakeSerialCacheStore();
   final serialWarnings = FakeSerialWarningStore();
   final analytics = FakeAnalytics();
@@ -72,6 +75,7 @@ class Rig {
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
     pricingCache: pricingCache,
+    paymentMethodCache: paymentMethodCache,
     serialCache: serialCache,
     serialWarnings: serialWarnings,
     analytics: analytics,
@@ -111,7 +115,7 @@ const _draft = POSCheckoutDTO(
       price: 15000,
     ),
   ],
-  payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+  payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
 );
 
 PendingSale _queued({
@@ -194,6 +198,20 @@ void main() {
         const PricingSnapshot(),
       );
       expect(rig.pricingCache.clears, 1);
+    });
+
+    // The company's payment methods are the tenant's, like its prices.
+    test('the stored payment methods go with them', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.paymentMethodCache.write('comp_1', const [
+        TenderMethodOption(code: '01JPM', name: 'Dompet Toko'),
+      ]);
+
+      await resetDevice(rig.deps);
+
+      expect(await rig.paymentMethodCache.read('comp_1'), isNull);
+      expect(rig.paymentMethodCache.clears, 1);
     });
 
     test(

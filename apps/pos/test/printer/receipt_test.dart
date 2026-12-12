@@ -71,12 +71,14 @@ String _paper(
   String locale = 'id',
   String? outletName = 'Outlet Pusat',
   String? footerText,
+  Map<String, String> methodNames = const {},
 }) => String.fromCharCodes(
   receiptBytes(
     sale,
     l10n: lookupL10n(Locale(locale)),
     outletName: outletName,
     footerText: footerText,
+    methodNames: methodNames,
   ),
 );
 
@@ -179,6 +181,95 @@ void main() {
 
       expect(paper, contains('Bayar (Tunai)'));
       expect(paper, contains('Bayar (QRIS)'));
+    });
+  });
+
+  // The label chain of `posMethodLabel`: the server's name, the till's own words for a
+  // built-in code, the stored list, the code.
+  group('the name of a payment method', () {
+    test('a method the company added is named as the server named it', () {
+      final paper = _paper(
+        _sale(
+          payments: const [
+            POSSalePayment(
+              id: 'p1',
+              method: '01JPM',
+              methodName: 'Dompet Toko',
+              amount: 50000,
+            ),
+          ],
+        ),
+      );
+
+      expect(paper, contains('Metode Pembayaran: Dompet Toko'));
+      expect(paper, isNot(contains('01JPM')));
+    });
+
+    test('each row of a split names its own method', () {
+      final paper = _paper(
+        _sale(
+          payments: const [
+            POSSalePayment(
+              id: 'p1',
+              method: 'CASH',
+              methodName: 'Tunai',
+              amount: 30000,
+            ),
+            POSSalePayment(
+              id: 'p2',
+              method: '01JPM',
+              methodName: 'Dompet Toko',
+              amount: 20000,
+            ),
+          ],
+        ),
+      );
+
+      expect(paper, contains('Bayar (Tunai)'));
+      expect(paper, contains('Bayar (Dompet Toko)'));
+    });
+
+    test('the server name wins over the till words for a built-in code', () {
+      final paper = _paper(
+        _sale(
+          payments: const [
+            POSSalePayment(
+              id: 'p1',
+              method: 'QRIS',
+              methodName: 'QRIS Toko',
+              amount: 50000,
+            ),
+          ],
+        ),
+      );
+
+      expect(paper, contains('Metode Pembayaran: QRIS Toko'));
+    });
+
+    // An older server sends no name: the stored list names a method the company added.
+    test('without a name, the stored list names an added method', () {
+      final sale = _sale(
+        payments: const [
+          POSSalePayment(id: 'p1', method: '01JPM', amount: 50000),
+        ],
+      );
+
+      expect(
+        _paper(sale, methodNames: const {'01JPM': 'Dompet Toko'}),
+        contains('Metode Pembayaran: Dompet Toko'),
+      );
+      expect(_paper(sale), contains('Metode Pembayaran: 01JPM'));
+    });
+
+    test('a retired GIRO is named in the cashier language', () {
+      final sale = _sale(
+        payments: const [
+          POSSalePayment(id: 'p1', method: 'GIRO', amount: 50000),
+        ],
+      );
+
+      expect(_paper(sale), contains('Metode Pembayaran: Giro'));
+      expect(_paper(sale, locale: 'en'), contains('Giro'));
     });
   });
 

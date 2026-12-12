@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_method_label.dart';
 import 'package:pn_pos/src/pos_checkout.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
@@ -57,7 +58,13 @@ class PaymentScreen extends StatefulWidget {
     this.onSent,
     this.onDone,
     this.serials = false,
+    this.methods,
   });
+
+  /// The company's payment methods for the till, as last loaded, in button order. Null when
+  /// this device never loaded a list: the screen then offers the five methods the server has
+  /// always accepted (`builtinTenderOptions`), so the cashier always has a way to take money.
+  final List<TenderMethodOption>? methods;
 
   /// What the customer pays: the basket's total **after** the bill discount.
   final num grandTotal;
@@ -145,8 +152,11 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
+  // The controller reads codes only (which method a row starts on), so the fallback list is
+  // built without words here; the buttons get their words in [build].
   late final PaymentController _controller = PaymentController(
     grandTotal: widget.grandTotal,
+    methods: widget.methods ?? builtinTenderOptions((code) => code),
   );
 
   /// The row the keypad is typing into.
@@ -382,6 +392,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
               final wide = constraints.maxWidth >= 840;
               final figures = _Figures(
                 controller: _controller,
+                methods:
+                    widget.methods ??
+                    builtinTenderOptions(
+                      (code) => builtinTenderMethodLabel(l10n, code),
+                    ),
                 editing: _row.id,
                 onEdit: _edit,
                 onRemove: _remove,
@@ -472,6 +487,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 class _Figures extends StatelessWidget {
   const _Figures({
     required this.controller,
+    required this.methods,
     required this.editing,
     required this.onEdit,
     required this.onRemove,
@@ -483,6 +499,7 @@ class _Figures extends StatelessWidget {
   });
 
   final PaymentController controller;
+  final List<TenderMethodOption> methods;
   final String editing;
   final ValueChanged<String> onEdit;
   final ValueChanged<String> onRemove;
@@ -517,6 +534,7 @@ class _Figures extends StatelessWidget {
         for (final row in controller.tenders)
           _TenderRow(
             row: row,
+            methods: methods,
             isEditing: row.id == editing,
             shown: row.id == editing ? shown : row.amount,
             canRemove: controller.tenders.length > 1,
@@ -625,6 +643,7 @@ class _Figures extends StatelessWidget {
 class _TenderRow extends StatelessWidget {
   const _TenderRow({
     required this.row,
+    required this.methods,
     required this.isEditing,
     required this.shown,
     required this.canRemove,
@@ -635,11 +654,15 @@ class _TenderRow extends StatelessWidget {
   });
 
   final TenderDraft row;
+
+  /// The buttons, in order, each with the name it shows. Wrapped, so a long list takes more
+  /// rows rather than shrinking the buttons below the size of a touch.
+  final List<TenderMethodOption> methods;
   final bool isEditing;
   final num shown;
   final bool canRemove;
   final VoidCallback onTap;
-  final ValueChanged<POSTenderMethod> onMethod;
+  final ValueChanged<String> onMethod;
   final ValueChanged<String> onReference;
   final VoidCallback onRemove;
 
@@ -671,15 +694,15 @@ class _TenderRow extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final method in posTenderMethods)
+                  for (final method in methods)
                     OutlinedButton(
-                      onPressed: () => onMethod(method),
+                      onPressed: () => onMethod(method.code),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: row.method == method
+                        backgroundColor: row.method == method.code
                             ? pn.surfaceMuted
                             : null,
                       ),
-                      child: Text(tenderMethodLabel(l10n, method.wire)),
+                      child: Text(method.name),
                     ),
                 ],
               ),

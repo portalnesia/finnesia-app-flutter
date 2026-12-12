@@ -14,9 +14,332 @@ part of 'pos_tender.dart';
 T _$identity<T>(T value) => value;
 
 /// @nodoc
+mixin _$TenderMethodOption {
+  String get code;
+  String get name;
+
+  /// Create a copy of TenderMethodOption
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $TenderMethodOptionCopyWith<TenderMethodOption> get copyWith =>
+      _$TenderMethodOptionCopyWithImpl<TenderMethodOption>(
+          this as TenderMethodOption, _$identity);
+
+  /// Serializes this TenderMethodOption to a JSON map.
+  Map<String, dynamic> toJson();
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as TenderMethodOption;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is TenderMethodOption &&
+            (identical(other.code, _this.code) || other.code == _this.code) &&
+            (identical(other.name, _this.name) || other.name == _this.name));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    final _this = this as TenderMethodOption;
+    return Object.hash(runtimeType, _this.code, _this.name);
+  }
+
+  @override
+  String toString() {
+    final _this = this as TenderMethodOption;
+    return 'TenderMethodOption(code: ${_this.code}, name: ${_this.name})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $TenderMethodOptionCopyWith<$Res> {
+  factory $TenderMethodOptionCopyWith(
+          TenderMethodOption value, $Res Function(TenderMethodOption) _then) =
+      _$TenderMethodOptionCopyWithImpl;
+  @useResult
+  $Res call({String code, String name});
+}
+
+/// @nodoc
+class _$TenderMethodOptionCopyWithImpl<$Res>
+    implements $TenderMethodOptionCopyWith<$Res> {
+  _$TenderMethodOptionCopyWithImpl(this._self, this._then);
+
+  final TenderMethodOption _self;
+  final $Res Function(TenderMethodOption) _then;
+
+  /// Create a copy of TenderMethodOption
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? code = null,
+    Object? name = null,
+  }) {
+    return _then(TenderMethodOption(
+      code: null == code
+          ? _self.code
+          : code // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [TenderMethodOption].
+extension TenderMethodOptionPatterns on TenderMethodOption {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_TenderMethodOption value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _TenderMethodOption() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_TenderMethodOption value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _TenderMethodOption():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_TenderMethodOption value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _TenderMethodOption() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(String code, String name)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _TenderMethodOption() when $default != null:
+        return $default(_that.code, _that.name);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(String code, String name) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _TenderMethodOption():
+        return $default(_that.code, _that.name);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(String code, String name)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _TenderMethodOption() when $default != null:
+        return $default(_that.code, _that.name);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _TenderMethodOption implements TenderMethodOption {
+  const _TenderMethodOption({required this.code, required this.name});
+  factory _TenderMethodOption.fromJson(Map<String, dynamic> json) =>
+      _$TenderMethodOptionFromJson(json);
+
+  @override
+  final String code;
+  @override
+  final String name;
+
+  /// Create a copy of TenderMethodOption
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$TenderMethodOptionCopyWith<_TenderMethodOption> get copyWith =>
+      __$TenderMethodOptionCopyWithImpl<_TenderMethodOption>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$TenderMethodOptionToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _TenderMethodOption &&
+            (identical(other.code, code) || other.code == code) &&
+            (identical(other.name, name) || other.name == name));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, code, name);
+  }
+
+  @override
+  String toString() {
+    return 'TenderMethodOption(code: $code, name: $name)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$TenderMethodOptionCopyWith<$Res>
+    implements $TenderMethodOptionCopyWith<$Res> {
+  factory _$TenderMethodOptionCopyWith(
+          _TenderMethodOption value, $Res Function(_TenderMethodOption) _then) =
+      __$TenderMethodOptionCopyWithImpl;
+  @override
+  @useResult
+  $Res call({String code, String name});
+}
+
+/// @nodoc
+class __$TenderMethodOptionCopyWithImpl<$Res>
+    implements _$TenderMethodOptionCopyWith<$Res> {
+  __$TenderMethodOptionCopyWithImpl(this._self, this._then);
+
+  final _TenderMethodOption _self;
+  final $Res Function(_TenderMethodOption) _then;
+
+  /// Create a copy of TenderMethodOption
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? code = null,
+    Object? name = null,
+  }) {
+    return _then(_TenderMethodOption(
+      code: null == code
+          ? _self.code
+          : code // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
 mixin _$TenderDraft {
   String get id;
-  POSTenderMethod get method;
+  String get method;
   num get amount;
   String? get reference;
 
@@ -62,7 +385,7 @@ abstract mixin class $TenderDraftCopyWith<$Res> {
           TenderDraft value, $Res Function(TenderDraft) _then) =
       _$TenderDraftCopyWithImpl;
   @useResult
-  $Res call({String id, POSTenderMethod method, num amount, String? reference});
+  $Res call({String id, String method, num amount, String? reference});
 }
 
 /// @nodoc
@@ -90,7 +413,7 @@ class _$TenderDraftCopyWithImpl<$Res> implements $TenderDraftCopyWith<$Res> {
       method: null == method
           ? _self.method
           : method // ignore: cast_nullable_to_non_nullable
-              as POSTenderMethod,
+              as String,
       amount: null == amount
           ? _self.amount
           : amount // ignore: cast_nullable_to_non_nullable
@@ -196,8 +519,7 @@ extension TenderDraftPatterns on TenderDraft {
 
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>(
-    TResult Function(
-            String id, POSTenderMethod method, num amount, String? reference)?
+    TResult Function(String id, String method, num amount, String? reference)?
         $default, {
     required TResult orElse(),
   }) {
@@ -225,8 +547,7 @@ extension TenderDraftPatterns on TenderDraft {
 
   @optionalTypeArgs
   TResult when<TResult extends Object?>(
-    TResult Function(
-            String id, POSTenderMethod method, num amount, String? reference)
+    TResult Function(String id, String method, num amount, String? reference)
         $default,
   ) {
     final _that = this;
@@ -252,8 +573,7 @@ extension TenderDraftPatterns on TenderDraft {
 
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>(
-    TResult? Function(
-            String id, POSTenderMethod method, num amount, String? reference)?
+    TResult? Function(String id, String method, num amount, String? reference)?
         $default,
   ) {
     final _that = this;
@@ -278,7 +598,7 @@ class _TenderDraft implements TenderDraft {
   @override
   final String id;
   @override
-  final POSTenderMethod method;
+  final String method;
   @override
   final num amount;
   @override
@@ -323,7 +643,7 @@ abstract mixin class _$TenderDraftCopyWith<$Res>
       __$TenderDraftCopyWithImpl;
   @override
   @useResult
-  $Res call({String id, POSTenderMethod method, num amount, String? reference});
+  $Res call({String id, String method, num amount, String? reference});
 }
 
 /// @nodoc
@@ -351,7 +671,7 @@ class __$TenderDraftCopyWithImpl<$Res> implements _$TenderDraftCopyWith<$Res> {
       method: null == method
           ? _self.method
           : method // ignore: cast_nullable_to_non_nullable
-              as POSTenderMethod,
+              as String,
       amount: null == amount
           ? _self.amount
           : amount // ignore: cast_nullable_to_non_nullable

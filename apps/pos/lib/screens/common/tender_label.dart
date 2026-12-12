@@ -5,20 +5,35 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
-import 'package:pn_types/src/pos.dart';
+import 'package:pn_pos/src/pos_method_label.dart';
 import 'package:pos/l10n/app_localizations.dart';
 
-/// What a payment method is called on screen.
+/// What a payment method is called on screen and on paper: [posMethodLabel] with this app's
+/// words for the built-in codes.
 ///
-/// Takes the **wire** string, not the enum: a recorded sale or a closed shift can carry a `GIRO`
-/// that [POSTenderMethod] no longer has (`pos.dart`), and it has to be printed as it is, not lost
-/// to a failed parse.
-String tenderMethodLabel(L10n l10n, String wire) =>
-    switch (POSTenderMethod.tryParse(wire)) {
-      POSTenderMethod.cash => l10n.posTenderMethodCASH,
-      POSTenderMethod.transfer => l10n.posTenderMethodTRANSFER,
-      POSTenderMethod.edc => l10n.posTenderMethodEDC,
-      POSTenderMethod.qris => l10n.posTenderMethodQRIS,
-      POSTenderMethod.komplimen => l10n.posTenderMethodKOMPLIMEN,
-      null => wire,
-    };
+/// [code] is the method as recorded, [name] what the server resolved for that row
+/// (`method_name`, `method_names[code]`), and [knownNames] the till's last loaded list, which
+/// names a method the company added on a sale the server has not named yet. A code nothing
+/// names is printed as it is, never lost.
+String tenderMethodLabel(
+  L10n l10n,
+  String code, {
+  String? name,
+  Map<String, String> knownNames = const {},
+}) => posMethodLabel(
+  code,
+  name,
+  builtinLabel: (c) => builtinTenderMethodLabel(l10n, c),
+  knownNames: knownNames,
+);
+
+/// This app's word for a built-in code; any other code as it is.
+String builtinTenderMethodLabel(L10n l10n, String code) => switch (code) {
+  'CASH' => l10n.posTenderMethodCASH,
+  'TRANSFER' => l10n.posTenderMethodTRANSFER,
+  'EDC' => l10n.posTenderMethodEDC,
+  'QRIS' => l10n.posTenderMethodQRIS,
+  'GIRO' => l10n.posTenderMethodGIRO,
+  'KOMPLIMEN' => l10n.posTenderMethodKOMPLIMEN,
+  _ => code,
+};

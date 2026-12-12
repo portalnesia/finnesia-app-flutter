@@ -29,7 +29,7 @@ const product = Product(
 
 const line = CartLine(id: 'line_1', product: product, qty: 2);
 
-const cash = POSTenderDTO(method: POSTenderMethod.cash, amount: 36000);
+const cash = POSTenderDTO(method: 'CASH', amount: 36000);
 
 /// A draft that would post successfully, so each test changes one thing.
 POSCheckoutDTO build({
@@ -474,7 +474,7 @@ POSCheckoutDTO goldenBuild({bool serials = true}) => buildCheckoutPayload(
       transactionDate: '2026-12-12',
       lines: goldenLines,
       payments: const [
-        POSTenderDTO(method: POSTenderMethod.cash, amount: 100000),
+        POSTenderDTO(method: 'CASH', amount: 100000),
       ],
       preferences: const POSPreferences(requireShift: true, taxEnabled: true),
       serials: serials,

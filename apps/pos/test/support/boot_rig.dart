@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_payment_method_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_serial_cache_store.dart';
 import 'package:pn_pos/src/pos_serial_warning_store.dart';
@@ -82,6 +83,10 @@ class Rig {
   /// no pricing sync at all, and the routed HTTP needs no answer for it.
   PricingCacheStore? pricingCacheStore;
 
+  /// The till's last loaded payment methods. Null, as most tests want: the till then asks for
+  /// no list, and offers the five built-in methods.
+  PaymentMethodCacheStore? paymentMethodCacheStore;
+
   /// The numbers on hand and the notes of numbers dropped from queued sales. Null, as most tests
   /// want: the till then runs no serial sync, and sells without numbers.
   SerialCacheStore? serialCacheStore;
@@ -142,6 +147,7 @@ class Rig {
     scanner: scanner,
     analytics: analytics,
     pricingCacheStore: pricingCacheStore,
+    paymentMethodCacheStore: paymentMethodCacheStore,
     serialCacheStore: serialCacheStore,
     serialWarningStore: serialWarningStore,
     language: language,

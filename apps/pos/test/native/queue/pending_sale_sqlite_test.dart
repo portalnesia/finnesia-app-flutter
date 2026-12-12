@@ -86,7 +86,7 @@ PendingSale sale({
         price: 1000,
       ),
     ],
-    payments: const [POSTenderDTO(method: POSTenderMethod.cash, amount: 1000)],
+    payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
     customerId: customerId,
     notes: notes,
     discountAmount: discountAmount,

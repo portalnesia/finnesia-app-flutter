@@ -172,6 +172,7 @@ class _SaleBody extends StatelessWidget {
         store: services.store,
         l10n: l10n,
         platform: defaultTargetPlatform,
+        methodNames: services.tenderMethods.names,
       ),
     );
   }
@@ -335,6 +336,7 @@ class _SaleBody extends StatelessWidget {
 
     final hasCash = hasCashTender(payments.map((p) => p.method));
     final isSingleCash = payments.length == 1 && hasCash;
+    final knownNames = AppScope.of(context).tenderMethods.names;
     return [
       const SizedBox(height: 16),
       Text(
@@ -343,7 +345,12 @@ class _SaleBody extends StatelessWidget {
       ),
       for (final payment in payments)
         LedgerRow(
-          label: tenderMethodLabel(l10n, payment.method),
+          label: tenderMethodLabel(
+            l10n,
+            payment.method,
+            name: payment.methodName,
+            knownNames: knownNames,
+          ),
           detail: payment.reference,
           value: formatCurrency(payment.amount),
         ),

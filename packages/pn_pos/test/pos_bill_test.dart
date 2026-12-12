@@ -73,7 +73,7 @@ const billLabels = BillEscPosLabels(
   ),
 );
 
-String _method(String m) => 'Metode $m';
+String _method(String m, String? _) => 'Metode $m';
 String _percent(String p) => 'Diskon ($p%)';
 String _initial(POSInitialDiscountSource? s, String label, String value) =>
     'Diskon $label $value';
@@ -163,7 +163,7 @@ void main() {
         transactionDate: '2026-12-09',
         lines: lines,
         payments: const [
-          POSTenderDTO(method: POSTenderMethod.cash, amount: 100000),
+          POSTenderDTO(method: 'CASH', amount: 100000),
         ],
         discountAmount: 2000,
         preferences: preferences,
@@ -359,7 +359,7 @@ void main() {
           transactionDate: '2026-12-09',
           lines: lines,
           payments: const [
-            POSTenderDTO(method: POSTenderMethod.cash, amount: 2000000),
+            POSTenderDTO(method: 'CASH', amount: 2000000),
           ],
           discountAmount: 0,
           serials: serials ?? true,

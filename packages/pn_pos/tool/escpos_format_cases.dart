@@ -42,7 +42,7 @@ import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 
-String _method(String m) => 'Metode $m';
+String _method(String m, String? _) => 'Metode $m';
 
 final _receiptLabels = ReceiptEscPosLabels(
   title: 'STRUK',
@@ -59,7 +59,7 @@ final _receiptLabels = ReceiptEscPosLabels(
   voided: 'DIBATALKAN',
   noItems: 'Tidak ada barang',
   tenderMethod: _method,
-  paidByMethod: (m) => 'Bayar (Metode $m)',
+  paidByMethod: (m, _) => 'Bayar (Metode $m)',
   taxIncludedNote: 'Termasuk PPN',
   note: 'Catatan',
   discountPercent: (p) => 'Diskon ($p%)',
@@ -194,7 +194,13 @@ ShiftReportSummary _summary({
   num cashOut = 5000,
   num cashDrop = 0,
   List<NonCashTenderLine> nonCashTenders = const [
-    (method: 'QRIS', reference: 'REF1', amount: 30000, saleNumber: 'PS/010'),
+    (
+      method: 'QRIS',
+      methodName: null,
+      reference: 'REF1',
+      amount: 30000,
+      saleNumber: 'PS/010',
+    ),
   ],
   List<ProductSalesLine> productSales = const [],
 }) =>
@@ -205,6 +211,7 @@ ShiftReportSummary _summary({
       totalSales: totalSales,
       openingCash: openingCash,
       salesByMethod: salesByMethod,
+      methodNames: null,
       cashOut: cashOut,
       cashDrop: cashDrop,
       nonCashTenders: nonCashTenders,
@@ -234,7 +241,7 @@ void main() async {
       changeAmount: 10000,
       outletName: 'Outlet Pusat',
       cashierName: 'Budi',
-      payments: [(method: 'CASH', amount: 90000)],
+      payments: [(method: 'CASH', methodName: null, amount: 90000)],
       invoiceItems: [
         _item(quantity: 2, price: 50000, lineSubtotal: 90000, lineTotal: 90000),
       ],
@@ -250,8 +257,8 @@ void main() async {
       grandTotal: 90000,
       discountAmount: 10000,
       payments: [
-        (method: 'CASH', amount: 50000),
-        (method: 'TRANSFER', amount: 40000),
+        (method: 'CASH', methodName: null, amount: 50000),
+        (method: 'TRANSFER', methodName: null, amount: 40000),
       ],
     ),
     'Barang',
@@ -260,15 +267,15 @@ void main() async {
   out['bytes_receipt_split_nocash'] = formatReceiptEscPos(
     _sale(
       payments: [
-        (method: 'TRANSFER', amount: 4000),
-        (method: 'EDC', amount: 6000),
+        (method: 'TRANSFER', methodName: null, amount: 4000),
+        (method: 'EDC', methodName: null, amount: 6000),
       ],
     ),
     'Barang',
     _receiptLabels,
   );
   out['bytes_receipt_komplimen'] = formatReceiptEscPos(
-    _sale(payments: [(method: 'KOMPLIMEN', amount: 10000)]),
+    _sale(payments: [(method: 'KOMPLIMEN', methodName: null, amount: 10000)]),
     'Barang',
     _receiptLabels,
   );
@@ -391,7 +398,7 @@ void main() async {
     true,
   );
   out['bytes_receipt_giro_payment'] = formatReceiptEscPos(
-    _sale(payments: [(method: 'GIRO', amount: 10000)]),
+    _sale(payments: [(method: 'GIRO', methodName: null, amount: 10000)]),
     'Barang',
     _receiptLabels,
   );
@@ -831,7 +838,13 @@ void main() async {
   );
   out['bytes_shift_tender_no_ref'] = formatShiftReportEscPos(
     _summary(nonCashTenders: const [
-      (method: 'QRIS', reference: null, amount: 30000, saleNumber: 'PS/010'),
+      (
+        method: 'QRIS',
+        methodName: null,
+        reference: null,
+        amount: 30000,
+        saleNumber: 'PS/010',
+      ),
     ]),
     _printedAt,
     _shiftLabels,
@@ -895,7 +908,13 @@ void main() async {
   );
   out['bytes_shift_giro_tender'] = formatShiftReportEscPos(
     _summary(nonCashTenders: const [
-      (method: 'GIRO', reference: 'G1', amount: 30000, saleNumber: 'PS/011'),
+      (
+        method: 'GIRO',
+        methodName: null,
+        reference: 'G1',
+        amount: 30000,
+        saleNumber: 'PS/011',
+      ),
     ]),
     _printedAt,
     _shiftLabels,

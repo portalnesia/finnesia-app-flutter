@@ -21,6 +21,7 @@ import 'package:pos/native/http/active.dart';
 import 'package:pos/native/link/active.dart';
 import 'package:pos/native/native_update/active.dart';
 import 'package:pos/native/opener/active.dart';
+import 'package:pos/native/payment_method/active.dart';
 import 'package:pos/native/preferences/active.dart';
 import 'package:pos/native/printer/active.dart';
 import 'package:pos/native/push_messaging/active.dart';
@@ -87,6 +88,7 @@ Future<void> main() async {
         scanner: scanner,
         holdStore: holdStore,
         pricingCacheStore: pricingCacheStore,
+        paymentMethodCacheStore: paymentMethodCacheStore,
         serialCacheStore: serialCacheStore,
         serialWarningStore: serialWarningStore,
         pendingSaleStore: pendingSaleStoreFor,

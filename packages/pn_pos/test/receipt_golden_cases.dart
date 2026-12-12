@@ -23,8 +23,8 @@ import 'package:pn_types/src/product.dart';
 // `pos_escpos_format_test.dart` ("receipts without numbers print as before"); running it again
 // must give the same bytes.
 
-String _method(String m) => 'Metode $m';
-String _paidBy(String m) => 'Bayar ($m)';
+String _method(String m, String? _) => 'Metode $m';
+String _paidBy(String m, String? _) => 'Bayar ($m)';
 String _percent(String p) => 'Diskon ($p%)';
 String _detail(String d) => 'Diskon ($d)';
 String _initial(POSInitialDiscountSource? s, String label, String value) =>
@@ -252,11 +252,11 @@ Map<String, String> goldenReceiptOutputs([
     receipt: labels,
   );
   final single = _sale(status: 'POSTED', payments: const [
-    (method: 'CASH', amount: 83750),
+    (method: 'CASH', methodName: null, amount: 83750),
   ]);
   final split = _sale(status: 'VOIDED', payments: const [
-    (method: 'CASH', amount: 50000),
-    (method: 'QRIS', amount: 33750),
+    (method: 'CASH', methodName: null, amount: 50000),
+    (method: 'QRIS', methodName: null, amount: 33750),
   ]);
   final out = <String, String>{};
   for (final columns in const [32, 48]) {

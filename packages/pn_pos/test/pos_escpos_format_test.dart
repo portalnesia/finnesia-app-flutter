@@ -25,7 +25,8 @@ import 'receipt_golden_cases.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-escpos-format.test.ts`.
 // Inputs and expectations are copied unchanged; only the syntax changed
-// (describe/it -> group/test, toEqual -> equals). 38 cases, plus 6 added below.
+// (describe/it -> group/test, toEqual -> equals). 38 cases, plus 6 added below, plus the
+// later oracle groups ported where they appear (e.g. "method names the server resolved").
 //
 // Verified against the running source rather than only against the oracle: a probe ran
 // every added case through the TypeScript formatter and its byte output was compared with
@@ -78,8 +79,10 @@ bool _hasEscFeed(Uint8List bytes) {
   return false;
 }
 
-String _methodLabel(String method) => 'Metode $method';
-String _paidByMethodLabel(String method) => 'Bayar (Metode $method)';
+// The source's one-argument callbacks: the name the server resolved reaches them as a second
+// argument they ignore, so every older case prints exactly as before.
+String _methodLabel(String method, String? _) => 'Metode $method';
+String _paidByMethodLabel(String method, String? _) => 'Bayar (Metode $method)';
 String _discountPercentLabel(String percent) => 'Diskon ($percent%)';
 String _discountDetailLabel(String detail) => 'Diskon ($detail)';
 String _initialDiscountLabel(
@@ -159,8 +162,8 @@ InvoiceItem invoiceItem({
       serials: serials,
     );
 
-PaymentLine payment(String method, num amount) =>
-    (method: method, amount: amount);
+PaymentLine payment(String method, num amount, [String? methodName]) =>
+    (method: method, methodName: methodName, amount: amount);
 
 ReceiptSale receiptSale({
   String number = 'PS/001',
@@ -1165,11 +1168,13 @@ void main() {
     num totalSales = 100000,
     num openingCash = 50000,
     Map<String, num> salesByMethod = const {'CASH': 70000, 'QRIS': 30000},
+    Map<String, String>? methodNames,
     num cashOut = 5000,
     num cashDrop = 0,
     List<NonCashTenderLine> nonCashTenders = const [
       (
         method: 'QRIS',
+        methodName: null,
         reference: 'REF1',
         amount: 30000,
         saleNumber: 'PS/010',
@@ -1184,6 +1189,7 @@ void main() {
         totalSales: totalSales,
         openingCash: openingCash,
         salesByMethod: salesByMethod,
+        methodNames: methodNames,
         cashOut: cashOut,
         cashDrop: cashDrop,
         nonCashTenders: nonCashTenders,
@@ -1242,6 +1248,7 @@ void main() {
       final withCashTender = summary(nonCashTenders: const [
         (
           method: 'QRIS',
+          methodName: null,
           reference: null,
           amount: 30000,
           saleNumber: 'PS/010',
@@ -1476,6 +1483,7 @@ void main() {
         summary(nonCashTenders: const [
           (
             method: 'QRIS',
+            methodName: null,
             reference: null,
             amount: 30000,
             saleNumber: 'PS/010',
@@ -2316,7 +2324,130 @@ void main() {
       });
     }
   });
+
+  // Port of `describe('method names the server resolved')`: 5 cases.
+  group('method names the server resolved', () {
+    final named = _withMethods(
+      receiptLabels,
+      tenderMethod: (m, name) => name ?? 'Metode $m',
+      paidByMethod: (m, name) => 'Bayar (${name ?? 'Metode $m'})',
+    );
+    final namedShift = ShiftReportEscPosLabels(
+      title: shiftLabels.title,
+      cashier: shiftLabels.cashier,
+      openedAt: shiftLabels.openedAt,
+      printedAt: shiftLabels.printedAt,
+      totalSales: shiftLabels.totalSales,
+      paymentsByMethod: shiftLabels.paymentsByMethod,
+      total: shiftLabels.total,
+      deposit: shiftLabels.deposit,
+      openingCash: shiftLabels.openingCash,
+      cashSales: shiftLabels.cashSales,
+      cashOut: shiftLabels.cashOut,
+      totalDeposit: shiftLabels.totalDeposit,
+      nonCashPayments: shiftLabels.nonCashPayments,
+      tenderMethod: (m, name) => name ?? 'Metode $m',
+      noTenders: shiftLabels.noTenders,
+      productsSoldTitle: shiftLabels.productsSoldTitle,
+      productsSoldTotal: shiftLabels.productsSoldTotal,
+      finnesiaBranding: shiftLabels.finnesiaBranding,
+    );
+
+    test('receipt header gets the name of a single payment', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(payments: [payment('01JPM', 10000, 'Dompet Toko')]),
+        'Barang',
+        named,
+      ));
+      expect(text, contains('Metode: Dompet Toko'));
+    });
+
+    test('every row of a split payment gets its own name', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(payments: [
+          payment('CASH', 5000, 'Tunai'),
+          payment('01JPM', 5000, 'Dompet Toko'),
+        ]),
+        'Barang',
+        named,
+      ));
+      expect(text, contains('Bayar (Tunai)'));
+      expect(text, contains('Bayar (Dompet Toko)'));
+    });
+
+    test('a payment without a name still reaches the callback by its code', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(payments: [payment('01JPM', 10000)]),
+        'Barang',
+        named,
+      ));
+      expect(text, contains('Metode: Metode 01JPM'));
+    });
+
+    test('shift report names each method of the totals from method_names', () {
+      final text = _decode(formatShiftReportEscPos(
+        summary(
+          salesByMethod: const {'CASH': 70000, '01JPM': 30000},
+          methodNames: const {'CASH': 'Tunai', '01JPM': 'Dompet Toko'},
+          nonCashTenders: const [],
+        ),
+        '2026-09-09T12:00:00Z',
+        namedShift,
+      ));
+      expect(text, contains('Dompet Toko'));
+      expect(text, isNot(contains('Metode 01JPM')));
+    });
+
+    test('shift report names each itemized tender from its own method_name',
+        () {
+      final text = _decode(formatShiftReportEscPos(
+        summary(nonCashTenders: const [
+          (
+            method: '01JPM',
+            methodName: 'Dompet Toko',
+            reference: null,
+            amount: 30000,
+            saleNumber: 'PS/010',
+          ),
+        ]),
+        '2026-09-09T12:00:00Z',
+        namedShift,
+      ));
+      expect(text, contains('PS/010 Dompet Toko'));
+    });
+  });
 }
+
+/// [labels] with other method callbacks, every other word as it is.
+ReceiptEscPosLabels _withMethods(
+  ReceiptEscPosLabels labels, {
+  required String Function(String method, String? name) tenderMethod,
+  required String Function(String method, String? name) paidByMethod,
+}) =>
+    ReceiptEscPosLabels(
+      title: labels.title,
+      cashier: labels.cashier,
+      tableNumber: labels.tableNumber,
+      queueNumber: labels.queueNumber,
+      discount: labels.discount,
+      subtotal: labels.subtotal,
+      tax: labels.tax,
+      paymentMethodLabel: labels.paymentMethodLabel,
+      paymentTotal: labels.paymentTotal,
+      cashTendered: labels.cashTendered,
+      change: labels.change,
+      voided: labels.voided,
+      noItems: labels.noItems,
+      tenderMethod: tenderMethod,
+      paidByMethod: paidByMethod,
+      taxIncludedNote: labels.taxIncludedNote,
+      note: labels.note,
+      discountPercent: labels.discountPercent,
+      discountDetail: labels.discountDetail,
+      initialDiscount: labels.initialDiscount,
+      finnesiaBranding: labels.finnesiaBranding,
+      serial: labels.serial,
+    );
 
 /// [labels] with the number words set, every other word as it is.
 ReceiptEscPosLabels _withSerial(

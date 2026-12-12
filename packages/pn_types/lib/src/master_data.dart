@@ -76,6 +76,33 @@ abstract class Unit with _$Unit {
   factory Unit.fromJson(Map<String, dynamic> json) => _$UnitFromJson(json);
 }
 
+/// One of the company's payment methods, as the till's payment buttons read it.
+///
+/// Ported from `PaymentMethod` in `finnesia-monorepo/packages/types/src/master-data.ts`,
+/// partially: the accounts, the backoffice flag and the timestamps belong to the setup screen,
+/// not to the till. [code] is what a payment records: the built-in code (`CASH`, `TRANSFER`,
+/// ...) or, for a method the company added, its id. [name] is always filled; a built-in
+/// method carries the server's translation.
+///
+/// The flags and the order default rather than throw: the till asks for its own list already
+/// filtered (`show_in=pos&active_only=true`), so a row that leaves one out is still a method
+/// it may offer, and a till must not lose its payment buttons over a field it barely reads.
+@freezed
+abstract class PaymentMethod with _$PaymentMethod {
+  const factory PaymentMethod({
+    required String id,
+    required String code,
+    required String name,
+    @JsonKey(name: 'is_builtin') @Default(false) bool isBuiltin,
+    @JsonKey(name: 'show_in_pos') @Default(true) bool showInPos,
+    @JsonKey(name: 'is_active') @Default(true) bool isActive,
+    @JsonKey(name: 'sort_order') @Default(0) int sortOrder,
+  }) = _PaymentMethod;
+
+  factory PaymentMethod.fromJson(Map<String, dynamic> json) =>
+      _$PaymentMethodFromJson(json);
+}
+
 /// One account in the chart of accounts, as the cash-movement dialog's picker labels it.
 ///
 /// Ported from `ChartOfAccount` in `master-data.ts`, partially: the picker shows

@@ -148,6 +148,10 @@ class _TillScreenState extends State<TillScreen> {
     _cart = cart;
     _startPricing(services, cart, outletId);
     _startSerials(services, outletId);
+    // The payment buttons, read when the prices are: the stored list at once, then the server's.
+    // Not awaited, and never throws for a failed read: the payment screen offers the stored list,
+    // or the methods the server has always accepted, meanwhile.
+    unawaited(services.tenderMethods.load());
     _checkout = CheckoutService(
       client: services.client,
       // The queue belongs to the tenant the device is paired with, which is why the store is
@@ -790,6 +794,7 @@ class _TillScreenState extends State<TillScreen> {
           onCancel: () => Navigator.of(context).pop(),
           submit: _checkout!.submit,
           serials: _serialsOn,
+          methods: services.tenderMethods.options,
         ),
       ),
     );

@@ -36,7 +36,7 @@ const draft = POSCheckoutDTO(
   items: [
     POSCheckoutItemDTO(productId: 'p1', unitId: 'u1', quantity: 2, price: 7500),
   ],
-  payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 20000)],
+  payments: [POSTenderDTO(method: 'CASH', amount: 20000)],
 );
 
 TransportResponse json(int status, String body) => TransportResponse(

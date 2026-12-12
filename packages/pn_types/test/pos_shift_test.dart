@@ -271,6 +271,45 @@ void main() {
       expect(line.saleNumber, 'POS-9');
     });
 
+    test('reads the names the server resolved for each method', () {
+      final s = ShiftSummaryResponse.fromJson(
+        obj(
+          wire
+              .replaceFirst(
+                '"sales_by_method":{"CASH":150000,"TRANSFER":100000.5},',
+                '"sales_by_method":{"CASH":150000,"01JPM":100000.5},'
+                    '"method_names":{"CASH":"Tunai","01JPM":"Dompet Toko"},',
+              )
+              .replaceFirst(
+                '"method":"GIRO",',
+                '"method":"01JPM","method_name":"Dompet Toko",',
+              ),
+        ),
+      );
+
+      expect(s.methodNames, {'CASH': 'Tunai', '01JPM': 'Dompet Toko'});
+      expect(s.nonCashTenders.single.method, '01JPM');
+      expect(s.nonCashTenders.single.methodName, 'Dompet Toko');
+    });
+
+    // An older server, and a shift report built on the tablet, carry no names: the label
+    // then falls back to the till's own words.
+    test('leaves the method names null when the server sends none', () {
+      final s = ShiftSummaryResponse.fromJson(obj(wire));
+
+      expect(s.methodNames, isNull);
+      expect(s.nonCashTenders.single.methodName, isNull);
+      final nulled = ShiftSummaryResponse.fromJson(
+        obj(
+          wire.replaceFirst(
+            '"sales_by_method"',
+            '"method_names":null,"sales_by_method"',
+          ),
+        ),
+      );
+      expect(nulled.methodNames, isNull);
+    });
+
     test('reads null or missing collections as empty, not as an error', () {
       // A Go nil slice marshals to `null`, not `[]`. A summary with no non-cash tenders
       // must still open the closing screen.

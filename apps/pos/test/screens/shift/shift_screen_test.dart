@@ -86,6 +86,7 @@ Map<String, Object?> shiftBody({
 Map<String, Object?> summaryBody({
   String status = 'OPEN',
   Map<String, Object?>? byMethod,
+  Map<String, Object?>? methodNames,
   num? counted,
   num? variance,
   String? notes,
@@ -113,6 +114,7 @@ Map<String, Object?> summaryBody({
   'cash_out': 5000,
   'cash_drop': 10000,
   'sales_by_method': byMethod ?? {'CASH': 120000, 'QRIS': 80000},
+  'method_names': ?methodNames,
   'non_cash_tenders': <Object?>[],
   'product_sales': <Object?>[],
 };
@@ -195,7 +197,7 @@ const _queueDraft = POSCheckoutDTO(
       price: 15000,
     ),
   ],
-  payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+  payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
 );
 
 PendingSale queueEntry({
@@ -589,9 +591,25 @@ void main() {
       expect(find.text(l10n.shiftDetailVarianceNone), findsOneWidget);
     });
 
-    testWidgets('sales by method: each method named, an old one as it is', (
-      tester,
-    ) async {
+    testWidgets('sales by method: a method the company added is named as the '
+        'server named it', (tester) async {
+      final http = RoutedHttp();
+      backend(
+        http,
+        summary: summaryBody(
+          byMethod: {'CASH': 120000, '01JPM': 60000},
+          methodNames: {'CASH': 'Tunai', '01JPM': 'Dompet Toko'},
+        ),
+      );
+
+      await pumpShift(tester, http, size: const Size(1280, 1600));
+
+      expect(find.text('Dompet Toko'), findsOneWidget);
+      expect(find.text('01JPM'), findsNothing);
+    });
+
+    testWidgets('sales by method: each method named, an old one in the '
+        'cashier words', (tester) async {
       final http = RoutedHttp();
       backend(
         http,
@@ -605,7 +623,7 @@ void main() {
 
       expect(find.text(l10n.posTenderMethodCASH), findsOneWidget);
       expect(find.text(l10n.posTenderMethodQRIS), findsOneWidget);
-      expect(find.text('GIRO'), findsOneWidget);
+      expect(find.text(l10n.posTenderMethodGIRO), findsOneWidget);
       expect(find.text(money(120000)), findsOneWidget);
       expect(find.text(money(20000)), findsWidgets);
     });

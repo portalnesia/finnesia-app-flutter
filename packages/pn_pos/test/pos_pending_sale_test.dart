@@ -81,7 +81,7 @@ PendingSale buildTaxSale({
     transactionDate: '2026-10-17',
     lines: [line],
     payments: const [
-      POSTenderDTO(method: POSTenderMethod.cash, amount: 20000),
+      POSTenderDTO(method: 'CASH', amount: 20000),
     ],
     discountAmount: 0,
     preferences: preferences,
@@ -129,9 +129,7 @@ PendingSale sale({
             price: 1000,
           ),
         ],
-        payments: const [
-          POSTenderDTO(method: POSTenderMethod.cash, amount: 1000)
-        ],
+        payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
         customerId: customerId,
         discountAmount: discountAmount,
         tableNumber: tableNumber,
@@ -179,7 +177,7 @@ void main() {
       expect(payload.outletId, 'out_1');
       expect(payload.transactionDate, '2026-09-11');
       expect(payload.items.single.productId, 'prd_1');
-      expect(payload.payments.single.method, POSTenderMethod.cash);
+      expect(payload.payments.single.method, 'CASH');
       expect(payload.payments.single.amount, 1000);
     });
 
@@ -310,6 +308,35 @@ void main() {
       );
 
       expect(PendingSale.fromJson(entry.toJson()), entry);
+    });
+
+    // Entries written by an older build carry the five built-in codes; a newer list can have
+    // queued a method the company added (its id), and a much older one a retired GIRO. Every
+    // one of them is money already taken, so the decode must never throw on the method, and
+    // the payload must send the code back as it was written.
+    test('reads stored entries whatever method code they carry', () {
+      for (final code in [
+        'CASH',
+        'TRANSFER',
+        '01JABCDEFGHJKMNPQRSTVWXYZ0',
+        'GIRO'
+      ]) {
+        final json =
+            jsonDecode(jsonEncode(sale().toJson())) as Map<String, dynamic>;
+        ((json['payload'] as Map<String, dynamic>)['payments'] as List)
+            .cast<Map<String, dynamic>>()
+            .single['method'] = code;
+
+        final read = PendingSale.fromJson(json);
+
+        expect(read.payload.payments.single.method, code);
+        expect(
+          toCheckoutPayload(read).toJson()['payments'],
+          [
+            {'method': code, 'amount': 1000},
+          ],
+        );
+      }
     });
 
     test('starts at zero attempts and keeps a failed sale with its reason', () {
@@ -1095,8 +1122,8 @@ void main() {
           discountAmount: discountAmount,
           discountPercent: discountPercent,
           lines: basket ?? lines(),
-          payments: payments ??
-              [POSTenderDTO(method: POSTenderMethod.cash, amount: tendered)],
+          payments:
+              payments ?? [POSTenderDTO(method: 'CASH', amount: tendered)],
           now: now,
         );
 
@@ -1205,8 +1232,8 @@ void main() {
       final entry = build(
         tendered: 0,
         payments: const [
-          POSTenderDTO(method: POSTenderMethod.cash, amount: 20000),
-          POSTenderDTO(method: POSTenderMethod.transfer, amount: 20000),
+          POSTenderDTO(method: 'CASH', amount: 20000),
+          POSTenderDTO(method: 'TRANSFER', amount: 20000),
         ],
       );
 
@@ -1627,7 +1654,7 @@ void main() {
           transactionDate: '2026-12-12',
           lines: lines ?? goldenLines,
           payments: const [
-            POSTenderDTO(method: POSTenderMethod.cash, amount: 100000),
+            POSTenderDTO(method: 'CASH', amount: 100000),
           ],
           discountAmount: 2000,
           preferences:

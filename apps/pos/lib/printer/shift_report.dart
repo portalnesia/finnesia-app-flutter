@@ -26,12 +26,14 @@ ShiftReportSummary shiftReportData(ShiftSummaryResponse summary) => (
   totalSales: summary.totalSales,
   openingCash: summary.openingCash,
   salesByMethod: summary.salesByMethod,
+  methodNames: summary.methodNames,
   cashOut: summary.cashOut,
   cashDrop: summary.cashDrop,
   nonCashTenders: [
     for (final tender in summary.nonCashTenders)
       (
         method: tender.method,
+        methodName: tender.methodName,
         reference: tender.reference,
         amount: tender.amount,
         saleNumber: tender.saleNumber,
@@ -48,8 +50,12 @@ ShiftReportSummary shiftReportData(ShiftSummaryResponse summary) => (
   ],
 );
 
-/// The report's translated labels, shared by ESC/POS and PDF renderers.
-ShiftReportEscPosLabels shiftReportLabels(L10n l10n) => ShiftReportEscPosLabels(
+/// The report's translated labels, shared by ESC/POS and PDF renderers. [methodNames] names a
+/// method the server sent without a name ([tenderMethodLabel]).
+ShiftReportEscPosLabels shiftReportLabels(
+  L10n l10n, {
+  Map<String, String> methodNames = const {},
+}) => ShiftReportEscPosLabels(
   title: l10n.posShiftReportTitle,
   cashier: l10n.posCashier,
   openedAt: l10n.posOpenedAt,
@@ -63,7 +69,8 @@ ShiftReportEscPosLabels shiftReportLabels(L10n l10n) => ShiftReportEscPosLabels(
   cashOut: l10n.posCashOut,
   totalDeposit: l10n.posTotalDeposit,
   nonCashPayments: l10n.posNonCashPayments,
-  tenderMethod: (wire) => tenderMethodLabel(l10n, wire),
+  tenderMethod: (code, name) =>
+      tenderMethodLabel(l10n, code, name: name, knownNames: methodNames),
   noTenders: l10n.posNoNonCashPayments,
   productsSoldTitle: l10n.posProductsSoldTitle,
   productsSoldTotal: l10n.posProductsSoldTotal,
@@ -84,10 +91,11 @@ Uint8List shiftReportBytes(
   int columns = 32,
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Map<String, String> methodNames = const {},
 }) => formatShiftReportEscPos(
   shiftReportData(summary),
   printedAt.toIso8601String(),
-  shiftReportLabels(l10n),
+  shiftReportLabels(l10n, methodNames: methodNames),
   showProductSales,
   footerText,
   true,

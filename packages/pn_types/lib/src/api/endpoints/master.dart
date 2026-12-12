@@ -40,6 +40,13 @@ abstract final class MasterApi {
     parseList(Unit.fromJson),
   );
 
+  // The till's payment buttons. Open to every active member, one page of at most 50; the till
+  // asks with `show_in=pos&active_only=true`.
+  static final paymentMethodsList = ReadEndpoint<List<PaymentMethod>>(
+    '/api/v1/master/payment-methods',
+    parseList(PaymentMethod.fromJson),
+  );
+
   // Open to every active member. The till reads one setting of it,
   // `restriction.serial_number.required` (a sale must carry all its numbers).
   static final preferences = ReadEndpoint<CompanyPreference>(
