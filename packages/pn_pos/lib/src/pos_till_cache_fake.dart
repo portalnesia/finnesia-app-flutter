@@ -37,10 +37,39 @@ class FakeTillCacheStore implements TillCacheStore {
     _copies[key] = (_copies[key] ?? const TillCache()).withParts(parts);
   }
 
+  final _shiftContexts = <String, KeptShiftContext>{};
+
+  int shiftReads = 0;
+  int shiftWrites = 0;
+
+  @override
+  Future<KeptShiftContext?> readShiftContext(
+    String companyId,
+    String outletId,
+    String cashierId,
+  ) async {
+    shiftReads++;
+    if (failRead) return null;
+    return _shiftContexts['$companyId/$outletId/$cashierId'];
+  }
+
+  @override
+  Future<void> writeShiftContext(
+    String companyId,
+    String outletId,
+    String cashierId,
+    KeptShiftContext context,
+  ) async {
+    shiftWrites++;
+    if (failWrite) return;
+    _shiftContexts['$companyId/$outletId/$cashierId'] = context;
+  }
+
   @override
   Future<void> clearAll() async {
     clears++;
     if (failWrite) return;
     _copies.clear();
+    _shiftContexts.clear();
   }
 }

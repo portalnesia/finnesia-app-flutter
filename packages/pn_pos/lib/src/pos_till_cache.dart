@@ -6,8 +6,9 @@
  */
 
 /// The till's first screen as this device last read it, per company and outlet, kept so a till
-/// that cannot reach the server still shows the shop: the categories, the first page of products,
-/// the stock, the customer picker's first page, the default customer and the POS settings.
+/// that cannot reach the server still shows the shop: the categories, up to 500 sellable products,
+/// the stock, the customer picker's first page, the default customer and the POS settings. Beside
+/// it, per cashier, the shift gate's last answer ([KeptShiftContext]).
 ///
 /// It is only what the till opens with. The server's answer replaces each part as it arrives, and
 /// every successful read writes its part again. Search and the category strip filter this copy
@@ -18,6 +19,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/product.dart';
 
 part 'pos_till_cache.freezed.dart';
@@ -37,7 +39,7 @@ abstract class TillCache with _$TillCache {
   const factory TillCache({
     TillCachePart<List<Category>>? categories,
 
-    /// The grid's first page: no search, no category.
+    /// Up to 500 sellable products, read apart from the grid: no search, no category.
     TillCachePart<List<Product>>? products,
     TillCachePart<Map<String, num>>? stock,
 
@@ -79,17 +81,76 @@ abstract interface class TillCacheStore {
   /// not touched.
   Future<void> write(String companyId, String outletId, TillCache parts);
 
-  /// Removes every company's copy: a device reset, which must not leave a tenant's products and
-  /// customers on the tablet.
+  /// The shift gate's last answer for [cashierId] at [companyId] and [outletId], or null when
+  /// none was kept (or it cannot be read).
+  Future<KeptShiftContext?> readShiftContext(
+    String companyId,
+    String outletId,
+    String cashierId,
+  );
+
+  /// Keeps [context] for [cashierId] at [companyId] and [outletId], replacing the one before.
+  Future<void> writeShiftContext(
+    String companyId,
+    String outletId,
+    String cashierId,
+    KeptShiftContext context,
+  );
+
+  /// Removes every company's copy and every kept shift context: a device reset, which must not
+  /// leave a tenant's products, customers or shifts on the tablet.
   Future<void> clearAll();
+}
+
+/// What the shift gate last read for one cashier at one outlet: the open shift (null when none
+/// was open) and the company's POS settings, and when.
+///
+/// Kept so a till that cannot reach the server can still open, within the limits of
+/// [canSellFromKeptShift].
+@freezed
+abstract class KeptShiftContext with _$KeptShiftContext {
+  const factory KeptShiftContext({
+    POSShift? shift,
+    required POSPreferences preferences,
+    required DateTime savedAt,
+  }) = _KeptShiftContext;
+}
+
+/// How old a kept shift context may be and still open the till offline.
+///
+/// About one working day. Past it, the drawer the copy names has most likely been closed and
+/// counted somewhere else, and selling into it on the tablet's word is a guess.
+const keptShiftContextMaxAge = Duration(hours: 12);
+
+/// Whether a till that cannot reach the server may open on [kept], for [cashierId], at [now].
+///
+/// Yes only when the copy is at most [keptShiftContextMaxAge] old, and either the company runs
+/// without shifts, or the kept shift is open and is [cashierId]'s own. A copy dated after [now]
+/// means the device clock went back, and its age cannot be known, so it is not used.
+///
+/// Only for a server that did not answer: an answer (an error included) always wins over the
+/// copy, which is the caller's to enforce.
+bool canSellFromKeptShift(
+  KeptShiftContext kept, {
+  required String? cashierId,
+  required DateTime now,
+}) {
+  final age = now.difference(kept.savedAt);
+  if (age.isNegative || age > keptShiftContextMaxAge) return false;
+  if (!kept.preferences.requireShift) return true;
+  final shift = kept.shift;
+  if (shift == null || shift.status == ShiftStatus.closed) return false;
+  return cashierId != null &&
+      cashierId.isNotEmpty &&
+      shift.cashierId == cashierId;
 }
 
 /// The kept products that match what the cashier is looking for, in the order kept: [query] in
 /// the name, the sku or the barcode (ignoring case), and [categoryId] as the product's category
 /// or that category's parent (the strip offers top-level categories).
 ///
-/// Only the first page is kept, so offline this finds what the till opened with, not the whole
-/// catalogue.
+/// The copy holds up to 500 sellable products (one read of its own, apart from the grid), so
+/// offline this finds the whole catalogue of nearly every shop, though not of the largest.
 List<Product> filterCachedProducts(
   List<Product> products, {
   String query = '',

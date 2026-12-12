@@ -202,36 +202,55 @@ class QueueSync extends ChangeNotifier {
       final sale = await PosApi.salesCheckout(_client, payload);
       return SendSucceeded(sale);
     } on ApiError catch (e) {
-      // A 401 that reaches here already survived `PosTransport`'s own refresh-and-retry
-      // (`pos_transport.dart`): the session could not be renewed, not the sale that is wrong.
-      // Marking it `failed` would blame a sale the cashier cannot fix by retrying it — the fix is
-      // signing in again, and the queue waits on disk until that happens (README R6).
-      if (e.status == 401) return const SendUnreachable();
-      // 402 is not one thing. The backend answers it for three different reasons — the
-      // subscription has ended (`subscription_expired`), the user quota is full
-      // (`user_over_quota`), or the outlet quota is full (`outlet_over_quota`)
-      // (`finnesia-monorepo` `middleware/tenant.go` and `service/outlet_resolver.go`) — and a
-      // 403 `outlet_inactive` is a fourth with the same meaning. In every case the sale is not
-      // wrong and the refusal is not permanent: it clears when the owner renews, moves outlet,
-      // or reactivates the outlet, with no change to the sale. Parking any of them as `failed`
-      // would strand money the cashier has already taken, for a reason the cashier cannot act
-      // on, so it stays pending and the pass stops — exactly like the 401 above.
-      //
-      // The **sentence is the server's**, passed through unchanged; `key` only decides whether
-      // this is a block, never which text appears. The backend already translates each key
-      // (`errors.yaml`), so a local table here would drift from it and lose the specific reason
-      // the cashier needs.
-      if (e.status == 402) return SendBlocked(e.message);
-      if (e.status == 403 && e.errorData?.key == 'outlet_inactive') {
-        return SendBlocked(e.message);
+      // The shift the sale names was closed after the open-shift lookup answered (a sale rung up
+      // offline on the shift kept on the tablet is the usual case). Without a `shift_id` the
+      // server puts the sale in whichever shift is open (`resolveCheckoutShift`), the same rule
+      // the lookup applies; the same `client_ref` keeps the second send from becoming a second
+      // sale. At most once: the second send has no `shift_id`, so it cannot come here again.
+      if (e.errorData?.key == 'pos_shift_closed' && payload.shiftId != null) {
+        return _send(payload.copyWith(shiftId: null));
       }
-      if (e.status >= 400 && e.status < 500) {
-        return SendRefused(e.status, e.message);
-      }
-      return const SendUnreachable();
+      return _outcomeOfRefusal(e);
     } on TransportException {
       return const SendUnreachable();
     }
+  }
+
+  /// What the server's error answer means for the queued sale.
+  SendOutcome _outcomeOfRefusal(ApiError e) {
+    // A 401 that reaches here already survived `PosTransport`'s own refresh-and-retry
+    // (`pos_transport.dart`): the session could not be renewed, not the sale that is wrong.
+    // Marking it `failed` would blame a sale the cashier cannot fix by retrying it — the fix is
+    // signing in again, and the queue waits on disk until that happens (README R6).
+    if (e.status == 401) return const SendUnreachable();
+    // 402 is not one thing. The backend answers it for three different reasons — the
+    // subscription has ended (`subscription_expired`), the user quota is full
+    // (`user_over_quota`), or the outlet quota is full (`outlet_over_quota`)
+    // (`finnesia-monorepo` `middleware/tenant.go` and `service/outlet_resolver.go`) — and a
+    // 403 `outlet_inactive` is a fourth with the same meaning. In every case the sale is not
+    // wrong and the refusal is not permanent: it clears when the owner renews, moves outlet,
+    // or reactivates the outlet, with no change to the sale. Parking any of them as `failed`
+    // would strand money the cashier has already taken, for a reason the cashier cannot act
+    // on, so it stays pending and the pass stops — exactly like the 401 above.
+    //
+    // The **sentence is the server's**, passed through unchanged; `key` only decides whether
+    // this is a block, never which text appears. The backend already translates each key
+    // (`errors.yaml`), so a local table here would drift from it and lose the specific reason
+    // the cashier needs.
+    if (e.status == 402) return SendBlocked(e.message);
+    if (e.status == 403 && e.errorData?.key == 'outlet_inactive') {
+      return SendBlocked(e.message);
+    }
+    // No shift is open and the company requires one. The sale is not wrong and the refusal is
+    // not permanent: it lifts when a cashier opens a shift, which the recovery path then puts
+    // the sale in. So it waits like the blocks above rather than being parked as failed.
+    if (e.errorData?.key == 'pos_shift_required') {
+      return SendBlocked(e.message);
+    }
+    if (e.status >= 400 && e.status < 500) {
+      return SendRefused(e.status, e.message);
+    }
+    return const SendUnreachable();
   }
 
   Future<void> _refreshCounts(String outletId) async {

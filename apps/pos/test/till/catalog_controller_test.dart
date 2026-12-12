@@ -593,23 +593,127 @@ void main() {
       () async {
         final (:catalog, :transport, :cache) = cachedRig();
         opening(transport);
+        transport.respond(page([productJson('a'), productJson('b')]));
 
         await catalog.load();
         await settle(10);
 
         final kept = await cache.read('comp_1', 'out_1');
         expect(kept.categories?.value.single.name, 'Minuman');
-        expect(kept.products?.value.map((p) => p.id), ['a']);
+        // The products kept are the separate read of the copy, not the grid's page.
+        expect(kept.products?.value.map((p) => p.id), ['a', 'b']);
         expect(kept.stock?.value, {'a': 5});
         expect(kept.products?.savedAt, savedNow);
       },
     );
+
+    // The grid stays one page of 50; the products kept for an offline till are one request of
+    // 500 of their own, the most the server's list takes, so search and the category strip
+    // offline find more than the first screen.
+    test(
+      'the products kept are one read of 500, apart from the grid',
+      () async {
+        final (:catalog, :transport, cache: _) = cachedRig();
+        opening(transport);
+        transport.respond(page([productJson('a')]));
+
+        await catalog.load();
+        await settle(10);
+
+        final asked = [
+          for (final request in productRequests(transport))
+            uriOf(request).queryParameters,
+        ];
+        expect(asked, hasLength(2));
+        expect(asked.first['page_size'], '50');
+        expect(asked.last, {'sellable': 'true', 'page_size': '500'});
+      },
+    );
+
+    // Asked only once the grid has its answers: the copy is for a later start without a
+    // connection, and must not slow the first screen down.
+    test('waits for the grid before reading the copy', () async {
+      final (:catalog, :transport, cache: _) = cachedRig();
+      transport
+        ..hold()
+        ..hold()
+        ..hold()
+        ..respond(page([productJson('a')]));
+
+      final loading = catalog.load();
+      await settle(10);
+      expect(productRequests(transport), hasLength(1));
+
+      transport
+        ..release(ok([]))
+        ..release(page([productJson('a')]))
+        ..release(ok({}));
+      await loading;
+      await settle(10);
+
+      expect(productRequests(transport), hasLength(2));
+    });
+
+    test('a refresh that read the grid reads the copy again', () async {
+      final (:catalog, :transport, :cache) = cachedRig();
+      opening(transport);
+      transport.respond(page([productJson('a')]));
+      await catalog.load();
+      await settle(10);
+
+      transport
+        ..respond(ok([]))
+        ..respond(page([productJson('a')]))
+        ..respond(page([productJson('a'), productJson('n')]));
+      expect(await catalog.refreshProducts(), isNull);
+      await settle(10);
+
+      final kept = await cache.read('comp_1', 'out_1');
+      expect(kept.products?.value.map((p) => p.id), ['a', 'n']);
+    });
+
+    test('no copy is read when the grid could not reach the server', () async {
+      final (:catalog, :transport, :cache) = cachedRig();
+      await keep(cache, products: [productJson('a')]);
+      for (var i = 0; i < 3; i++) {
+        transport.fail(TransportException('offline'));
+      }
+
+      await catalog.load();
+      await settle(10);
+
+      expect(transport.requests, hasLength(3));
+    });
+
+    test('a copy read that fails keeps the copy from before', () async {
+      final (:catalog, :transport, :cache) = cachedRig();
+      await keep(cache, products: [productJson('old')]);
+      opening(transport);
+      transport.fail(TransportException('offline'));
+
+      await catalog.load();
+      await settle(10);
+
+      final kept = await cache.read('comp_1', 'out_1');
+      expect(kept.products?.value.map((p) => p.id), ['old']);
+    });
+
+    test('without a store to keep it in, no copy is read', () async {
+      final (:catalog, :transport, analytics: _) = rig();
+      opening(transport);
+
+      await catalog.load();
+      await settle(10);
+
+      expect(transport.requests, hasLength(3));
+    });
 
     // Only the first screen is the copy: a searched or filtered page is not what the till opens
     // with, and keeping it would replace the copy with a handful of products.
     test('a searched or filtered page is not kept', () async {
       final (:catalog, :transport, :cache) = cachedRig();
       opening(transport);
+      transport.respond(page([productJson('a')]));
       await catalog.load();
       await settle(10);
 
@@ -620,6 +724,57 @@ void main() {
       final kept = await cache.read('comp_1', 'out_1');
       expect(kept.products?.value.map((p) => p.id), ['a']);
     });
+
+    test(
+      'shows no more than one page of the copy while the grid is read',
+      () async {
+        final (:catalog, :transport, :cache) = cachedRig();
+        await keep(
+          cache,
+          products: [for (var i = 0; i < 120; i++) productJson('p$i')],
+        );
+        transport
+          ..hold()
+          ..hold()
+          ..hold();
+
+        final loading = catalog.load();
+        await settle(10);
+        expect(catalog.sellable, hasLength(50));
+
+        for (var i = 0; i < 3; i++) {
+          transport.release(
+            TransportResponse(status: 503, headers: _json, body: '{}'),
+          );
+        }
+        await loading;
+      },
+    );
+
+    test(
+      'offline, search finds a product past the first page of the copy',
+      () async {
+        final (:catalog, :transport, :cache) = cachedRig();
+        await keep(
+          cache,
+          products: [
+            for (var i = 0; i < 120; i++)
+              {...productJson('p$i'), 'name': 'Barang $i'},
+          ],
+        );
+        for (var i = 0; i < 3; i++) {
+          transport.fail(TransportException('offline'));
+        }
+        await catalog.load();
+        expect(catalog.sellable, hasLength(120));
+
+        transport.fail(TransportException('offline'));
+        catalog.setSearch('barang 110');
+        await settle();
+
+        expect(catalog.sellable.map((p) => p.id), ['p110']);
+      },
+    );
 
     test('is shown at once, and the answer replaces it', () async {
       final (:catalog, :transport, :cache) = cachedRig();
@@ -637,7 +792,9 @@ void main() {
       transport
         ..release(ok([]))
         ..release(page([productJson('new')]))
-        ..release(ok({}));
+        ..release(ok({}))
+        // The copy's own read, once the grid has its answer.
+        ..respond(page([productJson('new')]));
       await loading;
 
       expect(catalog.sellable.map((p) => p.id), ['new']);
@@ -698,8 +855,11 @@ void main() {
       transport
         ..respond(ok([]))
         ..respond(page([productJson('a')]))
-        ..respond(ok({'a': 2}));
+        // The copy's own read, after a refresh that reached the server.
+        ..respond(page([productJson('a')]));
       expect(await catalog.refreshProducts(), isNull);
+      await settle(10);
+      transport.respond(ok({'a': 2}));
       expect(await catalog.refreshStock(), isNull);
 
       expect(catalog.copySavedAt, isNull);
@@ -710,7 +870,9 @@ void main() {
       final (:catalog, :transport, :cache) = cachedRig();
       await keep(cache, products: [productJson('a')], stock: {'a': 3});
       opening(transport);
+      transport.respond(page([productJson('a')]));
       await catalog.load();
+      await settle(10);
 
       transport
         ..fail(TransportException('offline'))

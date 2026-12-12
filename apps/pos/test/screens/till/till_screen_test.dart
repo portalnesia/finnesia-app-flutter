@@ -43,6 +43,7 @@ import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/screens/till/till_screen.dart';
 import 'package:pos/screens/payment/done_screen.dart';
 import 'package:pos/screens/payment/payment_screen.dart';
+import 'package:pos/till/cart_parking.dart';
 
 import '../../support/boot_rig.dart';
 import '../../support/routed_http.dart';
@@ -3877,17 +3878,19 @@ void main() {
       final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
       final http = RoutedHttp();
       catalog(http);
+      // The copy's own read of up to 500 products, once the grid has its page.
+      http.respond(productsPath, page([teh, kopi]));
 
       await pumpTill(tester, http, rig: rig);
 
       expect(find.textContaining('Data terakhir diperbarui'), findsNothing);
       // What it read is kept for the next time the server cannot be reached.
       final kept = await store.read('comp_1', 'out_1');
-      expect(kept.products?.value.map((p) => p.name), [
-        'Kopi',
-        'Teh',
-        'Jasa antar',
-      ]);
+      expect(kept.products?.value.map((p) => p.name), ['Teh', 'Kopi']);
+      final copyRead = Uri.parse(
+        http.calls.lastWhere((c) => c.path.startsWith(productsPath)).path,
+      ).queryParameters;
+      expect(copyRead['page_size'], '500');
       expect(kept.stock?.value, {'a': 5, 'b': 0});
     });
 
@@ -3905,6 +3908,228 @@ void main() {
       await pumpTill(tester, http, rig: rig);
 
       expect(find.text(l10n.tillPricingStale), findsOneWidget);
+    });
+  });
+
+  // The shift turned out to be closed on another device (or now another cashier's). Leaving the
+  // till is not the cashier's choice, so the basket is kept as a held basket first.
+  group('when the shift is gone', () {
+    AppServices servicesOf(WidgetTester tester) =>
+        AppScope.of(tester.element(find.byType(TillScreen)));
+
+    testWidgets('parks a basket with goods in it as a held basket', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+
+      final outcome = await servicesOf(tester).cartParking.park();
+      await tester.pumpAndSettle();
+
+      expect(outcome, CartParkOutcome.held);
+      final held = await rig.holdStore.readAll();
+      expect(held, hasLength(1));
+      expect(held.single.outletId, 'out_1');
+      expect(held.single.lines.single.product.name, 'Kopi');
+      expect(find.text('Keranjang kosong'), findsOneWidget);
+    });
+
+    // Held baskets belong to the outlet, not to a shift: the parked one is waiting on the till
+    // that opens next, under the new shift, and resumes like any other.
+    testWidgets('the parked basket can be resumed on the next till', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+      await servicesOf(tester).cartParking.park();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+
+      catalog(http);
+      await pumpTill(tester, http, rig: rig);
+      await tester.tap(find.byKey(const Key('held-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.heldResume));
+      await tester.pumpAndSettle();
+
+      expect(line('Kopi'), findsOneWidget);
+    });
+
+    // A sale on its way is recorded or queued whatever comes next; a held copy of its basket
+    // could be sold a second time.
+    testWidgets('does not park a basket whose sale is on its way', (
+      tester,
+    ) async {
+      final http = RoutedHttp()..hold('/api/v1/pos/sales/checkout');
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+      final services = servicesOf(tester);
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pump();
+
+      expect(await services.cartParking.park(), CartParkOutcome.paying);
+      expect(await rig.holdStore.readAll(), isEmpty);
+
+      http.release(
+        '/api/v1/pos/sales/checkout',
+        TransportResponse(
+          status: 503,
+          headers: const {'content-type': 'application/json'},
+          body: '{}',
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('keeps nothing for an empty basket', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+
+      final outcome = await servicesOf(tester).cartParking.park();
+
+      expect(outcome, CartParkOutcome.nothingToPark);
+      expect(await rig.holdStore.readAll(), isEmpty);
+    });
+
+    testWidgets('closes the payment screen it is under first', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+      final services = servicesOf(tester);
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+
+      final parking = services.cartParking.park();
+      await tester.pumpAndSettle();
+
+      expect(await parking, CartParkOutcome.held);
+      expect(find.byType(PaymentScreen), findsNothing);
+      expect(await rig.holdStore.readAll(), hasLength(1));
+    });
+
+    testWidgets('a sale refused for the shift leaves the payment screen and '
+        'asks the gate to read the shift again', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(
+        '/api/v1/pos/sales/checkout',
+        TransportResponse(
+          status: 422,
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({
+            'error': {
+              'key': 'pos_shift_closed',
+              'description': 'Shift sudah ditutup',
+            },
+          }),
+        ),
+      );
+      await pumpTill(tester, http);
+      await tapProduct(tester, 'Kopi');
+      final services = servicesOf(tester);
+      final before = services.shiftRejected.value;
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PaymentScreen), findsNothing);
+      expect(find.text('Shift sudah ditutup'), findsNothing);
+      expect(services.shiftRejected.value, before + 1);
+      // The basket is still on the till for the gate to park.
+      expect(find.text('Keranjang kosong'), findsNothing);
+    });
+  });
+
+  // The till opened on the shift kept on the tablet, for want of a connection.
+  group('selling on the kept shift', () {
+    AppServices servicesOf(WidgetTester tester) =>
+        AppScope.of(tester.element(find.byType(TillScreen)));
+
+    testWidgets('says so in the status strip, with when it was read', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http, now: () => DateTime(2026, 12, 13, 9));
+
+      servicesOf(tester).shiftKeptAt.value = DateTime(2026, 12, 13, 8, 5);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.tillStatusOfflineShift('08.05')), findsOneWidget);
+
+      servicesOf(tester).shiftKeptAt.value = null;
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Offline, memakai shift'), findsNothing);
+    });
+
+    testWidgets('asks the gate to read the shift again once a promotion sync '
+        'reaches the server', (tester) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..respond('/api/v1/pos/promotions', ok(<Object?>[]))
+        ..respond('/api/v1/pos/price-adjustments', ok(<Object?>[]));
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(servicesOf(tester).shiftRecheck.value, greaterThan(0));
+    });
+
+    testWidgets('does not, while the promotion sync cannot reach it', (
+      tester,
+    ) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..fail('/api/v1/pos/promotions')
+        ..fail('/api/v1/pos/price-adjustments');
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(servicesOf(tester).shiftRecheck.value, 0);
+    });
+
+    testWidgets('asks again after the refresh button', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      final services = servicesOf(tester);
+      final before = services.shiftRecheck.value;
+
+      catalog(http);
+      http
+        ..respond(settingsPath, ok({'require_shift': true}))
+        ..respond(permissionsPath, ok(['pos.cashier.access']))
+        ..respond(contactsPath, ok(<Object?>[]))
+        ..respond(
+          '/api/auth/me',
+          ok({
+            'user': {'id': 'user_1', 'name': 'Budi'},
+          }),
+        );
+      unawaited(services.tillRefresh.refresh());
+      await tester.pumpAndSettle();
+
+      expect(services.shiftRecheck.value, before + 1);
     });
   });
 }

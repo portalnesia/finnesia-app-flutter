@@ -106,7 +106,7 @@ abstract class L10n {
   /// No description provided for @shiftLoadFailed.
   ///
   /// In id, this message translates to:
-  /// **'Belum bisa membaca data shift. Periksa koneksi lalu coba lagi.'**
+  /// **'Tablet belum terhubung ke server. Sambungkan ke internet, lalu coba lagi. Tanpa internet, kasir hanya bisa dibuka dari data shift yang dibaca di tablet ini dalam 12 jam terakhir.'**
   String get shiftLoadFailed;
 
   /// No description provided for @shiftRequiredTitle.
@@ -142,7 +142,7 @@ abstract class L10n {
   /// No description provided for @shiftOpenUnavailable.
   ///
   /// In id, this message translates to:
-  /// **'Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.'**
+  /// **'Membuka shift butuh koneksi ke server. Periksa internet, lalu coba lagi.'**
   String get shiftOpenUnavailable;
 
   /// No description provided for @shiftOpening.
@@ -2908,7 +2908,7 @@ abstract class L10n {
   /// No description provided for @closeShiftLoadFailed.
   ///
   /// In id, this message translates to:
-  /// **'Angka shift belum bisa dibaca. Periksa koneksi, lalu coba lagi.'**
+  /// **'Menutup shift butuh koneksi ke server. Periksa internet, lalu coba lagi.'**
   String get closeShiftLoadFailed;
 
   /// No description provided for @closeShiftOverrideNotice.
@@ -4342,6 +4342,30 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Data terakhir diperbarui {time}'**
   String tillStatusCopy(String time);
+
+  /// No description provided for @tillStatusOfflineShift.
+  ///
+  /// In id, this message translates to:
+  /// **'Offline, memakai shift terakhir ({time})'**
+  String tillStatusOfflineShift(String time);
+
+  /// No description provided for @shiftEndedElsewhere.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift yang Anda pakai sudah ditutup di perangkat lain. Penjualan yang tersimpan di tablet ini tetap akan dikirim.'**
+  String get shiftEndedElsewhere;
+
+  /// No description provided for @shiftEndedElsewhereCartHeld.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar disimpan sebagai pesanan tertahan: buka lagi lewat tombol Ditahan setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.'**
+  String get shiftEndedElsewhereCartHeld;
+
+  /// No description provided for @shiftEndedElsewhereCartNotStored.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.'**
+  String get shiftEndedElsewhereCartNotStored;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

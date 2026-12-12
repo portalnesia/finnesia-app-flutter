@@ -11,6 +11,7 @@ import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -83,17 +84,100 @@ class SqliteTillCacheStore implements TillCacheStore {
     }
   }
 
-  /// A failure is swallowed like [write]'s: the reset that calls this has already cleared the
-  /// session, and rows are keyed by company and outlet, so no other tenant reads them.
+  static const _shiftTable = 'shift_gate_cache';
+
+  /// Called by `openAppDatabase` on create and on the upgrade to version 6. One row per company,
+  /// outlet and cashier: each cashier's gate opens on their own last answer, never another's.
+  static Future<void> createShiftTable(DatabaseExecutor db) => db.execute('''
+    CREATE TABLE IF NOT EXISTS $_shiftTable (
+      company_id TEXT NOT NULL,
+      outlet_id TEXT NOT NULL,
+      cashier_id TEXT NOT NULL,
+      saved_at TEXT NOT NULL,
+      shift TEXT,
+      preferences TEXT NOT NULL,
+      PRIMARY KEY (company_id, outlet_id, cashier_id)
+    )
+  ''');
+
+  /// Unreadable (the database or the row) reads as nothing kept: the gate then asks for a
+  /// connection, as it did before there was a copy.
+  @override
+  Future<KeptShiftContext?> readShiftContext(
+    String companyId,
+    String outletId,
+    String cashierId,
+  ) async {
+    try {
+      final db = await _open();
+      final rows = await db.query(
+        _shiftTable,
+        where: 'company_id = ? AND outlet_id = ? AND cashier_id = ?',
+        whereArgs: [companyId, outletId, cashierId],
+      );
+      if (rows.isEmpty) return null;
+      return _shiftContextOf(rows.single);
+    } on Object {
+      // The port's contract: unreadable looks like nothing kept.
+      return null;
+    }
+  }
+
+  /// A failure is swallowed (the port's contract): the gate has its answer, and the next read
+  /// writes again.
+  @override
+  Future<void> writeShiftContext(
+    String companyId,
+    String outletId,
+    String cashierId,
+    KeptShiftContext context,
+  ) async {
+    try {
+      final db = await _open();
+      await db.insert(_shiftTable, {
+        'company_id': companyId,
+        'outlet_id': outletId,
+        'cashier_id': cashierId,
+        'saved_at': context.savedAt.toUtc().toIso8601String(),
+        'shift': switch (context.shift) {
+          final shift? => jsonEncode(shift),
+          null => null,
+        },
+        'preferences': jsonEncode(context.preferences),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } on Object {
+      // See above: a context that could not be kept is not worth interrupting the gate for.
+    }
+  }
+
+  /// Both tables in one batch, so a reset leaves neither half behind. A failure is swallowed
+  /// like [write]'s: the reset that calls this has already cleared the session, and rows are
+  /// keyed by company, so no other tenant reads them.
   @override
   Future<void> clearAll() async {
     try {
       final db = await _open();
-      await db.delete(_table);
+      final batch = db.batch()
+        ..delete(_table)
+        ..delete(_shiftTable);
+      await batch.commit(noResult: true);
     } on Object {
       // See above: never taken down by the copy.
     }
   }
+}
+
+/// The context [row] holds. Throws when it cannot be read; the caller reads that as nothing kept.
+KeptShiftContext _shiftContextOf(Map<String, Object?> row) {
+  final savedAt = DateTime.parse('${row['saved_at']}');
+  final shift = row['shift'];
+  return KeptShiftContext(
+    shift: shift is String ? POSShift.fromJson(_map(jsonDecode(shift))) : null,
+    preferences: POSPreferences.fromJson(
+      _map(jsonDecode(row['preferences'] as String)),
+    ),
+    savedAt: savedAt,
+  );
 }
 
 const _categories = 'categories';

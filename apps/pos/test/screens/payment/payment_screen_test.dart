@@ -522,6 +522,28 @@ void main() {
       expect(find.text('Rp 15.000'), findsWidgets);
     });
 
+    // The shift is gone: paying again cannot work, so the screen hands the refusal back to the
+    // till, which reads the shift gate again, parks the basket and sends the cashier to the shift
+    // screen. The server's sentence is not left on a form nobody can complete.
+    testWidgets('gives way to the till when the shift is gone', (tester) async {
+      CheckoutOutcome? done;
+      await tester.pumpWidget(
+        paymentScreen(
+          submit: (_, {required entry}) async =>
+              CheckoutRejected('Shift sudah ditutup', 422, 'pos_shift_closed'),
+          onDone: (o) => done = o,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('confirm-payment')), findsNothing);
+      expect(find.text('Shift sudah ditutup'), findsNothing);
+      expect(done, isNull);
+    });
+
     testWidgets('moves the cashier on when the sale is written to the queue', (
       tester,
     ) async {

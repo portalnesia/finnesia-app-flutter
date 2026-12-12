@@ -1,13 +1,13 @@
 {
   "@@locale": "en",
   "appName": "Finnesia POS",
-  "shiftLoadFailed": "Could not read the shift data. Check the connection and try again.",
+  "shiftLoadFailed": "This tablet cannot reach the server. Connect to the internet, then try again. Without a connection, the till opens only on shift data read on this tablet in the last 12 hours.",
   "shiftRequiredTitle": "Open a shift first",
   "shiftRequiredDesc": "Count the cash in the drawer and enter it as the opening cash before you start selling.",
   "shiftOpeningCashLabel": "Opening cash",
   "shiftOpenButton": "Open shift",
   "shiftKeypadBackspace": "Delete digit",
-  "shiftOpenUnavailable": "Could not reach the server. Check the connection and try again.",
+  "shiftOpenUnavailable": "Opening a shift needs a connection to the server. Check the internet, then try again.",
   "shiftOpening": "Opening shift…",
   "shiftOpenTitle": "Shift still open",
   "shiftOpenDesc": "A shift is already open at this outlet. Continue it to start selling.",
@@ -673,7 +673,7 @@
   "shiftDetailMoreFailed": "Could not load more. Tap to try again.",
   "shiftDetailNoMovements": "No cash in or out in this shift yet.",
   "closeShiftTitle": "Close shift",
-  "closeShiftLoadFailed": "The shift figures could not be read. Check the connection and try again.",
+  "closeShiftLoadFailed": "Closing a shift needs a connection to the server. Check the internet, then try again.",
   "closeShiftOverrideNotice": "You are closing a shift held by {cashier}. A note is required.",
   "@closeShiftOverrideNotice": {
     "placeholders": {
@@ -1101,5 +1101,9 @@
   "tillRefreshPartPaymentMethods": "payment methods",
   "tillRefreshPartProfile": "profile",
   "tillPricingStale": "Promotions and special prices could not be updated. The till is using the last ones it saved.",
-  "tillStatusCopy": "Data last updated {time}"
+  "tillStatusCopy": "Data last updated {time}",
+  "tillStatusOfflineShift": "Offline, using the last shift read ({time})",
+  "shiftEndedElsewhere": "The shift you were using was closed on another device. Sales saved on this tablet will still be sent.",
+  "shiftEndedElsewhereCartHeld": "The shift you were using was closed on another device. The unpaid basket was saved as a held order: open it again from the Held button once a shift is open. Sales saved on this tablet will still be sent.",
+  "shiftEndedElsewhereCartNotStored": "The shift you were using was closed on another device. The unpaid basket could not be saved on this tablet, so its items need to be entered again once a shift is open. Sales saved on this tablet will still be sent."
 }

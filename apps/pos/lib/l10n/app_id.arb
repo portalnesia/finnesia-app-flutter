@@ -1,13 +1,13 @@
 {
   "@@locale": "id",
   "appName": "Finnesia POS",
-  "shiftLoadFailed": "Belum bisa membaca data shift. Periksa koneksi lalu coba lagi.",
+  "shiftLoadFailed": "Tablet belum terhubung ke server. Sambungkan ke internet, lalu coba lagi. Tanpa internet, kasir hanya bisa dibuka dari data shift yang dibaca di tablet ini dalam 12 jam terakhir.",
   "shiftRequiredTitle": "Buka shift dulu",
   "shiftRequiredDesc": "Hitung uang di laci, lalu masukkan sebagai modal awal sebelum mulai berjualan.",
   "shiftOpeningCashLabel": "Modal awal",
   "shiftOpenButton": "Buka shift",
   "shiftKeypadBackspace": "Hapus angka",
-  "shiftOpenUnavailable": "Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.",
+  "shiftOpenUnavailable": "Membuka shift butuh koneksi ke server. Periksa internet, lalu coba lagi.",
   "shiftOpening": "Membuka shift…",
   "shiftOpenTitle": "Shift masih terbuka",
   "shiftOpenDesc": "Sudah ada shift terbuka di outlet ini. Lanjutkan shift itu untuk mulai berjualan.",
@@ -746,7 +746,7 @@
   "shiftDetailMoreFailed": "Belum bisa memuat lebih banyak. Ketuk untuk mencoba lagi.",
   "shiftDetailNoMovements": "Belum ada kas masuk atau keluar di shift ini.",
   "closeShiftTitle": "Tutup shift",
-  "closeShiftLoadFailed": "Angka shift belum bisa dibaca. Periksa koneksi, lalu coba lagi.",
+  "closeShiftLoadFailed": "Menutup shift butuh koneksi ke server. Periksa internet, lalu coba lagi.",
   "closeShiftOverrideNotice": "Anda menutup shift milik {cashier}. Catatan wajib diisi.",
   "@closeShiftOverrideNotice": {
     "placeholders": {
@@ -1539,5 +1539,16 @@
         "type": "String"
       }
     }
-  }
+  },
+  "tillStatusOfflineShift": "Offline, memakai shift terakhir ({time})",
+  "@tillStatusOfflineShift": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftEndedElsewhere": "Shift yang Anda pakai sudah ditutup di perangkat lain. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
+  "shiftEndedElsewhereCartHeld": "Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar disimpan sebagai pesanan tertahan: buka lagi lewat tombol Ditahan setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
+  "shiftEndedElsewhereCartNotStored": "Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim."
 }

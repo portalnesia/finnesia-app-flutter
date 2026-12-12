@@ -38,6 +38,10 @@ class TillCopy {
 
   bool get _usable => store != null && companyId.isNotEmpty;
 
+  /// Whether [keep] would keep anything: a read made only to be kept is not worth making
+  /// otherwise.
+  bool get canKeep => _usable && !_closed;
+
   /// The copy as this till knows it: the store's, with what was kept since on top.
   Future<TillCache> read() async {
     await (_loaded ??= _readStore());

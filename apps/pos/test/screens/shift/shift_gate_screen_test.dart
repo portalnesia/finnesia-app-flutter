@@ -5,16 +5,23 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
+import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pos/bootstrap.dart';
 import 'package:pos/screens/shift/shift_gate_screen.dart';
+import 'package:pos/till/cart_parking.dart';
 
 import '../../support/boot_rig.dart';
 import '../../support/routed_http.dart';
@@ -143,9 +150,12 @@ void main() {
 
       await pumpGate(tester, signedInRig(), http);
 
-      // A dropped connection has no speaker, so "check the connection" is the only advice that
-      // fits — and it is the sentence the gate already owned.
-      expect(find.textContaining('Belum bisa membaca'), findsOneWidget);
+      // A dropped connection has no speaker, so "connect to the internet" is the only advice that
+      // fits, with why the till could not open on the copy kept on the tablet instead.
+      expect(
+        find.textContaining('Tablet belum terhubung ke server'),
+        findsOneWidget,
+      );
       expect(find.text('the till'), findsNothing);
     });
 
@@ -305,9 +315,8 @@ void main() {
         expect(data.flagsCollection.isLiveRegion, isTrue);
       });
 
-      testWidgets('says there was no answer, in words of its own', (
-        tester,
-      ) async {
+      testWidgets('says there was no answer, and that opening needs a '
+          'connection', (tester) async {
         final http = RoutedHttp();
         backend(http);
         await pumpGate(tester, signedInRig(), http);
@@ -318,7 +327,8 @@ void main() {
 
         expect(
           find.text(
-            'Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.',
+            'Membuka shift butuh koneksi ke server. Periksa internet, lalu '
+            'coba lagi.',
           ),
           findsOneWidget,
         );
@@ -593,6 +603,178 @@ void main() {
       expect(services.shiftLeaveReminder.value, isNull);
       // The screen that was listening saw the shift go away.
       expect(find.text('login - -'), findsOneWidget);
+    });
+  });
+
+  // The gate without a connection: the last answer this cashier read here, kept on the tablet.
+  group('without a connection', () {
+    /// A tablet whose copy says Budi's shift (or none) was read [age] before the rig's clock.
+    Rig offlineRig({
+      Map<String, Object?>? shift,
+      bool requireShift = true,
+      Duration age = const Duration(hours: 2),
+    }) {
+      final rig = signedInRig();
+      final store = FakeTillCacheStore();
+      rig.tillCacheStore = store;
+      unawaited(
+        store.writeShiftContext(
+          'comp_1',
+          'out_1',
+          'user_1',
+          KeptShiftContext(
+            shift: shift == null ? null : POSShift.fromJson(shift),
+            preferences: POSPreferences(requireShift: requireShift),
+            savedAt: rig.now.subtract(age),
+          ),
+        ),
+      );
+      return rig;
+    }
+
+    void noAnswer(RoutedHttp http) => http
+      ..fail(activePath)
+      ..fail(settingsPath);
+
+    testWidgets('opens on the cashier own shift, and says the till is on the '
+        'kept one', (tester) async {
+      final http = RoutedHttp();
+      noAnswer(http);
+      final rig = offlineRig(shift: shiftBody());
+
+      await pumpGate(tester, rig, http);
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Lanjutkan shift SH-0001'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('the till'), findsOneWidget);
+      final services = AppScope.of(tester.element(find.text('the till')));
+      expect(
+        services.shiftKeptAt.value,
+        rig.now.subtract(const Duration(hours: 2)),
+      );
+    });
+
+    testWidgets('without a usable copy, asks for a connection in words that '
+        'say why', (tester) async {
+      final http = RoutedHttp();
+      noAnswer(http);
+
+      await pumpGate(
+        tester,
+        offlineRig(shift: shiftBody(), age: const Duration(hours: 13)),
+        http,
+      );
+
+      expect(find.textContaining('dalam 12 jam terakhir'), findsOneWidget);
+      expect(find.text('the till'), findsNothing);
+    });
+
+    testWidgets('reads again when asked, and a shift closed elsewhere sends '
+        'the cashier to the shift screen with a word why', (tester) async {
+      final http = RoutedHttp();
+      noAnswer(http);
+      await pumpGate(tester, offlineRig(shift: shiftBody()), http);
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Lanjutkan shift SH-0001'),
+      );
+      await tester.pumpAndSettle();
+      final services = AppScope.of(tester.element(find.text('the till')));
+
+      backend(http, shift: null);
+      services.shiftRecheck.value++;
+      await tester.pumpAndSettle();
+
+      expect(find.text('the till'), findsNothing);
+      expect(find.text('Buka shift dulu'), findsOneWidget);
+      expect(
+        find.textContaining('sudah ditutup di perangkat lain'),
+        findsOneWidget,
+      );
+      expect(services.shiftKeptAt.value, isNull);
+    });
+
+    testWidgets('a read that worked is kept for the next time', (tester) async {
+      final http = RoutedHttp();
+      backend(http, shift: shiftBody());
+      final rig = signedInRig();
+      final store = FakeTillCacheStore();
+      rig.tillCacheStore = store;
+
+      await pumpGate(tester, rig, http);
+
+      final kept = await store.readShiftContext('comp_1', 'out_1', 'user_1');
+      expect(kept?.shift?.id, 's1');
+      expect(kept?.savedAt, rig.now);
+    });
+  });
+
+  // A sale refused because the shift is gone: the gate reads it again, the till parks its basket,
+  // and the cashier is told where the basket went.
+  group('when a sale is refused for the shift', () {
+    String today() => DateTime.now().toUtc().toIso8601String();
+
+    Future<AppServices> selling(WidgetTester tester, RoutedHttp http) async {
+      backend(http, shift: shiftBody(openedAt: today()));
+      await pumpGate(tester, signedInRig(), http);
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Lanjutkan shift SH-0001'),
+      );
+      await tester.pumpAndSettle();
+      return AppScope.of(tester.element(find.text('the till')));
+    }
+
+    testWidgets('parks the basket, then sends the cashier to the shift screen '
+        'saying it was kept as a held basket', (tester) async {
+      final http = RoutedHttp();
+      final services = await selling(tester, http);
+      var parks = 0;
+      Future<CartParkOutcome> park() async {
+        parks++;
+        return CartParkOutcome.held;
+      }
+
+      services.cartParking.attach(park);
+
+      backend(http, shift: null);
+      services.shiftRejected.value++;
+      await tester.pumpAndSettle();
+
+      expect(parks, 1);
+      expect(find.text('the till'), findsNothing);
+      expect(find.text('Buka shift dulu'), findsOneWidget);
+      expect(find.textContaining('pesanan tertahan'), findsOneWidget);
+    });
+
+    testWidgets('an empty basket: the cashier is told about the shift only', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      final services = await selling(tester, http);
+      services.cartParking.attach(() async => CartParkOutcome.nothingToPark);
+
+      backend(http, shift: null);
+      services.shiftRejected.value++;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('sudah ditutup di perangkat lain'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('pesanan tertahan'), findsNothing);
+    });
+
+    testWidgets('a basket that could not be kept is said so', (tester) async {
+      final http = RoutedHttp();
+      final services = await selling(tester, http);
+      services.cartParking.attach(() async => CartParkOutcome.notStored);
+
+      backend(http, shift: null);
+      services.shiftRejected.value++;
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('tidak bisa disimpan'), findsOneWidget);
     });
   });
 

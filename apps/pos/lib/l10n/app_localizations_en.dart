@@ -14,7 +14,7 @@ class L10nEn extends L10n {
 
   @override
   String get shiftLoadFailed =>
-      'Could not read the shift data. Check the connection and try again.';
+      'This tablet cannot reach the server. Connect to the internet, then try again. Without a connection, the till opens only on shift data read on this tablet in the last 12 hours.';
 
   @override
   String get shiftRequiredTitle => 'Open a shift first';
@@ -34,7 +34,7 @@ class L10nEn extends L10n {
 
   @override
   String get shiftOpenUnavailable =>
-      'Could not reach the server. Check the connection and try again.';
+      'Opening a shift needs a connection to the server. Check the internet, then try again.';
 
   @override
   String get shiftOpening => 'Opening shift…';
@@ -1624,7 +1624,7 @@ class L10nEn extends L10n {
 
   @override
   String get closeShiftLoadFailed =>
-      'The shift figures could not be read. Check the connection and try again.';
+      'Closing a shift needs a connection to the server. Check the internet, then try again.';
 
   @override
   String closeShiftOverrideNotice(String cashier) {
@@ -2522,4 +2522,21 @@ class L10nEn extends L10n {
   String tillStatusCopy(String time) {
     return 'Data last updated $time';
   }
+
+  @override
+  String tillStatusOfflineShift(String time) {
+    return 'Offline, using the last shift read ($time)';
+  }
+
+  @override
+  String get shiftEndedElsewhere =>
+      'The shift you were using was closed on another device. Sales saved on this tablet will still be sent.';
+
+  @override
+  String get shiftEndedElsewhereCartHeld =>
+      'The shift you were using was closed on another device. The unpaid basket was saved as a held order: open it again from the Held button once a shift is open. Sales saved on this tablet will still be sent.';
+
+  @override
+  String get shiftEndedElsewhereCartNotStored =>
+      'The shift you were using was closed on another device. The unpaid basket could not be saved on this tablet, so its items need to be entered again once a shift is open. Sales saved on this tablet will still be sent.';
 }

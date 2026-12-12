@@ -467,6 +467,88 @@ void main() {
       expect(stored.error, 'Anda bukan anggota perusahaan ini');
     });
 
+    // A sale rung up offline on the shift kept on the tablet carries that shift's id. If the shift
+    // was closed between the open-shift lookup and the send, the server refuses the id
+    // (`pos_shift_closed`); without it, the server's recovery path puts the sale in whichever
+    // shift is open (`resolveCheckoutShift`). Money already taken must not be parked for that.
+    test('a sale refused for a closed shift is sent again without its '
+        'shift_id', () async {
+      final r = rig(session: await signedIn());
+      addTearDown(r.sync.dispose);
+      await r.queue.enqueue(entry(shiftId: 's1'));
+      r.transport
+        ..respond(shiftAnswer('s1'))
+        ..respond(
+          json(
+            422,
+            '{"error":{"key":"pos_shift_closed","description":"Shift sudah '
+            'ditutup"}}',
+          ),
+        )
+        ..respond(saleAnswer());
+
+      await r.sync.sync();
+
+      final checkouts = [
+        for (final request in r.transport.requests)
+          if (request.path.startsWith('/api/v1/pos/sales/checkout'))
+            jsonDecode(request.body!) as Map<String, dynamic>,
+      ];
+      expect(checkouts, hasLength(2));
+      expect(checkouts.first['shift_id'], 's1');
+      expect(checkouts.last.containsKey('shift_id'), isFalse);
+      // The same sale, so the server's dedupe still holds.
+      expect(checkouts.last['client_ref'], checkouts.first['client_ref']);
+      expect(await r.queue.readAll(), isEmpty);
+    });
+
+    test('a closed-shift refusal is retried once, not in a loop', () async {
+      final r = rig(session: await signedIn());
+      addTearDown(r.sync.dispose);
+      await r.queue.enqueue(entry(shiftId: 's1'));
+      const closed =
+          '{"error":{"key":"pos_shift_closed","description":"Shift sudah '
+          'ditutup"}}';
+      r.transport
+        ..respond(shiftAnswer('s1'))
+        ..respond(json(422, closed))
+        ..respond(json(422, closed));
+
+      await r.sync.sync();
+
+      expect(
+        r.transport.requests.where(
+          (request) => request.path.startsWith('/api/v1/pos/sales/checkout'),
+        ),
+        hasLength(2),
+      );
+      expect((await r.queue.readAll()).single.status, PendingSaleStatus.failed);
+    });
+
+    // No shift is open yet and the company requires one: the sale is not wrong, and the refusal
+    // lifts the moment a cashier opens a shift, so it waits like a tenant block.
+    test('keeps a sale pending while no shift is open to take it', () async {
+      final r = rig(session: await signedIn());
+      addTearDown(r.sync.dispose);
+      await r.queue.enqueue(entry(shiftId: 's1'));
+      r.transport
+        ..respond(shiftAnswer())
+        ..respond(
+          json(
+            422,
+            '{"error":{"key":"pos_shift_required","description":"Buka shift '
+            'terlebih dahulu"}}',
+          ),
+        );
+
+      await r.sync.sync();
+
+      final stored = (await r.queue.readAll()).single;
+      expect(stored.status, PendingSaleStatus.pending);
+      expect(stored.attempts, 1);
+      expect(stored.error, 'Buka shift terlebih dahulu');
+    });
+
     test('still parks a plain 4xx as failed', () async {
       // The regression guard for the classifier: adding the block branch must not swallow the
       // ordinary refusal.

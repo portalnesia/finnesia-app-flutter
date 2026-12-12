@@ -329,7 +329,7 @@ class __$TillCachePartCopyWithImpl<T, $Res>
 mixin _$TillCache {
   TillCachePart<List<Category>>? get categories;
 
-  /// The grid's first page: no search, no category.
+  /// Up to 500 sellable products, read apart from the grid: no search, no category.
   TillCachePart<List<Product>>? get products;
   TillCachePart<Map<String, num>>? get stock;
 
@@ -734,7 +734,7 @@ class _TillCache extends TillCache {
   @override
   final TillCachePart<List<Category>>? categories;
 
-  /// The grid's first page: no search, no category.
+  /// Up to 500 sellable products, read apart from the grid: no search, no category.
   @override
   final TillCachePart<List<Product>>? products;
   @override
@@ -949,6 +949,398 @@ class __$TillCacheCopyWithImpl<$Res> implements _$TillCacheCopyWith<$Res> {
 
     return $TillCachePartCopyWith<POSPreferences, $Res>(_self.preferences!,
         (value) {
+      return _then(_self.copyWith(preferences: value));
+    });
+  }
+}
+
+/// @nodoc
+mixin _$KeptShiftContext {
+  POSShift? get shift;
+  POSPreferences get preferences;
+  DateTime get savedAt;
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $KeptShiftContextCopyWith<KeptShiftContext> get copyWith =>
+      _$KeptShiftContextCopyWithImpl<KeptShiftContext>(
+          this as KeptShiftContext, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as KeptShiftContext;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is KeptShiftContext &&
+            (identical(other.shift, _this.shift) ||
+                other.shift == _this.shift) &&
+            (identical(other.preferences, _this.preferences) ||
+                other.preferences == _this.preferences) &&
+            (identical(other.savedAt, _this.savedAt) ||
+                other.savedAt == _this.savedAt));
+  }
+
+  @override
+  int get hashCode {
+    final _this = this as KeptShiftContext;
+    return Object.hash(
+        runtimeType, _this.shift, _this.preferences, _this.savedAt);
+  }
+
+  @override
+  String toString() {
+    final _this = this as KeptShiftContext;
+    return 'KeptShiftContext(shift: ${_this.shift}, preferences: ${_this.preferences}, savedAt: ${_this.savedAt})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $KeptShiftContextCopyWith<$Res> {
+  factory $KeptShiftContextCopyWith(
+          KeptShiftContext value, $Res Function(KeptShiftContext) _then) =
+      _$KeptShiftContextCopyWithImpl;
+  @useResult
+  $Res call({POSShift? shift, POSPreferences preferences, DateTime savedAt});
+
+  $POSShiftCopyWith<$Res>? get shift;
+  $POSPreferencesCopyWith<$Res> get preferences;
+}
+
+/// @nodoc
+class _$KeptShiftContextCopyWithImpl<$Res>
+    implements $KeptShiftContextCopyWith<$Res> {
+  _$KeptShiftContextCopyWithImpl(this._self, this._then);
+
+  final KeptShiftContext _self;
+  final $Res Function(KeptShiftContext) _then;
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? shift = freezed,
+    Object? preferences = null,
+    Object? savedAt = null,
+  }) {
+    return _then(KeptShiftContext(
+      shift: freezed == shift
+          ? _self.shift
+          : shift // ignore: cast_nullable_to_non_nullable
+              as POSShift?,
+      preferences: null == preferences
+          ? _self.preferences
+          : preferences // ignore: cast_nullable_to_non_nullable
+              as POSPreferences,
+      savedAt: null == savedAt
+          ? _self.savedAt
+          : savedAt // ignore: cast_nullable_to_non_nullable
+              as DateTime,
+    ));
+  }
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $POSShiftCopyWith<$Res>? get shift {
+    if (_self.shift == null) {
+      return null;
+    }
+
+    return $POSShiftCopyWith<$Res>(_self.shift!, (value) {
+      return _then(_self.copyWith(shift: value));
+    });
+  }
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $POSPreferencesCopyWith<$Res> get preferences {
+    return $POSPreferencesCopyWith<$Res>(_self.preferences, (value) {
+      return _then(_self.copyWith(preferences: value));
+    });
+  }
+}
+
+/// Adds pattern-matching-related methods to [KeptShiftContext].
+extension KeptShiftContextPatterns on KeptShiftContext {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_KeptShiftContext value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _KeptShiftContext() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_KeptShiftContext value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _KeptShiftContext():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_KeptShiftContext value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _KeptShiftContext() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            POSShift? shift, POSPreferences preferences, DateTime savedAt)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _KeptShiftContext() when $default != null:
+        return $default(_that.shift, _that.preferences, _that.savedAt);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            POSShift? shift, POSPreferences preferences, DateTime savedAt)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _KeptShiftContext():
+        return $default(_that.shift, _that.preferences, _that.savedAt);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            POSShift? shift, POSPreferences preferences, DateTime savedAt)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _KeptShiftContext() when $default != null:
+        return $default(_that.shift, _that.preferences, _that.savedAt);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+
+class _KeptShiftContext implements KeptShiftContext {
+  const _KeptShiftContext(
+      {this.shift, required this.preferences, required this.savedAt});
+
+  @override
+  final POSShift? shift;
+  @override
+  final POSPreferences preferences;
+  @override
+  final DateTime savedAt;
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$KeptShiftContextCopyWith<_KeptShiftContext> get copyWith =>
+      __$KeptShiftContextCopyWithImpl<_KeptShiftContext>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _KeptShiftContext &&
+            (identical(other.shift, shift) || other.shift == shift) &&
+            (identical(other.preferences, preferences) ||
+                other.preferences == preferences) &&
+            (identical(other.savedAt, savedAt) || other.savedAt == savedAt));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, shift, preferences, savedAt);
+  }
+
+  @override
+  String toString() {
+    return 'KeptShiftContext(shift: $shift, preferences: $preferences, savedAt: $savedAt)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$KeptShiftContextCopyWith<$Res>
+    implements $KeptShiftContextCopyWith<$Res> {
+  factory _$KeptShiftContextCopyWith(
+          _KeptShiftContext value, $Res Function(_KeptShiftContext) _then) =
+      __$KeptShiftContextCopyWithImpl;
+  @override
+  @useResult
+  $Res call({POSShift? shift, POSPreferences preferences, DateTime savedAt});
+
+  @override
+  $POSShiftCopyWith<$Res>? get shift;
+  @override
+  $POSPreferencesCopyWith<$Res> get preferences;
+}
+
+/// @nodoc
+class __$KeptShiftContextCopyWithImpl<$Res>
+    implements _$KeptShiftContextCopyWith<$Res> {
+  __$KeptShiftContextCopyWithImpl(this._self, this._then);
+
+  final _KeptShiftContext _self;
+  final $Res Function(_KeptShiftContext) _then;
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? shift = freezed,
+    Object? preferences = null,
+    Object? savedAt = null,
+  }) {
+    return _then(_KeptShiftContext(
+      shift: freezed == shift
+          ? _self.shift
+          : shift // ignore: cast_nullable_to_non_nullable
+              as POSShift?,
+      preferences: null == preferences
+          ? _self.preferences
+          : preferences // ignore: cast_nullable_to_non_nullable
+              as POSPreferences,
+      savedAt: null == savedAt
+          ? _self.savedAt
+          : savedAt // ignore: cast_nullable_to_non_nullable
+              as DateTime,
+    ));
+  }
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $POSShiftCopyWith<$Res>? get shift {
+    if (_self.shift == null) {
+      return null;
+    }
+
+    return $POSShiftCopyWith<$Res>(_self.shift!, (value) {
+      return _then(_self.copyWith(shift: value));
+    });
+  }
+
+  /// Create a copy of KeptShiftContext
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $POSPreferencesCopyWith<$Res> get preferences {
+    return $POSPreferencesCopyWith<$Res>(_self.preferences, (value) {
       return _then(_self.copyWith(preferences: value));
     });
   }

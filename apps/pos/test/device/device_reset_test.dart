@@ -287,6 +287,29 @@ void main() {
       expect(rig.tillCache.clears, 1);
     });
 
+    // The shift gate's last answer names a cashier's open drawer: a reset must not leave it for
+    // whoever pairs the tablet next.
+    test('the kept shift context goes with them', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.tillCache.writeShiftContext(
+        'comp_1',
+        'out_1',
+        'user_1',
+        KeptShiftContext(
+          preferences: const POSPreferences(requireShift: false),
+          savedAt: DateTime.utc(2026, 12, 13),
+        ),
+      );
+
+      await resetDevice(rig.deps);
+
+      expect(
+        await rig.tillCache.readShiftContext('comp_1', 'out_1', 'user_1'),
+        isNull,
+      );
+    });
+
     // Nothing is touched while a sale is still queued, the copy included.
     test('the copy stays while the queue blocks the reset', () async {
       final rig = Rig()..answer();

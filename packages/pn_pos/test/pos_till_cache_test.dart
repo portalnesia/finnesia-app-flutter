@@ -10,6 +10,7 @@ import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -232,6 +233,135 @@ void main() {
         TillCache(stock: TillCachePart(value: const {}, savedAt: at)).isEmpty,
         isFalse,
       );
+    });
+  });
+
+  // The shift gate's last answer, kept per company, outlet and cashier, and the rule that decides
+  // whether a till that cannot reach the server may open on it.
+  group('canSellFromKeptShift', () {
+    POSShift shift({String cashierId = 'u_1', ShiftStatus? status}) => POSShift(
+          id: 's_1',
+          number: 'SH-1',
+          cashierId: cashierId,
+          outletId: 'out_1',
+          openedAt: '2026-12-13T01:00:00Z',
+          openingCash: 0,
+          totalSales: 0,
+          totalTransactions: 0,
+          status: status,
+        );
+
+    KeptShiftContext kept({
+      POSShift? shift,
+      bool requireShift = true,
+      DateTime? savedAt,
+    }) =>
+        KeptShiftContext(
+          shift: shift,
+          preferences: POSPreferences(requireShift: requireShift),
+          savedAt: savedAt ?? at,
+        );
+
+    bool canSell(KeptShiftContext context,
+            {String? cashierId = 'u_1',
+            Duration age = const Duration(hours: 1)}) =>
+        canSellFromKeptShift(
+          context,
+          cashierId: cashierId,
+          now: context.savedAt.add(age),
+        );
+
+    test('the cashier own open shift, read an hour ago', () {
+      expect(canSell(kept(shift: shift(status: ShiftStatus.open))), isTrue);
+      // The active shift is open by definition, and the server may not say so.
+      expect(canSell(kept(shift: shift())), isTrue);
+    });
+
+    test('up to twelve hours old, and not a second more', () {
+      final context = kept(shift: shift());
+      expect(canSell(context, age: const Duration(hours: 12)), isTrue);
+      expect(
+        canSell(context, age: const Duration(hours: 12, seconds: 1)),
+        isFalse,
+      );
+    });
+
+    test('not when the device clock went back past the moment it was kept', () {
+      expect(
+        canSell(kept(shift: shift()), age: const Duration(minutes: -1)),
+        isFalse,
+      );
+    });
+
+    test('not another cashier shift while shifts are required', () {
+      expect(canSell(kept(shift: shift(cashierId: 'u_2'))), isFalse);
+    });
+
+    test('not without a cashier to match while shifts are required', () {
+      expect(canSell(kept(shift: shift()), cashierId: null), isFalse);
+      expect(canSell(kept(shift: shift()), cashierId: ''), isFalse);
+    });
+
+    test('not when no shift was open and one is required', () {
+      expect(canSell(kept()), isFalse);
+    });
+
+    test('not a shift kept as closed', () {
+      expect(canSell(kept(shift: shift(status: ShiftStatus.closed))), isFalse);
+    });
+
+    test('with shifts switched off, whoever holds the open one', () {
+      expect(canSell(kept(requireShift: false)), isTrue);
+      expect(
+        canSell(kept(shift: shift(cashierId: 'u_2'), requireShift: false)),
+        isTrue,
+      );
+    });
+
+    test('with shifts switched off, still not past twelve hours', () {
+      expect(
+        canSell(
+          kept(requireShift: false),
+          age: const Duration(hours: 12, minutes: 1),
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('the fake store, shift context', () {
+    final context = KeptShiftContext(
+      preferences: const POSPreferences(requireShift: false),
+      savedAt: at,
+    );
+
+    test('keeps one per company, outlet and cashier', () async {
+      final store = FakeTillCacheStore();
+
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', context);
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), context);
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_2'), isNull);
+      expect(await store.readShiftContext('co_1', 'out_2', 'u_1'), isNull);
+      expect(await store.readShiftContext('co_2', 'out_1', 'u_1'), isNull);
+    });
+
+    test('an unreadable store reads as nothing kept', () async {
+      final store = FakeTillCacheStore();
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', context);
+
+      store.failRead = true;
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), isNull);
+    });
+
+    test('clearAll forgets the shift contexts too', () async {
+      final store = FakeTillCacheStore();
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', context);
+
+      await store.clearAll();
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), isNull);
     });
   });
 }

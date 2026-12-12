@@ -11,6 +11,7 @@ import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/file_ref.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/native/db/app_database.dart';
 import 'package:pos/native/till_cache/till_cache_sqlite.dart';
@@ -180,5 +181,111 @@ void main() {
     await store.read('co_1', 'out_1');
 
     expect(queries, 1);
+  });
+
+  // The shift gate's last answer, kept per company, outlet and cashier (version 6).
+  group('the shift context', () {
+    const shift = POSShift(
+      id: 's_1',
+      number: 'SH-1',
+      cashierId: 'u_1',
+      outletId: 'out_1',
+      openedAt: '2026-12-13T01:00:00Z',
+      openingCash: 100000,
+      totalSales: 0,
+      totalTransactions: 0,
+      status: ShiftStatus.open,
+      warehouseId: 'wh_1',
+    );
+    final withShift = KeptShiftContext(
+      shift: shift,
+      preferences: const POSPreferences(
+        requireShift: true,
+        defaultCustomerId: 'c1',
+      ),
+      savedAt: at,
+    );
+    final withoutShift = KeptShiftContext(
+      preferences: const POSPreferences(requireShift: false),
+      savedAt: at,
+    );
+
+    test('comes back as it went in, with or without a shift', () async {
+      final db = await memoryDb();
+      final store = SqliteTillCacheStore(() async => db);
+
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', withShift);
+      await store.writeShiftContext('co_1', 'out_1', 'u_2', withoutShift);
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), withShift);
+      expect(
+        await store.readShiftContext('co_1', 'out_1', 'u_2'),
+        withoutShift,
+      );
+    });
+
+    test('belongs to one company, outlet and cashier', () async {
+      final db = await memoryDb();
+      final store = SqliteTillCacheStore(() async => db);
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', withShift);
+
+      expect(await store.readShiftContext('co_2', 'out_1', 'u_1'), isNull);
+      expect(await store.readShiftContext('co_1', 'out_2', 'u_1'), isNull);
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_2'), isNull);
+    });
+
+    test('written again, replaces the one before', () async {
+      final db = await memoryDb();
+      final store = SqliteTillCacheStore(() async => db);
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', withShift);
+      final later = withoutShift.copyWith(
+        savedAt: at.add(const Duration(hours: 1)),
+      );
+
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', later);
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), later);
+      expect(await db.query('shift_gate_cache'), hasLength(1));
+    });
+
+    test('clearAll removes it with the copy', () async {
+      final db = await memoryDb();
+      final store = SqliteTillCacheStore(() async => db);
+      await store.write('co_1', 'out_1', everything(at));
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', withShift);
+      await store.writeShiftContext('co_2', 'out_9', 'u_7', withoutShift);
+
+      await store.clearAll();
+
+      expect(await db.query('shift_gate_cache'), isEmpty);
+      expect(await db.query('till_cache'), isEmpty);
+    });
+
+    test('a database that cannot be opened reads as nothing kept and swallows '
+        'the write', () async {
+      final store = SqliteTillCacheStore(
+        () async => throw StateError('locked'),
+      );
+
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', withShift);
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), isNull);
+    });
+
+    test('a row that cannot be read reads as nothing kept', () async {
+      final db = await memoryDb();
+      final store = SqliteTillCacheStore(() async => db);
+      await store.writeShiftContext('co_1', 'out_1', 'u_1', withShift);
+      await db.update('shift_gate_cache', {'preferences': '{broken'});
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), isNull);
+
+      await db.update('shift_gate_cache', {
+        'preferences': '{"require_shift":true}',
+        'saved_at': 'not a date',
+      });
+
+      expect(await store.readShiftContext('co_1', 'out_1', 'u_1'), isNull);
+    });
   });
 }

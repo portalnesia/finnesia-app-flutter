@@ -39,10 +39,18 @@ final class CheckoutSynced extends CheckoutOutcome {
 /// [message] is the sentence the server wrote, in the cashier's language: what to fix is
 /// often something only it knows (an unmapped tender account, a deactivated product).
 final class CheckoutRejected extends CheckoutOutcome {
-  const CheckoutRejected(this.message, this.status);
+  const CheckoutRejected(this.message, this.status, [this.key]);
 
   final String message;
   final int status;
+
+  /// The server's error key, when it sent one.
+  final String? key;
+
+  /// The refusal is about the shift the till sells into, not the sale: it was closed, or it is
+  /// held by another cashier. Paying again cannot work; the shift gate has to be read again.
+  bool get isShiftGone =>
+      key == 'pos_shift_closed' || key == 'pos_shift_not_yours';
 }
 
 /// Nobody knows whether the sale was recorded — and **it is written down**, so it will be sent
@@ -119,6 +127,9 @@ class CheckoutService {
   ({POSCheckoutDTO basket, String ref})? _unconfirmed;
 
   Future<CheckoutOutcome>? _inFlight;
+
+  /// A checkout is on its way and its fate is not known yet.
+  bool get isSending => _inFlight != null;
 
   /// [draft] is the basket without a `client_ref`: this service chooses it.
   ///
@@ -198,7 +209,7 @@ class CheckoutService {
           'tenant_sale_rejected',
           parameters: {'status': e.status},
         );
-        return CheckoutRejected(e.message, e.status);
+        return CheckoutRejected(e.message, e.status, e.errorData?.key);
       }
       // Enqueue is not a completed sale; only a confirmed drain reports it.
       return _queuedAs(queued);

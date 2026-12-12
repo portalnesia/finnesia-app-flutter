@@ -352,6 +352,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
         // sale that is already in the books.
         widget.onDone?.call(outcome);
         Navigator.of(context).pop(outcome);
+      case CheckoutRejected(isShiftGone: true):
+        // The shift is gone, so no payment here can work. The till takes the refusal, reads the
+        // shift gate again, parks the basket and sends the cashier to the shift screen.
+        Navigator.of(context).pop(outcome);
       case CheckoutRejected(:final message):
         // The server's own sentence, unchanged: what to fix is often something only it
         // knows, and the cashier cannot fix an unmapped account themselves (F14).

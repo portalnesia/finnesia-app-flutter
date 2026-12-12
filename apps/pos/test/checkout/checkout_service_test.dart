@@ -162,6 +162,33 @@ void main() {
       expect(outcome.status, 422);
     });
 
+    // The shift the till sells into is gone (closed, or held by another cashier): the till cannot
+    // fix that by paying again, and reads the shift gate again instead.
+    test('says when the refusal is about the shift, not the sale', () async {
+      for (final key in ['pos_shift_closed', 'pos_shift_not_yours']) {
+        final r = rig();
+        r.transport.respond(
+          json(422, '{"error":{"key":"$key","description":"Shift ditutup"}}'),
+        );
+
+        final outcome = await send(r, draft);
+
+        expect(outcome, isA<CheckoutRejected>());
+        expect((outcome as CheckoutRejected).isShiftGone, isTrue, reason: key);
+        expect(outcome.message, 'Shift ditutup');
+      }
+
+      final other = rig();
+      other.transport.respond(
+        json(
+          422,
+          '{"error":{"key":"pos_outlet_required","description":"Outlet"}}',
+        ),
+      );
+      final outcome = await send(other, draft);
+      expect((outcome as CheckoutRejected).isShiftGone, isFalse);
+    });
+
     test(
       'treats a rate limit as a refusal too, since nothing was recorded',
       () async {

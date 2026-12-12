@@ -43,6 +43,7 @@ import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
 import 'package:pos/session/session_holder.dart';
+import 'package:pos/till/cart_parking.dart';
 import 'package:pos/till/tender_methods.dart';
 import 'package:pos/till/till_refresh.dart';
 
@@ -111,6 +112,7 @@ class AppServices extends ChangeNotifier {
       if (next == null || next.sessionToken.isEmpty) {
         activeShift.value = null;
         shiftLeaveReminder.value = null;
+        shiftKeptAt.value = null;
       }
       _setAccountMode(
         next == null || _analyticsSignedOut ? null : next.branding?.accountMode,
@@ -268,6 +270,25 @@ class AppServices extends ChangeNotifier {
   /// the app's exit paths read it.
   final shiftLeaveReminder = ValueNotifier<POSShift?>(null);
 
+  /// When the answer the shift gate stands on was read, while it is the copy kept on the tablet
+  /// because the server could not be reached; null while the gate stands on the server's own
+  /// answer. The gate keeps this current; the till marks itself offline from it.
+  final shiftKeptAt = ValueNotifier<DateTime?>(null);
+
+  /// Counts the times the till reached the server again (a refresh, a promotion sync that got
+  /// through). The shift gate reads the shift again when it moves while it stands on the kept
+  /// copy: the drawer the till sells into may have been closed somewhere else meanwhile.
+  final shiftRecheck = ValueNotifier<int>(0);
+
+  /// Counts the sales the server refused because the shift is gone (`pos_shift_closed`,
+  /// `pos_shift_not_yours`). The shift gate reads the shift again when it moves, whatever it
+  /// stands on, and sends the cashier to the shift screen once the basket is parked.
+  final shiftRejected = ValueNotifier<int>(0);
+
+  /// The till's way of parking its basket when the shift turns out to be gone. The till screen
+  /// attaches it while it is open; the shift gate asks.
+  final cartParking = CartParking();
+
   /// The language and theme the cashier picked. The root reads them to build the app, the menu
   /// changes them, and the API client asks in the language on every request.
   final EnumPreference<AppLanguage> language;
@@ -304,6 +325,9 @@ class AppServices extends ChangeNotifier {
     shiftClosed.dispose();
     activeShift.dispose();
     shiftLeaveReminder.dispose();
+    shiftKeptAt.dispose();
+    shiftRecheck.dispose();
+    shiftRejected.dispose();
     tenderMethods.dispose();
     tillRefresh.dispose();
     super.dispose();

@@ -524,6 +524,21 @@ void main() {
       expect(find.byType(CloseShiftScreen), findsOneWidget);
     });
 
+    // A till selling on the copy kept for an offline start reaches this screen with no
+    // connection: it says closing needs one, rather than trying behind the cashier's back.
+    testWidgets('without a connection, says closing a shift needs one', (
+      tester,
+    ) async {
+      final http = RoutedHttp()..fail(summaryPath);
+      await pumpClose(tester, http);
+
+      expect(
+        find.textContaining('Menutup shift butuh koneksi ke server'),
+        findsOneWidget,
+      );
+      expect(http.count(closePath), 0);
+    });
+
     testWidgets('a server error is told the same way: it may have committed '
         'before it failed', (tester) async {
       final http = RoutedHttp()

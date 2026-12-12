@@ -14,7 +14,7 @@ class L10nId extends L10n {
 
   @override
   String get shiftLoadFailed =>
-      'Belum bisa membaca data shift. Periksa koneksi lalu coba lagi.';
+      'Tablet belum terhubung ke server. Sambungkan ke internet, lalu coba lagi. Tanpa internet, kasir hanya bisa dibuka dari data shift yang dibaca di tablet ini dalam 12 jam terakhir.';
 
   @override
   String get shiftRequiredTitle => 'Buka shift dulu';
@@ -34,7 +34,7 @@ class L10nId extends L10n {
 
   @override
   String get shiftOpenUnavailable =>
-      'Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.';
+      'Membuka shift butuh koneksi ke server. Periksa internet, lalu coba lagi.';
 
   @override
   String get shiftOpening => 'Membuka shift…';
@@ -1614,7 +1614,7 @@ class L10nId extends L10n {
 
   @override
   String get closeShiftLoadFailed =>
-      'Angka shift belum bisa dibaca. Periksa koneksi, lalu coba lagi.';
+      'Menutup shift butuh koneksi ke server. Periksa internet, lalu coba lagi.';
 
   @override
   String closeShiftOverrideNotice(String cashier) {
@@ -2510,4 +2510,21 @@ class L10nId extends L10n {
   String tillStatusCopy(String time) {
     return 'Data terakhir diperbarui $time';
   }
+
+  @override
+  String tillStatusOfflineShift(String time) {
+    return 'Offline, memakai shift terakhir ($time)';
+  }
+
+  @override
+  String get shiftEndedElsewhere =>
+      'Shift yang Anda pakai sudah ditutup di perangkat lain. Penjualan yang tersimpan di tablet ini tetap akan dikirim.';
+
+  @override
+  String get shiftEndedElsewhereCartHeld =>
+      'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar disimpan sebagai pesanan tertahan: buka lagi lewat tombol Ditahan setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.';
+
+  @override
+  String get shiftEndedElsewhereCartNotStored =>
+      'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.';
 }

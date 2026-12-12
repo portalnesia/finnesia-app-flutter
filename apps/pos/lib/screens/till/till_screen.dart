@@ -61,6 +61,7 @@ import 'package:pos/screens/till/serial_number_sheet.dart';
 import 'package:pos/screens/till/split_bill_sheet.dart';
 import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/till/cart_controller.dart';
+import 'package:pos/till/cart_parking.dart';
 import 'package:pos/till/catalog_controller.dart';
 import 'package:pos/till/hold_controller.dart';
 import 'package:pos/till/pricing_sync.dart';
@@ -266,6 +267,27 @@ class _TillScreenState extends State<TillScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) refresh.attach(_refreshAll);
     });
+    // The shift gate parks the basket through this when the shift turns out to be gone.
+    _cartParking = services.cartParking..attach(_parkCart);
+  }
+
+  CartParking? _cartParking;
+
+  /// Keeps the basket as a held basket because the shift it was rung up in is gone, before the
+  /// gate sends the cashier to the shift screen. Held baskets belong to the outlet, not to a
+  /// shift, so it is there to resume once a shift is open again.
+  ///
+  /// Not while a sale is on its way: that sale is recorded or queued whatever happens next, and
+  /// a held copy of its basket could be sold a second time.
+  Future<CartParkOutcome> _parkCart() async {
+    if (_checkout?.isSending ?? false) return CartParkOutcome.paying;
+    // The payment screen or a sheet over the till would outlive it with a basket that is gone.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    return switch (await _hold!.hold()) {
+      HoldOutcome.held => CartParkOutcome.held,
+      HoldOutcome.nothingToHold => CartParkOutcome.nothingToPark,
+      HoldOutcome.notStored => CartParkOutcome.notStored,
+    };
   }
 
   /// The gate had no settings to hand over: the ones read here last time stand in, so the
@@ -355,12 +377,18 @@ class _TillScreenState extends State<TillScreen> {
           if (isReportableRefreshFailure(error)) parts[index].$1,
       ];
       if (failed.isNotEmpty) _report(l10n.tillRefreshFailed(failed.join(', ')));
+      _recheckShift(services);
       return failed.isEmpty;
     } finally {
       _refreshing = false;
       if (mounted) _toldPricingStored = _pricingSync?.isUsingStored ?? false;
     }
   }
+
+  /// Tells the shift gate the server may be reachable again. A gate standing on the shift kept
+  /// for an offline start reads it again (and finds out whether it was closed elsewhere); a gate
+  /// on the server's own answer does nothing, so asking costs nothing then.
+  void _recheckShift(AppServices services) => services.shiftRecheck.value++;
 
   /// One part of [_refreshAll]: why it could not be read, or null. A bug is thrown, loud.
   Future<Object?> _readPart(Future<Object?> Function() read) async {
@@ -476,6 +504,9 @@ class _TillScreenState extends State<TillScreen> {
       onReached: () {
         final detail = _detail;
         if (detail != null) unawaited(detail.retryUnreadContacts());
+        // The same sign for the shift gate: the drawer this till sells into on the kept copy is
+        // checked against the server's.
+        _recheckShift(services);
       },
     );
     _pricingSync = sync;
@@ -505,6 +536,7 @@ class _TillScreenState extends State<TillScreen> {
     // A newer till's refresh, attached meanwhile, stays.
     final refresh = _tillRefresh;
     if (refresh != null) scheduleMicrotask(() => refresh.detach(_refreshAll));
+    _cartParking?.detach(_parkCart);
     _copy?.close();
     _pricingSync?.dispose();
     _queueSync?.salesSent.removeListener(_onSalesSent);
@@ -1002,6 +1034,11 @@ class _TillScreenState extends State<TillScreen> {
           continuesOrder: part != null,
           onNewSale: () => Navigator.of(context).pop(),
         );
+      case CheckoutRejected(isShiftGone: true):
+        // Paying again cannot work: the gate reads the shift again, parks this basket and sends
+        // the cashier to the shift screen.
+        services.shiftRejected.value++;
+        return;
       case _:
         return;
     }
@@ -1311,16 +1348,31 @@ class _TillScreenState extends State<TillScreen> {
             // to date, and re-reading the store here would be a second, disagreeing source of
             // the same number (`plan/offline-queue/README.md` §7).
             ListenableBuilder(
-              listenable: Listenable.merge([services.queueSync, catalog]),
+              listenable: Listenable.merge([
+                services.queueSync,
+                catalog,
+                services.shiftKeptAt,
+              ]),
               builder: (context, _) {
                 final pending = services.queueSync.pendingCount;
                 final failed = services.queueSync.failedCount;
                 final total = pending + failed;
                 final copiedAt = catalog.copySavedAt;
+                final shiftKeptAt = services.shiftKeptAt.value;
                 return StatusStrip(
                   items: [
                     if (cashier != null && cashier.isNotEmpty)
                       (label: l10n.tillStatusCashier(cashier), onTap: null),
+                    // The gate let the cashier in on the shift kept on the tablet, for want of
+                    // a connection: the drawer may have been closed elsewhere since, and the
+                    // cashier should know they sell on the tablet's word until it reconnects.
+                    if (shiftKeptAt != null)
+                      (
+                        label: l10n.tillStatusOfflineShift(
+                          _savedAtText(shiftKeptAt),
+                        ),
+                        onTap: null,
+                      ),
                     // The server could not be reached and the catalogue on screen is the copy
                     // kept on the tablet: from when, so a price or a stock is read for what it
                     // is.
