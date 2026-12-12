@@ -367,7 +367,7 @@ void main() {
       await pumpShift(tester, http);
 
       expect(find.text(l10n.shiftDetailNone), findsOneWidget);
-      expect(http.calls, hasLength(1));
+      expect(http.calls.where((c) => c.path != profilePath), hasLength(1));
     });
 
     testWidgets('another cashier\'s shift: says whose it is, shows no figures '
@@ -388,7 +388,7 @@ void main() {
       );
       expect(find.text(l10n.shiftDetailExpectedCash), findsNothing);
       // The shift, and what this cashier may do; none of the drawer's figures.
-      expect(http.calls, hasLength(2));
+      expect(http.calls.where((c) => c.path != profilePath), hasLength(2));
     });
 
     testWidgets('an owner sees the figures of a shift another cashier holds', (

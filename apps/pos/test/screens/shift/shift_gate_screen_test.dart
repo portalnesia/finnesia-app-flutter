@@ -452,7 +452,7 @@ void main() {
 
       expect(find.text('the till'), findsOneWidget);
       // Nothing was sent: continuing is the cashier's decision, not a request.
-      expect(http.calls, hasLength(2));
+      expect(http.calls.where((c) => c.path != profilePath), hasLength(2));
     });
   });
 

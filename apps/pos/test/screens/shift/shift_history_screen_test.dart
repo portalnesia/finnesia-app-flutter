@@ -171,7 +171,7 @@ void main() {
 
       await pumpHistory(tester, http);
 
-      final asked = http.calls.single;
+      final asked = http.calls.where((c) => c.path != profilePath).single;
       expect(asked.path, contains('outlet_id=out_1'));
       expect(asked.path, contains('page_size=25'));
       expect(asked.path, isNot(contains('status=')));
@@ -191,8 +191,9 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -6000));
       await tester.pumpAndSettle();
 
-      expect(http.calls, hasLength(2));
-      expect(http.calls.last.path, contains('next_cursor=cur_2'));
+      final asked = http.calls.where((c) => c.path != profilePath);
+      expect(asked, hasLength(2));
+      expect(asked.last.path, contains('next_cursor=cur_2'));
     });
 
     testWidgets('says so when there are none', (tester) async {

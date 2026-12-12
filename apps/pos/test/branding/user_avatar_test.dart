@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
+import 'package:pos/bootstrap.dart';
 import 'package:pos/branding/user_avatar.dart';
 
 import '../support/boot_rig.dart';
@@ -21,7 +22,7 @@ import '../support/app_harness.dart';
 PosSession signedInAs(SessionUser user) => paired.copyWith(user: user);
 
 /// The avatar inside a real app scope, so it reads the session the way it does at runtime.
-Future<void> pumpAvatar(WidgetTester tester, PosSession session) async {
+Future<AppServices> pumpAvatar(WidgetTester tester, PosSession session) async {
   final services = await Rig(storedSession(session)).ready();
   await tester.pumpWidget(
     harness(
@@ -32,6 +33,7 @@ Future<void> pumpAvatar(WidgetTester tester, PosSession session) async {
     ),
   );
   await tester.pump();
+  return services;
 }
 
 void main() {
@@ -65,6 +67,25 @@ void main() {
       );
 
       expect(find.text('U'), findsOneWidget);
+    });
+
+    // The profile is kept in the session in the background, after the header was drawn.
+    testWidgets('is drawn again when the session gets the profile', (
+      tester,
+    ) async {
+      final services = await pumpAvatar(
+        tester,
+        signedInAs(const SessionUser(id: 'user_1')),
+      );
+      expect(find.text('U'), findsOneWidget);
+
+      await services.session.updateUser(
+        const SessionUser(id: 'user_1', name: 'Putu Aditya'),
+      );
+      await tester.pump();
+
+      expect(find.text('P'), findsOneWidget);
+      expect(find.bySemanticsLabel('Putu Aditya'), findsOneWidget);
     });
 
     testWidgets('draws nothing when nobody is signed in', (tester) async {

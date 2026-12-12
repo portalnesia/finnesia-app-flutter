@@ -42,6 +42,7 @@ import 'package:pos/pairing/pairing.dart';
 import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
+import 'package:pos/session/profile.dart';
 import 'package:pos/session/session_holder.dart';
 import 'package:pos/till/cart_parking.dart';
 import 'package:pos/till/tender_methods.dart';
@@ -118,6 +119,15 @@ class AppServices extends ChangeNotifier {
         next == null || _analyticsSignedOut ? null : next.branding?.accountMode,
       );
       notifyListeners();
+      // The login poll is served without `RequireAuth`, so the profile it hands over is an id with
+      // nothing else (`GetProfile`, `&model.User{ID: userID}`). A login that brought only that is
+      // completed from `/api/auth/me` straight away; one that brought a name or an email is not
+      // asked again.
+      final signedIn =
+          previous?.sessionToken.isNotEmpty != true &&
+          next != null &&
+          next.sessionToken.isNotEmpty;
+      if (signedIn && !_namesSomeone(next.user)) unawaited(refreshProfile());
     });
     // An incoming App Link is the browser's way of saying the login is done: wake the poll now
     // instead of letting it sit out its two-second interval.
@@ -376,6 +386,42 @@ class AppServices extends ChangeNotifier {
 
     await _refreshSafely(loginDeps);
   }
+
+  /// Reads the signed-in cashier's profile from the server and keeps it in the session when it
+  /// changed, so the header and the Menu show the name and photo the account has now. Never
+  /// throws.
+  ///
+  /// Run at every launch, in the background, and after a login that brought only an id. A
+  /// profile that could not be read or kept leaves the session as it was: the header falling back
+  /// to a letter is what the cashier had before, and nobody asked for this read, so there is
+  /// nobody to tell. Nothing about the failure is logged, because the answer is personal data.
+  ///
+  /// One read at a time: a launch that also collects a login asks once, not twice.
+  Future<void> refreshProfile() => _profileRefresh ??= _readProfile()
+      .whenComplete(() => _profileRefresh = null);
+
+  Future<void>? _profileRefresh;
+
+  Future<void> _readProfile() async {
+    final current = session.current;
+    // `updateUser` keeps a profile only for the cashier the session names, so a session that
+    // names nobody has nothing to ask for.
+    if (current == null ||
+        current.sessionToken.isEmpty ||
+        current.user == null) {
+      return;
+    }
+    try {
+      final user = await fetchProfile(client);
+      if (user != null) await session.updateUser(user);
+    } on Object {
+      // Left as it was: see above. The same contract as the Menu's `loadProfile`.
+    }
+  }
+
+  /// Whether [user] can say who is signed in: a name or an email, as the Menu's card asks.
+  static bool _namesSomeone(SessionUser? user) =>
+      trimmedText(user?.name) != null || trimmedText(user?.email) != null;
 
   /// Picks up a login the app was killed in the middle of, if one was left behind.
   ///

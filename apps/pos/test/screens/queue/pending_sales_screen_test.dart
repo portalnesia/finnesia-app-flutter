@@ -349,7 +349,10 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, l10n.queueSendNow));
       await tester.pumpAndSettle();
 
-      expect(rig.http.calls, hasLength(2));
+      expect(
+        rig.http.calls.where((c) => c.request.path != profilePath),
+        hasLength(2),
+      );
       expect(find.text(l10n.queueEmpty), findsOneWidget);
     });
   });

@@ -13,6 +13,7 @@ import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pn_types/src/tenant.dart';
 import 'package:pos/session/profile.dart';
+import 'package:pos/session/session_holder.dart';
 import 'package:pos/state/loadable.dart';
 
 /// What the Menu reads from the server: the outlet this tablet is pointed at, and the drawer
@@ -31,9 +32,16 @@ import 'package:pos/state/loadable.dart';
 /// it directly: a controller that owned it would have to be reachable from a screen that is
 /// about to be destroyed by it.
 class MenuScreenController extends ChangeNotifier {
-  MenuScreenController({required this._client, required this.outletId});
+  MenuScreenController({
+    required this._client,
+    required this._session,
+    required this.outletId,
+  });
 
   final ApiClient _client;
+
+  /// Where a profile fetched here is kept, so the header and every later screen show it too.
+  final SessionHolder _session;
 
   /// The outlet pairing locked. Empty when the session carries none, which asks for nothing.
   final String outletId;
@@ -102,7 +110,14 @@ class MenuScreenController extends ChangeNotifier {
       final fetched = await fetchProfile(_client);
       if (fetched == null) return;
       _profile = fetched;
-      notifyListeners();
+      // Kept in the session as well: held only here, the header behind the Menu still showed a
+      // letter. Before the card is told, so a Menu closed while the read was out still keeps it; a
+      // store that cannot take it costs the copy, not the card.
+      try {
+        await _session.updateUser(fetched);
+      } finally {
+        notifyListeners();
+      }
     } on Object {
       // Left as it is. The card says "Tidak diketahui", which is the truth about what the app
       // knows, and everything else on the screen still works.

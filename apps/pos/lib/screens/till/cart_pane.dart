@@ -1444,20 +1444,42 @@ class PromoListRow extends StatelessWidget {
   // Below it a name and two buttons ("Ubah", "Batalkan") do not fit on one line.
   static const _stackBelow = 360.0;
 
+  // Filled buttons are 56 tall in the theme (the primary action of a screen); a row's action is
+  // not that, so it takes the same 48 as every other tappable thing and a tighter side padding.
+  static const _compactAction = ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
+    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+  );
+
+  // `merge` keeps the receiver's properties over the argument's, so the compact ones go first.
+  static ButtonStyle _compacted(ButtonStyle? base) =>
+      _compactAction.merge(base);
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: details,
     );
-    final buttons = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.end,
-      children: actions,
+    final buttons = Theme(
+      data: theme.copyWith(
+        filledButtonTheme: FilledButtonThemeData(
+          style: _compacted(theme.filledButtonTheme.style),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: _compacted(theme.outlinedButtonTheme.style),
+        ),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.end,
+        children: actions,
+      ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(12),
       child: LayoutBuilder(
         builder: (context, constraints) =>
             actions.isNotEmpty && constraints.maxWidth < _stackBelow
@@ -1470,7 +1492,11 @@ class PromoListRow extends StatelessWidget {
                 ],
               )
             : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                // A name alone sits level with the button; a condition or a reason under it makes
+                // the words the taller part, and they read from the top.
+                crossAxisAlignment: details.length > 1
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
                 children: [
                   Expanded(child: words),
                   if (actions.isNotEmpty) ...[
@@ -1479,6 +1505,36 @@ class PromoListRow extends StatelessWidget {
                   ],
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// The rows of a promotions list in one bordered, rounded box with a line between them, as the
+/// web's `<ul className="divide-y rounded-md border">`. Draws nothing for no rows.
+class PromoList extends StatelessWidget {
+  const PromoList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    final line = context.pn.border;
+    return DecoratedBox(
+      key: const Key('promo-list'),
+      decoration: BoxDecoration(
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(PnRadius.control),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: line),
+            child,
+          ],
+        ],
       ),
     );
   }
@@ -1607,58 +1663,63 @@ void _showPromoTransaction(
                     l10n.tillPromoTransactionDesc,
                     style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
                   ),
-                  for (final promo in cart.manualPromotions)
-                    if (standing[promo.id] case final o?
-                        when o.status != PromotionOfferStatus.applied &&
-                            o.status != PromotionOfferStatus.available)
-                      PromoOfferRow(cart: cart, offer: o, bill: true)
-                    else
-                      row(
-                        title: promo.name,
-                        subtitle: promo.conditionNote,
-                        action: inUse(promo.id)
-                            ? OutlinedButton(
-                                key: Key('promo-use-${promo.id}'),
-                                onPressed: () => cart.setPromotionPicked(
-                                  promo.id,
-                                  picked: false,
-                                ),
-                                child: Text(l10n.tillPromoCancel),
-                              )
-                            : FilledButton(
-                                key: Key('promo-use-${promo.id}'),
-                                onPressed: () => cart.setPromotionPicked(
-                                  promo.id,
-                                  picked: true,
-                                ),
-                                child: Text(l10n.tillPromoUse),
-                              ),
-                      ),
-                  for (final promo in automatic)
-                    row(
-                      title: promo.name,
-                      subtitle: switch (promo.amount) {
-                        final amount? => l10n.tillPromoApplied(
-                          '-${formatCurrency(amount)}',
+                  const SizedBox(height: 12),
+                  PromoList(
+                    children: [
+                      for (final promo in cart.manualPromotions)
+                        if (standing[promo.id] case final o?
+                            when o.status != PromotionOfferStatus.applied &&
+                                o.status != PromotionOfferStatus.available)
+                          PromoOfferRow(cart: cart, offer: o, bill: true)
+                        else
+                          row(
+                            title: promo.name,
+                            subtitle: promo.conditionNote,
+                            action: inUse(promo.id)
+                                ? OutlinedButton(
+                                    key: Key('promo-use-${promo.id}'),
+                                    onPressed: () => cart.setPromotionPicked(
+                                      promo.id,
+                                      picked: false,
+                                    ),
+                                    child: Text(l10n.tillPromoCancel),
+                                  )
+                                : FilledButton(
+                                    key: Key('promo-use-${promo.id}'),
+                                    onPressed: () => cart.setPromotionPicked(
+                                      promo.id,
+                                      picked: true,
+                                    ),
+                                    child: Text(l10n.tillPromoUse),
+                                  ),
+                          ),
+                      for (final promo in automatic)
+                        row(
+                          title: promo.name,
+                          subtitle: switch (promo.amount) {
+                            final amount? => l10n.tillPromoApplied(
+                              '-${formatCurrency(amount)}',
+                            ),
+                            null => promo.note,
+                          },
+                          action: promoToggleButton(
+                            l10n,
+                            cart,
+                            promo,
+                            key: Key('promo-toggle-${promo.id}'),
+                          ),
                         ),
-                        null => promo.note,
-                      },
-                      action: promoToggleButton(
-                        l10n,
-                        cart,
-                        promo,
-                        key: Key('promo-toggle-${promo.id}'),
-                      ),
-                    ),
-                  // Not in use: greyed out with what is missing.
-                  for (final offer in offered)
-                    PromoOfferRow(cart: cart, offer: offer, bill: true),
+                      // Not in use: greyed out with what is missing.
+                      for (final offer in offered)
+                        PromoOfferRow(cart: cart, offer: offer, bill: true),
+                    ],
+                  ),
                 ],
               ),
             ),
           ),
           actions: [
-            FilledButton(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(l10n.commonClose),
             ),

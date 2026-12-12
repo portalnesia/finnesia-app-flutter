@@ -803,6 +803,170 @@ void main() {
     });
   });
 
+  // Reported from a tablet: the header showed "U" for a cashier with a name and a photo. The
+  // login poll is served without `RequireAuth`, so its user is an id with nothing else, and that
+  // is what the session kept. The profile is read again in the background and kept.
+  group('the cashier profile', () {
+    final idOnly = paired.copyWith(user: const SessionUser(id: 'user_1'));
+
+    String? storedName(Rig rig) {
+      final raw = rig.store.values[sessionKey];
+      if (raw == null) return null;
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return (json['user'] as Map<String, dynamic>?)?['name'] as String?;
+    }
+
+    test('is read again and kept, so every screen shows it', () async {
+      final rig = Rig(storedSession(idOnly))..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(rig.http.calls.single.request.path, '/api/auth/me');
+      expect(services.session.current?.user, fullProfile);
+      expect(storedName(rig), 'Putu Aditya');
+    });
+
+    test('is read again even when the stored one has a name', () async {
+      // A name or a photo changed on the web reaches the tablet at the next launch.
+      final rig = Rig(
+        storedSession(
+          paired.copyWith(
+            user: const SessionUser(id: 'user_1', name: 'Putu'),
+          ),
+        ),
+      )..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(services.session.current?.user, fullProfile);
+    });
+
+    test('asks once when asked twice at the same time', () async {
+      final rig = Rig(storedSession(idOnly))..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      await Future.wait([services.refreshProfile(), services.refreshProfile()]);
+
+      expect(rig.http.calls, hasLength(1));
+    });
+
+    test(
+      'does not throw when the network is down, and keeps the session',
+      () async {
+        final rig = Rig(storedSession(idOnly))
+          ..http.fail(TransportException('no connection'));
+        final services = await rig.ready();
+
+        await services.refreshProfile();
+
+        expect(services.session.current, idOnly);
+      },
+    );
+
+    test('does not throw when the server answers an error', () async {
+      final rig = Rig(storedSession(idOnly))
+        ..http.respond(TransportResponse(status: 500, body: '{}'));
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(services.session.current, idOnly);
+    });
+
+    test('does not throw when the profile cannot be stored', () async {
+      final rig = Rig(storedSession(idOnly))..http.respond(profileResponse());
+      final services = await rig.ready();
+      rig.store.failNext(StoreException('the value could not be stored'));
+
+      await services.refreshProfile();
+    });
+
+    test('asks for nothing when nobody is signed in', () async {
+      final rig = Rig(
+        storedSession(
+          idOnly.copyWith(sessionToken: '', sessionRefreshToken: null),
+        ),
+      );
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(rig.http.calls, isEmpty);
+    });
+
+    test(
+      'asks for nothing when the session names nobody to keep it for',
+      () async {
+        // `updateUser` keeps a profile only for the cashier the session names.
+        final rig = Rig(storedSession(paired));
+        final services = await rig.ready();
+
+        await services.refreshProfile();
+
+        expect(rig.http.calls, isEmpty);
+      },
+    );
+
+    test('asks for nothing when the device is not paired', () async {
+      final services = await Rig().ready();
+
+      await services.refreshProfile();
+    });
+
+    test('is read after a login that brought only an id', () async {
+      final rig =
+          Rig({
+              ...storedSession(
+                paired.copyWith(sessionToken: '', sessionRefreshToken: null),
+              ),
+              pendingLoginKey: 'req_abc',
+            })
+            ..http.respond(
+              TransportResponse(
+                status: 200,
+                body:
+                    '{"data":{"status":"ready","session_token":"sess_tok",'
+                    '"session_refresh_token":"sess_ref",'
+                    '"user":{"id":"user_1","name":"","email":""}}}',
+              ),
+            )
+            ..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      // Nothing else asks: the login itself is what sends for the profile.
+      await services.resumeLogin();
+      await pumpEventQueue();
+
+      expect(rig.http.calls.map((c) => c.request.path), [
+        '/api/auth/mobile/poll',
+        '/api/auth/me',
+      ]);
+      expect(services.session.current?.user, fullProfile);
+    });
+
+    test(
+      'is not read again after a login that brought the whole profile',
+      () async {
+        final rig = Rig({
+          ...storedSession(
+            paired.copyWith(sessionToken: '', sessionRefreshToken: null),
+          ),
+          pendingLoginKey: 'req_abc',
+        })..http.respond(readyResponse());
+        final services = await rig.ready();
+
+        await services.resumeLogin();
+        await pumpEventQueue();
+
+        expect(rig.http.calls.map((c) => c.request.path), [
+          '/api/auth/mobile/poll',
+        ]);
+      },
+    );
+  });
+
   // A Keystore that cannot be read is not "not paired": treating it so would send a cashier to
   // re-pair a device that is in fact paired (`SessionHolder.hydrate`, `StorePort`).
   group('when the storage cannot be read', () {

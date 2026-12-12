@@ -280,6 +280,8 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
       await result.services.resumeLogin();
       await result.services.refreshIfExpiring();
       result.services.queueSync.start();
+      // As at launch (`_run`): this is the app coming up again, for a new pairing.
+      unawaited(result.services.refreshProfile());
     } finally {
       _rebinding = false;
     }
@@ -336,6 +338,11 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
     // D-Q8: coming up is also a moment to try the offline queue, and starts the periodic pass
     // that keeps trying every interval for the rest of the app's life.
     result.services.queueSync.start();
+    // The profile the session holds may be an id and nothing else (what the login poll hands
+    // over) or simply old, so the header would show a letter where a name and a photo belong.
+    // Read again at every launch, after the refresh so it goes out on a live token. Not awaited:
+    // the till does not wait for a name.
+    unawaited(result.services.refreshProfile());
 
     // Fire-and-forget: neither update check must ever hold up the till coming up.
     final updater = widget.updater;

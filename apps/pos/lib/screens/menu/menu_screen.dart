@@ -65,6 +65,7 @@ class _MenuScreenState extends State<MenuScreen> {
     final services = AppScope.of(context);
     _controller ??= MenuScreenController(
       client: services.client,
+      session: services.session,
       outletId: services.session.current?.outletId ?? '',
     )..load();
     // The profile is completed from the server when the session cannot name the cashier, which is

@@ -225,6 +225,36 @@ TransportResponse refreshedResponse() => TransportResponse(
       '"expires_at":"2026-09-27T12:00:00Z"}}',
 );
 
+/// Where the profile is read. Every launch with a cashier signed in reads it once in the
+/// background (`AppServices.refreshProfile`), so a test counting what a screen sent leaves it out.
+const profilePath = '/api/auth/me';
+
+/// What [profilePath] answers for `user_1`: the whole profile, photo included.
+TransportResponse profileResponse() => TransportResponse(
+  status: 200,
+  headers: const {'content-type': 'application/json'},
+  body: jsonEncode({
+    'data': {
+      'user': {
+        'id': 'user_1',
+        'name': 'Putu Aditya',
+        'email': 'putu@perusahaan.com',
+        'picture': 'https://content.portalnesia.com/img/avatar?file=putu',
+      },
+      'companies': <Object?>[],
+      'is_tester': false,
+    },
+  }),
+);
+
+/// `user_1` as [profileResponse] describes them.
+const fullProfile = SessionUser(
+  id: 'user_1',
+  name: 'Putu Aditya',
+  email: 'putu@perusahaan.com',
+  picture: 'https://content.portalnesia.com/img/avatar?file=putu',
+);
+
 /// [paired], ending at [end] (or with no end at all).
 PosSession endingAt(DateTime? end) =>
     paired.copyWith(expiresAt: end?.toUtc().toIso8601String());

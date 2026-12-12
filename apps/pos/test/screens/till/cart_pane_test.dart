@@ -20,6 +20,7 @@ import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
@@ -2762,6 +2763,176 @@ void main() {
 
       expect(key('pay-blocked-reason'), findsNothing);
       expect(tester.widget<FilledButton>(key('pay')).onPressed, isNotNull);
+    });
+  });
+
+  // The promotions list as the web draws it (`pos-cart-panel.tsx`: `<ul className="divide-y
+  // rounded-md border">`): a bordered, rounded list with a line between rows, compact row
+  // buttons, and a Tutup that is not the big filled primary button.
+  group('the promotions list design', () {
+    const open = POSPromotionSchedule(channelPos: true);
+    POSPromotionRule manual(String id, {bool bill = true}) => POSPromotionRule(
+      id: id,
+      name: 'Promo $id',
+      isManual: true,
+      conditionType: 'NONE',
+      resultType: bill ? 'TRANSACTION_DISCOUNT' : 'ITEM_DISCOUNT',
+      formula: '10',
+      condition: bill
+          ? const POSPromotionTargets(scope: 'ALL')
+          : const POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      result: bill
+          ? const POSPromotionTargets(scope: 'ALL')
+          : const POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      schedule: open,
+    );
+
+    Future<CartController> pumpDialog(
+      WidgetTester tester,
+      Size size, {
+      required bool bill,
+      int count = 2,
+    }) async {
+      final r = rig();
+      r.cart.setPricing(
+        PricingSnapshot(
+          promotions: POSPromotionSyncResponse(
+            enabled: true,
+            promotions: [
+              for (var i = 1; i <= count; i++) manual('m$i', bill: bill),
+            ],
+          ),
+        ),
+      );
+      r.cart.add(product('a', price: 20000));
+      await tester.useSize(size);
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(cart: r.cart, detail: r.detail, onPay: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return r.cart;
+    }
+
+    final list = find.byKey(const Key('promo-list'));
+
+    void expectBorderedList(WidgetTester tester, {required int rows}) {
+      final box = tester.widget<DecoratedBox>(list).decoration as BoxDecoration;
+      expect(box.border, isNotNull);
+      expect(box.borderRadius, isNotNull);
+      expect(
+        find.descendant(of: list, matching: find.byType(Divider)),
+        findsNWidgets(rows - 1),
+      );
+    }
+
+    for (final size in const [Size(1280, 720), Size(375, 812)]) {
+      testWidgets(
+        'Promo Transaksi at ${size.width.toInt()}x${size.height.toInt()}: bordered list, compact buttons, Tutup is a text button',
+        (tester) async {
+          await pumpDialog(tester, size, bill: true);
+          await tester.tap(find.byKey(const Key('promo-transaction-open')));
+          await tester.pumpAndSettle();
+
+          expectBorderedList(tester, rows: 2);
+          expect(
+            tester.getSize(find.byKey(const Key('promo-use-m1'))).height,
+            PnTouch.min,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.widgetWithText(TextButton, 'Tutup'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(FilledButton),
+            ),
+            findsNWidgets(2),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets(
+      'a promotion with only its name sits in the middle of its row, level with the button',
+      (tester) async {
+        await pumpDialog(tester, const Size(1280, 720), bill: true);
+        await tester.tap(find.byKey(const Key('promo-transaction-open')));
+        await tester.pumpAndSettle();
+
+        final name = tester.getCenter(find.text('Promo m1'));
+        final button = tester.getCenter(find.byKey(const Key('promo-use-m1')));
+        expect(name.dy, closeTo(button.dy, 0.5));
+      },
+    );
+
+    for (final size in const [Size(1280, 720), Size(375, 812)]) {
+      for (final bill in const [true, false]) {
+        testWidgets(
+          '30 promotions in the ${bill ? 'Promo Transaksi' : 'Diskon Baris'} dialog scroll at ${size.width.toInt()}x${size.height.toInt()} without overflow',
+          (tester) async {
+            final cart = await pumpDialog(tester, size, bill: bill, count: 30);
+            await tester.tap(
+              bill
+                  ? find.byKey(const Key('promo-transaction-open'))
+                  : find.byKey(Key('line-discount-${cart.lines.first.id}')),
+            );
+            await tester.pumpAndSettle();
+
+            final last = find.byKey(
+              Key(bill ? 'promo-use-m30' : 'promo-offer-m30'),
+            );
+            await tester.scrollUntilVisible(
+              last,
+              200,
+              scrollable: find
+                  .descendant(
+                    of: find.byType(AlertDialog),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+            expect(last, findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+
+    testWidgets('Tutup of the line discount dialog is a text button', (
+      tester,
+    ) async {
+      final cart = await pumpDialog(tester, const Size(1280, 720), bill: false);
+      await tester.tap(find.byKey(Key('line-discount-${cart.lines.first.id}')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget(find.byKey(const Key('line-discount-close'))),
+        isA<TextButton>(),
+      );
+    });
+
+    testWidgets('the line discount dialog lists its promotions the same way', (
+      tester,
+    ) async {
+      final cart = await pumpDialog(tester, const Size(1280, 720), bill: false);
+      await tester.tap(find.byKey(Key('line-discount-${cart.lines.first.id}')));
+      await tester.pumpAndSettle();
+
+      expectBorderedList(tester, rows: 2);
+      expect(
+        tester.getSize(find.byKey(const Key('promo-offer-m1'))).height,
+        PnTouch.min,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 
