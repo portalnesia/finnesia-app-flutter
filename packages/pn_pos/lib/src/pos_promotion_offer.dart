@@ -70,6 +70,11 @@ sealed class PromotionOfferReason with _$PromotionOfferReason {
     @JsonKey(name: 'promotion_name') required String promotionName,
   }) = PromotionOfferNotCombinable;
 
+  /// Every item the promotion covers holds a promotion it cannot join (a hand-picked line
+  /// promotion, or a transaction promotion while every priced item is held alone).
+  const factory PromotionOfferReason.allNotCombinable() =
+      PromotionOfferAllNotCombinable;
+
   /// The promotion landed on another line (a capped result picks the cheaper one).
   const factory PromotionOfferReason.otherLine() = PromotionOfferOtherLine;
 
@@ -105,6 +110,11 @@ abstract class PromotionOffers with _$PromotionOffers {
     /// is left out.
     @Default(<String, List<PromotionOffer>>{})
     Map<String, List<PromotionOffer>> lines,
+
+    /// Every hand-picked promotion, line or transaction, as the Promo Transaksi list shows it.
+    /// APPLIED only once it takes something off somewhere; a picked one that lands nowhere is not
+    /// in use.
+    @Default(<PromotionOffer>[]) List<PromotionOffer> manual,
   }) = _PromotionOffers;
 
   factory PromotionOffers.fromJson(Map<String, dynamic> json) =>
@@ -270,14 +280,15 @@ PromotionOffers promotionOffers(
     POSPromotionRule r,
     List<_Held> held,
     num extra,
-    bool elsewhere,
-  ) {
+    bool elsewhere, [
+    bool free = false,
+  ]) {
     if (held.any((p) => p.promotionId == r.id)) {
       return offer(r, PromotionOfferStatus.applied);
     }
-    if (r.isManual && !picked.contains(r.id)) {
-      return offer(r, PromotionOfferStatus.available);
-    }
+    // A hand-picked one is only offered when picking it would land it: one not reached, kept off
+    // by a promotion already held, or on a line the promotions already made free (the engine
+    // skips a line with nothing left to take off) says so before it is picked, as after.
     final missing = unmet(r, extra);
     if (missing != null) return offer(r, PromotionOfferStatus.unmet, missing);
     final name = blocker(r, held);
@@ -287,6 +298,16 @@ PromotionOffers promotionOffers(
         PromotionOfferStatus.blocked,
         PromotionOfferReason.notCombinable(promotionName: name),
       );
+    }
+    if (free) {
+      return offer(
+        r,
+        PromotionOfferStatus.blocked,
+        const PromotionOfferReason.notApplied(),
+      );
+    }
+    if (r.isManual && !picked.contains(r.id)) {
+      return offer(r, PromotionOfferStatus.available);
     }
     return offer(
       r,
@@ -309,6 +330,10 @@ PromotionOffers promotionOffers(
       for (final p in l.promotions ?? const <AppliedLinePromo>[])
         (promotionId: p.promotionId, name: p.name),
     ];
+    // The promotions held take the whole line: nothing is left for another one.
+    final heldOff = (l.promotions ?? const <AppliedLinePromo>[])
+        .fold<num>(0, (sum, p) => sum + p.discountAmount);
+    final free = held.isNotEmpty && heldOff >= l.qty * linePrice(l) - 0.005;
     final list = <PromotionOffer>[];
     for (final r in lineRules) {
       final engine = engines[r.id]!;
@@ -323,7 +348,7 @@ PromotionOffers promotionOffers(
             (o.promotions ?? const <AppliedLinePromo>[])
                 .any((p) => p.promotionId == r.id),
       );
-      list.add(standing(r, held, extra, elsewhere));
+      list.add(standing(r, held, extra, elsewhere, free));
     }
     if (list.isNotEmpty) out[l.id] = list;
   }
@@ -332,14 +357,90 @@ PromotionOffers promotionOffers(
     for (final p in evaluated.transactionPromotions)
       (promotionId: p.promotionId, name: p.name),
   ];
-  return PromotionOffers(
-    transaction: [
-      for (final r in live)
-        if (r.resultType == _resultTransactionDiscount)
-          standing(r, transactionHeld, 0, false),
-    ],
-    lines: out,
-  );
+  // A transaction promotion does not reach an item holding a promotion that combines with no
+  // other; with every priced item held there is nothing for it to take off.
+  final priced = [
+    for (final l in lines)
+      if (linePrice(l) > 0) l,
+  ];
+  final allHeldAlone = priced.isNotEmpty &&
+      priced.every(
+        (l) => (l.promotions ?? const <AppliedLinePromo>[])
+            .any((p) => stackable[p.promotionId] == false),
+      );
+  final transaction = <PromotionOffer>[];
+  final byTransaction = <String, PromotionOffer>{};
+  for (final r in live) {
+    if (r.resultType != _resultTransactionDiscount) continue;
+    final base = standing(r, transactionHeld, 0, false);
+    final o = allHeldAlone &&
+            base.status != PromotionOfferStatus.applied &&
+            base.status != PromotionOfferStatus.unmet &&
+            base.reason is! PromotionOfferNotCombinable
+        ? offer(
+            r,
+            PromotionOfferStatus.blocked,
+            const PromotionOfferReason.allNotCombinable(),
+          )
+        : base;
+    transaction.add(o);
+    byTransaction[r.id] = o;
+  }
+
+  // A hand-picked line promotion stands for the whole basket: in use when it is on any line,
+  // kept off when every item it covers holds a promotion it cannot join or cannot take it for
+  // another reason (picking it would change nothing), offered while it can still land, and
+  // otherwise picked but landing nowhere, so not in use.
+  final manual = <PromotionOffer>[];
+  for (final r in live) {
+    if (!r.isManual) continue;
+    final trx = byTransaction[r.id];
+    if (trx != null) {
+      manual.add(trx);
+      continue;
+    }
+    if (r.resultType != _resultItemDiscount) continue;
+    final onLines = [
+      for (final list in out.values)
+        for (final o in list)
+          if (o.promotionId == r.id) o,
+    ];
+    final missing = unmet(r, 0);
+    if (onLines.any((o) => o.status == PromotionOfferStatus.applied)) {
+      manual.add(offer(r, PromotionOfferStatus.applied));
+    } else if (missing != null) {
+      manual.add(offer(r, PromotionOfferStatus.unmet, missing));
+    } else if (onLines.isNotEmpty &&
+        onLines.every((o) => o.reason is PromotionOfferNotCombinable)) {
+      manual.add(
+        offer(
+          r,
+          PromotionOfferStatus.blocked,
+          const PromotionOfferReason.allNotCombinable(),
+        ),
+      );
+    } else if (onLines.isNotEmpty &&
+        onLines.every((o) => o.status == PromotionOfferStatus.blocked)) {
+      manual.add(
+        offer(
+          r,
+          PromotionOfferStatus.blocked,
+          const PromotionOfferReason.notApplied(),
+        ),
+      );
+    } else if (!picked.contains(r.id)) {
+      manual.add(offer(r, PromotionOfferStatus.available));
+    } else {
+      manual.add(
+        offer(
+          r,
+          PromotionOfferStatus.blocked,
+          const PromotionOfferReason.notApplied(),
+        ),
+      );
+    }
+  }
+  return PromotionOffers(transaction: transaction, lines: out, manual: manual);
 }
 
 /// A line's discount button: in use while the line holds a promotion, a starting discount or
@@ -359,10 +460,14 @@ DiscountMark lineDiscountMark(PromotionOffers? offers, CartLine line) =>
       ),
     );
 
-/// The transaction's promotions button: in use while a promotion is on it; an offer while one
-/// can be added now.
+/// The transaction's promotions button, read off what its dialog lists (the transaction
+/// promotions and every hand-picked one): in use while one takes something off; an offer while
+/// one can be added now. A picked one that lands nowhere is neither.
 DiscountMark transactionPromotionMark(PromotionOffers? offers) {
-  final list = offers?.transaction ?? const <PromotionOffer>[];
+  final list = [
+    ...?offers?.transaction,
+    ...?offers?.manual,
+  ];
   return DiscountMark(
     inUse: list.any((o) => o.status == PromotionOfferStatus.applied),
     offer: list.any((o) => o.status == PromotionOfferStatus.available),

@@ -1027,6 +1027,7 @@
   "tillPromoReasonMinAmount": "Spend at least {need} (now {have})",
   "tillPromoReasonNotCombinable": "This item already has the promotion {name}, so this promotion cannot be added",
   "tillPromoReasonNotCombinableBill": "This bill already has the promotion {name}, so this promotion cannot be added",
+  "tillPromoReasonAllNotCombinable": "Every item already has a promotion that cannot be combined, so this promotion cannot be added",
   "tillPromoReasonOtherLine": "The discount goes to a cheaper item in the cart",
   "tillPromoReasonNotApplied": "Cannot be used on this cart yet",
   "tillInitialDiscountChange": "Change",

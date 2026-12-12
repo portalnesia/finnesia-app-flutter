@@ -287,6 +287,100 @@
         }
       },
       {
+        "name": "a stackable promotion on a line the promotions before it made free takes nothing, so it does not land",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "FREE", "code": "A", "name": "Gratis", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "100", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "100", "applied": [{ "promotion_id": "FREE", "formula": "100", "sequence": 1, "discount_amount": 10000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a fixed step on a line already free takes nothing either",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 2, "price": 10000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "FREE", "code": "A", "name": "Potong 10rb", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "#10000", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "B", "code": "B", "name": "Potong 500", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "#500", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "#20000", "applied": [{ "promotion_id": "FREE", "formula": "#20000", "sequence": 1, "discount_amount": 20000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a promotion skips a line already free and still lands on the others",
+        "lines": [
+          { "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 },
+          { "key": "L2", "product_id": "teh", "quantity": 1, "price": 8000, "base_ratio": 1 }
+        ],
+        "rules": [
+          { "id": "FREE", "code": "A", "name": "Kopi Gratis", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "100", "condition": { "scope": "SELECTED", "products": ["kopi"] }, "result": { "scope": "SELECTED", "products": ["kopi"] } },
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": {
+          "lines": [
+            { "key": "L1", "formula": "100", "applied": [{ "promotion_id": "FREE", "formula": "100", "sequence": 1, "discount_amount": 10000 }] },
+            { "key": "L2", "formula": "10", "applied": [{ "promotion_id": "B", "formula": "10", "sequence": 1, "discount_amount": 800 }] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "a transaction promotion takes nothing when every item holds a promotion that combines with no other, so it does not land",
+        "tax_inclusive": false,
+        "lines": [{ "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1, "tax_rate": 11 }],
+        "rules": [
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } },
+          { "id": "DES10", "code": "DES10", "name": "Disc 10%", "is_stackable": true, "is_manual": true, "condition_type": "NONE", "result_type": "TRANSACTION_DISCOUNT", "formula": "10" }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a transaction percent is taken only from the items without a promotion that combines with no other",
+        "lines": [
+          { "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1 },
+          { "key": "L2", "product_id": "teh", "quantity": 1, "price": 10000, "base_ratio": 1 }
+        ],
+        "rules": [
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } },
+          { "id": "TRX", "code": "T", "name": "Nota 10%", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10" }
+        ],
+        "expect": {
+          "lines": [
+            { "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] },
+            { "key": "L2", "formula": "", "applied": [] }
+          ],
+          "transaction": [{ "promotion_id": "TRX", "formula": "10", "sequence": 1, "discount_amount": 1000 }], "transaction_discount": 1000
+        }
+      },
+      {
+        "name": "a fixed transaction amount above what the other items come to is cut to it",
+        "lines": [
+          { "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1 },
+          { "key": "L2", "product_id": "teh", "quantity": 1, "price": 10000, "base_ratio": 1 }
+        ],
+        "rules": [
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } },
+          { "id": "TRX", "code": "T", "name": "Potong 20rb", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#20000" }
+        ],
+        "expect": {
+          "lines": [
+            { "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] },
+            { "key": "L2", "formula": "", "applied": [] }
+          ],
+          "transaction": [{ "promotion_id": "TRX", "formula": "#20000", "sequence": 1, "discount_amount": 10000 }], "transaction_discount": 10000
+        }
+      },
+      {
+        "name": "a transaction promotion tried before the item promotions reads the items as they stand then",
+        "lines": [{ "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "TRX", "code": "T", "name": "Nota 10%", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" } },
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } }
+        ],
+        "expect": {
+          "lines": [{ "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] }],
+          "transaction": [{ "promotion_id": "TRX", "formula": "10", "sequence": 1, "discount_amount": 5000 }], "transaction_discount": 5000
+        }
+      },
+      {
         "name": "a promotion that does not combine keeps its line to itself",
         "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 }],
         "rules": [

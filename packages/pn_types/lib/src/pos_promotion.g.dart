@@ -287,6 +287,7 @@ _POSAppliedPromotionInput _$POSAppliedPromotionInputFromJson(
 ) => _POSAppliedPromotionInput(
   promotionId: json['promotion_id'] as String,
   formula: json['formula'] as String,
+  amount: json['amount'] as num?,
 );
 
 Map<String, dynamic> _$POSAppliedPromotionInputToJson(
@@ -294,4 +295,5 @@ Map<String, dynamic> _$POSAppliedPromotionInputToJson(
 ) => <String, dynamic>{
   'promotion_id': instance.promotionId,
   'formula': instance.formula,
+  'amount': ?instance.amount,
 };

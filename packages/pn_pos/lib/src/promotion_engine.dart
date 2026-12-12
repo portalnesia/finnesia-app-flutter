@@ -444,10 +444,15 @@ final class _PromoEval {
     return total;
   }
 
-  // What the next transaction promotion works on: the receipt total after the transaction
-  // promotions already landed, so they apply one after another.
+  // What the next transaction promotion works on: the receipt total of the lines that do not hold
+  // a promotion that combines with no other (a transaction promotion does not reach those), as the
+  // lines stand when it is tried, after the transaction promotions already landed, so they apply
+  // one after another. With every line held it is 0 and the promotion does not land.
   double _transactionBasis() {
-    var total = _linesTotal();
+    var total = 0.0;
+    for (final st in states) {
+      if (!st.holdsSolo) total += _lineTotal(st);
+    }
     for (final a in transaction) {
       total -= a.discountAmount;
     }
@@ -598,13 +603,7 @@ final class _PromoEval {
 
   // The step a promotion places on a line for [units] of it; null when it takes nothing off.
   String? _stepFor(_LineState st, DiscountFormula f, double units) {
-    if (units >= st.baseUnits - _epsilon) {
-      // The whole line: nominal steps are per base unit, and "#" on a line is the line total.
-      return serverCanonicalDiscountFormula(
-          _scaleNominalSteps(f, st.baseUnits));
-    }
-    // Part of the line: what the promotion takes off that share of the line, as it stands after
-    // the promotions before it, becomes one fixed step.
+    // The line as the promotions before this one left it.
     var running = (st.line.quantity * st.line.price).toDouble();
     if (st.formulas.isNotEmpty) {
       final before = parseDiscountFormula(st.formulas.join('+'));
@@ -612,6 +611,17 @@ final class _PromoEval {
         running = applyDiscountFormula(before.formula, running).net;
       }
     }
+    if (units >= st.baseUnits - _epsilon) {
+      // A line the promotions before it already made free has nothing left to take off: the
+      // promotion skips it rather than sit on it at zero (and is not on the sale at all when
+      // every line it would cover is skipped).
+      if (running <= 0) return null;
+      // The whole line: nominal steps are per base unit, and "#" on a line is the line total.
+      return serverCanonicalDiscountFormula(
+          _scaleNominalSteps(f, st.baseUnits));
+    }
+    // Part of the line: what the promotion takes off that share of the line, as it stands after
+    // the promotions before it, becomes one fixed step.
     final share = running * units / st.baseUnits;
     final off = roundMoney2(
       applyDiscountFormula(_scaleNominalSteps(f, units), share).discount,

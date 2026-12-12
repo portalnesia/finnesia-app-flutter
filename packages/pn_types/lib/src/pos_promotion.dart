@@ -270,13 +270,19 @@ abstract class POSDiscountOverride with _$POSDiscountOverride {
       _$POSDiscountOverrideFromJson(json);
 }
 
-/// One promotion of a checkout line or of the whole sale, in the order it applies; the server
-/// works out its amount. `AppliedPromotionInput` in `packages/types/src/promotion.ts`.
+/// One promotion of a checkout line or of the whole sale, in the order it applies.
+/// `AppliedPromotionInput` in `packages/types/src/promotion.ts`.
 @freezed
 abstract class POSAppliedPromotionInput with _$POSAppliedPromotionInput {
   const factory POSAppliedPromotionInput({
     @JsonKey(name: 'promotion_id') required String promotionId,
     required String formula,
+
+    /// On a transaction promotion only: what the till took off with it (the engine reads only the
+    /// items without a promotion that combines with no other). The server posts it, capped between
+    /// 0 and what the formula takes off the whole sale; left out (a line promotion, or a sale queued
+    /// before this field), the server works it out on the whole sale.
+    @JsonKey(includeIfNull: false) num? amount,
   }) = _POSAppliedPromotionInput;
 
   factory POSAppliedPromotionInput.fromJson(Map<String, dynamic> json) =>

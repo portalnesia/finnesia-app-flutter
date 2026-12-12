@@ -2805,7 +2805,11 @@ as String?,
 /// @nodoc
 mixin _$POSAppliedPromotionInput {
 
-@JsonKey(name: 'promotion_id') String get promotionId; String get formula;
+@JsonKey(name: 'promotion_id') String get promotionId; String get formula;/// On a transaction promotion only: what the till took off with it (the engine reads only the
+/// items without a promotion that combines with no other). The server posts it, capped between
+/// 0 and what the formula takes off the whole sale; left out (a line promotion, or a sale queued
+/// before this field), the server works it out on the whole sale.
+@JsonKey(includeIfNull: false) num? get amount;
 /// Create a copy of POSAppliedPromotionInput
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2819,20 +2823,20 @@ $POSAppliedPromotionInputCopyWith<POSAppliedPromotionInput> get copyWith => _$PO
 @override
 bool operator ==(Object other) {
   final _this = this as POSAppliedPromotionInput;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSAppliedPromotionInput&&(identical(other.promotionId, _this.promotionId) || other.promotionId == _this.promotionId)&&(identical(other.formula, _this.formula) || other.formula == _this.formula));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSAppliedPromotionInput&&(identical(other.promotionId, _this.promotionId) || other.promotionId == _this.promotionId)&&(identical(other.formula, _this.formula) || other.formula == _this.formula)&&(identical(other.amount, _this.amount) || other.amount == _this.amount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSAppliedPromotionInput;
-  return Object.hash(runtimeType,_this.promotionId,_this.formula);
+  return Object.hash(runtimeType,_this.promotionId,_this.formula,_this.amount);
 }
 
 @override
 String toString() {
   final _this = this as POSAppliedPromotionInput;
-  return 'POSAppliedPromotionInput(promotionId: ${_this.promotionId}, formula: ${_this.formula})';
+  return 'POSAppliedPromotionInput(promotionId: ${_this.promotionId}, formula: ${_this.formula}, amount: ${_this.amount})';
 }
 
 
@@ -2843,7 +2847,7 @@ abstract mixin class $POSAppliedPromotionInputCopyWith<$Res>  {
   factory $POSAppliedPromotionInputCopyWith(POSAppliedPromotionInput value, $Res Function(POSAppliedPromotionInput) _then) = _$POSAppliedPromotionInputCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'promotion_id') String promotionId, String formula
+@JsonKey(name: 'promotion_id') String promotionId, String formula,@JsonKey(includeIfNull: false) num? amount
 });
 
 
@@ -2860,11 +2864,12 @@ class _$POSAppliedPromotionInputCopyWithImpl<$Res>
 
 /// Create a copy of POSAppliedPromotionInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? promotionId = null,Object? formula = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? promotionId = null,Object? formula = null,Object? amount = freezed,}) {
   return _then(POSAppliedPromotionInput(
 promotionId: null == promotionId ? _self.promotionId : promotionId // ignore: cast_nullable_to_non_nullable
 as String,formula: null == formula ? _self.formula : formula // ignore: cast_nullable_to_non_nullable
-as String,
+as String,amount: freezed == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
+as num?,
   ));
 }
 
@@ -2949,10 +2954,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'promotion_id')  String promotionId,  String formula)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'promotion_id')  String promotionId,  String formula, @JsonKey(includeIfNull: false)  num? amount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSAppliedPromotionInput() when $default != null:
-return $default(_that.promotionId,_that.formula);case _:
+return $default(_that.promotionId,_that.formula,_that.amount);case _:
   return orElse();
 
 }
@@ -2970,10 +2975,10 @@ return $default(_that.promotionId,_that.formula);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'promotion_id')  String promotionId,  String formula)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'promotion_id')  String promotionId,  String formula, @JsonKey(includeIfNull: false)  num? amount)  $default,) {final _that = this;
 switch (_that) {
 case _POSAppliedPromotionInput():
-return $default(_that.promotionId,_that.formula);case _:
+return $default(_that.promotionId,_that.formula,_that.amount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2990,10 +2995,10 @@ return $default(_that.promotionId,_that.formula);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'promotion_id')  String promotionId,  String formula)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'promotion_id')  String promotionId,  String formula, @JsonKey(includeIfNull: false)  num? amount)?  $default,) {final _that = this;
 switch (_that) {
 case _POSAppliedPromotionInput() when $default != null:
-return $default(_that.promotionId,_that.formula);case _:
+return $default(_that.promotionId,_that.formula,_that.amount);case _:
   return null;
 
 }
@@ -3005,11 +3010,16 @@ return $default(_that.promotionId,_that.formula);case _:
 @JsonSerializable()
 
 class _POSAppliedPromotionInput implements POSAppliedPromotionInput {
-  const _POSAppliedPromotionInput({@JsonKey(name: 'promotion_id') required this.promotionId, required this.formula});
+  const _POSAppliedPromotionInput({@JsonKey(name: 'promotion_id') required this.promotionId, required this.formula, @JsonKey(includeIfNull: false) this.amount});
   factory _POSAppliedPromotionInput.fromJson(Map<String, dynamic> json) => _$POSAppliedPromotionInputFromJson(json);
 
 @override@JsonKey(name: 'promotion_id') final  String promotionId;
 @override final  String formula;
+/// On a transaction promotion only: what the till took off with it (the engine reads only the
+/// items without a promotion that combines with no other). The server posts it, capped between
+/// 0 and what the formula takes off the whole sale; left out (a line promotion, or a sale queued
+/// before this field), the server works it out on the whole sale.
+@override@JsonKey(includeIfNull: false) final  num? amount;
 
 /// Create a copy of POSAppliedPromotionInput
 /// with the given fields replaced by the non-null parameter values.
@@ -3024,18 +3034,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSAppliedPromotionInput&&(identical(other.promotionId, promotionId) || other.promotionId == promotionId)&&(identical(other.formula, formula) || other.formula == formula));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSAppliedPromotionInput&&(identical(other.promotionId, promotionId) || other.promotionId == promotionId)&&(identical(other.formula, formula) || other.formula == formula)&&(identical(other.amount, amount) || other.amount == amount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,promotionId,formula);
+    return Object.hash(runtimeType,promotionId,formula,amount);
 }
 
 @override
 String toString() {
-    return 'POSAppliedPromotionInput(promotionId: $promotionId, formula: $formula)';
+    return 'POSAppliedPromotionInput(promotionId: $promotionId, formula: $formula, amount: $amount)';
 }
 
 
@@ -3046,7 +3056,7 @@ abstract mixin class _$POSAppliedPromotionInputCopyWith<$Res> implements $POSApp
   factory _$POSAppliedPromotionInputCopyWith(_POSAppliedPromotionInput value, $Res Function(_POSAppliedPromotionInput) _then) = __$POSAppliedPromotionInputCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'promotion_id') String promotionId, String formula
+@JsonKey(name: 'promotion_id') String promotionId, String formula,@JsonKey(includeIfNull: false) num? amount
 });
 
 
@@ -3063,11 +3073,12 @@ class __$POSAppliedPromotionInputCopyWithImpl<$Res>
 
 /// Create a copy of POSAppliedPromotionInput
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? promotionId = null,Object? formula = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? promotionId = null,Object? formula = null,Object? amount = freezed,}) {
   return _then(_POSAppliedPromotionInput(
 promotionId: null == promotionId ? _self.promotionId : promotionId // ignore: cast_nullable_to_non_nullable
 as String,formula: null == formula ? _self.formula : formula // ignore: cast_nullable_to_non_nullable
-as String,
+as String,amount: freezed == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
+as num?,
   ));
 }
 

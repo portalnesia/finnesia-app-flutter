@@ -2210,6 +2210,10 @@ class L10nId extends L10n {
   }
 
   @override
+  String get tillPromoReasonAllNotCombinable =>
+      'Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini tidak bisa ditambahkan';
+
+  @override
   String get tillPromoReasonOtherLine =>
       'Diskonnya diberikan ke barang lain yang lebih murah di keranjang';
 

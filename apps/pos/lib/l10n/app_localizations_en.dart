@@ -2221,6 +2221,10 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get tillPromoReasonAllNotCombinable =>
+      'Every item already has a promotion that cannot be combined, so this promotion cannot be added';
+
+  @override
   String get tillPromoReasonOtherLine =>
       'The discount goes to a cheaper item in the cart';
 

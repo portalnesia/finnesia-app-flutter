@@ -741,9 +741,13 @@ POSCheckoutItemDTO posCheckoutItem(
         ? null
         : [
             for (final p in transactionPromotions)
+              // amount is what the till took off with the promotion: the server posts it (never
+              // more than the formula takes off the whole sale), so the sale matches the receipt
+              // the customer was given.
               POSAppliedPromotionInput(
                 promotionId: p.promotionId,
                 formula: p.formula,
+                amount: p.discountAmount,
               ),
           ],
     discountOverrides: mapped.isEmpty

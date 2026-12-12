@@ -1,11 +1,12 @@
 {
-  "comment": "Shared cases for the till's promotion offers and the dots on its discount buttons (promotionOffers, lineDiscountMark and transactionPromotionMark in packages/shared/src/pos/pos-promotion.ts): every promotion that applies now for each cart line and for the transaction, with its status and a structured reason, and what each button's dot stands for. The TypeScript test (pos-promotion.test.ts) reads this file; the POS Flutter copy must read the same cases, so the two tills cannot drift. Add a case here before changing either implementation. A case runs applyCartPromotions(lines, rules, context), then promotionOffers on that result with the same rules and context. Lines name a product by its key in `products` (ratio is the unit's conversion ratio, 1 when left out); a line's tax_rate is its product's tax rate and discount_percent is the cashier's own percent on the line. A rule leaves out what is zero, false, null or an empty list; targets leave out empty lists and default to SELECTED; a rule without `schedule` applies at the till at any time. context leaves out what the default holds: date 2026-12-08, clock 10:00:00, branch b1, outlet o1, no tax, nothing picked or taken off. expected.offers is promotionOffers' result; expected.marks.lines is lineDiscountMark per evaluated line id and expected.marks.transaction is transactionPromotionMark.",
+  "comment": "Shared cases for the till's promotion offers and the dots on its discount buttons (promotionOffers, lineDiscountMark and transactionPromotionMark in packages/shared/src/pos/pos-promotion.ts): every promotion that applies now for each cart line and for the transaction, with its status and a structured reason, and what each button's dot stands for. The TypeScript test (pos-promotion.test.ts) reads this file; the POS Flutter copy must read the same cases, so the two tills cannot drift. Add a case here before changing either implementation. A case runs applyCartPromotions(lines, rules, context), then promotionOffers on that result with the same rules and context. Lines name a product by its key in `products` (ratio is the unit's conversion ratio, 1 when left out); a line's tax_rate is its product's tax rate and discount_percent is the cashier's own percent on the line. A rule leaves out what is zero, false, null or an empty list; targets leave out empty lists and default to SELECTED; a rule without `schedule` applies at the till at any time. context leaves out what the default holds: date 2026-12-08, clock 10:00:00, branch b1, outlet o1, no tax, nothing picked or taken off. expected.offers is promotionOffers' result: transaction, lines, and manual (every hand-picked promotion, line or transaction, as the Promo Transaksi list shows it; APPLIED only once it takes something off somewhere); expected.marks.lines is lineDiscountMark per evaluated line id and expected.marks.transaction is transactionPromotionMark.",
   "products": {
     "nasi": { "id": "p-nasi", "name": "Nasi", "price": 10000, "category_id": "c-makan", "brand_id": "" },
     "nasibox": { "id": "p-nasibox", "name": "Nasi Box", "price": 100000, "category_id": "c-makan", "brand_id": "", "ratio": 12 },
     "kopi": { "id": "p-kopi", "name": "Kopi", "price": 15000, "category_id": "c-minum", "brand_id": "" },
     "teh": { "id": "p-teh", "name": "Teh", "price": 8000, "category_id": "c-minum", "brand_id": "" },
-    "gratis": { "id": "p-gratis", "name": "Air Putih", "price": 0, "category_id": "c-minum", "brand_id": "" }
+    "gratis": { "id": "p-gratis", "name": "Air Putih", "price": 0, "category_id": "c-minum", "brand_id": "" },
+    "goprex": { "id": "p-goprex", "name": "Goprex", "price": 25000, "category_id": "c-obat", "brand_id": "" }
   },
   "cases": [
     {
@@ -13,9 +14,19 @@
       "rules": [
         { "id": "r-nasi", "code": "NASI", "name": "Beli 2 Nasi, Disc 50%", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1 }
+      ],
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 2, "have": 1, "product_ids": ["p-nasi"] } }] } },
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 2, "have": 1, "product_ids": ["p-nasi"] } }
+            ]
+          },
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": false, "offer": true } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -24,9 +35,19 @@
       "rules": [
         { "id": "r-nasi", "code": "NASI", "name": "Beli 2 Nasi, Disc 50%", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 2 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 2 }
+      ],
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null }] } },
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -35,9 +56,20 @@
       "rules": [
         { "id": "r-nasi", "code": "NASI", "name": "Beli 2 Nasi, Disc 50%", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1, "discount_percent": 10 }, { "id": "l2", "product": "kopi", "qty": 1, "discount_percent": 5 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1, "discount_percent": 10 },
+        { "id": "l2", "product": "kopi", "qty": 1, "discount_percent": 5 }
+      ],
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 2, "have": 1, "product_ids": ["p-nasi"] } }] } },
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 2, "have": 1, "product_ids": ["p-nasi"] } }
+            ]
+          },
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": true, "offer": true }, "l2": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -46,9 +78,19 @@
       "rules": [
         { "id": "r-free", "code": "FREE", "name": "Beli 2 Gratis 1", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["p-kopi"] }, "result": { "scope": "SELECTED", "products": ["p-kopi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "kopi", "qty": 2 }],
+      "lines": [
+        { "id": "l1", "product": "kopi", "qty": 2 }
+      ],
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-free", "name": "Beli 2 Gratis 1", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 3, "have": 2, "product_ids": ["p-kopi"] } }] } },
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-free", "name": "Beli 2 Gratis 1", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 3, "have": 2, "product_ids": ["p-kopi"] } }
+            ]
+          },
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": false, "offer": true } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -57,9 +99,19 @@
       "rules": [
         { "id": "r-dozen", "code": "DOZEN", "name": "Beli 24 Nasi", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 24, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "SELECTED", "products": ["p-nasibox"] }, "result": { "scope": "SELECTED", "products": ["p-nasibox"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasibox", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "nasibox", "qty": 1 }
+      ],
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-dozen", "name": "Beli 24 Nasi", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 24, "have": 12, "product_ids": ["p-nasibox"] } }] } },
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-dozen", "name": "Beli 24 Nasi", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 24, "have": 12, "product_ids": ["p-nasibox"] } }
+            ]
+          },
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": false, "offer": true } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -68,14 +120,23 @@
       "rules": [
         { "id": "r-minum", "code": "MINUM", "name": "Beli 3 Minuman", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 3, "result_type": "ITEM_DISCOUNT", "formula": "#1000", "condition": { "scope": "SELECTED", "categories": ["c-minum"] }, "result": { "scope": "SELECTED", "categories": ["c-minum"] } }
       ],
-      "lines": [{ "id": "l1", "product": "kopi", "qty": 1 }, { "id": "l2", "product": "teh", "qty": 1 }, { "id": "l3", "product": "nasi", "qty": 4 }],
+      "lines": [
+        { "id": "l1", "product": "kopi", "qty": 1 },
+        { "id": "l2", "product": "teh", "qty": 1 },
+        { "id": "l3", "product": "nasi", "qty": 4 }
+      ],
       "expected": {
         "offers": {
           "transaction": [],
           "lines": {
-            "l1": [{ "promotion_id": "r-minum", "name": "Beli 3 Minuman", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 3, "have": 2, "product_ids": [] } }],
-            "l2": [{ "promotion_id": "r-minum", "name": "Beli 3 Minuman", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 3, "have": 2, "product_ids": [] } }]
-          }
+            "l1": [
+              { "promotion_id": "r-minum", "name": "Beli 3 Minuman", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 3, "have": 2, "product_ids": [] } }
+            ],
+            "l2": [
+              { "promotion_id": "r-minum", "name": "Beli 3 Minuman", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 3, "have": 2, "product_ids": [] } }
+            ]
+          },
+          "manual": []
         },
         "marks": { "lines": { "l1": { "in_use": false, "offer": true }, "l2": { "in_use": false, "offer": true }, "l3": { "in_use": false, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
@@ -85,9 +146,19 @@
       "rules": [
         { "id": "r-all", "code": "ALL", "name": "Beli 2 Apa Saja", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "ALL", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1 }
+      ],
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-all", "name": "Beli 2 Apa Saja", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 2, "have": 1, "product_ids": [] } }] } },
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-all", "name": "Beli 2 Apa Saja", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 2, "have": 1, "product_ids": [] } }
+            ]
+          },
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": false, "offer": true } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -97,7 +168,9 @@
         { "id": "r-solo", "code": "A", "name": "Nasi Hemat", "priority": 5, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } },
         { "id": "r-nasi", "code": "NASI", "name": "Beli 2 Nasi, Disc 50%", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 2 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 2 }
+      ],
       "expected": {
         "offers": {
           "transaction": [],
@@ -106,7 +179,8 @@
               { "promotion_id": "r-solo", "name": "Nasi Hemat", "condition_note": null, "status": "APPLIED", "reason": null },
               { "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_COMBINABLE", "promotion_name": "Nasi Hemat" } }
             ]
-          }
+          },
+          "manual": []
         },
         "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
@@ -117,7 +191,9 @@
         { "id": "r-any", "code": "ANY", "name": "Nasi 10%", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } },
         { "id": "r-nasi", "code": "NASI", "name": "Beli 2 Nasi, Disc 50%", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-nasi"] }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1 }
+      ],
       "expected": {
         "offers": {
           "transaction": [],
@@ -126,7 +202,8 @@
               { "promotion_id": "r-any", "name": "Nasi 10%", "condition_note": null, "status": "APPLIED", "reason": null },
               { "promotion_id": "r-nasi", "name": "Beli 2 Nasi, Disc 50%", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 2, "have": 1, "product_ids": ["p-nasi"] } }
             ]
-          }
+          },
+          "manual": []
         },
         "marks": { "lines": { "l1": { "in_use": true, "offer": true } }, "transaction": { "in_use": false, "offer": false } }
       }
@@ -136,14 +213,22 @@
       "rules": [
         { "id": "r-free", "code": "FREE", "name": "Beli 2 Minuman Gratis 1", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "SELECTED", "products": ["p-kopi", "p-teh"] }, "result": { "scope": "SELECTED", "products": ["p-kopi", "p-teh"] } }
       ],
-      "lines": [{ "id": "l1", "product": "kopi", "qty": 2 }, { "id": "l2", "product": "teh", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "kopi", "qty": 2 },
+        { "id": "l2", "product": "teh", "qty": 1 }
+      ],
       "expected": {
         "offers": {
           "transaction": [],
           "lines": {
-            "l1": [{ "promotion_id": "r-free", "name": "Beli 2 Minuman Gratis 1", "condition_note": null, "status": "BLOCKED", "reason": { "code": "OTHER_LINE" } }],
-            "l2": [{ "promotion_id": "r-free", "name": "Beli 2 Minuman Gratis 1", "condition_note": null, "status": "APPLIED", "reason": null }]
-          }
+            "l1": [
+              { "promotion_id": "r-free", "name": "Beli 2 Minuman Gratis 1", "condition_note": null, "status": "BLOCKED", "reason": { "code": "OTHER_LINE" } }
+            ],
+            "l2": [
+              { "promotion_id": "r-free", "name": "Beli 2 Minuman Gratis 1", "condition_note": null, "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": []
         },
         "marks": { "lines": { "l1": { "in_use": false, "offer": false }, "l2": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
@@ -153,10 +238,23 @@
       "rules": [
         { "id": "r-kupon", "code": "KUPON", "name": "Kupon Nasi", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "condition_note": "Tunjukkan kupon", "result_type": "ITEM_DISCOUNT", "formula": "#2000", "condition": { "scope": "ALL" }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1 }, { "id": "l2", "product": "kopi", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1 },
+        { "id": "l2", "product": "kopi", "qty": 1 }
+      ],
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-kupon", "name": "Kupon Nasi", "condition_note": "Tunjukkan kupon", "status": "AVAILABLE", "reason": null }] } },
-        "marks": { "lines": { "l1": { "in_use": false, "offer": true }, "l2": { "in_use": false, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-kupon", "name": "Kupon Nasi", "condition_note": "Tunjukkan kupon", "status": "AVAILABLE", "reason": null }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-kupon", "name": "Kupon Nasi", "condition_note": "Tunjukkan kupon", "status": "AVAILABLE", "reason": null }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": false, "offer": true }, "l2": { "in_use": false, "offer": false } }, "transaction": { "in_use": false, "offer": true } }
       }
     },
     {
@@ -164,11 +262,23 @@
       "rules": [
         { "id": "r-kupon", "code": "KUPON", "name": "Kupon Nasi", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "condition_note": "Tunjukkan kupon", "result_type": "ITEM_DISCOUNT", "formula": "#2000", "condition": { "scope": "ALL" }, "result": { "scope": "SELECTED", "products": ["p-nasi"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1 }
+      ],
       "context": { "manual_promotion_ids": ["r-kupon"] },
       "expected": {
-        "offers": { "transaction": [], "lines": { "l1": [{ "promotion_id": "r-kupon", "name": "Kupon Nasi", "condition_note": "Tunjukkan kupon", "status": "APPLIED", "reason": null }] } },
-        "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-kupon", "name": "Kupon Nasi", "condition_note": "Tunjukkan kupon", "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-kupon", "name": "Kupon Nasi", "condition_note": "Tunjukkan kupon", "status": "APPLIED", "reason": null }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": true, "offer": false } }
       }
     },
     {
@@ -180,10 +290,17 @@
         { "id": "r-none", "code": "NONE", "name": "Tanpa Syarat Otomatis", "is_stackable": true, "allow_other_discounts": true, "condition_type": "NONE", "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
         { "id": "r-air", "code": "AIR", "name": "Beli 2 Air", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-gratis"] }, "result": { "scope": "SELECTED", "products": ["p-gratis"] } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1 }, { "id": "l2", "product": "gratis", "qty": 1 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1 },
+        { "id": "l2", "product": "gratis", "qty": 1 }
+      ],
       "context": { "excluded_promotion_ids": ["r-nasi"] },
       "expected": {
-        "offers": { "transaction": [], "lines": {} },
+        "offers": {
+          "transaction": [],
+          "lines": {},
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": false, "offer": false }, "l2": { "in_use": false, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -194,7 +311,9 @@
         { "id": "r-member", "code": "MEMBER", "name": "Member", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "condition_note": "Tanyakan kartu member", "result_type": "TRANSACTION_DISCOUNT", "formula": "5", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
         { "id": "r-20", "code": "T20", "name": "Belanja 20rb", "is_stackable": true, "allow_other_discounts": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 20000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#1000", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 3 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 3 }
+      ],
       "expected": {
         "offers": {
           "transaction": [
@@ -202,7 +321,10 @@
             { "promotion_id": "r-member", "name": "Member", "condition_note": "Tanyakan kartu member", "status": "AVAILABLE", "reason": null },
             { "promotion_id": "r-20", "name": "Belanja 20rb", "condition_note": null, "status": "APPLIED", "reason": null }
           ],
-          "lines": {}
+          "lines": {},
+          "manual": [
+            { "promotion_id": "r-member", "name": "Member", "condition_note": "Tanyakan kartu member", "status": "AVAILABLE", "reason": null }
+          ]
         },
         "marks": { "lines": { "l1": { "in_use": false, "offer": false } }, "transaction": { "in_use": true, "offer": true } }
       }
@@ -212,10 +334,18 @@
       "rules": [
         { "id": "r-100", "code": "T100", "name": "Belanja 100rb Diskon 10rb", "is_stackable": true, "allow_other_discounts": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 100000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#10000", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 3, "tax_rate": 11 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 3, "tax_rate": 11 }
+      ],
       "context": { "tax_enabled": true },
       "expected": {
-        "offers": { "transaction": [{ "promotion_id": "r-100", "name": "Belanja 100rb Diskon 10rb", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_AMOUNT", "need": 100000, "have": 33300 } }], "lines": {} },
+        "offers": {
+          "transaction": [
+            { "promotion_id": "r-100", "name": "Belanja 100rb Diskon 10rb", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_AMOUNT", "need": 100000, "have": 33300 } }
+          ],
+          "lines": {},
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": false, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -225,14 +355,17 @@
         { "id": "r-big", "code": "A", "name": "Diskon Besar", "allow_other_discounts": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 10000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
         { "id": "r-other", "code": "B", "name": "Diskon Lain", "is_stackable": true, "allow_other_discounts": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 5000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#500", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 3 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 3 }
+      ],
       "expected": {
         "offers": {
           "transaction": [
             { "promotion_id": "r-big", "name": "Diskon Besar", "condition_note": null, "status": "APPLIED", "reason": null },
             { "promotion_id": "r-other", "name": "Diskon Lain", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_COMBINABLE", "promotion_name": "Diskon Besar" } }
           ],
-          "lines": {}
+          "lines": {},
+          "manual": []
         },
         "marks": { "lines": { "l1": { "in_use": false, "offer": false } }, "transaction": { "in_use": true, "offer": false } }
       }
@@ -242,9 +375,18 @@
       "rules": [
         { "id": "r-5", "code": "Q5", "name": "Beli 5 Barang", "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 5, "result_type": "TRANSACTION_DISCOUNT", "formula": "#5000", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
       ],
-      "lines": [{ "id": "l1", "product": "nasi", "qty": 1 }, { "id": "l2", "product": "kopi", "qty": 2 }],
+      "lines": [
+        { "id": "l1", "product": "nasi", "qty": 1 },
+        { "id": "l2", "product": "kopi", "qty": 2 }
+      ],
       "expected": {
-        "offers": { "transaction": [{ "promotion_id": "r-5", "name": "Beli 5 Barang", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 5, "have": 3, "product_ids": [] } }], "lines": {} },
+        "offers": {
+          "transaction": [
+            { "promotion_id": "r-5", "name": "Beli 5 Barang", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_QTY", "need": 5, "have": 3, "product_ids": [] } }
+          ],
+          "lines": {},
+          "manual": []
+        },
         "marks": { "lines": { "l1": { "in_use": false, "offer": false }, "l2": { "in_use": false, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
       }
     },
@@ -255,8 +397,246 @@
       ],
       "lines": [],
       "expected": {
-        "offers": { "transaction": [], "lines": {} },
+        "offers": {
+          "transaction": [],
+          "lines": {},
+          "manual": []
+        },
         "marks": { "lines": {}, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "hand-picked for every item, picked, while the only item holds a promotion that combines with no other: lands nowhere, not in use",
+      "rules": [
+        { "id": "r-solo2", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-goprex"] }, "result": { "scope": "SELECTED", "products": ["p-goprex"] } },
+        { "id": "r-all10", "code": "B", "name": "Disc 10%", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "goprex", "qty": 2, "tax_rate": 11 }
+      ],
+      "context": { "tax_enabled": true, "manual_promotion_ids": ["r-all10"] },
+      "expected": {
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-solo2", "name": "Beli 2 Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null },
+              { "promotion_id": "r-all10", "name": "Disc 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_COMBINABLE", "promotion_name": "Beli 2 Disc 50%" } }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-all10", "name": "Disc 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "ALL_NOT_COMBINABLE" } }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "hand-picked for every item, not picked yet, while the only item holds such a promotion: not offered",
+      "rules": [
+        { "id": "r-solo2", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-goprex"] }, "result": { "scope": "SELECTED", "products": ["p-goprex"] } },
+        { "id": "r-all10", "code": "B", "name": "Disc 10%", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "goprex", "qty": 2 }
+      ],
+      "expected": {
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-solo2", "name": "Beli 2 Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null },
+              { "promotion_id": "r-all10", "name": "Disc 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_COMBINABLE", "promotion_name": "Beli 2 Disc 50%" } }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-all10", "name": "Disc 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "ALL_NOT_COMBINABLE" } }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "hand-picked for every item, picked, with one item held and one free: in use on the free one",
+      "rules": [
+        { "id": "r-solo2", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-goprex"] }, "result": { "scope": "SELECTED", "products": ["p-goprex"] } },
+        { "id": "r-all10", "code": "B", "name": "Disc 10%", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "goprex", "qty": 2 },
+        { "id": "l2", "product": "kopi", "qty": 1 }
+      ],
+      "context": { "manual_promotion_ids": ["r-all10"] },
+      "expected": {
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-solo2", "name": "Beli 2 Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null },
+              { "promotion_id": "r-all10", "name": "Disc 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_COMBINABLE", "promotion_name": "Beli 2 Disc 50%" } }
+            ],
+            "l2": [
+              { "promotion_id": "r-all10", "name": "Disc 10%", "condition_note": null, "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-all10", "name": "Disc 10%", "condition_note": null, "status": "APPLIED", "reason": null }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false }, "l2": { "in_use": true, "offer": false } }, "transaction": { "in_use": true, "offer": false } }
+      }
+    },
+    {
+      "name": "hand-picked transaction promotion picked before its amount is reached: not in use",
+      "rules": [
+        { "id": "r-member50", "code": "M", "name": "Member 50rb", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 50000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "kopi", "qty": 1 }
+      ],
+      "context": { "manual_promotion_ids": ["r-member50"] },
+      "expected": {
+        "offers": {
+          "transaction": [
+            { "promotion_id": "r-member50", "name": "Member 50rb", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_AMOUNT", "need": 50000, "have": 15000 } }
+          ],
+          "lines": {},
+          "manual": [
+            { "promotion_id": "r-member50", "name": "Member 50rb", "condition_note": null, "status": "UNMET", "reason": { "code": "MIN_AMOUNT", "need": 50000, "have": 15000 } }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": false, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "a transaction promotion takes nothing when every item holds a promotion that combines with no other: blocked, not in use",
+      "rules": [
+        { "id": "r-solo2", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-goprex"] }, "result": { "scope": "SELECTED", "products": ["p-goprex"] } },
+        { "id": "r-trx10", "code": "T", "name": "Nota 10%", "is_stackable": true, "allow_other_discounts": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "goprex", "qty": 2 }
+      ],
+      "expected": {
+        "offers": {
+          "transaction": [
+            { "promotion_id": "r-trx10", "name": "Nota 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "ALL_NOT_COMBINABLE" } }
+          ],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-solo2", "name": "Beli 2 Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": []
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "a promotion on a line the promotions before it made free takes nothing: not on that line, still on the others",
+      "rules": [
+        { "id": "r-gratis", "code": "A", "name": "Kopi Gratis", "priority": 10, "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "100", "condition": { "scope": "SELECTED", "products": ["p-kopi"] }, "result": { "scope": "SELECTED", "products": ["p-kopi"] } },
+        { "id": "r-ten", "code": "B", "name": "Semua 10%", "priority": 5, "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "kopi", "qty": 1 },
+        { "id": "l2", "product": "teh", "qty": 1 }
+      ],
+      "expected": {
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-gratis", "name": "Kopi Gratis", "condition_note": null, "status": "APPLIED", "reason": null },
+              { "promotion_id": "r-ten", "name": "Semua 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_APPLIED" } }
+            ],
+            "l2": [
+              { "promotion_id": "r-ten", "name": "Semua 10%", "condition_note": null, "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": []
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false }, "l2": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "a hand-picked promotion is not offered for a line already free",
+      "rules": [
+        { "id": "r-gratis", "code": "A", "name": "Kopi Gratis", "priority": 10, "is_stackable": true, "allow_other_discounts": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "100", "condition": { "scope": "SELECTED", "products": ["p-kopi"] }, "result": { "scope": "SELECTED", "products": ["p-kopi"] } },
+        { "id": "r-ten-kupon", "code": "B", "name": "Kupon 10%", "priority": 5, "is_stackable": true, "allow_other_discounts": true, "condition_type": "NONE", "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" }, "is_manual": true }
+      ],
+      "lines": [
+        { "id": "l1", "product": "kopi", "qty": 1 }
+      ],
+      "expected": {
+        "offers": {
+          "transaction": [],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-gratis", "name": "Kopi Gratis", "condition_note": null, "status": "APPLIED", "reason": null },
+              { "promotion_id": "r-ten-kupon", "name": "Kupon 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_APPLIED" } }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-ten-kupon", "name": "Kupon 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "NOT_APPLIED" } }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "a hand-picked transaction promotion, picked, while every item holds a promotion that combines with no other: blocked, not in use",
+      "rules": [
+        { "id": "r-solo2", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-goprex"] }, "result": { "scope": "SELECTED", "products": ["p-goprex"] } },
+        { "id": "r-des10", "code": "DES10", "name": "Disc 10%", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "goprex", "qty": 2, "tax_rate": 11 }
+      ],
+      "context": { "tax_enabled": true, "manual_promotion_ids": ["r-des10"] },
+      "expected": {
+        "offers": {
+          "transaction": [
+            { "promotion_id": "r-des10", "name": "Disc 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "ALL_NOT_COMBINABLE" } }
+          ],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-solo2", "name": "Beli 2 Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-des10", "name": "Disc 10%", "condition_note": null, "status": "BLOCKED", "reason": { "code": "ALL_NOT_COMBINABLE" } }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false } }, "transaction": { "in_use": false, "offer": false } }
+      }
+    },
+    {
+      "name": "a transaction promotion lands on the items that do not hold such a promotion",
+      "rules": [
+        { "id": "r-solo2", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["p-goprex"] }, "result": { "scope": "SELECTED", "products": ["p-goprex"] } },
+        { "id": "r-des10", "code": "DES10", "name": "Disc 10%", "is_stackable": true, "allow_other_discounts": true, "is_manual": true, "condition_type": "NONE", "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+      ],
+      "lines": [
+        { "id": "l1", "product": "goprex", "qty": 2 },
+        { "id": "l2", "product": "kopi", "qty": 1 }
+      ],
+      "context": { "manual_promotion_ids": ["r-des10"] },
+      "expected": {
+        "offers": {
+          "transaction": [
+            { "promotion_id": "r-des10", "name": "Disc 10%", "condition_note": null, "status": "APPLIED", "reason": null }
+          ],
+          "lines": {
+            "l1": [
+              { "promotion_id": "r-solo2", "name": "Beli 2 Disc 50%", "condition_note": null, "status": "APPLIED", "reason": null }
+            ]
+          },
+          "manual": [
+            { "promotion_id": "r-des10", "name": "Disc 10%", "condition_note": null, "status": "APPLIED", "reason": null }
+          ]
+        },
+        "marks": { "lines": { "l1": { "in_use": true, "offer": false }, "l2": { "in_use": false, "offer": false } }, "transaction": { "in_use": true, "offer": false } }
       }
     }
   ]

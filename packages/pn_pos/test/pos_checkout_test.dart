@@ -335,7 +335,11 @@ void main() {
         ],
       );
       expect(dto.promotions, const [
-        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '5'),
+        POSAppliedPromotionInput(
+          promotionId: 'prm_t',
+          formula: '5',
+          amount: 500,
+        ),
       ]);
       expect(dto.discountOverrides, const [
         POSDiscountOverride(
@@ -343,6 +347,63 @@ void main() {
           promotionId: 'prm_x',
           before: '10',
         ),
+      ]);
+    });
+
+    // The server posts what the till took off with a transaction promotion (the engine leaves out
+    // items holding a promotion that combines with no other), so the sale matches the receipt.
+    // A line promotion sends no amount: the server works it out from the formula.
+    test(
+        'sends what each transaction promotion took off as its amount, and no amount on a line promotion',
+        () {
+      final promoted = line.copyWith(
+        promotions: const [
+          AppliedLinePromo(
+            promotionId: 'prm_1',
+            name: 'Promo',
+            formula: '100',
+            sequence: 1,
+            discountAmount: 36000,
+            allowOtherDiscounts: true,
+          ),
+        ],
+      );
+      final dto = buildCheckoutPayload(
+        shiftId: 'shift_1',
+        outletId: 'out_1',
+        customerId: '',
+        notes: '',
+        tableNumber: '',
+        queueNumber: '',
+        discountAmount: 0,
+        transactionDate: '2026-12-13',
+        lines: [promoted],
+        payments: const [cash],
+        transactionPromotions: const [
+          AppliedTransactionPromo(
+            promotionId: 'prm_t',
+            name: 'T',
+            formula: '5',
+            sequence: 1,
+            discountAmount: 1250.5,
+          ),
+          AppliedTransactionPromo(
+            promotionId: 'prm_u',
+            name: 'U',
+            formula: '#100000',
+            sequence: 2,
+            discountAmount: 0,
+          ),
+        ],
+      );
+      final json = jsonDecode(jsonEncode(dto.toJson())) as Map<String, Object?>;
+      expect(json['promotions'], [
+        {'promotion_id': 'prm_t', 'formula': '5', 'amount': 1250.5},
+        {'promotion_id': 'prm_u', 'formula': '#100000', 'amount': 0},
+      ]);
+      final item = (json['items']! as List).single as Map<String, Object?>;
+      expect(item['promotions'], [
+        {'promotion_id': 'prm_1', 'formula': '100'},
       ]);
     });
 

@@ -20,6 +20,8 @@ PromotionOfferReason _$PromotionOfferReasonFromJson(Map<String, dynamic> json) {
       return PromotionOfferMinAmount.fromJson(json);
     case 'NOT_COMBINABLE':
       return PromotionOfferNotCombinable.fromJson(json);
+    case 'ALL_NOT_COMBINABLE':
+      return PromotionOfferAllNotCombinable.fromJson(json);
     case 'OTHER_LINE':
       return PromotionOfferOtherLine.fromJson(json);
     case 'NOT_APPLIED':
@@ -77,6 +79,7 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
     TResult Function(PromotionOfferMinQty value)? minQty,
     TResult Function(PromotionOfferMinAmount value)? minAmount,
     TResult Function(PromotionOfferNotCombinable value)? notCombinable,
+    TResult Function(PromotionOfferAllNotCombinable value)? allNotCombinable,
     TResult Function(PromotionOfferOtherLine value)? otherLine,
     TResult Function(PromotionOfferNotApplied value)? notApplied,
     required TResult orElse(),
@@ -89,6 +92,8 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
         return minAmount(_that);
       case PromotionOfferNotCombinable() when notCombinable != null:
         return notCombinable(_that);
+      case PromotionOfferAllNotCombinable() when allNotCombinable != null:
+        return allNotCombinable(_that);
       case PromotionOfferOtherLine() when otherLine != null:
         return otherLine(_that);
       case PromotionOfferNotApplied() when notApplied != null:
@@ -116,6 +121,8 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
     required TResult Function(PromotionOfferMinQty value) minQty,
     required TResult Function(PromotionOfferMinAmount value) minAmount,
     required TResult Function(PromotionOfferNotCombinable value) notCombinable,
+    required TResult Function(PromotionOfferAllNotCombinable value)
+        allNotCombinable,
     required TResult Function(PromotionOfferOtherLine value) otherLine,
     required TResult Function(PromotionOfferNotApplied value) notApplied,
   }) {
@@ -127,6 +134,8 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
         return minAmount(_that);
       case PromotionOfferNotCombinable():
         return notCombinable(_that);
+      case PromotionOfferAllNotCombinable():
+        return allNotCombinable(_that);
       case PromotionOfferOtherLine():
         return otherLine(_that);
       case PromotionOfferNotApplied():
@@ -151,6 +160,7 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
     TResult? Function(PromotionOfferMinQty value)? minQty,
     TResult? Function(PromotionOfferMinAmount value)? minAmount,
     TResult? Function(PromotionOfferNotCombinable value)? notCombinable,
+    TResult? Function(PromotionOfferAllNotCombinable value)? allNotCombinable,
     TResult? Function(PromotionOfferOtherLine value)? otherLine,
     TResult? Function(PromotionOfferNotApplied value)? notApplied,
   }) {
@@ -162,6 +172,8 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
         return minAmount(_that);
       case PromotionOfferNotCombinable() when notCombinable != null:
         return notCombinable(_that);
+      case PromotionOfferAllNotCombinable() when allNotCombinable != null:
+        return allNotCombinable(_that);
       case PromotionOfferOtherLine() when otherLine != null:
         return otherLine(_that);
       case PromotionOfferNotApplied() when notApplied != null:
@@ -191,6 +203,7 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
     TResult Function(num need, num have)? minAmount,
     TResult Function(@JsonKey(name: 'promotion_name') String promotionName)?
         notCombinable,
+    TResult Function()? allNotCombinable,
     TResult Function()? otherLine,
     TResult Function()? notApplied,
     required TResult orElse(),
@@ -203,6 +216,8 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
         return minAmount(_that.need, _that.have);
       case PromotionOfferNotCombinable() when notCombinable != null:
         return notCombinable(_that.promotionName);
+      case PromotionOfferAllNotCombinable() when allNotCombinable != null:
+        return allNotCombinable();
       case PromotionOfferOtherLine() when otherLine != null:
         return otherLine();
       case PromotionOfferNotApplied() when notApplied != null:
@@ -234,6 +249,7 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
     required TResult Function(
             @JsonKey(name: 'promotion_name') String promotionName)
         notCombinable,
+    required TResult Function() allNotCombinable,
     required TResult Function() otherLine,
     required TResult Function() notApplied,
   }) {
@@ -245,6 +261,8 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
         return minAmount(_that.need, _that.have);
       case PromotionOfferNotCombinable():
         return notCombinable(_that.promotionName);
+      case PromotionOfferAllNotCombinable():
+        return allNotCombinable();
       case PromotionOfferOtherLine():
         return otherLine();
       case PromotionOfferNotApplied():
@@ -272,6 +290,7 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
     TResult? Function(num need, num have)? minAmount,
     TResult? Function(@JsonKey(name: 'promotion_name') String promotionName)?
         notCombinable,
+    TResult? Function()? allNotCombinable,
     TResult? Function()? otherLine,
     TResult? Function()? notApplied,
   }) {
@@ -283,6 +302,8 @@ extension PromotionOfferReasonPatterns on PromotionOfferReason {
         return minAmount(_that.need, _that.have);
       case PromotionOfferNotCombinable() when notCombinable != null:
         return notCombinable(_that.promotionName);
+      case PromotionOfferAllNotCombinable() when allNotCombinable != null:
+        return allNotCombinable();
       case PromotionOfferOtherLine() when otherLine != null:
         return otherLine();
       case PromotionOfferNotApplied() when notApplied != null:
@@ -576,6 +597,41 @@ class _$PromotionOfferNotCombinableCopyWithImpl<$Res>
           : promotionName // ignore: cast_nullable_to_non_nullable
               as String,
     ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class PromotionOfferAllNotCombinable implements PromotionOfferReason {
+  const PromotionOfferAllNotCombinable({String? $type})
+      : $type = $type ?? 'ALL_NOT_COMBINABLE';
+  factory PromotionOfferAllNotCombinable.fromJson(Map<String, dynamic> json) =>
+      _$PromotionOfferAllNotCombinableFromJson(json);
+
+  @JsonKey(name: 'code')
+  final String $type;
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$PromotionOfferAllNotCombinableToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is PromotionOfferAllNotCombinable);
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'PromotionOfferReason.allNotCombinable()';
   }
 }
 
@@ -1109,6 +1165,11 @@ mixin _$PromotionOffers {
   /// is left out.
   Map<String, List<PromotionOffer>> get lines;
 
+  /// Every hand-picked promotion, line or transaction, as the Promo Transaksi list shows it.
+  /// APPLIED only once it takes something off somewhere; a picked one that lands nowhere is not
+  /// in use.
+  List<PromotionOffer> get manual;
+
   /// Create a copy of PromotionOffers
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1128,7 +1189,8 @@ mixin _$PromotionOffers {
             other is PromotionOffers &&
             const DeepCollectionEquality()
                 .equals(other.transaction, _this.transaction) &&
-            const DeepCollectionEquality().equals(other.lines, _this.lines));
+            const DeepCollectionEquality().equals(other.lines, _this.lines) &&
+            const DeepCollectionEquality().equals(other.manual, _this.manual));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1138,13 +1200,14 @@ mixin _$PromotionOffers {
     return Object.hash(
         runtimeType,
         const DeepCollectionEquality().hash(_this.transaction),
-        const DeepCollectionEquality().hash(_this.lines));
+        const DeepCollectionEquality().hash(_this.lines),
+        const DeepCollectionEquality().hash(_this.manual));
   }
 
   @override
   String toString() {
     final _this = this as PromotionOffers;
-    return 'PromotionOffers(transaction: ${_this.transaction}, lines: ${_this.lines})';
+    return 'PromotionOffers(transaction: ${_this.transaction}, lines: ${_this.lines}, manual: ${_this.manual})';
   }
 }
 
@@ -1156,7 +1219,8 @@ abstract mixin class $PromotionOffersCopyWith<$Res> {
   @useResult
   $Res call(
       {List<PromotionOffer> transaction,
-      Map<String, List<PromotionOffer>> lines});
+      Map<String, List<PromotionOffer>> lines,
+      List<PromotionOffer> manual});
 }
 
 /// @nodoc
@@ -1174,6 +1238,7 @@ class _$PromotionOffersCopyWithImpl<$Res>
   $Res call({
     Object? transaction = null,
     Object? lines = null,
+    Object? manual = null,
   }) {
     return _then(PromotionOffers(
       transaction: null == transaction
@@ -1184,6 +1249,10 @@ class _$PromotionOffersCopyWithImpl<$Res>
           ? _self.lines
           : lines // ignore: cast_nullable_to_non_nullable
               as Map<String, List<PromotionOffer>>,
+      manual: null == manual
+          ? _self.manual
+          : manual // ignore: cast_nullable_to_non_nullable
+              as List<PromotionOffer>,
     ));
   }
 }
@@ -1281,15 +1350,17 @@ extension PromotionOffersPatterns on PromotionOffers {
 
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>(
-    TResult Function(List<PromotionOffer> transaction,
-            Map<String, List<PromotionOffer>> lines)?
+    TResult Function(
+            List<PromotionOffer> transaction,
+            Map<String, List<PromotionOffer>> lines,
+            List<PromotionOffer> manual)?
         $default, {
     required TResult orElse(),
   }) {
     final _that = this;
     switch (_that) {
       case _PromotionOffers() when $default != null:
-        return $default(_that.transaction, _that.lines);
+        return $default(_that.transaction, _that.lines, _that.manual);
       case _:
         return orElse();
     }
@@ -1310,14 +1381,16 @@ extension PromotionOffersPatterns on PromotionOffers {
 
   @optionalTypeArgs
   TResult when<TResult extends Object?>(
-    TResult Function(List<PromotionOffer> transaction,
-            Map<String, List<PromotionOffer>> lines)
+    TResult Function(
+            List<PromotionOffer> transaction,
+            Map<String, List<PromotionOffer>> lines,
+            List<PromotionOffer> manual)
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _PromotionOffers():
-        return $default(_that.transaction, _that.lines);
+        return $default(_that.transaction, _that.lines, _that.manual);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -1337,14 +1410,16 @@ extension PromotionOffersPatterns on PromotionOffers {
 
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>(
-    TResult? Function(List<PromotionOffer> transaction,
-            Map<String, List<PromotionOffer>> lines)?
+    TResult? Function(
+            List<PromotionOffer> transaction,
+            Map<String, List<PromotionOffer>> lines,
+            List<PromotionOffer> manual)?
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _PromotionOffers() when $default != null:
-        return $default(_that.transaction, _that.lines);
+        return $default(_that.transaction, _that.lines, _that.manual);
       case _:
         return null;
     }
@@ -1357,9 +1432,11 @@ class _PromotionOffers implements PromotionOffers {
   const _PromotionOffers(
       {List<PromotionOffer> transaction = const <PromotionOffer>[],
       Map<String, List<PromotionOffer>> lines =
-          const <String, List<PromotionOffer>>{}})
+          const <String, List<PromotionOffer>>{},
+      List<PromotionOffer> manual = const <PromotionOffer>[]})
       : _transaction = transaction,
-        _lines = lines;
+        _lines = lines,
+        _manual = manual;
   factory _PromotionOffers.fromJson(Map<String, dynamic> json) =>
       _$PromotionOffersFromJson(json);
 
@@ -1389,6 +1466,22 @@ class _PromotionOffers implements PromotionOffers {
     return EqualUnmodifiableMapView(_lines);
   }
 
+  /// Every hand-picked promotion, line or transaction, as the Promo Transaksi list shows it.
+  /// APPLIED only once it takes something off somewhere; a picked one that lands nowhere is not
+  /// in use.
+  final List<PromotionOffer> _manual;
+
+  /// Every hand-picked promotion, line or transaction, as the Promo Transaksi list shows it.
+  /// APPLIED only once it takes something off somewhere; a picked one that lands nowhere is not
+  /// in use.
+  @override
+  @JsonKey()
+  List<PromotionOffer> get manual {
+    if (_manual is EqualUnmodifiableListView) return _manual;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_manual);
+  }
+
   /// Create a copy of PromotionOffers
   /// with the given fields replaced by the non-null parameter values.
   @override
@@ -1411,7 +1504,8 @@ class _PromotionOffers implements PromotionOffers {
             other is _PromotionOffers &&
             const DeepCollectionEquality()
                 .equals(other.transaction, _transaction) &&
-            const DeepCollectionEquality().equals(other.lines, _lines));
+            const DeepCollectionEquality().equals(other.lines, _lines) &&
+            const DeepCollectionEquality().equals(other.manual, _manual));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1420,12 +1514,13 @@ class _PromotionOffers implements PromotionOffers {
     return Object.hash(
         runtimeType,
         const DeepCollectionEquality().hash(_transaction),
-        const DeepCollectionEquality().hash(_lines));
+        const DeepCollectionEquality().hash(_lines),
+        const DeepCollectionEquality().hash(_manual));
   }
 
   @override
   String toString() {
-    return 'PromotionOffers(transaction: $transaction, lines: $lines)';
+    return 'PromotionOffers(transaction: $transaction, lines: $lines, manual: $manual)';
   }
 }
 
@@ -1439,7 +1534,8 @@ abstract mixin class _$PromotionOffersCopyWith<$Res>
   @useResult
   $Res call(
       {List<PromotionOffer> transaction,
-      Map<String, List<PromotionOffer>> lines});
+      Map<String, List<PromotionOffer>> lines,
+      List<PromotionOffer> manual});
 }
 
 /// @nodoc
@@ -1457,6 +1553,7 @@ class __$PromotionOffersCopyWithImpl<$Res>
   $Res call({
     Object? transaction = null,
     Object? lines = null,
+    Object? manual = null,
   }) {
     return _then(_PromotionOffers(
       transaction: null == transaction
@@ -1467,6 +1564,10 @@ class __$PromotionOffersCopyWithImpl<$Res>
           ? _self._lines
           : lines // ignore: cast_nullable_to_non_nullable
               as Map<String, List<PromotionOffer>>,
+      manual: null == manual
+          ? _self._manual
+          : manual // ignore: cast_nullable_to_non_nullable
+              as List<PromotionOffer>,
     ));
   }
 }

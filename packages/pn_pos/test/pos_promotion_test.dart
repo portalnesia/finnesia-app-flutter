@@ -1111,7 +1111,11 @@ void main() {
         ],
       );
       expect(header.promotions, const [
-        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '5'),
+        POSAppliedPromotionInput(
+          promotionId: 'prm_t',
+          formula: '5',
+          amount: 100,
+        ),
       ]);
       expect(header.discountOverrides, const [
         POSDiscountOverride(

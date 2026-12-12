@@ -3883,6 +3883,12 @@ abstract class L10n {
   /// **'Nota ini sudah kena promo {name}, jadi promo ini tidak bisa ditambahkan'**
   String tillPromoReasonNotCombinableBill(String name);
 
+  /// No description provided for @tillPromoReasonAllNotCombinable.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini tidak bisa ditambahkan'**
+  String get tillPromoReasonAllNotCombinable;
+
   /// No description provided for @tillPromoReasonOtherLine.
   ///
   /// In id, this message translates to:

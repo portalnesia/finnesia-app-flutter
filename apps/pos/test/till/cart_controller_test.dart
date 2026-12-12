@@ -1252,9 +1252,12 @@ void main() {
           promotions: POSPromotionSyncResponse(
             enabled: true,
             promotions: [
+              // Combines with others: a line holding a promotion that combines with no other is
+              // out of the transaction promotion's reach, and this case is about both landing.
               POSPromotionRule(
                 id: 'two',
                 name: 'Dua lebih hemat',
+                isStackable: true,
                 conditionType: 'ITEM_QTY',
                 minQty: 2,
                 resultType: 'ITEM_DISCOUNT',

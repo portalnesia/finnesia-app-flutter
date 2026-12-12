@@ -56,6 +56,18 @@ Map<String, dynamic> _$PromotionOfferNotCombinableToJson(
       'code': instance.$type,
     };
 
+PromotionOfferAllNotCombinable _$PromotionOfferAllNotCombinableFromJson(
+        Map<String, dynamic> json) =>
+    PromotionOfferAllNotCombinable(
+      $type: json['code'] as String?,
+    );
+
+Map<String, dynamic> _$PromotionOfferAllNotCombinableToJson(
+        PromotionOfferAllNotCombinable instance) =>
+    <String, dynamic>{
+      'code': instance.$type,
+    };
+
 PromotionOfferOtherLine _$PromotionOfferOtherLineFromJson(
         Map<String, dynamic> json) =>
     PromotionOfferOtherLine(
@@ -123,12 +135,17 @@ _PromotionOffers _$PromotionOffersFromJson(Map<String, dynamic> json) =>
                     .toList()),
           ) ??
           const <String, List<PromotionOffer>>{},
+      manual: (json['manual'] as List<dynamic>?)
+              ?.map((e) => PromotionOffer.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const <PromotionOffer>[],
     );
 
 Map<String, dynamic> _$PromotionOffersToJson(_PromotionOffers instance) =>
     <String, dynamic>{
       'transaction': instance.transaction,
       'lines': instance.lines,
+      'manual': instance.manual,
     };
 
 _DiscountMark _$DiscountMarkFromJson(Map<String, dynamic> json) =>

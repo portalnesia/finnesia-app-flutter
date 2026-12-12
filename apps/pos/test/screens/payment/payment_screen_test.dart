@@ -854,7 +854,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sent.promotions, const [
-        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#5000'),
+        POSAppliedPromotionInput(
+          promotionId: 'prm_t',
+          formula: '#5000',
+          amount: 5000,
+        ),
       ]);
       expect(sent.discountOverrides?.single.promotionId, 'prm_x');
       // A flat bill discount is capped at what the promotions leave: 15000 - 5000.
@@ -907,7 +911,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(queued.payload.promotions, const [
-        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#5000'),
+        POSAppliedPromotionInput(
+          promotionId: 'prm_t',
+          formula: '#5000',
+          amount: 5000,
+        ),
       ]);
       expect(queued.payload.discountOverrides?.single.promotionId, 'prm_x');
     });

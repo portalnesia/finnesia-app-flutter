@@ -1161,6 +1161,69 @@ void main() {
       },
     );
 
+    // `pos-cart-panel.tsx` reads each hand-picked row off `offers.manual`: one that cannot take
+    // anything off is greyed out with the reason, Gunakan closed and no Batalkan, picked or not.
+    const allHeldReason =
+        'Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini '
+        'tidak bisa ditambahkan';
+    Finder inDialog(Finder f) =>
+        find.descendant(of: find.byType(AlertDialog), matching: f);
+
+    for (final picked in const [false, true]) {
+      testWidgets(
+        'Promo Transaksi greys out a hand-picked transaction promotion while every item holds '
+        'a promotion that combines with no other (picked: $picked)',
+        (tester) async {
+          final r = promoRig([
+            rule('l1', name: 'Hemat Barang', result: 'ITEM_DISCOUNT'),
+            rule('m1', name: 'Follow IG', isManual: true),
+          ]);
+          r.cart.add(product('a', price: 20000));
+          if (picked) r.cart.setPromotionPicked('m1', picked: true);
+          await pumpWith(tester, r.cart, r.detail);
+          // The item promotion alone: the picked one takes nothing off.
+          expect(r.cart.payable, 18000);
+
+          await tester.tap(find.byKey(const Key('promo-transaction-open')));
+          await tester.pumpAndSettle();
+          expect(inDialog(find.text('Follow IG')), findsOneWidget);
+          expect(inDialog(find.text(allHeldReason)), findsOneWidget);
+          expect(inDialog(find.text('Batalkan')), findsNothing);
+          final use = tester.widget<OutlinedButton>(
+            find.byKey(const Key('promo-offer-m1')),
+          );
+          expect(use.onPressed, isNull);
+          expect(find.byKey(const Key('promo-use-m1')), findsNothing);
+        },
+      );
+    }
+
+    testWidgets(
+      'Promo Transaksi greys out a hand-picked promotion not reached yet, with what it needs',
+      (tester) async {
+        final r = promoRig([
+          rule('m1', name: 'Follow IG', isManual: true).copyWith(minQty: 3),
+        ]);
+        r.cart.add(product('a', price: 20000));
+        await pumpWith(tester, r.cart, r.detail);
+
+        await tester.tap(find.byKey(const Key('promo-transaction-open')));
+        await tester.pumpAndSettle();
+        expect(
+          // Every item counts toward it, so the items are told in general.
+          inDialog(find.text('Beli minimal 3 barang promo ini (baru 1)')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<OutlinedButton>(find.byKey(const Key('promo-offer-m1')))
+              .onPressed,
+          isNull,
+        );
+        expect(find.byKey(const Key('promo-use-m1')), findsNothing);
+      },
+    );
+
     // KONTRAK-PERBAIKAN-AKHIR "Promo yang dilepas bisa dipakai lagi", revised: the hand-picked
     // promotions' Batalkan / Gunakan pair, without a confirmation.
     testWidgets(

@@ -1193,6 +1193,7 @@
       }
     }
   },
+  "tillPromoReasonAllNotCombinable": "Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini tidak bisa ditambahkan",
   "tillPromoReasonOtherLine": "Diskonnya diberikan ke barang lain yang lebih murah di keranjang",
   "tillPromoReasonNotApplied": "Belum bisa dipakai di keranjang ini",
   "tillInitialDiscountChange": "Ubah",

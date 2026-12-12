@@ -1378,7 +1378,11 @@ void main() {
         );
 
         expect(entry.payload.promotions, const [
-          POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#1000'),
+          POSAppliedPromotionInput(
+            promotionId: 'prm_t',
+            formula: '#1000',
+            amount: 1000,
+          ),
         ]);
         expect(entry.payload.discountOverrides?.single.promotionId, 'prm_x');
       });
@@ -1561,7 +1565,11 @@ void main() {
         expect(entry.payload.discountAmount, isNull);
         expect(entry.payload.discountPercent, isNull);
         expect(entry.payload.promotions, const [
-          POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#1000'),
+          POSAppliedPromotionInput(
+            promotionId: 'prm_t',
+            formula: '#1000',
+            amount: 1000,
+          ),
         ]);
         expect(entry.receipt.discountAmount, 1000);
         expect(entry.receipt.grandTotal, 34000);

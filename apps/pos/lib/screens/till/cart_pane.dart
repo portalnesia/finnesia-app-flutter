@@ -1367,6 +1367,7 @@ String? promoOfferReason(
     bill
         ? l10n.tillPromoReasonNotCombinableBill(promotionName)
         : l10n.tillPromoReasonNotCombinable(promotionName),
+  PromotionOfferAllNotCombinable() => l10n.tillPromoReasonAllNotCombinable,
   PromotionOfferOtherLine() => l10n.tillPromoReasonOtherLine,
   PromotionOfferNotApplied() => l10n.tillPromoReasonNotApplied,
 };
@@ -1565,6 +1566,18 @@ void _showPromoTransaction(
           permissions.canOverridePromotion,
         );
         final offered = _offeredTransaction(cart, cart.promotionOffers);
+        // Where each hand-picked promotion stands. One that cannot take anything off (not reached,
+        // or every item holding a promotion it cannot join) is greyed out with the reason, picked
+        // or not: Batalkan only shows while it is really on the sale.
+        final standing = {
+          for (final o
+              in cart.promotionOffers?.manual ?? const <PromotionOffer>[])
+            o.promotionId: o,
+        };
+        bool inUse(String id) => switch (standing[id]) {
+          final o? => o.status == PromotionOfferStatus.applied,
+          null => picked.contains(id),
+        };
         Widget row({
           required String title,
           String? subtitle,
@@ -1595,27 +1608,32 @@ void _showPromoTransaction(
                     style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
                   ),
                   for (final promo in cart.manualPromotions)
-                    row(
-                      title: promo.name,
-                      subtitle: promo.conditionNote,
-                      action: picked.contains(promo.id)
-                          ? OutlinedButton(
-                              key: Key('promo-use-${promo.id}'),
-                              onPressed: () => cart.setPromotionPicked(
-                                promo.id,
-                                picked: false,
+                    if (standing[promo.id] case final o?
+                        when o.status != PromotionOfferStatus.applied &&
+                            o.status != PromotionOfferStatus.available)
+                      PromoOfferRow(cart: cart, offer: o, bill: true)
+                    else
+                      row(
+                        title: promo.name,
+                        subtitle: promo.conditionNote,
+                        action: inUse(promo.id)
+                            ? OutlinedButton(
+                                key: Key('promo-use-${promo.id}'),
+                                onPressed: () => cart.setPromotionPicked(
+                                  promo.id,
+                                  picked: false,
+                                ),
+                                child: Text(l10n.tillPromoCancel),
+                              )
+                            : FilledButton(
+                                key: Key('promo-use-${promo.id}'),
+                                onPressed: () => cart.setPromotionPicked(
+                                  promo.id,
+                                  picked: true,
+                                ),
+                                child: Text(l10n.tillPromoUse),
                               ),
-                              child: Text(l10n.tillPromoCancel),
-                            )
-                          : FilledButton(
-                              key: Key('promo-use-${promo.id}'),
-                              onPressed: () => cart.setPromotionPicked(
-                                promo.id,
-                                picked: true,
-                              ),
-                              child: Text(l10n.tillPromoUse),
-                            ),
-                    ),
+                      ),
                   for (final promo in automatic)
                     row(
                       title: promo.name,
