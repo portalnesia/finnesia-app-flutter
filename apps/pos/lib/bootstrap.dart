@@ -13,6 +13,8 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_serial_cache_store.dart';
+import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/environment.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
@@ -63,6 +65,8 @@ class AppServices extends ChangeNotifier {
     LinkPort? link,
     PushMessagingPort? pushMessaging,
     this.pricingCacheStore,
+    this.serialCacheStore,
+    this.serialWarningStore,
   }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? ''),
        pushController = pushMessaging == null
            ? null
@@ -79,6 +83,7 @@ class AppServices extends ChangeNotifier {
       queue: this.pendingSaleStore,
       session: session,
       analytics: analytics,
+      serialWarnings: serialWarningStore,
     );
     _lastAnalyticsSession = session.current;
     _setAccountMode(session.current?.branding?.accountMode, force: true);
@@ -178,6 +183,15 @@ class AppServices extends ChangeNotifier {
   /// product, which is what a test that boots the app without one wants, since a sync would
   /// take answers its fake transport queued for other requests.
   final PricingCacheStore? pricingCacheStore;
+
+  /// Where the numbers on hand are kept for checking a number offline (`plan/nomor-seri`). Null:
+  /// the till does not sync them and sells without numbers, which is what a test that boots the
+  /// app without one wants.
+  final SerialCacheStore? serialCacheStore;
+
+  /// Where the numbers the server dropped from queued sales are kept until the cashier has seen
+  /// them. Null: they are not kept.
+  final SerialWarningStore? serialWarningStore;
 
   /// Drains [pendingSaleStore] in the background (`plan/offline-queue/README.md` §5.2, step Q6).
   late final QueueSync queueSync;
@@ -280,6 +294,8 @@ class AppServices extends ChangeNotifier {
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
     pricingCache: pricingCacheStore,
+    serialCache: serialCacheStore,
+    serialWarnings: serialWarningStore,
     analytics: analytics,
   );
 
@@ -395,6 +411,8 @@ Future<BootResult> bootstrap({
   LinkPort? link,
   PushMessagingPort? pushMessaging,
   PricingCacheStore? pricingCacheStore,
+  SerialCacheStore? serialCacheStore,
+  SerialWarningStore? serialWarningStore,
   Future<void> Function() delay = _pollEvery2Seconds,
   Duration pollTimeout = _pollFor,
   DateTime Function() now = DateTime.now,
@@ -453,6 +471,8 @@ Future<BootResult> bootstrap({
       link: link,
       pushMessaging: pushMessaging,
       pricingCacheStore: pricingCacheStore,
+      serialCacheStore: serialCacheStore,
+      serialWarningStore: serialWarningStore,
     ),
   );
 }

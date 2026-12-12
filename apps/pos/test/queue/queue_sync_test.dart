@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_fake.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
@@ -126,7 +128,11 @@ Future<SessionHolder> signedIn({String userId = 'u1'}) async {
   SessionHolder session,
   FakeAnalytics analytics,
 })
-rig({Duration interval = const Duration(hours: 1), SessionHolder? session}) {
+rig({
+  Duration interval = const Duration(hours: 1),
+  SessionHolder? session,
+  SerialWarningStore? serialWarnings,
+}) {
   final transport = FakeApiTransport();
   final queue = FakePendingSaleStore();
   final resolvedSession = session ?? SessionHolder(FakeStorePort());
@@ -138,6 +144,7 @@ rig({Duration interval = const Duration(hours: 1), SessionHolder? session}) {
       session: resolvedSession,
       analytics: analytics,
       interval: interval,
+      serialWarnings: serialWarnings,
     ),
     transport: transport,
     queue: queue,
@@ -825,6 +832,88 @@ void main() {
       await r.sync.sync();
 
       expect(r.analytics.logged, isEmpty);
+    });
+  });
+
+  // `plan/nomor-seri` §6.3 and §4.4 butir 4: a queued sale the server took without some of its
+  // numbers is noted for the cashier, and every pass that sent a sale tells the till its numbers
+  // on hand changed (web: `POS_SERIAL_REFRESH_EVENT`).
+  group('serial numbers', () {
+    TransportResponse warnedSale() {
+      final sale = jsonDecode(saleJson) as Map<String, dynamic>;
+      return json(
+        200,
+        jsonEncode({
+          'data': {
+            ...sale,
+            'serial_warnings': [
+              {
+                'line_no': 1,
+                'product_id': 'p1',
+                'number': 'IMEI-2',
+                'code': 'serial_not_available',
+              },
+            ],
+          },
+        }),
+      );
+    }
+
+    test('a sale sent with dropped numbers is noted, and the one behind it '
+        'still goes', () async {
+      final warnings = FakeSerialWarningStore();
+      final r = rig(session: await signedIn(), serialWarnings: warnings);
+      addTearDown(r.sync.dispose);
+      await r.queue.enqueue(entry(ref: 'REF-1'));
+      await r.queue.enqueue(entry(ref: 'REF-2'));
+      r.transport
+        ..respond(shiftAnswer())
+        ..respond(warnedSale())
+        ..respond(saleAnswer());
+
+      await r.sync.sync();
+
+      expect(await r.queue.readAll(), isEmpty);
+      final noted = await warnings.readAll('comp_1');
+      expect(noted.single.clientRef, 'REF-1');
+      expect(noted.single.saleNumber, 'POS-0001');
+      expect(noted.single.warnings.single.number, 'IMEI-2');
+      // Not waiting and not failed: the sale is recorded.
+      expect(r.sync.pendingCount, 0);
+      expect(r.sync.failedCount, 0);
+    });
+
+    test('a pass that sent a sale tells the till', () async {
+      final r = rig(session: await signedIn());
+      addTearDown(r.sync.dispose);
+      var told = 0;
+      r.sync.salesSent.addListener(() => told++);
+      await r.queue.enqueue(entry());
+      r.transport
+        ..respond(shiftAnswer())
+        ..respond(saleAnswer());
+
+      await r.sync.sync();
+
+      expect(told, 1);
+    });
+
+    test('a pass that sent nothing does not', () async {
+      final r = rig(session: await signedIn());
+      addTearDown(r.sync.dispose);
+      var told = 0;
+      r.sync.salesSent.addListener(() => told++);
+      await r.queue.enqueue(entry());
+      r.transport
+        ..respond(shiftAnswer())
+        ..fail(TransportException('offline'));
+
+      await r.sync.sync();
+      // An empty queue sends nothing either.
+      await r.queue.remove('REF-1');
+      await r.sync.sync();
+
+      expect(told, 0);
     });
   });
 }

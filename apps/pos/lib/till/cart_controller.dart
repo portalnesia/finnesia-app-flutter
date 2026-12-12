@@ -9,17 +9,42 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:pn_pos/src/pos_bundle_recipe.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart' as pos_bundle_serial;
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_cart.dart' as pos_cart;
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_promotion.dart' as pos_promotion;
+import 'package:pn_pos/src/pos_promotion_offer.dart';
+import 'package:pn_pos/src/pos_promotion_offer.dart' as pos_offer;
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
+
+/// Where the cart reads the numbers it fills production-number lines from: the numbers on hand
+/// (`SerialSync.numbers`), the ones other held baskets keep, and the device's date for expiry.
+/// [onShort] hears about lines the lots on hand could not cover.
+class CartSerialSource {
+  const CartSerialSource({
+    required this.numbers,
+    required this.taken,
+    required this.today,
+    this.onShort,
+  });
+
+  final List<POSSerialNumber> Function() numbers;
+  final List<TakenSerial> Function() taken;
+  final String Function() today;
+  final void Function(List<SerialAutofillShort> short)? onShort;
+}
 
 /// The basket on the till.
 ///
@@ -110,6 +135,7 @@ class CartController extends ChangeNotifier {
   void notifyListeners() {
     _summary = null;
     _releasedPromotions = null;
+    _promotionOffers = null;
     super.notifyListeners();
   }
 
@@ -194,8 +220,9 @@ class CartController extends ChangeNotifier {
   CartPromotionResult _evaluateFor(
     List<CartLine> lines,
     CartPromotionHeader picks,
-    PricingCustomer customer,
-  ) {
+    PricingCustomer customer, [
+    DateTime? at,
+  ]) {
     final rules = _pricing.promotions?.promotions;
     final pricing = _cartPricing;
     if (rules == null && pricing == null && !lines.any(hasPricingParts)) {
@@ -205,13 +232,17 @@ class CartController extends ChangeNotifier {
         manualPromotions: const [],
       );
     }
-    final at = _now();
-    final date = _isoDate(at);
+    final ctx = _promotionContext(picks, at ?? _now());
     return applyCartPromotions(
-      priceCart(lines, date: date, pricing: pricing, customer: customer),
+      priceCart(lines, date: ctx.date, pricing: pricing, customer: customer),
       rules,
+      ctx,
+    );
+  }
+
+  PromotionContext _promotionContext(CartPromotionHeader picks, DateTime at) =>
       PromotionContext(
-        date: date,
+        date: _isoDate(at),
         clock: _clock(at),
         branchId: _branchId,
         outletId: outletId,
@@ -219,9 +250,27 @@ class CartController extends ChangeNotifier {
         taxInclusive: _preferences?.priceIncludesTax == true,
         manualPromotionIds: picks.manualPromotionIds,
         excludedPromotionIds: picks.excludedPromotionIds,
-      ),
+      );
+
+  // When the basket was last worked out: the offers read the same minute as the lines.
+  DateTime? _evaluatedAt;
+
+  /// Every promotion that applies here and now for each line and for the sale, with where it
+  /// stands ([promotionOffers] of `pn_pos`): the lists of the discount dialogs and the dots on
+  /// the cart's buttons. Null while the promotions add-on is off. Worked out once per change,
+  /// for the same rules, picks and minute as [lines].
+  PromotionOffers? get promotionOffers {
+    final rules = _pricing.promotions?.promotions;
+    final at = _evaluatedAt;
+    if (rules == null || at == null) return null;
+    return _promotionOffers ??= pos_offer.promotionOffers(
+      _evaluated,
+      rules,
+      _promotionContext(_header, at),
     );
   }
+
+  PromotionOffers? _promotionOffers;
 
   // The outlet's branch as either sync names it (`branch_id || ...`: an empty one is none).
   String get _branchId {
@@ -232,7 +281,9 @@ class CartController extends ChangeNotifier {
 
   /// Works the basket out again and tells listeners.
   void _changed() {
-    _evaluated = evaluate(_entered);
+    final at = _now();
+    _evaluatedAt = at;
+    _evaluated = _evaluateFor(_entered, _header, _customer, at);
     _lines = _evaluated.lines;
     notifyListeners();
   }
@@ -345,8 +396,9 @@ class CartController extends ChangeNotifier {
 
   /// The plan of a part of a split bill for [selection]. A priced or promoted cart works each side
   /// out again on its own lines (`repricedSplit`), from what was entered; any other splits exactly
-  /// as before.
-  SplitPlan planPart(SplitSelection selection) {
+  /// as before. [picks] are the IMEIs the cashier ticked to go with the part; a line without
+  /// ticks gives its last numbers.
+  SplitPlan planPart(SplitSelection selection, [SerialPicks picks = const {}]) {
     final priced =
         _pricing.promotions != null ||
         _cartPricing != null ||
@@ -357,6 +409,7 @@ class CartController extends ChangeNotifier {
         selection,
         _billDiscount,
         preferences: _preferences,
+        picks: picks,
       );
     }
     return repricedSplit(
@@ -365,6 +418,7 @@ class CartController extends ChangeNotifier {
       _billDiscount,
       _preferences,
       evaluate,
+      picks: picks,
     );
   }
 
@@ -440,15 +494,95 @@ class CartController extends ChangeNotifier {
 
   int _resumedSequence = 0;
 
-  void add(Product product) {
-    _entered = addToCart(_entered, product);
+  /// What the cart takes serial and production numbers from (`plan/nomor-seri`); null while the
+  /// add-on is off, and then no line is filled.
+  CartSerialSource? serialSource;
+
+  /// [after] with the units the production-number lines gained filled from the lots on hand
+  /// (`autofillGrownBatchLines`): nearest expiry first, less what this cart and the held baskets
+  /// already hold. Lines that ran short are told to [CartSerialSource.onShort].
+  List<CartLine> _filled(List<CartLine> before, List<CartLine> after) {
+    final source = serialSource;
+    if (source == null) return after;
+    final result = autofillGrownBatchLines(
+      before,
+      after,
+      source.numbers(),
+      source.taken(),
+      source.today(),
+    );
+    if (result.short.isNotEmpty) source.onShort?.call(result.short);
+    return result.lines;
+  }
+
+  /// Rings [product] up. A bundle gets [bundleComponents] (its numbered components, from the
+  /// serial sync) on a line that has none yet.
+  void add(Product product, {List<BundleSerialComponent>? bundleComponents}) {
+    final before = _entered;
+    var next = addToCart(before, product);
+    if (bundleComponents != null) {
+      next = attachBundleComponents(next, product.id, bundleComponents);
+    }
+    _entered = _filled(before, next);
     _changed();
     unawaited(_analytics.logEvent('tenant_item_added_to_cart'));
   }
 
+  /// Gives the bundle lines of [productId] that have none yet their numbered [components]: the
+  /// recipe read after the line went in.
+  void attachComponents(
+    String productId,
+    List<BundleSerialComponent> components,
+  ) {
+    final next = attachBundleComponents(_entered, productId, components);
+    if (identical(next, _entered)) return;
+    _entered = next;
+    _changed();
+  }
+
+  /// Puts the scanned or typed [serial] of [product] in the cart (`addSerialToCart`): on its line,
+  /// or a new one. [taken] are the numbers other baskets hold. Refused, nothing changes.
+  AddSerialResult addSerial(
+    Product product,
+    CartSerial serial, {
+    List<TakenSerial> taken = const [],
+  }) {
+    final result = addSerialToCart(_entered, product, serial, taken: taken);
+    if (result case AddSerialOk(:final lines)) {
+      _entered = lines;
+      _changed();
+    }
+    return result;
+  }
+
+  /// The numbers the dialog saved for [lineId] (`setLineSerials`): an IMEI removed takes its unit
+  /// with it.
+  void setLineSerials(String lineId, List<CartSerial> serials) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = pos_cart.setLineSerials(_entered, lineId, serials);
+    _changed();
+  }
+
+  /// The numbers the dialog saved for the component [productId] of the bundle line [lineId].
+  void setComponentSerials(
+    String lineId,
+    String productId,
+    List<CartSerial> serials,
+  ) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = pos_bundle_serial.setComponentSerials(
+      _entered,
+      lineId,
+      productId,
+      serials,
+    );
+    _changed();
+  }
+
   void setQty(String lineId, num qty) {
     if (!_entered.any((line) => line.id == lineId)) return;
-    _entered = setLineQty(_entered, lineId, qty);
+    final before = _entered;
+    _entered = _filled(before, setLineQty(before, lineId, qty));
     _changed();
   }
 
@@ -491,10 +625,14 @@ class CartController extends ChangeNotifier {
               line.note == removed.line.note,
         )
         .firstOrNull;
+    final before = _entered;
     if (same != null) {
       // The product was rung up again in the meantime. A second row for one product would
       // print twice on the receipt, so the quantities are joined into the row that is there.
-      _entered = setLineQty(_entered, same.id, same.qty + removed.line.qty);
+      _entered = _filled(
+        before,
+        setLineQty(before, same.id, same.qty + removed.line.qty),
+      );
     } else {
       final at = removed.index.clamp(0, _entered.length);
       _entered = [..._entered.take(at), removed.line, ..._entered.skip(at)];

@@ -8,6 +8,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache_fake.dart';
+import 'package:pn_pos/src/pos_serial_cache.dart';
+import 'package:pn_pos/src/pos_serial_cache_fake.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
@@ -57,6 +62,8 @@ class Rig {
   final holdStore = FakeHoldOrderStore();
   final pendingSaleStore = FakePendingSaleStore();
   final pricingCache = FakePricingCacheStore();
+  final serialCache = FakeSerialCacheStore();
+  final serialWarnings = FakeSerialWarningStore();
   final analytics = FakeAnalytics();
 
   DeviceResetDeps get deps => (
@@ -65,6 +72,8 @@ class Rig {
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
     pricingCache: pricingCache,
+    serialCache: serialCache,
+    serialWarnings: serialWarnings,
     analytics: analytics,
   );
 
@@ -186,6 +195,40 @@ void main() {
       );
       expect(rig.pricingCache.clears, 1);
     });
+
+    test(
+      'the stock numbers and the notes of dropped numbers go with them',
+      () async {
+        final rig = Rig()..answer();
+        await rig.pair();
+        await rig.serialCache.write(
+          'comp_1',
+          'out_1',
+          const SerialCache(numbers: [], syncedAt: '2026-12-12T03:00:00.000Z'),
+        );
+        await rig.serialWarnings.put(
+          const SerialWarningEntry(
+            companyId: 'comp_1',
+            clientRef: 'ref_1',
+            paidAt: '2026-12-12T03:00:00.000Z',
+            warnings: [
+              POSSerialWarning(
+                lineNo: 1,
+                number: '356938035643809',
+                code: 'serial_not_available',
+              ),
+            ],
+          ),
+        );
+
+        await resetDevice(rig.deps);
+
+        expect(await rig.serialCache.read('comp_1', 'out_1'), isNull);
+        expect(await rig.serialWarnings.readAll('comp_1'), isEmpty);
+        expect(rig.serialCache.clears, 1);
+        expect(rig.serialWarnings.clears, 1);
+      },
+    );
 
     test('and they go from a tablet that was never paired', () async {
       final rig = Rig();

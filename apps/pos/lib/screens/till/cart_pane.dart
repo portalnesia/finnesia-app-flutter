@@ -8,8 +8,12 @@
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_promotion_offer.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_types/src/pos_serial.dart' show SerialTracking;
 import 'package:pn_pos/src/pos_escpos_format.dart' show receiptDiscountRowLabel;
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
@@ -21,6 +25,7 @@ import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/receipt.dart' show receiptLabels;
 import 'package:pos/screens/common/category_ticket_buttons.dart';
+import 'package:pos/screens/common/serial_warnings.dart' show formatSerialCount;
 import 'package:pos/screens/till/discount_input.dart';
 import 'package:pos/screens/till/line_discount_dialog.dart';
 import 'package:pos/screens/till/line_note_dialog.dart';
@@ -48,9 +53,21 @@ class CartPane extends StatelessWidget {
     this.onMove,
     this.onPrintBill,
     this.permissions = PromotionPermissions.none,
+    this.serial,
+    this.payBlockedReason,
   });
 
   final CartController cart;
+
+  /// Serial and production numbers (add-on on): a numbered line shows its numbers and opens the
+  /// number dialog through [CartSerialSupport.onOpen]; an IMEI line's quantity follows its IMEIs.
+  /// Null, the add-on is off: the lines show no numbers and the stepper is free.
+  final CartSerialSupport? serial;
+
+  /// Why Pay is closed (numbers missing or too many on a line). Shown above the action row, and
+  /// Pay is drawn disabled while it is set. The till works it out (`serialPayGate`); the pane only
+  /// shows it.
+  final String? payBlockedReason;
 
   /// Batalkan / Gunakan on a promotion (`promotion.override`) and changing or cancelling a
   /// starting discount (`sales.initial_discount.override`): without them the actions are not
@@ -130,6 +147,7 @@ class CartPane extends StatelessWidget {
                         line: lines[i],
                         cart: cart,
                         permissions: permissions,
+                        serial: serial,
                       ),
                     ),
             ),
@@ -149,16 +167,21 @@ class CartPane extends StatelessWidget {
                     _TotalsSummaryRow(cart: cart),
                     if (lines.isNotEmpty)
                       _BillDiscountRow(cart: cart, permissions: permissions),
-                    if (lines.isNotEmpty && cart.summary.allLinesExclusive)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          l10n.tillBillDiscountAllExclusive,
-                          style: theme.bodySmall!.copyWith(
-                            color: context.pn.inkMuted,
+                    if (lines.isNotEmpty)
+                      for (final (key, text) in _billDiscountNotes(
+                        l10n,
+                        cart.summary,
+                      ))
+                        Padding(
+                          key: key,
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            text,
+                            style: theme.bodySmall!.copyWith(
+                              color: context.pn.inkMuted,
+                            ),
                           ),
                         ),
-                      ),
                     const SizedBox(height: 4),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -177,8 +200,23 @@ class CartPane extends StatelessWidget {
                       ],
                     ),
                     if (lines.isNotEmpty) ...[
+                      if (payBlockedReason case final reason?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              reason,
+                              key: const Key('pay-blocked-reason'),
+                              style: theme.bodySmall!.copyWith(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 12),
                       _CartActions(
+                        payBlocked: payBlockedReason != null,
                         printGroups: groupByCategory(
                           cartLinesWithCategory(lines, l10n.posUncategorized),
                         ),
@@ -246,9 +284,13 @@ class _CartActions extends StatelessWidget {
     this.onMove,
     this.onPrintBill,
     this.onPay,
+    this.payBlocked = false,
   });
 
   final List<CategoryGroup> printGroups;
+
+  /// Pay is drawn but cannot be pressed: the reason is on the line above.
+  final bool payBlocked;
   final VoidCallback? onHold;
   final VoidCallback? onSplit;
   final VoidCallback? onMove;
@@ -369,7 +411,7 @@ class _CartActions extends StatelessWidget {
                 Expanded(
                   child: FilledButton(
                     key: const Key('pay'),
-                    onPressed: onPay,
+                    onPressed: payBlocked ? null : onPay,
                     child: Text(l10n.posPay),
                   ),
                 ),
@@ -435,11 +477,13 @@ class CartLineTile extends StatelessWidget {
     required this.line,
     required this.cart,
     this.permissions = PromotionPermissions.none,
+    this.serial,
   });
 
   final CartLine line;
   final CartController cart;
   final PromotionPermissions permissions;
+  final CartSerialSupport? serial;
 
   @override
   Widget build(BuildContext context) {
@@ -456,6 +500,13 @@ class CartLineTile extends StatelessWidget {
     final exclusive = exclusivePromotion(line);
     // Before tax, as the web's `lineTotal`: the tax is its own row below.
     final total = calcLineTotal(toCartMathLine(line));
+    // An IMEI is a unit: the quantity follows the IMEIs, and minus only takes off a unit that has
+    // none. A bundle's stepper stays free; its components carry the numbers.
+    final numbered = serial != null;
+    final imeiLocked =
+        numbered && productTracking(line.product) == SerialTracking.unique;
+    final filled = serialsFilled(line.serials);
+    final numberRows = numbered ? serialNumberRows(line) : const <SerialRow>[];
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -507,13 +558,22 @@ class CartLineTile extends StatelessWidget {
                 ),
             if (exclusive != null)
               Text(l10n.tillPromoExclusiveLocked(exclusive.name), style: muted),
+            // The numbers of the line, one tap from the number dialog: the whole row is the
+            // target, as tall as the buttons below it.
+            for (final row in numberRows)
+              _SerialRowButton(
+                row: row,
+                onOpen: () => serial!.onOpen(row.line.id),
+              ),
             Row(
               children: [
                 Expanded(child: Text(formatCurrency(price), style: muted)),
                 IconButton(
                   tooltip: l10n.tillQtyLess(name),
                   icon: const Icon(Icons.remove),
-                  onPressed: () => cart.setQty(line.id, line.qty - 1),
+                  onPressed: imeiLocked && line.qty <= filled
+                      ? null
+                      : () => cart.setQty(line.id, line.qty - 1),
                 ),
                 SizedBox(
                   width: 36,
@@ -523,10 +583,16 @@ class CartLineTile extends StatelessWidget {
                     style: theme.titleMedium,
                   ),
                 ),
+                // Locked, not hidden, and the tooltip says how to add one: a disabled button
+                // with no word is a control that looks broken.
                 IconButton(
-                  tooltip: l10n.tillQtyMore(name),
+                  tooltip: imeiLocked
+                      ? l10n.serialStepperLocked(name)
+                      : l10n.tillQtyMore(name),
                   icon: const Icon(Icons.add),
-                  onPressed: () => cart.setQty(line.id, line.qty + 1),
+                  onPressed: imeiLocked
+                      ? null
+                      : () => cart.setQty(line.id, line.qty + 1),
                 ),
                 _NoteButton(line: line, cart: cart),
                 _DiscountButton(
@@ -563,6 +629,130 @@ class CartLineTile extends StatelessWidget {
   }
 }
 
+/// What the pane needs to show serial and production numbers; absent while the add-on is off.
+class CartSerialSupport {
+  const CartSerialSupport({required this.onOpen});
+
+  /// Opens the number dialog of a row. The id is the line's own, or, for a component of a bundle,
+  /// `bundleSerialLineId(line id, component product id)`: the till decodes it with
+  /// `componentOfSerialLineId`.
+  final void Function(String serialLineId) onOpen;
+}
+
+/// One row of numbers under a line: the line itself, or one component of a numbered bundle (the
+/// `serialView` line of that component, so its quantity and numbers read like a line's).
+typedef SerialRow = ({CartLine line, SerialTracking kind, String? component});
+
+/// The rows of numbers a line shows: its own when it is numbered, one per numbered component for
+/// a bundle, none for any other line.
+List<SerialRow> serialNumberRows(CartLine line) {
+  if (numberedBundle(line)) {
+    return [
+      for (final c in line.bundleComponents!)
+        (line: componentLine(line, c), kind: c.tracking, component: c.name),
+    ];
+  }
+  final kind = productTracking(line.product);
+  return kind == null ? const [] : [(line: line, kind: kind, component: null)];
+}
+
+// How many numbers a row shows before "+n more": the row is one line on a phone sheet.
+const _serialsShown = 2;
+
+/// "IMEI: 3567…01, 3567…02 +1 more": the numbers as the receipt names them, a lot with its units.
+String _serialText(L10n l10n, CartLine row, SerialTracking kind) {
+  final serials = row.serials ?? const <CartSerial>[];
+  final shown = serials
+      .take(_serialsShown)
+      .map(
+        (s) => kind == SerialTracking.batch
+            ? '${s.number} x${formatSerialCount(s.quantity)}'
+            : s.number,
+      )
+      .join(', ');
+  final more = serials.length > _serialsShown
+      ? ' ${l10n.serialLineMore('${serials.length - _serialsShown}')}'
+      : '';
+  return (kind == SerialTracking.unique
+          ? l10n.serialLineUnique(shown)
+          : l10n.serialLineBatch(shown)) +
+      more;
+}
+
+/// The numbers of one row, as a full-width tap target that opens the number dialog. Empty reads
+/// as the call to fill it in; missing units are told in words and in the error colour.
+class _SerialRowButton extends StatelessWidget {
+  const _SerialRowButton({required this.row, required this.onOpen});
+
+  final SerialRow row;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final scheme = Theme.of(context).colorScheme;
+    final line = row.line;
+    final filled = serialsFilled(line.serials);
+    final kind = row.kind == SerialTracking.unique
+        ? l10n.serialKindUnique
+        : l10n.serialKindBatch;
+    final text = filled == 0
+        ? l10n.serialLineEmpty(kind)
+        : _serialText(l10n, line, row.kind);
+    final component = row.component;
+    final missing = filled < line.qty;
+    return Semantics(
+      button: true,
+      label: l10n.serialLineOpen(
+        kind,
+        line.product.name,
+        formatSerialCount(filled),
+        formatSerialCount(line.qty),
+      ),
+      excludeSemantics: true,
+      child: InkWell(
+        key: Key('serial-open-${line.id}'),
+        onTap: onOpen,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: PnTouch.min),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  component == null
+                      ? text
+                      : l10n.serialComponentLine(component, text),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.bodySmall!.copyWith(
+                    color: filled == 0 ? scheme.primary : null,
+                    fontWeight: filled == 0 ? FontWeight.w500 : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                missing
+                    ? l10n.serialLineMissing(
+                        formatSerialCount(line.qty - filled),
+                      )
+                    : '${formatSerialCount(filled)}/${formatSerialCount(line.qty)}',
+                style: theme.bodySmall!.copyWith(
+                  color: missing ? scheme.error : pn.inkMuted,
+                  fontWeight: missing ? FontWeight.w500 : null,
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 16, color: pn.inkMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The discounts of a priced or promoted line, told the way the receipt tells them; null for any
 /// other line, which shows its discount as before.
 List<ReceiptDiscountRow>? lineDiscountRows(CartLine line) {
@@ -582,8 +772,53 @@ AppliedLinePromo? exclusivePromotion(CartLine line) {
   return null;
 }
 
-/// Opens the line discount dialog. Filled once the line has a discount, like the note button.
-/// Locked on a line held by an exclusive promotion, unless the cashier may take it off.
+/// The dot on a cart button that has something in it (a note, a discount, a promotion in use or
+/// waiting): the one mark every such button uses instead of turning filled, which reads as
+/// pressed (`CornerMark` of `pos-cart-panel.tsx`). It sits on the corner of the button's box,
+/// over a ring of the card's colour, so it never moves the icon or the buttons beside it. It is
+/// left out of the semantics tree: the button's label says the state.
+class CartMark extends StatelessWidget {
+  const CartMark({super.key, required this.shown, required this.child});
+
+  final bool shown;
+  final Widget child;
+
+  static const _size = 12.0;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    // The button keeps the size its row gives it (the Promo row stretches it to its height).
+    fit: StackFit.passthrough,
+    children: [
+      child,
+      if (shown)
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: Container(
+                key: const Key('cart-mark'),
+                width: _size,
+                height: _size,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: context.pn.surface, width: 2),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Opens the line discount dialog. Always the plain look of the buttons beside it; a dot says a
+/// discount is on the line or a promotion is waiting for it ([lineDiscountMark]), and the label
+/// says which. Locked on a line held by an exclusive promotion, unless the cashier may take it
+/// off.
 class _DiscountButton extends StatelessWidget {
   const _DiscountButton({
     required this.line,
@@ -598,37 +833,33 @@ class _DiscountButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final has =
-        (line.discountPercent ?? 0) > 0 ||
-        (line.discountAmount ?? 0) > 0 ||
-        (line.discountFormula ?? '').isNotEmpty;
-    final key = Key('line-discount-${line.id}');
+    final mark = lineDiscountMark(cart.promotionOffers, line);
     final exclusive = exclusivePromotion(line);
     final tooltip = exclusive != null
         ? l10n.tillPromoExclusiveLocked(exclusive.name)
-        : l10n.tillLineDiscountFor(line.product.name);
-    const icon = Icon(Icons.percent);
+        : switch ((mark.inUse, mark.offer)) {
+            (true, true) => l10n.tillLineDiscountInUsePromoAvailable,
+            (true, false) => l10n.tillLineDiscountInUse,
+            (false, true) => l10n.tillLineDiscountPromoAvailable,
+            (false, false) => l10n.tillLineDiscountFor(line.product.name),
+          };
     final locked = exclusive != null && !permissions.canOverridePromotion;
-    void open() => showLineDiscountDialog(
-      context,
-      cart: cart,
-      line: line,
-      permissions: permissions,
+    return CartMark(
+      shown: mark.shown,
+      child: IconButton(
+        key: Key('line-discount-${line.id}'),
+        tooltip: tooltip,
+        icon: const Icon(Icons.percent),
+        onPressed: locked
+            ? null
+            : () => showLineDiscountDialog(
+                context,
+                cart: cart,
+                line: line,
+                permissions: permissions,
+              ),
+      ),
     );
-    return has
-        ? IconButton.filledTonal(
-            key: key,
-            tooltip: tooltip,
-            isSelected: true,
-            icon: icon,
-            onPressed: locked ? null : open,
-          )
-        : IconButton(
-            key: key,
-            tooltip: tooltip,
-            icon: icon,
-            onPressed: locked ? null : open,
-          );
   }
 }
 
@@ -650,8 +881,8 @@ void removeWithUndo(BuildContext context, CartController cart, CartLine line) {
   );
 }
 
-/// Opens the note dialog of one line. Filled once the line has a note, so the cashier can see
-/// which lines carry one without opening each.
+/// Opens the note dialog of one line. A line with a note keeps the plain button and gets the dot
+/// ([CartMark]), so the cashier can see which lines carry one without opening each.
 class _NoteButton extends StatelessWidget {
   const _NoteButton({required this.line, required this.cart});
 
@@ -670,26 +901,18 @@ class _NoteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final hasNote = line.note != null;
-    final key = Key('line-note-${line.id}');
-    final tooltip = l10n.tillLineNoteFor(line.product.name);
-    const icon = Icon(Icons.edit_note_outlined);
-    const selectedIcon = Icon(Icons.edit_note);
-    return hasNote
-        ? IconButton.filledTonal(
-            key: key,
-            tooltip: tooltip,
-            isSelected: true,
-            icon: icon,
-            selectedIcon: selectedIcon,
-            onPressed: () => _edit(context),
-          )
-        : IconButton(
-            key: key,
-            tooltip: tooltip,
-            icon: icon,
-            onPressed: () => _edit(context),
-          );
+    final hasNote = (line.note ?? '').isNotEmpty;
+    return CartMark(
+      shown: hasNote,
+      child: IconButton(
+        key: Key('line-note-${line.id}'),
+        tooltip: hasNote
+            ? l10n.tillLineNoteFilled
+            : l10n.tillLineNoteFor(line.product.name),
+        icon: const Icon(Icons.edit_note_outlined),
+        onPressed: () => _edit(context),
+      ),
+    );
   }
 }
 
@@ -867,15 +1090,19 @@ class _BillDiscountRow extends StatelessWidget {
     final summary = cart.summary;
     final bill = summary.bill;
     // What the cashier saved, not what it comes to: a saved discount nothing is left to take
-    // from still reads as set, at Rp 0 (the web's `hasBillDiscount`).
-    final set = _hasBillDiscount(cart.billDiscount);
-    final disabled = summary.allLinesExclusive;
+    // from still reads as set, at Rp 0 (the web's `hasBillDiscount`). While the bill discount is
+    // closed it reads as empty: the entry is kept but neither shown nor counted.
+    final disabled = _billClosed(summary);
+    final set = !disabled && _hasBillDiscount(cart.billDiscount);
+    final offers = cart.promotionOffers;
+    final mark = transactionPromotionMark(offers);
     final showPromo =
         cart.manualPromotions.isNotEmpty ||
         _automaticTransaction(
           cart,
           permissions.canOverridePromotion,
-        ).isNotEmpty;
+        ).isNotEmpty ||
+        _offeredTransaction(cart, offers).isNotEmpty;
     return LayoutBuilder(
       builder: (context, constraints) {
         final labelled = constraints.maxWidth >= _promoLabelMinWidth;
@@ -956,36 +1183,46 @@ class _BillDiscountRow extends StatelessWidget {
                     child: VerticalDivider(width: 12, color: pn.border),
                   ),
                 ),
+                // The same dot as a line's buttons: a promotion is on the sale, or one can be
+                // added now. The label says which.
                 Tooltip(
-                  message: l10n.tillPromoTransaction,
-                  child: InkWell(
-                    key: const Key('promo-transaction-open'),
-                    onTap: () => _showPromoTransaction(
-                      context,
-                      cart,
-                      permissions: permissions,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.sell_outlined,
-                            size: 16,
-                            color: pn.inkMuted,
-                          ),
-                          // Icon only on a narrow pane, so the bill discount keeps its label.
-                          if (labelled) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              l10n.tillPromoShort,
-                              style: theme.bodyMedium!.copyWith(
-                                color: pn.inkMuted,
-                              ),
+                  message: switch ((mark.inUse, mark.offer)) {
+                    (true, true) => l10n.tillPromoTransactionInUseAvailable,
+                    (true, false) => l10n.tillPromoTransactionInUse,
+                    (false, true) => l10n.tillPromoTransactionAvailable,
+                    (false, false) => l10n.tillPromoTransaction,
+                  },
+                  child: CartMark(
+                    shown: mark.shown,
+                    child: InkWell(
+                      key: const Key('promo-transaction-open'),
+                      onTap: () => _showPromoTransaction(
+                        context,
+                        cart,
+                        permissions: permissions,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.sell_outlined,
+                              size: 16,
+                              color: pn.inkMuted,
                             ),
+                            // Icon only on a narrow pane, so the bill discount keeps its label.
+                            if (labelled) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                l10n.tillPromoShort,
+                                style: theme.bodyMedium!.copyWith(
+                                  color: pn.inkMuted,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -1001,6 +1238,30 @@ class _BillDiscountRow extends StatelessWidget {
 
 bool _hasBillDiscount(BillDiscount discount) =>
     (discount.percent ?? 0) > 0 || (discount.amount ?? 0) > 0;
+
+/// The bill discount is closed: every line is held by an exclusive promotion, or a transaction
+/// promotion that allows no other discount is on the sale. What the cashier entered stays on the
+/// cart, neither shown nor counted, and comes back once the promotion is off (the web's
+/// `billClosed`).
+bool _billClosed(CartSummary summary) =>
+    summary.allLinesExclusive || summary.billLockedBy != null;
+
+/// The notes under the bill discount row, as the web's cart footer has them: why it is closed, or
+/// that the flat amount entered was cut to what the lines no exclusive promotion holds come to.
+List<(Key, String)> _billDiscountNotes(L10n l10n, CartSummary summary) => [
+  if (summary.allLinesExclusive)
+    (
+      const Key('bill-discount-all-exclusive'),
+      l10n.tillBillDiscountAllExclusive,
+    )
+  else if (summary.billLockedBy case final name?)
+    (const Key('bill-discount-locked'), l10n.tillBillDiscountPromoLocked(name)),
+  if (summary.billCapped)
+    (
+      const Key('bill-discount-capped'),
+      l10n.tillBillDiscountCapped(formatCurrency(summary.billAmountCap)),
+    ),
+];
 
 /// A promotion the cashier may turn off (Batalkan) or on again (Gunakan), with what it takes off
 /// while on.
@@ -1057,6 +1318,169 @@ List<PromoToggle> _automaticTransaction(
         on: false,
       ),
   ]);
+}
+
+/// The transaction promotions not on the sale, for Promo Transaksi: the hand-picked ones are
+/// already listed with their own Gunakan / Batalkan.
+List<PromotionOffer> _offeredTransaction(
+  CartController cart,
+  PromotionOffers? offers,
+) {
+  final manual = {for (final r in cart.manualPromotions) r.id};
+  return [
+    for (final o in offers?.transaction ?? const <PromotionOffer>[])
+      if (o.status != PromotionOfferStatus.applied &&
+          !manual.contains(o.promotionId))
+        o,
+  ];
+}
+
+/// The promotions of [line] not on it, for Diskon Baris: the ones on it are listed from the line,
+/// with what they take off.
+List<PromotionOffer> lineOffers(CartController cart, CartLine line) => [
+  for (final o
+      in cart.promotionOffers?.lines[line.id] ?? const <PromotionOffer>[])
+    if (o.status != PromotionOfferStatus.applied) o,
+];
+
+/// What a promotion not in use still needs, in the cashier's words (`offerReason` of
+/// `pos-cart-panel.tsx`). A condition on a list of products names them from the cart; anything
+/// else (a category, a brand, a product not in the cart) is told as the promotion's items in
+/// general. One refused because another does not combine is told for what it would land on: the
+/// item ([bill] false) or the bill.
+String? promoOfferReason(
+  L10n l10n,
+  List<CartLine> lines,
+  PromotionOffer offer, {
+  required bool bill,
+}) => switch (offer.reason) {
+  null => null,
+  PromotionOfferMinQty(:final need, :final have, :final productIds) =>
+    l10n.tillPromoReasonMinQty(
+      formatSerialCount(need),
+      _offerItems(l10n, lines, productIds),
+      formatSerialCount(have),
+    ),
+  PromotionOfferMinAmount(:final need, :final have) =>
+    l10n.tillPromoReasonMinAmount(formatCurrency(need), formatCurrency(have)),
+  PromotionOfferNotCombinable(:final promotionName) =>
+    bill
+        ? l10n.tillPromoReasonNotCombinableBill(promotionName)
+        : l10n.tillPromoReasonNotCombinable(promotionName),
+  PromotionOfferOtherLine() => l10n.tillPromoReasonOtherLine,
+  PromotionOfferNotApplied() => l10n.tillPromoReasonNotApplied,
+};
+
+String _offerItems(L10n l10n, List<CartLine> lines, List<String> productIds) {
+  final names = {for (final l in lines) l.product.id: l.product.name};
+  final found = [for (final id in productIds) names[id]];
+  return found.isNotEmpty && found.every((n) => n != null && n.isNotEmpty)
+      ? found.join(' / ')
+      : l10n.tillPromoReasonItems;
+}
+
+/// A promotion not in use, as a row of a promotions list: its name, the condition the cashier
+/// checks, and what is still missing. A hand-picked one ([PromotionOfferStatus.available]) has
+/// Gunakan; the rest are greyed out with Gunakan closed (`offerRow` of `pos-cart-panel.tsx`).
+class PromoOfferRow extends StatelessWidget {
+  const PromoOfferRow({
+    super.key,
+    required this.cart,
+    required this.offer,
+    required this.bill,
+  });
+
+  final CartController cart;
+  final PromotionOffer offer;
+
+  /// In Promo Transaksi rather than Diskon Baris: words a refusal for the bill.
+  final bool bill;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final usable = offer.status == PromotionOfferStatus.available;
+    final reason = promoOfferReason(l10n, cart.lines, offer, bill: bill);
+    final note = offer.conditionNote;
+    final muted = theme.bodySmall!.copyWith(color: pn.inkMuted);
+    final key = Key('promo-offer-${offer.promotionId}');
+    final label = Text(l10n.tillPromoUse);
+    return PromoListRow(
+      details: [
+        Text(
+          offer.name,
+          style: theme.titleSmall!.copyWith(color: usable ? null : pn.inkMuted),
+        ),
+        if (note != null && note.isNotEmpty) Text(note, style: muted),
+        if (reason != null) Text(reason, style: muted),
+      ],
+      actions: [
+        if (usable)
+          FilledButton(
+            key: key,
+            onPressed: () =>
+                cart.setPromotionPicked(offer.promotionId, picked: true),
+            child: label,
+          )
+        else
+          OutlinedButton(key: key, onPressed: null, child: label),
+      ],
+    );
+  }
+}
+
+/// One row of a promotions list: what it is on the left, what may be done on the right. On a
+/// dialog narrowed by a phone the actions go under the words instead, so two buttons never push
+/// the row past the dialog's edge.
+class PromoListRow extends StatelessWidget {
+  const PromoListRow({super.key, required this.details, required this.actions});
+
+  final List<Widget> details;
+  final List<Widget> actions;
+
+  // Below it a name and two buttons ("Ubah", "Batalkan") do not fit on one line.
+  static const _stackBelow = 360.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: details,
+    );
+    final buttons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.end,
+      children: actions,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            actions.isNotEmpty && constraints.maxWidth < _stackBelow
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  words,
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerRight, child: buttons),
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: words),
+                  if (actions.isNotEmpty) ...[
+                    const SizedBox(width: 12),
+                    buttons,
+                  ],
+                ],
+              ),
+      ),
+    );
+  }
 }
 
 /// The promotions of [line] a cashier with the permission may turn off and on: the ones on it,
@@ -1140,37 +1564,27 @@ void _showPromoTransaction(
           cart,
           permissions.canOverridePromotion,
         );
+        final offered = _offeredTransaction(cart, cart.promotionOffers);
         Widget row({
           required String title,
           String? subtitle,
           required Widget action,
-        }) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.titleSmall),
-                    if (subtitle != null && subtitle.isNotEmpty)
-                      Text(
-                        subtitle,
-                        style: theme.bodySmall!.copyWith(color: pn.inkMuted),
-                      ),
-                  ],
-                ),
+        }) => PromoListRow(
+          details: [
+            Text(title, style: theme.titleSmall),
+            if (subtitle != null && subtitle.isNotEmpty)
+              Text(
+                subtitle,
+                style: theme.bodySmall!.copyWith(color: pn.inkMuted),
               ),
-              const SizedBox(width: 12),
-              action,
-            ],
-          ),
+          ],
+          actions: [action],
         );
         return AlertDialog(
+          constraints: PnDialog.form,
           title: Text(l10n.tillPromoTransaction),
           content: SizedBox(
-            width: 420,
+            width: PnDialog.width,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1218,6 +1632,9 @@ void _showPromoTransaction(
                         key: Key('promo-toggle-${promo.id}'),
                       ),
                     ),
+                  // Not in use: greyed out with what is missing.
+                  for (final offer in offered)
+                    PromoOfferRow(cart: cart, offer: offer, bill: true),
                 ],
               ),
             ),
@@ -1301,15 +1718,17 @@ class _BillDiscountDialogState extends State<_BillDiscountDialog> {
     final summary = cart.summary;
     final draft = _draft;
     final tooLarge = billDiscountTooLarge(draft, summary);
-    final preview = draft.percent != null && draft.percent! > 0
-        ? resolveBillDiscount(draft, summary.billBasis).amount
-        : resolveBillDiscount(draft, billDiscountCeiling(summary)).amount;
+    // Worked out as the cart works the saved one out: with some lines held by an exclusive
+    // promotion a flat amount is cut to what the other lines come to, and the note says why.
+    final resolved = resolveCartBill(summary.figures, draft);
+    final preview = resolved.bill.amount;
     final saved = cart.billDiscount;
     final hasSaved = _hasBillDiscount(saved);
     return AlertDialog(
+      constraints: PnDialog.form,
       title: Text(l10n.tillBillDiscount),
       content: SizedBox(
-        width: 360,
+        width: PnDialog.width,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1383,6 +1802,17 @@ class _BillDiscountDialogState extends State<_BillDiscountDialog> {
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
+                ),
+              )
+            else if (!_percent && resolved.capped)
+              Padding(
+                key: const Key('bill-discount-draft-capped'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  l10n.tillBillDiscountCapped(
+                    formatCurrency(summary.billAmountCap),
+                  ),
+                  style: theme.bodySmall!.copyWith(color: context.pn.inkMuted),
                 ),
               ),
             _TotalsRow(

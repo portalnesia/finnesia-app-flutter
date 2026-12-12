@@ -8,12 +8,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/branding/company_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
 
 import '../../support/boot_rig.dart';
@@ -348,6 +352,127 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(rig.http.calls, hasLength(2));
+      expect(find.text(l10n.queueEmpty), findsOneWidget);
+    });
+  });
+
+  // A queued sale the server posted without some numbers: not pending, not failed, so it is not
+  // in the money queue; the cashier reads it from a store of its own until they close the note.
+  group('numbers the server dropped', () {
+    SerialWarningEntry note({
+      String ref = 'REF-9',
+      String? number = 'POS-0042',
+    }) => SerialWarningEntry(
+      companyId: 'comp_1',
+      clientRef: ref,
+      saleId: 'sale-$ref',
+      saleNumber: number,
+      paidAt: '2026-09-20T03:00:00.000Z',
+      itemNames: const ['HP Samsung A15', 'Susu UHT'],
+      warnings: const [
+        POSSerialWarning(
+          lineNo: 1,
+          productId: 'p1',
+          number: 'IMEI-2',
+          code: 'serial_not_available',
+        ),
+        POSSerialWarning(lineNo: 7, number: 'LOT-9', code: 'weird_code'),
+      ],
+    );
+
+    Future<FakeSerialWarningStore> pumpWarned(
+      WidgetTester tester, {
+      List<SerialWarningEntry> notes = const [],
+      List<PendingSale> seed = const [],
+    }) async {
+      final store = FakeSerialWarningStore();
+      for (final n in notes) {
+        await store.put(n);
+      }
+      final rig = await bootEmpty(tester);
+      for (final e in seed) {
+        await rig.pendingSaleStore.enqueue(e);
+      }
+      await tester.pumpWidget(
+        PosApp(
+          boot: rig.boot,
+          language: rig.language,
+          theme: rig.theme,
+          screens: (
+            pairing: (_) => const Text('pairing'),
+            login: (_) => const Text('login'),
+            till: (context) => Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SerialWarningsScope(
+                      store: store,
+                      companyId: 'comp_1',
+                      child: const PendingSalesScreen(),
+                    ),
+                  ),
+                ),
+                child: const Text('open pending sales'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openQueue(tester);
+      return store;
+    }
+
+    testWidgets(
+      'lists the sale, each number with its goods and why, and what to do',
+      (tester) async {
+        await pumpWarned(tester, notes: [note()]);
+
+        expect(find.text(l10n.serialWarnedStatus), findsOneWidget);
+        expect(find.text('Penjualan POS-0042'), findsOneWidget);
+        expect(
+          find.text(
+            'HP Samsung A15: nomor IMEI-2 dilepas, tidak ada di stok gudang outlet.',
+          ),
+          findsOneWidget,
+        );
+        // A line whose name is not known is told by its place, and an unknown code is not hidden.
+        expect(
+          find.text('Baris 7: nomor LOT-9 dilepas, tidak bisa dicatat.'),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.serialWarnedHint), findsOneWidget);
+        // Not an empty queue: there is something to read.
+        expect(find.text(l10n.queueEmpty), findsNothing);
+      },
+    );
+
+    testWidgets('closing the note removes it without asking', (tester) async {
+      final store = await pumpWarned(tester, notes: [note()]);
+
+      await tester.tap(find.byKey(const Key('warned-dismiss-REF-9')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('warned-REF-9')), findsNothing);
+      expect(await store.readAll('comp_1'), isEmpty);
+      expect(find.text(l10n.queueEmpty), findsOneWidget);
+    });
+
+    testWidgets(
+      'does not touch the money queue: a pending sale stays pending',
+      (tester) async {
+        await pumpWarned(tester, notes: [note()], seed: [entry()]);
+
+        expect(find.text(l10n.queueStatusPending), findsOneWidget);
+        expect(find.text(l10n.serialWarnedStatus), findsOneWidget);
+        expect(find.text(l10n.queueStatusFailed), findsNothing);
+      },
+    );
+
+    testWidgets('without a store there is nothing extra', (tester) async {
+      await pumpQueue(tester);
+
+      expect(find.text(l10n.serialWarnedStatus), findsNothing);
       expect(find.text(l10n.queueEmpty), findsOneWidget);
     });
   });

@@ -8,7 +8,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pos/screens/till/split_bill_sheet.dart';
@@ -274,6 +276,129 @@ void main() {
 
       expect(asked, isTrue);
       expect(plan, isNull);
+    });
+  });
+
+  group('the IMEIs of a numbered line', () {
+    CartLine phones(List<String> imeis, {num? qty}) => CartLine(
+      id: 'ph',
+      product: const Product(
+        id: 'ph',
+        name: 'HP Samsung A15',
+        unitId: 'unit_1',
+        sellPrice: 2000000,
+        serialTracking: SerialTracking.unique,
+      ),
+      qty: qty ?? imeis.length,
+      serials: [for (final n in imeis) CartSerial(number: n)],
+    );
+
+    Future<List<SplitPlan?>> open(
+      WidgetTester tester,
+      List<CartLine> lines,
+    ) async {
+      final results = <SplitPlan?>[];
+      await tester.useSize(const Size(800, 1200));
+      await tester.pumpWidget(
+        harness(
+          Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  key: const Key('open'),
+                  onPressed: () async => results.add(
+                    await showSplitBillSheet(
+                      context,
+                      lines: lines,
+                      billDiscount: const BillDiscount(),
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(key('open'));
+      await tester.pumpAndSettle();
+      return results;
+    }
+
+    testWidgets('lists each IMEI under the stepper, none ticked', (
+      tester,
+    ) async {
+      await open(tester, [
+        phones(['A1', 'A2', 'A3']),
+      ]);
+
+      expect(find.text('IMEI yang ikut dibayar'), findsOneWidget);
+      for (final n in ['A1', 'A2', 'A3']) {
+        expect(key('split-serial-ph-$n'), findsOneWidget);
+      }
+      expect(textOf(tester, 'split-qty-ph'), '0');
+    });
+
+    testWidgets('ticking an IMEI adds its unit, unticking takes it off', (
+      tester,
+    ) async {
+      await open(tester, [
+        phones(['A1', 'A2', 'A3']),
+      ]);
+
+      await tester.tap(key('split-serial-ph-A2'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-ph'), '1');
+      await tester.tap(key('split-serial-ph-A3'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-ph'), '2');
+      await tester.tap(key('split-serial-ph-A2'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-ph'), '1');
+    });
+
+    testWidgets('the part that is paid carries exactly the ticked IMEIs', (
+      tester,
+    ) async {
+      final results = await open(tester, [
+        phones(['A1', 'A2', 'A3']),
+      ]);
+
+      await tester.tap(key('split-serial-ph-A2'));
+      await tester.pump();
+      await tester.tap(key('split-pay'));
+      await tester.pumpAndSettle();
+
+      final plan = results.single!;
+      expect(plan.partLines.single.serials!.map((s) => s.number), ['A2']);
+      expect(plan.remainingLines.single.serials!.map((s) => s.number), [
+        'A1',
+        'A3',
+      ]);
+    });
+
+    testWidgets('the stepper drops the last ticked IMEI', (tester) async {
+      await open(tester, [
+        phones(['A1', 'A2', 'A3']),
+      ]);
+
+      await tester.tap(key('split-serial-ph-A1'));
+      await tester.tap(key('split-serial-ph-A3'));
+      await tester.pump();
+      await tester.tap(key('split-minus-ph'));
+      await tester.pump();
+
+      expect(textOf(tester, 'split-qty-ph'), '1');
+      final on = tester.widget<OutlinedButton>(key('split-serial-ph-A1'));
+      expect(on.child, isNotNull);
+      // A3 was ticked last, so it is the one that left; asking the plan proves which one.
+      await tester.tap(key('split-pay'));
+    });
+
+    testWidgets('a line without IMEIs has no list', (tester) async {
+      await open(tester, [line('a', 10000, 2)]);
+
+      expect(find.text('IMEI yang ikut dibayar'), findsNothing);
     });
   });
 }

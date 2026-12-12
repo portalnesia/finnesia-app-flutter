@@ -8,6 +8,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/permission_viewer.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart' show serialWarningsBySale;
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/layout/window_class.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
@@ -19,6 +20,7 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_shift_report.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/screen_header.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
 import 'package:pos/screens/shift/cash_movement_sheet.dart';
 import 'package:pos/screens/shift/close_shift_screen.dart';
@@ -56,6 +58,17 @@ class _ShiftScreenState extends State<ShiftScreen> {
   ShiftDetailController? _controller;
   _Tab _tab = _Tab.figures;
 
+  /// The sales of this device that the server posted without some of their numbers.
+  Set<String> _warnedSales = const {};
+
+  Future<void> _loadWarned() async {
+    final scope = SerialWarningsScope.maybeOf(context);
+    if (scope == null) return;
+    final entries = await scope.store.readAll(scope.companyId);
+    if (!mounted) return;
+    setState(() => _warnedSales = serialWarningsBySale(entries).keys.toSet());
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -69,6 +82,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
       membership: resolvePermissionViewer(session).activeUserCompany,
       shift: widget.shift,
     )..load();
+    _loadWarned();
   }
 
   @override
@@ -274,6 +288,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
       _Tab.movements => MovementsPane(movements: controller.movements),
       _ => SalesPane(
         sales: controller.sales,
+        warnedSaleIds: _warnedSales,
         onOpen: (sale) => showSaleDetailSheet(context, saleId: sale.id),
       ),
     };

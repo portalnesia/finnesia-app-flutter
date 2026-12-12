@@ -5,11 +5,14 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -502,6 +505,139 @@ void main() {
       // The cashier's flat amount is shared by units, as on a plain line.
       expect(r.picked.single.discountAmount, 500);
       expect(r.remaining.single.discountAmount, 1500);
+    });
+  });
+
+  // `pos-split.test.ts` "splitLines - serial numbers" and "splitLines: bundle components".
+  group('splitLines - serial numbers', () {
+    CartSerial imei(String number) => CartSerial(number: number, quantity: 1);
+    CartLine phone(List<CartSerial> serials, [num qty = 3]) =>
+        line('p', 1000, qty).copyWith(
+          product: const Product(
+            id: 'phone',
+            name: 'HP',
+            unitId: 'u',
+            sellPrice: 1000,
+            serialTracking: SerialTracking.unique,
+          ),
+          serials: serials,
+        );
+    CartLine milk(List<CartSerial> serials, [num qty = 5]) =>
+        line('m', 1000, qty).copyWith(
+          product: const Product(
+            id: 'milk',
+            name: 'Susu',
+            unitId: 'u',
+            sellPrice: 1000,
+            serialTracking: SerialTracking.batch,
+          ),
+          serials: serials,
+        );
+
+    test('moves the IMEIs the cashier picked', () {
+      final r = splitLines(
+        [
+          phone([imei('A1'), imei('A2'), imei('A3')]),
+        ],
+        {'p': 1},
+        {
+          'p': const SerialPick(numbers: ['a1']),
+        },
+      );
+      expect(r.picked[0].serials, [imei('A1')]);
+      expect(r.remaining[0].serials, [imei('A2'), imei('A3')]);
+    });
+
+    test('moves the last IMEIs when none were picked, before units without one',
+        () {
+      final r = splitLines(
+        [
+          phone([imei('A1'), imei('A2'), imei('A3')], 4),
+        ],
+        {'p': 2},
+      );
+      expect(r.picked[0].serials, [imei('A2'), imei('A3')]);
+      expect(r.remaining[0].serials, [imei('A1')]);
+      expect(r.picked[0].qty + r.remaining[0].qty, 4);
+    });
+
+    test('takes BATCH units from the last lot back', () {
+      final r = splitLines(
+        [
+          milk(const [
+            CartSerial(number: 'L1', quantity: 3),
+            CartSerial(number: 'L2', quantity: 2),
+          ]),
+        ],
+        {'m': 3},
+      );
+      expect(r.picked[0].serials, const [
+        CartSerial(number: 'L1', quantity: 1),
+        CartSerial(number: 'L2', quantity: 2),
+      ]);
+      expect(r.remaining[0].serials, const [
+        CartSerial(number: 'L1', quantity: 2),
+      ]);
+    });
+
+    test(
+        'falls back to the last IMEIs when a pick does not fit the units moved',
+        () {
+      final r = splitLines(
+        [
+          phone([imei('A1'), imei('A2'), imei('A3')]),
+        ],
+        {'p': 1},
+        {
+          'p': const SerialPick(numbers: ['A1', 'A2']),
+        },
+      );
+      expect(r.picked[0].serials, [imei('A3')]);
+    });
+
+    test('carries the picks through planSplit', () {
+      final plan = planSplit(
+        [
+          phone([imei('A1'), imei('A2'), imei('A3')]),
+        ],
+        {'p': 1},
+        noDiscount,
+        preferences: noTax,
+        picks: {
+          'p': const SerialPick(numbers: ['A2']),
+        },
+      );
+      expect(plan.partLines[0].serials, [imei('A2')]);
+    });
+
+    test('moves the last component numbers with the bundles that move', () {
+      const bundle = CartLine(
+        id: 'b',
+        product:
+            Product(id: 'paket', name: 'Paket', unitId: 'u', sellPrice: 100),
+        qty: 2,
+        bundleComponents: [
+          BundleSerialComponent(
+            productId: 'phone',
+            name: 'HP',
+            tracking: SerialTracking.unique,
+            perUnit: 1,
+          ),
+        ],
+        componentSerials: {
+          'phone': [
+            CartSerial(number: 'A', quantity: 1),
+            CartSerial(number: 'B', quantity: 1),
+          ],
+        },
+      );
+      final r = splitLines([bundle], {'b': 1});
+      expect(r.picked[0].componentSerials, {
+        'phone': const [CartSerial(number: 'B', quantity: 1)],
+      });
+      expect(r.remaining[0].componentSerials, {
+        'phone': const [CartSerial(number: 'A', quantity: 1)],
+      });
     });
   });
 }

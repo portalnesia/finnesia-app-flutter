@@ -26,6 +26,7 @@ import 'package:pos/native/printer/active.dart';
 import 'package:pos/native/push_messaging/active.dart';
 import 'package:pos/native/queue/active.dart';
 import 'package:pos/native/scanner/active.dart';
+import 'package:pos/native/serial/active.dart';
 import 'package:pos/native/store/active.dart';
 import 'package:pos/native/updater/active.dart';
 import 'package:pos/preferences/app_preferences.dart';
@@ -86,6 +87,8 @@ Future<void> main() async {
         scanner: scanner,
         holdStore: holdStore,
         pricingCacheStore: pricingCacheStore,
+        serialCacheStore: serialCacheStore,
+        serialWarningStore: serialWarningStore,
         pendingSaleStore: pendingSaleStoreFor,
         analytics: analytics,
         language: language,

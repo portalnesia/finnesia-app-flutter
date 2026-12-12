@@ -235,6 +235,9 @@ abstract class POSShift with _$POSShift {
     ShiftStatus? status,
     @JsonKey(name: 'closed_at') String? closedAt,
     NamedRef? cashier,
+
+    /// The warehouse the shift sells from; the serial number sync asks for its stock.
+    @JsonKey(name: 'warehouse_id') String? warehouseId,
   }) = _POSShift;
 
   factory POSShift.fromJson(Map<String, dynamic> json) =>

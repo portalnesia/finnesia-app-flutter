@@ -65,6 +65,21 @@ void main() {
       expect(shift.status, isNull);
     });
 
+    test('reads the warehouse the shift sells from, null when absent', () {
+      final withWarehouse = POSShift.fromJson(
+        obj(wire.replaceFirst('{"id"', '{"warehouse_id":"wh1","id"')),
+      );
+
+      expect(withWarehouse.warehouseId, 'wh1');
+      expect(POSShift.fromJson(obj(wire)).warehouseId, isNull);
+      expect(
+        POSShift.fromJson(
+          jsonDecode(jsonEncode(withWarehouse)) as Map<String, dynamic>,
+        ),
+        withWarehouse,
+      );
+    });
+
     test('accepts money as int and as double', () {
       final shift = POSShift.fromJson(obj(wire));
 

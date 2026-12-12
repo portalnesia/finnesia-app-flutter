@@ -16,4 +16,11 @@ abstract final class ProductsApi {
     '/api/v1/products',
     parseList(Product.fromJson),
   );
+
+  // One product with its numbering: the till reads a scanned number's owner, or a bundle's
+  // recipe before the first serial sync, without keeping the answer.
+  static final get = ReadEndpointP<ById, Product>(
+    (p) => '/api/v1/products/${Uri.encodeComponent(p.id)}',
+    parseObject(Product.fromJson),
+  );
 }

@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/move_lines_sheet.dart';
@@ -209,6 +211,63 @@ void main() {
       await tester.pump();
 
       expect(find.text(l10n.tillMoveLinesAllHint), findsNothing);
+    });
+  });
+
+  group('the IMEIs of a numbered line', () {
+    CartLine phones() => const CartLine(
+      id: 'ph',
+      product: Product(
+        id: 'ph',
+        name: 'HP Samsung A15',
+        unitId: 'unit_1',
+        sellPrice: 2000000,
+        serialTracking: SerialTracking.unique,
+      ),
+      qty: 3,
+      serials: [
+        CartSerial(number: 'A1'),
+        CartSerial(number: 'A2'),
+        CartSerial(number: 'A3'),
+      ],
+    );
+
+    testWidgets('lists them under the stepper with the words for moving', (
+      tester,
+    ) async {
+      await show(tester, [phones()]);
+
+      expect(find.text('IMEI yang ikut dipindah'), findsOneWidget);
+      expect(key('move-serial-ph-A1'), findsOneWidget);
+      expect(key('move-serial-ph-A3'), findsOneWidget);
+    });
+
+    testWidgets('ticking one moves one unit, and the request names that IMEI', (
+      tester,
+    ) async {
+      final results = await show(tester, [phones()]);
+
+      await tester.tap(key('move-serial-ph-A2'));
+      await tester.pump();
+      expect(tester.widget<Text>(key('move-qty-ph')).data, '1');
+      await tester.tap(key('move-confirm'));
+      await tester.pumpAndSettle();
+
+      final request = results.single!;
+      expect(request.selection, {'ph': 1});
+      expect(request.picks['ph']?.numbers, ['A2']);
+    });
+
+    testWidgets('a line without IMEIs sends no picks', (tester) async {
+      final results = await show(tester, [line('a', 2)]);
+
+      await tester.tap(key('move-plus-a'));
+      await tester.pump();
+      await tester.tap(key('move-confirm'));
+      await tester.pumpAndSettle();
+
+      expect(results.single!.picks, isEmpty);
+      expect(find.text('IMEI yang ikut dipindah'), findsNothing);
     });
   });
 }

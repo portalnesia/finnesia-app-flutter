@@ -9,8 +9,11 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/datetime.dart';
+import 'package:pn_pos/src/pos_bundle_recipe.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_split.dart';
@@ -55,6 +58,7 @@ Rig rig({
   DateTime? now,
   DateTime Function()? clock,
   String? defaultCustomerId,
+  SerialRecipes? Function()? serialRecipes,
 }) {
   final store = FakeHoldOrderStore(seed);
   final analytics = FakeAnalytics();
@@ -78,6 +82,7 @@ Rig rig({
     detail: detail,
     analytics: analytics,
     now: () => now ?? noon,
+    serialRecipes: serialRecipes,
   );
   addTearDown(() {
     hold.dispose();
@@ -2122,5 +2127,162 @@ void main() {
       expect(r.cart.resolvedBillDiscount.amount, 3000);
       expect((await r.store.readAll()).single.headerDiscount, 0);
     });
+  });
+
+  // `plan/nomor-seri` §5.2 and §7: one IMEI is one phone, so no two baskets of this device may
+  // carry it, and a held basket takes numbers the way its products do now.
+  group('serial numbers', () {
+    final hp = Product(
+      id: 'hp',
+      name: 'HP',
+      unitId: 'unit_1',
+      sellPrice: 1000000,
+      serialTracking: SerialTracking.unique,
+    );
+
+    HeldOrder heldWith(
+      String id,
+      List<String> imeis, {
+      String label = 'Meja',
+    }) => HeldOrder(
+      id: id,
+      label: label,
+      outletId: 'out_1',
+      headerDiscount: 0,
+      lines: [
+        CartLine(
+          id: 'line_$id',
+          product: hp,
+          qty: imeis.length,
+          serials: [for (final n in imeis) CartSerial(number: n)],
+        ),
+      ],
+      heldAt: '2026-09-21T03:00:00.000Z',
+    );
+
+    test(
+      'the numbers of the other baskets are taken, not the resumed one\'s',
+      () async {
+        final r = rig(
+          seed: [
+            heldWith('h1', ['IMEI-1']),
+            heldWith('h2', ['IMEI-2']),
+          ],
+        );
+        await r.hold.refresh();
+        await r.hold.resume(
+          (await r.store.readAll()).firstWhere((o) => o.id == 'h1'),
+        );
+
+        expect(r.hold.takenSerials.map((t) => t.number), ['IMEI-2']);
+      },
+    );
+
+    test(
+      'a merge with the same IMEI in both baskets is refused, naming it',
+      () async {
+        final r = rig(
+          seed: [
+            heldWith('h1', ['IMEI-1', 'IMEI-2']),
+          ],
+        );
+        await r.hold.refresh();
+        r.cart.addSerial(hp, const CartSerial(number: 'imei-1'));
+
+        final outcome = await r.hold.merge(r.hold.waiting.single);
+
+        expect(outcome, MergeOutcome.serialConflict);
+        expect(r.hold.serialConflicts, ['IMEI-1']);
+        expect(r.cart.lines.single.qty, 1);
+        expect((await r.store.readAll()).single.id, 'h1');
+      },
+    );
+
+    test('a merge without a shared IMEI folds the numbers together', () async {
+      final r = rig(
+        seed: [
+          heldWith('h1', ['IMEI-2']),
+        ],
+      );
+      await r.hold.refresh();
+      r.cart.addSerial(hp, const CartSerial(number: 'IMEI-1'));
+
+      final outcome = await r.hold.merge(r.hold.waiting.single);
+
+      expect(outcome, MergeOutcome.merged);
+      expect(r.cart.lines.single.serials!.map((s) => s.number), [
+        'IMEI-1',
+        'IMEI-2',
+      ]);
+    });
+
+    test('moving an IMEI into a basket that has it is refused', () async {
+      final r = rig(
+        seed: [
+          heldWith('h1', ['IMEI-1'], label: 'Meja 2'),
+        ],
+      );
+      await r.hold.refresh();
+      r.cart.addSerial(hp, const CartSerial(number: 'IMEI-1'));
+
+      final result = await r.hold.moveLines({
+        r.cart.lines.single.id: 1,
+      }, targetId: 'h1');
+
+      expect(result.outcome, MoveOutcome.serialConflict);
+      expect(result.targetLabel, 'Meja 2');
+      expect(r.hold.serialConflicts, ['IMEI-1']);
+      expect(r.cart.lines, hasLength(1));
+    });
+
+    test('the IMEIs ticked go with the units that move', () async {
+      final r = rig();
+      r.cart
+        ..addSerial(hp, const CartSerial(number: 'IMEI-1'))
+        ..addSerial(hp, const CartSerial(number: 'IMEI-2'));
+      final id = r.cart.lines.single.id;
+
+      final result = await r.hold.moveLines(
+        {id: 1},
+        picks: {
+          id: const SerialPick(numbers: ['IMEI-1']),
+        },
+      );
+
+      expect(result.outcome, MoveOutcome.moved);
+      expect(r.cart.lines.single.serials!.single.number, 'IMEI-2');
+      final moved = (await r.store.readAll()).single;
+      expect(moved.lines.single.serials!.single.number, 'IMEI-1');
+    });
+
+    test(
+      'a resumed basket takes numbers the way its products do now',
+      () async {
+        final plain = product('hp');
+        final r = rig(
+          seed: [
+            HeldOrder(
+              id: 'h1',
+              label: 'Meja',
+              outletId: 'out_1',
+              headerDiscount: 0,
+              lines: [CartLine(id: 'line_1', product: plain, qty: 1)],
+              heldAt: '2026-09-21T03:00:00.000Z',
+            ),
+          ],
+          serialRecipes: () => const SerialRecipes(
+            tracking: {'hp': SerialTracking.unique},
+            bundles: {},
+          ),
+        );
+        await r.hold.refresh();
+        await r.hold.resume(r.hold.waiting.single);
+
+        expect(
+          r.cart.lines.single.product.serialTracking,
+          SerialTracking.unique,
+        );
+      },
+    );
   });
 }

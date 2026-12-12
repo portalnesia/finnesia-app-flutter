@@ -18,7 +18,11 @@ import 'package:pn_types/src/tenant.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/printer_service.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/shift/sale_detail_sheet.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_types/src/pos_serial.dart';
 
 import '../../support/boot_rig.dart';
 import '../../support/routed_http.dart';
@@ -166,6 +170,7 @@ Future<Rig> openSheet(
   FakePrinter? printer,
   List<String>? granted = const ['pos.cashier.access', 'pos.sale.reprint'],
   PosSession? session,
+  Widget Function(Widget app)? wrap,
 }) async {
   useSize(tester, size, textScale);
   // What `team/my-permissions` answers. Null leaves it unanswered, for a test that queues its
@@ -182,7 +187,8 @@ Future<Rig> openSheet(
   final rig = Rig(stored);
   if (printer != null) rig.printer = printer;
   await rig.theme.select(theme);
-  await tester.pumpWidget(appWith(rig, http));
+  final app = appWith(rig, http);
+  await tester.pumpWidget(wrap?.call(app) ?? app);
   await tester.pumpAndSettle();
   await tester.tap(find.text('open sale'));
   if (settle) {
@@ -1162,5 +1168,70 @@ void main() {
         }
       }
     }
+  });
+
+  group('numbers the server dropped', () {
+    Future<void> openWith(
+      WidgetTester tester, {
+      required List<SerialWarningEntry> notes,
+    }) async {
+      final store = FakeSerialWarningStore();
+      for (final n in notes) {
+        await store.put(n);
+      }
+      final http = RoutedHttp()..respond(salePath, ok(sale()));
+      await openSheet(
+        tester,
+        http,
+        wrap: (app) =>
+            SerialWarningsScope(store: store, companyId: 'comp_1', child: app),
+      );
+    }
+
+    SerialWarningEntry note(String saleId) => SerialWarningEntry(
+      companyId: 'comp_1',
+      clientRef: 'REF-1',
+      saleId: saleId,
+      saleNumber: 'POS-0001',
+      paidAt: '2026-09-20T03:00:00.000Z',
+      itemNames: const ['Kopi Susu'],
+      warnings: const [
+        POSSerialWarning(
+          lineNo: 1,
+          productId: 'p_i1',
+          number: 'IMEI-2',
+          code: 'serial_feature_off',
+        ),
+      ],
+    );
+
+    testWidgets(
+      'a sale with a note carries the card with each number and why',
+      (tester) async {
+        await openWith(tester, notes: [note('x1')]);
+
+        expect(find.byKey(const Key('sale-warned-card')), findsOneWidget);
+        expect(find.text(l10n.serialWarnedTitle), findsOneWidget);
+        expect(
+          find.text(
+            'Kopi Susu: nomor IMEI-2 dilepas, add-on Nomor Seri/Produksi tidak aktif.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('another sale\'s note does not show here', (tester) async {
+      await openWith(tester, notes: [note('other')]);
+
+      expect(find.byKey(const Key('sale-warned-card')), findsNothing);
+      expect(find.text('POS-0001'), findsOneWidget);
+    });
+
+    testWidgets('a sale with no note looks as it always did', (tester) async {
+      await openWith(tester, notes: const []);
+
+      expect(find.byKey(const Key('sale-warned-card')), findsNothing);
+    });
   });
 }

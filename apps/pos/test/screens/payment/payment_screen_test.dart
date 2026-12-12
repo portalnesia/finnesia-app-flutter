@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
@@ -98,6 +100,7 @@ Widget paymentScreen({
   void Function(CheckoutOutcome outcome)? onDone,
   List<AppliedTransactionPromo> transactionPromotions = const [],
   List<CartDiscountOverride> discountOverrides = const [],
+  bool? serials,
 }) => harness(
   PaymentScreen(
     transactionPromotions: transactionPromotions,
@@ -116,6 +119,7 @@ Widget paymentScreen({
     submit: submit ?? (payload, {required entry}) async => CheckoutSynced(sale),
     onSent: onSent,
     onDone: onDone,
+    serials: serials ?? false,
   ),
 );
 
@@ -796,5 +800,73 @@ void main() {
         },
       );
     }
+  });
+
+  // `plan/nomor-seri` §6.1: the till says whether the add-on is on, and both the request and the
+  // queued copy follow it.
+  group('serial numbers', () {
+    final phone = [
+      const CartLine(
+        id: 'l1',
+        product: Product(
+          id: 'hp',
+          name: 'HP',
+          unitId: 'u1',
+          sellPrice: 15000,
+          serialTracking: SerialTracking.unique,
+        ),
+        qty: 1,
+        serials: [CartSerial(number: 'IMEI-1')],
+      ),
+    ];
+
+    Future<({POSCheckoutDTO payload, PendingSale entry})> pay(
+      WidgetTester tester, {
+      bool? serials,
+    }) async {
+      late POSCheckoutDTO sent;
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          basket: phone,
+          serials: serials,
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+      return (payload: sent, entry: queued);
+    }
+
+    testWidgets('on: the IMEIs go with the sale and its queued copy', (
+      tester,
+    ) async {
+      final r = await pay(tester, serials: true);
+
+      expect(r.payload.items.single.serialNumbers!.single.number, 'IMEI-1');
+      expect(
+        r.entry.payload.items.single.serialNumbers!.single.number,
+        'IMEI-1',
+      );
+      expect(r.entry.receipt.items.single.serialNumbers, isNotEmpty);
+    });
+
+    testWidgets('not said: nothing about numbers is sent or printed', (
+      tester,
+    ) async {
+      final r = await pay(tester);
+
+      expect(
+        r.payload.items.single.toJson().containsKey('serial_numbers'),
+        isFalse,
+      );
+      expect(r.entry.payload.items.single.serialNumbers, isNull);
+      expect(r.entry.receipt.items.single.serialNumbers, isNull);
+    });
   });
 }

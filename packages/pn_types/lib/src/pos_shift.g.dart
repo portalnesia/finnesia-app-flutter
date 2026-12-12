@@ -213,6 +213,7 @@ _POSShift _$POSShiftFromJson(Map<String, dynamic> json) => _POSShift(
   cashier: json['cashier'] == null
       ? null
       : NamedRef.fromJson(json['cashier'] as Map<String, dynamic>),
+  warehouseId: json['warehouse_id'] as String?,
 );
 
 Map<String, dynamic> _$POSShiftToJson(_POSShift instance) => <String, dynamic>{
@@ -227,4 +228,5 @@ Map<String, dynamic> _$POSShiftToJson(_POSShift instance) => <String, dynamic>{
   'status': _$ShiftStatusEnumMap[instance.status],
   'closed_at': instance.closedAt,
   'cashier': instance.cashier,
+  'warehouse_id': instance.warehouseId,
 };

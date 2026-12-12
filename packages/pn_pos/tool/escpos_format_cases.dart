@@ -136,6 +136,7 @@ InvoiceItem _item({
       initialDiscountFormula: initialDiscountFormula,
       initialDiscountSource: initialDiscountSource,
       initialDiscountLabel: initialDiscountLabel,
+      serials: null,
     );
 
 ReceiptSale _sale({

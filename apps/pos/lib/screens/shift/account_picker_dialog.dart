@@ -43,7 +43,10 @@ class AccountPickerDialog extends StatelessWidget {
     return Dialog(
       key: const Key('account-picker'),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+        constraints: const BoxConstraints(
+          maxWidth: PnDialog.width,
+          maxHeight: 640,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

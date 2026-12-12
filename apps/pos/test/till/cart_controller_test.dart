@@ -6,13 +6,18 @@
  */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_promotion_offer.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/till/cart_controller.dart';
 
@@ -739,6 +744,50 @@ void main() {
       expect(c.payable, 9000);
     });
 
+    // Improvement 2026-12-12: the lists of the discount dialogs and the dots on the cart's buttons.
+    test('the offers follow the picks, once per change', () {
+      expect((cart()..add(product('a'))).promotionOffers, isNull);
+
+      final c = cart()
+        ..setPricing(promos([promo(isManual: true)]))
+        ..add(product('a'));
+      final offers = c.promotionOffers!;
+      expect(identical(c.promotionOffers, offers), isTrue);
+      expect(
+        offers.lines[c.lines.single.id]!.single.status,
+        PromotionOfferStatus.available,
+      );
+
+      c.setPromotionPicked('prm_1', picked: true);
+      expect(
+        c.promotionOffers!.lines[c.lines.single.id]!.single.status,
+        PromotionOfferStatus.applied,
+      );
+    });
+
+    test('the offers read the minute the lines were worked out at', () {
+      final c = cart()
+        ..setPricing(
+          promos([
+            promo(
+              schedule: openSchedule.copyWith(
+                timeFrom: '10:00',
+                timeTo: '10:30',
+              ),
+            ),
+          ]),
+        )
+        ..add(product('a'));
+      now = DateTime(2026, 12, 9, 11);
+      // The line still holds it until the minute is read again, and so does the list.
+      expect(c.lines.single.promotions, isNotNull);
+      expect(c.promotionOffers!.lines.keys, [c.lines.single.id]);
+
+      c.refreshClock();
+      expect(c.lines.single.promotions, isNull);
+      expect(c.promotionOffers!.lines, isEmpty);
+    });
+
     test('without any sync the cart prices as before', () {
       final c = cart()..add(product('a'));
       expect(c.lines.single.promotions, isNull);
@@ -1346,6 +1395,192 @@ void main() {
       expect(rest.promotions, isNull);
       expect(rest.initialDiscount, isNull);
       expect(rest.discountPercent, 5);
+    });
+  });
+
+  // `plan/nomor-seri` §5.2: the cart side of numbers. The rules are `pn_pos`'s, tested there;
+  // here that the controller calls them on what the cashier entered.
+  group('serial numbers', () {
+    Product numbered(String id, SerialTracking tracking) => Product(
+      id: id,
+      name: 'Produk $id',
+      unitId: 'unit_1',
+      sellPrice: 10000,
+      serialTracking: tracking,
+    );
+
+    POSSerialNumber lot(String number, num quantity, String? expiry) =>
+        POSSerialNumber(
+          serialNumberId: 'sn_$number',
+          productId: 'obat',
+          number: number,
+          kind: SerialTracking.batch,
+          quantity: quantity,
+          expiryDate: expiry,
+        );
+
+    ({CartController cart, List<List<SerialAutofillShort>> shorts}) rig({
+      List<POSSerialNumber> numbers = const [],
+      List<TakenSerial> taken = const [],
+    }) {
+      final shorts = <List<SerialAutofillShort>>[];
+      final cart = CartController(analytics: FakeAnalytics())
+        ..serialSource = CartSerialSource(
+          numbers: () => numbers,
+          taken: () => taken,
+          today: () => '2026-12-12',
+          onShort: shorts.add,
+        );
+      return (cart: cart, shorts: shorts);
+    }
+
+    test('a production-number line takes its lots as it grows, nearest expiry '
+        'first', () {
+      final r = rig(
+        numbers: [
+          lot('LOT-LATE', 5, '2027-06-30'),
+          lot('LOT-SOON', 1, '2027-01-31'),
+        ],
+      );
+      r.cart
+        ..add(numbered('obat', SerialTracking.batch))
+        ..add(numbered('obat', SerialTracking.batch));
+
+      final serials = r.cart.lines.single.serials!;
+      expect(serials.map((s) => (s.number, s.quantity)), [
+        ('LOT-SOON', 1),
+        ('LOT-LATE', 1),
+      ]);
+      expect(r.shorts, isEmpty);
+    });
+
+    test('a lot the held baskets keep is not handed out again', () {
+      final r = rig(
+        numbers: [lot('LOT-1', 2, null)],
+        taken: [
+          const TakenSerial(productId: 'obat', number: 'LOT-1', quantity: 2),
+        ],
+      );
+      r.cart.add(numbered('obat', SerialTracking.batch));
+
+      expect(r.cart.lines.single.serials ?? const [], isEmpty);
+      expect(r.shorts.single.single.filled, 0);
+    });
+
+    test('the stepper fills too, and says when the lots ran short', () {
+      final r = rig(numbers: [lot('LOT-1', 2, null)]);
+      r.cart.add(numbered('obat', SerialTracking.batch));
+      r.cart.setQty(r.cart.lines.single.id, 3);
+
+      expect(serialsFilled(r.cart.lines.single.serials), 2);
+      expect(r.shorts.last.single.filled, 2);
+    });
+
+    test('nothing is filled while the add-on is off', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(numbered('obat', SerialTracking.batch));
+
+      expect(cart.lines.single.serials, isNull);
+    });
+
+    test('an IMEI goes on its line, and the same IMEI twice is refused', () {
+      final r = rig();
+      final hp = numbered('hp', SerialTracking.unique);
+
+      final first = r.cart.addSerial(hp, const CartSerial(number: 'IMEI-1'));
+      expect(first, isA<AddSerialOk>());
+      expect(r.cart.lines.single.serials!.single.number, 'IMEI-1');
+
+      final again = r.cart.addSerial(hp, const CartSerial(number: 'imei-1 '));
+      expect(again, isA<AddSerialFailed>());
+      expect(r.cart.lines.single.qty, 1);
+    });
+
+    test('an IMEI another basket holds is refused', () {
+      final r = rig();
+      final result = r.cart.addSerial(
+        numbered('hp', SerialTracking.unique),
+        const CartSerial(number: 'IMEI-1'),
+        taken: const [
+          TakenSerial(productId: 'hp', number: 'IMEI-1', quantity: 1),
+        ],
+      );
+
+      expect(
+        result,
+        isA<AddSerialFailed>().having(
+          (f) => f.where,
+          'where',
+          SerialHeldWhere.held,
+        ),
+      );
+      expect(r.cart.lines, isEmpty);
+    });
+
+    test('removing an IMEI in the dialog takes its unit with it', () {
+      final r = rig();
+      final hp = numbered('hp', SerialTracking.unique);
+      r.cart
+        ..addSerial(hp, const CartSerial(number: 'IMEI-1'))
+        ..addSerial(hp, const CartSerial(number: 'IMEI-2'));
+      final id = r.cart.lines.single.id;
+
+      r.cart.setLineSerials(id, const [CartSerial(number: 'IMEI-2')]);
+
+      expect(r.cart.lines.single.qty, 1);
+      expect(r.cart.lines.single.serials!.single.number, 'IMEI-2');
+    });
+
+    test(
+      'a bundle rung up with its recipe carries its numbered components, and '
+      'their numbers are kept per component',
+      () {
+        final r = rig();
+        const component = BundleSerialComponent(
+          productId: 'hp',
+          name: 'HP',
+          tracking: SerialTracking.unique,
+          perUnit: 1,
+        );
+        r.cart.add(
+          Product(
+            id: 'paket',
+            name: 'Paket',
+            unitId: 'unit_1',
+            sellPrice: 10000,
+            type: ProductType.bundle,
+          ),
+          bundleComponents: const [component],
+        );
+        final id = r.cart.lines.single.id;
+        expect(r.cart.lines.single.bundleComponents, [component]);
+
+        r.cart.setComponentSerials(id, 'hp', const [CartSerial(number: 'X1')]);
+
+        expect(
+          r.cart.lines.single.componentSerials!['hp']!.single.number,
+          'X1',
+        );
+      },
+    );
+
+    test('a part of a split bill takes the IMEI the cashier ticked', () {
+      final r = rig();
+      final hp = numbered('hp', SerialTracking.unique);
+      r.cart
+        ..addSerial(hp, const CartSerial(number: 'IMEI-1'))
+        ..addSerial(hp, const CartSerial(number: 'IMEI-2'));
+      final id = r.cart.lines.single.id;
+
+      final plan = r.cart.planPart(
+        {id: 1},
+        {
+          id: const SerialPick(numbers: ['IMEI-1']),
+        },
+      );
+
+      expect(plan.partLines.single.serials!.single.number, 'IMEI-1');
+      expect(plan.remainingLines.single.serials!.single.number, 'IMEI-2');
     });
   });
 }

@@ -11,14 +11,23 @@
 import 'dart:convert';
 
 import 'package:pn_pos/src/pos_calculations.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_checkout.dart';
 import 'package:pn_pos/src/permissions.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_promotion_offer.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/price_resolver.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
+
+import 'bill_discount_fixture.dart';
+import 'discount_fixture.dart' show discountTolerance;
+import 'promo_offer_fixture.dart';
 
 const noTax = POSPreferences(requireShift: false);
 
@@ -489,6 +498,51 @@ void main() {
       ]);
     });
 
+    test(
+        'marks a transaction promotion that allows no other discount, and only that one',
+        () {
+      POSPromotionRule bill({String name = 'Nota hemat', bool allow = true}) =>
+          rule(
+            id: 'prm_t',
+            code: 'PRM-T',
+            name: name,
+            allowOtherDiscounts: allow,
+            conditionType: 'TRANSACTION_AMOUNT',
+            minAmount: 10000,
+            resultType: 'TRANSACTION_DISCOUNT',
+            formula: '#1000',
+            condition: targets('ALL'),
+            result: targets('ALL'),
+          );
+      final lines = [line('a', qty: 2).copyWith(discountPercent: 10)];
+      final solo = applyCartPromotions(lines, [bill(allow: false)], ctx());
+      expect(solo.transactionPromotions, const [
+        AppliedTransactionPromo(
+          promotionId: 'prm_t',
+          name: 'Nota hemat',
+          formula: '#1000',
+          sequence: 1,
+          discountAmount: 1000,
+          allowOtherDiscounts: false,
+        ),
+      ]);
+      // Its lines keep what the cashier gave them: only the bill discount is refused.
+      expect(solo.lines.single.discountPercent, 10);
+      expect(solo.lines.single.excludesHeaderDiscount, isNull);
+      // One that combines is exactly as before: the flag is left unset.
+      final open = applyCartPromotions(lines, [bill()], ctx());
+      expect(open.transactionPromotions, const [
+        AppliedTransactionPromo(
+          promotionId: 'prm_t',
+          name: 'Nota hemat',
+          formula: '#1000',
+          sequence: 1,
+          discountAmount: 1000,
+        ),
+      ]);
+      expect(open.transactionPromotions.single.allowOtherDiscounts, isNull);
+    });
+
     test('drops a promotion the cashier took off', () {
       final out = applyCartPromotions(
         [line('a')],
@@ -665,6 +719,230 @@ void main() {
         24000,
       );
     });
+
+    test(
+        'leaves the bill figures as before when no line and no transaction promotion is exclusive',
+        () {
+      final lines = [line('a', qty: 2), line('b')];
+      const promos = [
+        AppliedTransactionPromo(
+          promotionId: 'p',
+          name: 'P',
+          formula: '#5000',
+          sequence: 1,
+          discountAmount: 5000,
+        ),
+      ];
+      final s = summarizeCart(
+        lines,
+        promos,
+        const BillDiscount(amount: 100000),
+        noTax,
+      );
+      expect(s.bill, (amount: 40000, percent: 0));
+      expect(s.billAmountCap, isNull);
+      expect(s.billCapped, isFalse);
+      expect(s.billLockedBy, isNull);
+    });
+
+    test(
+        'caps a flat bill discount at the lines not held by an exclusive promotion',
+        () {
+      // 2 x 15.000 held (30.000) + 15.000 free: the flat amount reaches only the 15.000.
+      final lines = [
+        line('a', qty: 2).copyWith(excludesHeaderDiscount: true),
+        line('b'),
+      ];
+      final under = summarizeCart(
+        lines,
+        const [],
+        const BillDiscount(amount: 5000),
+        noTax,
+      );
+      expect(under.billAmountCap, 15000);
+      expect(under.bill, (amount: 5000, percent: 0));
+      expect(under.billCapped, isFalse);
+      expect(under.grandTotal, 40000);
+
+      final over = summarizeCart(
+        lines,
+        const [],
+        const BillDiscount(amount: 25000),
+        noTax,
+      );
+      expect(over.bill, (amount: 15000, percent: 0));
+      expect(over.billCapped, isTrue);
+      expect(over.grandTotal, 30000);
+    });
+
+    test(
+        'takes no bill discount while a transaction promotion that allows no other discount is on the sale',
+        () {
+      final lines = [line('a', qty: 2), line('b')];
+      const promos = [
+        AppliedTransactionPromo(
+          promotionId: 'p',
+          name: 'Nota 10%',
+          formula: '10',
+          sequence: 1,
+          discountAmount: 4500,
+          allowOtherDiscounts: false,
+        ),
+      ];
+      for (final bill in const [
+        BillDiscount(percent: 10),
+        BillDiscount(amount: 3000),
+      ]) {
+        final s = summarizeCart(lines, promos, bill, noTax);
+        expect(s.billLockedBy, 'Nota 10%');
+        expect(s.bill, (amount: 0, percent: 0));
+        expect(s.billCapped, isFalse);
+        expect(s.grandTotal, 40500);
+      }
+    });
+  });
+
+  group('resolveCartBill', () {
+    test(
+        'works a draft out the way summarizeCart works the entered discount out',
+        () {
+      final lines = [
+        line('a', qty: 2).copyWith(excludesHeaderDiscount: true),
+        line('b'),
+      ];
+      final s = summarizeCart(lines, const [], const BillDiscount(), noTax);
+      expect(
+        resolveCartBill(s.figures, const BillDiscount(amount: 25000)),
+        (bill: (amount: 15000, percent: 0), capped: true),
+      );
+      expect(
+        resolveCartBill(s.figures, const BillDiscount(amount: 1000)),
+        (bill: (amount: 1000, percent: 0), capped: false),
+      );
+      expect(
+        resolveCartBill(s.figures, const BillDiscount(percent: 10)),
+        (bill: (amount: 1500, percent: 10), capped: false),
+      );
+      for (final bill in const [
+        BillDiscount(),
+        BillDiscount(amount: 25000),
+        BillDiscount(percent: 10),
+      ]) {
+        final entered = summarizeCart(lines, const [], bill, noTax);
+        expect(
+          resolveCartBill(s.figures, bill),
+          (bill: entered.bill, capped: entered.billCapped),
+        );
+      }
+    });
+  });
+
+  // The shared bill discount cases (`pos-bill-discount-cases.json`), run the way the TypeScript
+  // runner runs them: the till's figures (`expected`) and what the till sends (`server.sent`,
+  // through the checkout payload itself). The rest of `server` (what the server posts and how it
+  // shares the amount over the lines) is the Go checkout's: the till never posts or shares it.
+  group('fixture: pos-bill-discount-cases', () {
+    final cases = billDiscountCases(readBillDiscountFixture());
+    test('has the 15 shared cases', () {
+      expect(cases, hasLength(15));
+    });
+    for (final c in cases) {
+      test(c['name']! as String, () {
+        // One unit at the line's total, without tax: the line comes to exactly its total.
+        final lines = [
+          for (final (i, l) in (c['lines']! as List).indexed)
+            CartLine(
+              id: 'l$i',
+              product: product().copyWith(
+                sellPrice: (l as Map<String, Object?>)['total']! as num,
+              ),
+              qty: 1,
+              excludesHeaderDiscount: l['exclusive'] == true ? true : null,
+            ),
+        ];
+        final promos = [
+          for (final (i, p)
+              in ((c['transaction_promotions'] as List?) ?? const []).indexed)
+            AppliedTransactionPromo(
+              promotionId: 't$i',
+              name: (p as Map<String, Object?>)['name']! as String,
+              formula: '#${p['discount_amount']}',
+              sequence: i + 1,
+              discountAmount: p['discount_amount']! as num,
+              allowOtherDiscounts:
+                  p['allow_other_discounts'] == false ? false : null,
+            ),
+        ];
+        final bill = c['bill']! as Map<String, Object?>;
+        final s = summarizeCart(
+          lines,
+          promos,
+          BillDiscount(
+            amount: bill['amount'] as num?,
+            percent: bill['percent'] as num?,
+          ),
+          noTax,
+        );
+        final expected = c['expected']! as Map<String, Object?>;
+        // Money compares with a tolerance of 1e-6, as in discount-cases.json.
+        expect(
+          s.bill.amount,
+          closeTo(expected['bill_amount']! as num, discountTolerance),
+        );
+        expect(
+          s.grandTotal,
+          closeTo(expected['grand_total']! as num, discountTolerance),
+        );
+        final cap = expected['bill_amount_cap'] as num?;
+        expect(
+          s.billAmountCap,
+          cap == null ? isNull : closeTo(cap, discountTolerance),
+        );
+        expect(
+          {
+            'bill_percent': s.bill.percent,
+            'bill_capped': s.billCapped,
+            'bill_locked_by': s.billLockedBy,
+            'all_lines_exclusive': s.allLinesExclusive,
+          },
+          {
+            'bill_percent': expected['bill_percent'],
+            'bill_capped': expected['bill_capped'],
+            'bill_locked_by': expected['bill_locked_by'],
+            'all_lines_exclusive': expected['all_lines_exclusive'],
+          },
+        );
+        // What this till sends for the sale, read off the checkout payload the payment screen
+        // builds from the same summary, unless the case is what a till from before these rules
+        // sent.
+        final server = c['server']! as Map<String, Object?>;
+        if (server['from_older_till'] != true) {
+          final json = buildCheckoutPayload(
+            shiftId: null,
+            outletId: 'out_1',
+            customerId: '',
+            notes: '',
+            tableNumber: '',
+            queueNumber: '',
+            discountAmount: s.bill.amount,
+            discountPercent: s.bill.percent,
+            transactionDate: '2026-12-13',
+            lines: lines,
+            payments: const [],
+            preferences: noTax,
+            transactionPromotions: promos,
+          ).toJson();
+          expect(
+            {
+              if (json['discount_percent'] case final percent?)
+                'percent': percent,
+              if (json['discount_amount'] case final amount?) 'amount': amount,
+            },
+            server['sent'],
+          );
+        }
+      });
+    }
   });
 
   group('posCheckoutItem', () {
@@ -1633,6 +1911,705 @@ void main() {
       expect(s.billBasis, 0);
       expect(billDiscountTooLarge(const BillDiscount(percent: 1), s), isTrue);
       expect(billDiscountTooLarge(const BillDiscount(amount: 1), s), isTrue);
+    });
+
+    test(
+        'with some lines held, an amount above the cap is cut rather than refused; only what is left after the cut decides',
+        () {
+      // 30.000 held + 15.000 free: the cap is 15.000, the ceiling 45.000.
+      final lines = [
+        line('a', qty: 2).copyWith(excludesHeaderDiscount: true),
+        line('b'),
+      ];
+      final s = summary(lines);
+      expect(s.billAmountCap, 15000);
+      expect(
+          billDiscountTooLarge(const BillDiscount(amount: 50000), s), isFalse);
+      // A promotion leaves 15.000: the cap is that, and reaching it leaves nothing to pay.
+      final left = summary(lines, [promo.copyWith(discountAmount: 30000)]);
+      expect(left.billAmountCap, 15000);
+      expect(billDiscountTooLarge(const BillDiscount(amount: 15000), left),
+          isTrue);
+      expect(billDiscountTooLarge(const BillDiscount(amount: 14999), left),
+          isFalse);
+    });
+
+    test(
+        'a transaction promotion that allows no other discount takes nothing off a draft, so only the old limits apply',
+        () {
+      final s = summary(
+        [line('a')],
+        [promo.copyWith(allowOtherDiscounts: false)],
+      );
+      expect(s.billLockedBy, 'T');
+      expect(billDiscountTooLarge(const BillDiscount(percent: 50), s), isFalse);
+      expect(billDiscountTooLarge(const BillDiscount(percent: 100), s), isTrue);
+      expect(
+          billDiscountTooLarge(const BillDiscount(amount: 11999), s), isFalse);
+      expect(
+          billDiscountTooLarge(const BillDiscount(amount: 12000), s), isTrue);
+    });
+  });
+
+  // `pos-promotion.test.ts` "posCheckoutItem" (numbers) and "posCheckoutItem: bundle components".
+  group('posCheckoutItem - serial numbers', () {
+    final phoneProduct =
+        product().copyWith(serialTracking: SerialTracking.unique);
+    final batchProduct =
+        product().copyWith(serialTracking: SerialTracking.batch);
+    const comps = [
+      BundleSerialComponent(
+        productId: 'hp',
+        name: 'HP',
+        tracking: SerialTracking.unique,
+        perUnit: 1,
+      ),
+    ];
+
+    test(
+        'sends the numbers of a numbered line last, and no key for a product without numbers',
+        () {
+      final phone = line('a', qty: 2, p: phoneProduct).copyWith(
+        serials: const [CartSerial(number: 'A1', quantity: 1)],
+      );
+      final item = posCheckoutItem(phone, taxEnabled: false).toJson();
+      expect(item['serial_numbers'], [
+        {'number': 'A1'},
+      ]);
+      expect(item.keys.last, 'serial_numbers');
+      // Numbered but nothing filled yet: an empty list, so the server knows this till reads
+      // numbers.
+      expect(
+        posCheckoutItem(line('b', p: batchProduct), taxEnabled: false)
+            .toJson()['serial_numbers'],
+        isEmpty,
+      );
+      final promoted = line('c', p: batchProduct).copyWith(
+        initialDiscount: const LineInitialDiscount(
+          formula: '5',
+          source: POSInitialDiscountSource.product,
+          label: '',
+        ),
+        serials: const [CartSerial(number: 'L1', quantity: 1)],
+      );
+      expect(
+        posCheckoutItem(promoted, taxEnabled: false).toJson()['serial_numbers'],
+        [
+          {'number': 'L1', 'quantity': 1},
+        ],
+      );
+      expect(
+        posCheckoutItem(line('d'), taxEnabled: false)
+            .toJson()
+            .containsKey('serial_numbers'),
+        isFalse,
+      );
+    });
+
+    test(
+        'sends no numbers while the add-on is off, even those a held basket still carries',
+        () {
+      final phone = line('a', p: phoneProduct).copyWith(
+        serials: const [CartSerial(number: 'A1', quantity: 1)],
+      );
+      expect(
+        posCheckoutItem(phone, taxEnabled: false, serials: false)
+            .toJson()
+            .containsKey('serial_numbers'),
+        isFalse,
+      );
+      final paket = line('p').copyWith(
+        bundleComponents: comps,
+        componentSerials: const {
+          'hp': [CartSerial(number: 'IMEI-1', quantity: 1)],
+        },
+      );
+      expect(
+        posCheckoutItem(paket, taxEnabled: false, serials: false)
+            .toJson()
+            .containsKey('serial_numbers'),
+        isFalse,
+      );
+      expect(posCheckoutItem(paket, taxEnabled: false).serialNumbers, const [
+        POSSerialAssignmentInput(number: 'IMEI-1'),
+      ]);
+    });
+
+    test("sends the components' numbers on the bundle line", () {
+      const bundle = CartLine(
+        id: 'b',
+        product:
+            Product(id: 'paket', name: 'Paket', unitId: 'u', sellPrice: 100),
+        qty: 1,
+        bundleComponents: [
+          BundleSerialComponent(
+            productId: 'phone',
+            name: 'HP',
+            tracking: SerialTracking.unique,
+            perUnit: 1,
+          ),
+        ],
+        componentSerials: {
+          'phone': [CartSerial(number: 'IMEI-9', quantity: 1)],
+        },
+      );
+      expect(posCheckoutItem(bundle, taxEnabled: false).serialNumbers, const [
+        POSSerialAssignmentInput(number: 'IMEI-9'),
+      ]);
+    });
+
+    // New: repricedSplit hands the cashier's IMEI picks to splitLines (`pos-promotion.ts`
+    // `repricedSplit(..., picks)`).
+    test('repricedSplit carries the IMEI picks to the part', () {
+      final phone = line('a', qty: 3, p: phoneProduct).copyWith(
+        serials: const [
+          CartSerial(number: 'A1', quantity: 1),
+          CartSerial(number: 'A2', quantity: 1),
+          CartSerial(number: 'A3', quantity: 1),
+        ],
+      );
+      final plan = repricedSplit(
+        [phone],
+        {'a': 1},
+        const BillDiscount(),
+        noTax,
+        (lines) => CartPromotionResult(
+          lines: lines,
+          transactionPromotions: const [],
+          manualPromotions: const [],
+        ),
+        picks: {
+          'a': const SerialPick(numbers: ['A2']),
+        },
+      );
+      expect(plan.partLines.single.serials, const [
+        CartSerial(number: 'A2', quantity: 1),
+      ]);
+    });
+  });
+
+  group('promotionOffers', () {
+    final nasi = product(id: 'prd_nasi')
+        .copyWith(name: 'Nasi', sellPrice: 10000, categoryId: 'cat_makan');
+    final half = rule(
+      id: 'prm_nasi',
+      name: 'Beli 2 Nasi, Disc 50%',
+      minQty: 2,
+      formula: '50',
+      condition: targets('SELECTED', ['prd_nasi']),
+      result: targets('SELECTED', ['prd_nasi']),
+    );
+    PromotionOffers offersFor(
+      List<CartLine> lines,
+      List<POSPromotionRule>? rules, [
+      PromotionContext? c,
+    ]) {
+      final context = c ?? ctx();
+      return promotionOffers(
+        applyCartPromotions(lines, rules, context),
+        rules,
+        context,
+      );
+    }
+
+    test(
+        'lists a line promotion whose quantity is not reached yet, with what it needs and what the cart has',
+        () {
+      final offers = offersFor([line('a', p: nasi)], [half]);
+      expect(offers.lines['a'], const [
+        PromotionOffer(
+          promotionId: 'prm_nasi',
+          name: 'Beli 2 Nasi, Disc 50%',
+          status: PromotionOfferStatus.unmet,
+          reason: PromotionOfferReason.minQty(
+            need: 2,
+            have: 1,
+            productIds: ['prd_nasi'],
+          ),
+        ),
+      ]);
+      expect(offers.transaction, isEmpty);
+    });
+
+    test('marks the promotion applied once the line reaches it', () {
+      final offers = offersFor([line('a', qty: 2, p: nasi)], [half]);
+      expect(
+        [for (final o in offers.lines['a']!) (o.status, o.reason)],
+        [(PromotionOfferStatus.applied, null)],
+      );
+    });
+
+    test(
+        'counts the units a capped result gives away out of the condition (buy 2, the 3rd free)',
+        () {
+      final free = half.copyWith(
+        id: 'prm_free',
+        name: 'Beli 2 gratis 1',
+        formula: '100',
+        maxDiscountedQty: 1,
+      );
+      expect(
+        offersFor([line('a', qty: 2, p: nasi)], [free]).lines['a']![0].reason,
+        const PromotionOfferReason.minQty(
+          need: 3,
+          have: 2,
+          productIds: ['prd_nasi'],
+        ),
+      );
+      expect(
+        offersFor([line('a', qty: 3, p: nasi)], [free]).lines['a']![0].status,
+        PromotionOfferStatus.applied,
+      );
+    });
+
+    test('reads the quantity in base units, like the engine', () {
+      final box = nasi.copyWith(
+        unit: const ProductUnit(id: 'unt_box', conversionRatio: 12),
+      );
+      final dozen = half.copyWith(minQty: 24);
+      expect(
+        offersFor([line('a', p: box)], [dozen]).lines['a']![0].reason,
+        const PromotionOfferReason.minQty(
+          need: 24,
+          have: 12,
+          productIds: ['prd_nasi'],
+        ),
+      );
+    });
+
+    test('names no product when the condition is a category or a brand', () {
+      final byCategory = half.copyWith(
+        condition: targets('SELECTED').copyWith(categories: ['cat_makan']),
+      );
+      expect(
+        offersFor([line('a', p: nasi)], [byCategory]).lines['a']![0].reason,
+        const PromotionOfferReason.minQty(need: 2, have: 1, productIds: []),
+      );
+    });
+
+    test(
+        'names no product when the condition counts every item, whatever products it still lists',
+        () {
+      final everything = half.copyWith(condition: targets('ALL', ['prd_nasi']));
+      expect(
+        offersFor([line('a', p: nasi)], [everything]).lines['a']![0].reason,
+        const PromotionOfferReason.minQty(need: 2, have: 1, productIds: []),
+      );
+    });
+
+    test(
+        'says which promotion keeps a met one off the line when they do not combine',
+        () {
+      final solo = rule(
+        id: 'prm_solo',
+        code: 'A',
+        name: 'Nasi Hemat',
+        minQty: 1,
+        formula: '10',
+        isStackable: false,
+        condition: targets('SELECTED', ['prd_nasi']),
+        result: targets('SELECTED', ['prd_nasi']),
+      ).copyWith(priority: 5);
+      final offers = offersFor([line('a', qty: 2, p: nasi)], [solo, half]);
+      expect(
+        [
+          for (final o in offers.lines['a']!)
+            (o.promotionId, o.status, o.reason)
+        ],
+        [
+          ('prm_solo', PromotionOfferStatus.applied, null),
+          (
+            'prm_nasi',
+            PromotionOfferStatus.blocked,
+            const PromotionOfferReason.notCombinable(
+              promotionName: 'Nasi Hemat',
+            ),
+          ),
+        ],
+      );
+    });
+
+    test(
+        'says the discount went to another line when a capped result picked a cheaper one',
+        () {
+      const both = ['prd_kopi', 'prd_teh'];
+      final free = rule(
+        id: 'prm_free',
+        name: 'Beli 2 gratis 1',
+        minQty: 2,
+        formula: '100',
+        maxDiscountedQty: 1,
+        condition: targets('SELECTED', both),
+        result: targets('SELECTED', both),
+      );
+      final teh = product(id: 'prd_teh').copyWith(name: 'Teh', sellPrice: 8000);
+      final offers = offersFor(
+        [line('k', qty: 2), line('t', p: teh)],
+        [free],
+      );
+      expect(offers.lines['t']![0].status, PromotionOfferStatus.applied);
+      expect(offers.lines['k']![0].status, PromotionOfferStatus.blocked);
+      expect(
+        offers.lines['k']![0].reason,
+        const PromotionOfferReason.otherLine(),
+      );
+    });
+
+    test('offers a hand-picked line promotion until it is picked', () {
+      final pick = half.copyWith(
+        id: 'prm_pick',
+        isManual: true,
+        conditionType: 'NONE',
+        minQty: 0,
+        conditionNote: 'Tunjukkan kupon',
+      );
+      expect(offersFor([line('a', p: nasi)], [pick]).lines['a'], [
+        PromotionOffer(
+          promotionId: 'prm_pick',
+          name: half.name,
+          conditionNote: 'Tunjukkan kupon',
+          status: PromotionOfferStatus.available,
+        ),
+      ]);
+      final picked = offersFor(
+        [line('a', p: nasi)],
+        [pick],
+        ctx(manualPromotionIds: ['prm_pick']),
+      );
+      expect(picked.lines['a']![0].status, PromotionOfferStatus.applied);
+    });
+
+    test(
+        'leaves out promotions taken off, out of schedule, for other items, or that can never land',
+        () {
+      final late = half.copyWith(
+        id: 'prm_late',
+        schedule: half.schedule.copyWith(timeFrom: '20:00', timeTo: '22:00'),
+      );
+      final tea = half.copyWith(
+          id: 'prm_tea', result: targets('SELECTED', ['prd_teh']));
+      final broken = half.copyWith(id: 'prm_broken', minQty: 0);
+      final auto = half.copyWith(
+        id: 'prm_auto_none',
+        conditionType: 'NONE',
+        isManual: false,
+      );
+      final offers = offersFor(
+        [line('a', p: nasi)],
+        [half, late, tea, broken, auto],
+        ctx(excludedPromotionIds: ['prm_nasi']),
+      );
+      expect(offers.lines, isEmpty);
+      expect(offersFor([line('a', p: nasi)], null), const PromotionOffers());
+    });
+
+    test(
+        'lists transaction promotions: an amount not reached, a hand-picked one, one applied',
+        () {
+      final amount = rule(
+        id: 'prm_amount',
+        name: 'Belanja 100rb diskon 10rb',
+        conditionType: 'TRANSACTION_AMOUNT',
+        minAmount: 100000,
+        resultType: 'TRANSACTION_DISCOUNT',
+        formula: '#10000',
+        condition: targets('ALL'),
+        result: targets('ALL'),
+      );
+      final member = amount.copyWith(
+        id: 'prm_member',
+        name: 'Member',
+        conditionType: 'NONE',
+        minAmount: 0,
+        isManual: true,
+      );
+      final small = amount.copyWith(
+        id: 'prm_small',
+        name: 'Belanja 20rb',
+        minAmount: 20000,
+        formula: '#1000',
+      );
+      final offers =
+          offersFor([line('a', qty: 3, p: nasi)], [amount, member, small]);
+      expect(
+        [
+          for (final o in offers.transaction)
+            (o.promotionId, o.status, o.reason)
+        ],
+        [
+          (
+            'prm_amount',
+            PromotionOfferStatus.unmet,
+            const PromotionOfferReason.minAmount(need: 100000, have: 30000),
+          ),
+          ('prm_member', PromotionOfferStatus.available, null),
+          ('prm_small', PromotionOfferStatus.applied, null),
+        ],
+      );
+      expect(offers.lines, isEmpty);
+      expect(offersFor([], [amount, member]).transaction, isEmpty);
+    });
+
+    test('says which transaction promotion keeps a met one off', () {
+      final base = rule(
+        conditionType: 'TRANSACTION_AMOUNT',
+        resultType: 'TRANSACTION_DISCOUNT',
+        condition: targets('ALL'),
+        result: targets('ALL'),
+      );
+      final big = base.copyWith(
+        id: 'prm_big',
+        code: 'A',
+        name: 'Diskon Besar',
+        minAmount: 10000,
+        formula: '10',
+        isStackable: false,
+      );
+      final other = base.copyWith(
+        id: 'prm_other',
+        code: 'B',
+        name: 'Diskon Lain',
+        minAmount: 5000,
+        formula: '#500',
+      );
+      final offers = offersFor([line('a', qty: 3, p: nasi)], [big, other]);
+      expect(
+        [
+          for (final o in offers.transaction)
+            (o.promotionId, o.status, o.reason)
+        ],
+        [
+          ('prm_big', PromotionOfferStatus.applied, null),
+          (
+            'prm_other',
+            PromotionOfferStatus.blocked,
+            const PromotionOfferReason.notCombinable(
+              promotionName: 'Diskon Besar',
+            ),
+          ),
+        ],
+      );
+    });
+
+    test(
+        'counts an item-quantity condition on a transaction promotion over every matching line',
+        () {
+      final trx = half.copyWith(
+        id: 'prm_trx',
+        resultType: 'TRANSACTION_DISCOUNT',
+        formula: '#5000',
+        minQty: 5,
+        condition: targets('ALL'),
+      );
+      expect(
+        offersFor([line('a', p: nasi), line('b', qty: 2)], [trx])
+            .transaction[0]
+            .reason,
+        const PromotionOfferReason.minQty(need: 5, have: 3, productIds: []),
+      );
+    });
+  });
+
+  // The shared offer cases (`promo-offer-cases.json`), run the way the TypeScript runner runs them.
+  group('fixture: promo-offer-cases', () {
+    final fixture = readPromoOfferFixture();
+    final cases = promoOfferCases(fixture);
+    test('has cases', () {
+      expect(cases.length, greaterThanOrEqualTo(15));
+    });
+    for (final c in cases) {
+      test(c['name']! as String, () {
+        final rules = [
+          for (final r in c['rules']! as List)
+            promoOfferRule(r as Map<String, Object?>),
+        ];
+        final lines = [
+          for (final l in c['lines']! as List)
+            promoOfferLine(fixture, l as Map<String, Object?>),
+        ];
+        final context = promoOfferContext(c);
+        final evaluated = applyCartPromotions(lines, rules, context);
+        final offers = promotionOffers(evaluated, rules, context);
+        final expected = c['expected']! as Map<String, Object?>;
+        expect(
+          offers,
+          PromotionOffers.fromJson(expected['offers']! as Map<String, Object?>),
+        );
+        final marks = expected['marks']! as Map<String, Object?>;
+        expect(
+          {for (final l in evaluated.lines) l.id: lineDiscountMark(offers, l)},
+          {
+            for (final e in (marks['lines']! as Map<String, Object?>).entries)
+              e.key: DiscountMark.fromJson(e.value! as Map<String, Object?>),
+          },
+        );
+        expect(
+          transactionPromotionMark(offers),
+          DiscountMark.fromJson(marks['transaction']! as Map<String, Object?>),
+        );
+      });
+    }
+  });
+
+  group('discount marks', () {
+    final nasi =
+        product(id: 'prd_nasi').copyWith(name: 'Nasi', sellPrice: 10000);
+    final half = rule(
+      id: 'prm_nasi',
+      minQty: 2,
+      formula: '50',
+      condition: targets('SELECTED', ['prd_nasi']),
+      result: targets('SELECTED', ['prd_nasi']),
+    );
+    (CartPromotionResult, PromotionOffers) run(
+      List<CartLine> lines,
+      List<POSPromotionRule> rules, [
+      PromotionContext? c,
+    ]) {
+      final context = c ?? ctx();
+      final evaluated = applyCartPromotions(lines, rules, context);
+      return (evaluated, promotionOffers(evaluated, rules, context));
+    }
+
+    DiscountMark mark((CartPromotionResult, PromotionOffers) r, [int i = 0]) =>
+        lineDiscountMark(r.$2, r.$1.lines[i]);
+
+    test(
+        'marks a line with a promotion not reached yet as an offer, and as in use once it lands',
+        () {
+      expect(
+        mark(run([line('a', p: nasi)], [half])),
+        const DiscountMark(inUse: false, offer: true),
+      );
+      expect(
+        mark(run([line('a', qty: 2, p: nasi)], [half])),
+        const DiscountMark(inUse: true, offer: false),
+      );
+    });
+
+    // The cashier sells up from it ("one more and it's half price"), whatever the line already
+    // holds.
+    test(
+        'marks a line holding a promotion as in use and as an offer when another one is not reached yet',
+        () {
+      final any = rule(
+        id: 'prm_any',
+        name: 'Nasi 10%',
+        minQty: 1,
+        condition: targets('SELECTED', ['prd_nasi']),
+        result: targets('SELECTED', ['prd_nasi']),
+      );
+      final r = run([line('a', p: nasi)], [any, half]);
+      expect(
+        [for (final o in r.$2.lines['a']!) o.status],
+        [PromotionOfferStatus.applied, PromotionOfferStatus.unmet],
+      );
+      expect(mark(r), const DiscountMark(inUse: true, offer: true));
+    });
+
+    test(
+        'does not count a promotion blocked by the one the line holds as an offer',
+        () {
+      final solo = rule(
+        id: 'prm_solo',
+        code: 'A',
+        name: 'Nasi Hemat',
+        isStackable: false,
+        minQty: 1,
+        condition: targets('SELECTED', ['prd_nasi']),
+        result: targets('SELECTED', ['prd_nasi']),
+      ).copyWith(priority: 5);
+      final r = run([line('a', qty: 2, p: nasi)], [solo, half]);
+      expect(
+        [for (final o in r.$2.lines['a']!) o.status],
+        [PromotionOfferStatus.applied, PromotionOfferStatus.blocked],
+      );
+      expect(mark(r), const DiscountMark(inUse: true, offer: false));
+    });
+
+    test('does not mark a line whose only offers cannot be used there', () {
+      const both = ['prd_kopi', 'prd_teh'];
+      final free = rule(
+        id: 'prm_free',
+        minQty: 2,
+        formula: '100',
+        maxDiscountedQty: 1,
+        condition: targets('SELECTED', both),
+        result: targets('SELECTED', both),
+      );
+      final teh = product(id: 'prd_teh').copyWith(sellPrice: 8000);
+      final r = run([line('k', qty: 2), line('t', p: teh)], [free]);
+      expect(mark(r), const DiscountMark(inUse: false, offer: false));
+    });
+
+    test(
+        "counts the cashier's own discount and the starting discount as in use, with or without promotions",
+        () {
+      const off = DiscountMark(inUse: true, offer: false);
+      final base = line('a', p: nasi);
+      for (final over in [
+        base.copyWith(discountPercent: 5),
+        base.copyWith(discountAmount: 1000),
+        base.copyWith(discountFormula: '5+#100'),
+        base.copyWith(
+          initialDiscount: initial('5', POSInitialDiscountSource.product),
+        ),
+      ]) {
+        expect(lineDiscountMark(null, over), off);
+      }
+      expect(
+        lineDiscountMark(null, base),
+        const DiscountMark(inUse: false, offer: false),
+      );
+      // A zero typed and left is no discount.
+      expect(
+        lineDiscountMark(
+          null,
+          base.copyWith(discountPercent: 0, discountAmount: 0),
+        ),
+        const DiscountMark(inUse: false, offer: false),
+      );
+    });
+
+    test(
+        'marks the transaction for a promotion on it and for one that can be added now',
+        () {
+      final trx = rule(
+        condition: targets('ALL'),
+        result: targets('ALL'),
+        resultType: 'TRANSACTION_DISCOUNT',
+        formula: '#1000',
+      );
+      final unmet = trx.copyWith(
+        id: 'prm_amount',
+        conditionType: 'TRANSACTION_AMOUNT',
+        minAmount: 999999,
+      );
+      final member = trx.copyWith(
+        id: 'prm_member',
+        conditionType: 'NONE',
+        minQty: 0,
+        isManual: true,
+      );
+      final one = [line('a', p: nasi)];
+      expect(
+        transactionPromotionMark(run(one, [unmet]).$2),
+        const DiscountMark(inUse: false, offer: false),
+      );
+      expect(
+        transactionPromotionMark(run(one, [unmet, member]).$2),
+        const DiscountMark(inUse: false, offer: true),
+      );
+      final picked =
+          run(one, [member], ctx(manualPromotionIds: ['prm_member']));
+      expect(
+        transactionPromotionMark(picked.$2),
+        const DiscountMark(inUse: true, offer: false),
+      );
+      expect(
+        transactionPromotionMark(null),
+        const DiscountMark(inUse: false, offer: false),
+      );
     });
   });
 }

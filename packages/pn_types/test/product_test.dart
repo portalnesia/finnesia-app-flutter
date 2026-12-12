@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:pn_types/src/category.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -184,6 +185,121 @@ void main() {
         Product.fromJson(jsonDecode(jsonEncode(p)) as Map<String, dynamic>),
         p,
       );
+    });
+
+    group('bundle recipe', () {
+      test('reads bundle_components as GET /products/:id sends them', () {
+        final p = parse('''
+          {"id":"b1","name":"Paket HP","unit_id":"u","type":"BUNDLE",
+           "bundle_components":[
+            {"product_id":"p1","type":"INVENTORY","quantity":1,
+             "product":{"id":"p1","name":"HP Samsung A15","unit_id":"u","serial_tracking":"UNIQUE"},
+             "unit":{"id":"u","symbol":"PCS"},"last_purchase_cost":1000,"current_cost":900,"total":900},
+            {"product_id":"p2","type":"NON_INVENTORY","quantity":2.5,
+             "product":{"id":"p2","name":"Jasa","unit_id":"u"}},
+            {"product_id":"p3","type":"INVENTORY"}]}''');
+
+        final rows = p.bundleComponents!;
+        expect(rows, hasLength(3));
+        expect(rows[0].productId, 'p1');
+        expect(rows[0].type, ProductType.inventory);
+        expect(rows[0].quantity, 1);
+        expect(rows[0].product?.id, 'p1');
+        expect(rows[0].product?.name, 'HP Samsung A15');
+        expect(rows[0].product?.serialTracking, SerialTracking.unique);
+        expect(rows[1].type, ProductType.nonInventory);
+        expect(rows[1].quantity, 2.5);
+        expect(rows[1].product?.serialTracking, isNull);
+        expect(rows[2].quantity, isNull);
+        expect(rows[2].product, isNull);
+      });
+
+      test('a product without the key, or with null, has no recipe', () {
+        expect(
+          parse('{"id":"p","name":"n","unit_id":"u"}').bundleComponents,
+          isNull,
+        );
+        expect(
+          parse(
+            '{"id":"p","name":"n","unit_id":"u","bundle_components":null}',
+          ).bundleComponents,
+          isNull,
+        );
+      });
+
+      test('an unknown row type or tracking reads as null', () {
+        final p = parse(
+          '{"id":"b","name":"n","unit_id":"u","bundle_components":['
+          '{"product_id":"p","type":"GADGET","quantity":1,'
+          '"product":{"id":"p","name":"x","serial_tracking":"LOT"}}]}',
+        );
+
+        expect(p.bundleComponents!.single.type, isNull);
+        expect(p.bundleComponents!.single.product?.serialTracking, isNull);
+      });
+
+      test('survives the encode a held basket does', () {
+        final p = parse(
+          '{"id":"b","name":"n","unit_id":"u","bundle_components":['
+          '{"product_id":"p","type":"INVENTORY","quantity":2,'
+          '"product":{"id":"p","name":"x","serial_tracking":"BATCH"}}]}',
+        );
+
+        expect(
+          Product.fromJson(jsonDecode(jsonEncode(p)) as Map<String, dynamic>),
+          p,
+        );
+      });
+    });
+
+    group('serial tracking', () {
+      test('reads the tracking and the expiry flag of a numbered product', () {
+        final unique = parse(
+          '{"id":"p","name":"n","unit_id":"u","serial_tracking":"UNIQUE"}',
+        );
+        final batch = parse(
+          '{"id":"p","name":"n","unit_id":"u","serial_tracking":"BATCH",'
+          '"serial_use_expiry":true}',
+        );
+
+        expect(unique.serialTracking, SerialTracking.unique);
+        expect(unique.serialUseExpiry, isFalse);
+        expect(batch.serialTracking, SerialTracking.batch);
+        expect(batch.serialUseExpiry, isTrue);
+      });
+
+      test('a product without them is not numbered', () {
+        final p = parse('{"id":"p","name":"n","unit_id":"u"}');
+        final nulled = parse(
+          '{"id":"p","name":"n","unit_id":"u","serial_tracking":null}',
+        );
+
+        expect(p.serialTracking, isNull);
+        expect(p.serialUseExpiry, isFalse);
+        expect(nulled.serialTracking, isNull);
+      });
+
+      test(
+        'a tracking this build does not know reads as null, not a failure',
+        () {
+          final p = parse(
+            '{"id":"p","name":"n","unit_id":"u","serial_tracking":"LOT"}',
+          );
+
+          expect(p.serialTracking, isNull);
+        },
+      );
+
+      test('survives the full encode and decode a held basket does', () {
+        final p = parse(
+          '{"id":"p","name":"n","unit_id":"u","serial_tracking":"BATCH",'
+          '"serial_use_expiry":true}',
+        );
+
+        final json = jsonDecode(jsonEncode(p)) as Map<String, dynamic>;
+        expect(json['serial_tracking'], 'BATCH');
+        expect(Product.fromJson(json), p);
+      });
     });
 
     test('reads a product without those fields as no pricing data', () {

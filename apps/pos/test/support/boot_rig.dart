@@ -9,6 +9,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_serial_cache_store.dart';
+import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
@@ -80,6 +82,11 @@ class Rig {
   /// no pricing sync at all, and the routed HTTP needs no answer for it.
   PricingCacheStore? pricingCacheStore;
 
+  /// The numbers on hand and the notes of numbers dropped from queued sales. Null, as most tests
+  /// want: the till then runs no serial sync, and sells without numbers.
+  SerialCacheStore? serialCacheStore;
+  SerialWarningStore? serialWarningStore;
+
   // The same objects the app is given, so a test can pick a language the way a cashier does.
   late final EnumPreference<AppLanguage> language = languagePreference(
     preferences,
@@ -135,6 +142,8 @@ class Rig {
     scanner: scanner,
     analytics: analytics,
     pricingCacheStore: pricingCacheStore,
+    serialCacheStore: serialCacheStore,
+    serialWarningStore: serialWarningStore,
     language: language,
     theme: theme,
     link: link,

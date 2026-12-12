@@ -5,11 +5,14 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -41,6 +44,7 @@ InvoiceItem invoiceItem({
   String? initialDiscountFormula,
   POSInitialDiscountSource? initialDiscountSource,
   String? initialDiscountLabel,
+  List<POSSerialAssignment>? serials,
 }) =>
     (
       id: id,
@@ -60,6 +64,7 @@ InvoiceItem invoiceItem({
       initialDiscountFormula: initialDiscountFormula,
       initialDiscountSource: initialDiscountSource,
       initialDiscountLabel: initialDiscountLabel,
+      serials: serials,
     );
 
 SalesInvoicePromotion trail({
@@ -724,6 +729,253 @@ void main() {
         promotions: [trail(invoiceItemId: null, discountAmount: 500)],
       );
       expect(bill.manualDiscount, 0);
+    });
+  });
+
+  // Port of `describe('serial numbers on receipt lines')` in `pos-receipt.test.ts`.
+  group('serial numbers on receipt lines', () {
+    const milk = Product(
+      id: 'milk',
+      name: 'Susu',
+      unitId: 'u',
+      sellPrice: 1000,
+      serialTracking: SerialTracking.batch,
+    );
+    const phone = Product(
+      id: 'phone',
+      name: 'HP',
+      unitId: 'u',
+      sellPrice: 1000,
+      serialTracking: SerialTracking.unique,
+    );
+
+    test('carries the numbers a posted line returns', () {
+      const numbers = [
+        POSSerialAssignment(
+          serialNumberId: 's1',
+          number: 'A1',
+          kind: SerialTracking.unique,
+        ),
+      ];
+      List<ReceiptLine> told(List<POSSerialAssignment>? serials) =>
+          posReceiptLines(
+            invoiceItems: [
+              invoiceItemOf(SalesInvoiceItem(
+                id: 'itm_1',
+                quantity: 1,
+                price: 10000,
+                lineSubtotal: 10000,
+                lineTotal: 10000,
+                product: const SalesInvoiceItemProduct(id: 'p1', name: 'HP'),
+                serialNumbers: serials,
+              )),
+            ],
+            fallbackName: '',
+          );
+      expect(told(numbers).single.serials, numbers);
+      expect(told(null).single.serials, isNull);
+      // An empty list prints nothing either, as the source's `length > 0`.
+      expect(told(const []).single.serials, isNull);
+    });
+
+    test(
+        'builds them from the cart for an offline receipt, by the product kind',
+        () {
+      const line = CartLine(
+        id: 'l1',
+        product: milk,
+        qty: 3,
+        serials: [
+          CartSerial(
+            number: 'LOT-1',
+            quantity: 3,
+            expiryDate: '2027-01-31',
+            serialNumberId: 's9',
+          ),
+        ],
+      );
+      expect(cartReceiptItem(line).serialNumbers, const [
+        POSSerialAssignment(
+          serialNumberId: 's9',
+          number: 'LOT-1',
+          kind: SerialTracking.batch,
+          quantity: 3,
+          expiryDate: '2027-01-31',
+        ),
+      ]);
+      final plain = cartReceiptItem(
+        line.copyWith(product: milk.copyWith(serialTracking: null)),
+      );
+      expect(plain.serialNumbers, isNull);
+      // Nothing new is written for a line without numbers, so its queued JSON is as before.
+      expect(plain.toJson().keys, isNot(contains('serial_numbers')));
+    });
+
+    test('prints no numbers while the add-on is off, as the sale sends none',
+        () {
+      const line = CartLine(
+        id: 'l1',
+        product: phone,
+        qty: 1,
+        serials: [CartSerial(number: 'IMEI-1')],
+      );
+      expect(cartReceiptItem(line, serials: false).serialNumbers, isNull);
+      expect(cartReceiptItem(line).serialNumbers, hasLength(1));
+    });
+
+    test('prints the numbers a cart line holds with no number note', () {
+      final item = cartReceiptItem(
+        const CartLine(
+          id: 'l1',
+          product: phone,
+          qty: 1,
+          serials: [CartSerial(number: 'IMEI-1', serialNumberId: 's1')],
+        ),
+      );
+      final line = posReceiptLines(
+        invoiceItems: [invoiceItemOf(item)],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.serials, const [
+        POSSerialAssignment(
+          serialNumberId: 's1',
+          number: 'IMEI-1',
+          kind: SerialTracking.unique,
+        ),
+      ]);
+    });
+  });
+
+  // Port of `describe('bundle numbers on receipt lines')` in `pos-receipt.test.ts`.
+  //
+  // Not ported, on purpose: `withBundleSerialOwners` (KONTRAK §16 point 5), the server always names a number's product.
+  group('bundle numbers on receipt lines', () {
+    const bundleLine = CartLine(
+      id: 'b1',
+      product:
+          Product(id: 'paket', name: 'Paket HP', unitId: 'u', sellPrice: 1000),
+      qty: 1,
+      bundleComponents: [
+        BundleSerialComponent(
+          productId: 'phone',
+          name: 'HP A15',
+          tracking: SerialTracking.unique,
+          perUnit: 1,
+        ),
+        BundleSerialComponent(
+          productId: 'med',
+          name: 'Obat',
+          tracking: SerialTracking.batch,
+          perUnit: 1,
+        ),
+      ],
+      componentSerials: {
+        'phone': [CartSerial(number: 'IMEI-1')],
+        'med': [CartSerial(number: 'LOT-9', expiryDate: '2027-01-31')],
+      },
+    );
+    const labels = ReceiptSerialLabels(
+      serial: 'SN',
+      batch: 'No. Produksi',
+      expiry: 'ED',
+      component: 'Komponen',
+    );
+
+    test('builds them from the cart with the component each one belongs to',
+        () {
+      expect(cartReceiptItem(bundleLine).serialNumbers, const [
+        POSSerialAssignment(
+          number: 'IMEI-1',
+          kind: SerialTracking.unique,
+          productId: 'phone',
+          productName: 'HP A15',
+        ),
+        POSSerialAssignment(
+          number: 'LOT-9',
+          kind: SerialTracking.batch,
+          expiryDate: '2027-01-31',
+          productId: 'med',
+          productName: 'Obat',
+        ),
+      ]);
+      // The add-on off: none, as for any other line.
+      expect(cartReceiptItem(bundleLine, serials: false).serialNumbers, isNull);
+      // A bundle without numbers yet writes nothing.
+      expect(
+        cartReceiptItem(bundleLine.copyWith(componentSerials: null))
+            .serialNumbers,
+        isNull,
+      );
+    });
+
+    test(
+        'names the components of a reprinted sale from what the server says, and only on a bundle',
+        () {
+      POSSerialAssignment number(String n, String productId, String name) =>
+          POSSerialAssignment(
+            serialNumberId: n,
+            number: n,
+            kind: SerialTracking.unique,
+            productId: productId,
+            productName: name,
+          );
+      SalesInvoiceItem item(
+        String id,
+        String productId,
+        List<POSSerialAssignment> serials,
+      ) =>
+          SalesInvoiceItem(
+            id: id,
+            quantity: 1,
+            price: 10000,
+            lineSubtotal: 10000,
+            lineTotal: 10000,
+            product: SalesInvoiceItemProduct(id: productId, name: productId),
+            serialNumbers: serials,
+          );
+      final lines = posReceiptLines(
+        invoiceItems: [
+          item('b', 'paket', [
+            number('IMEI-1', 'phone', 'HP A15'),
+            number('CH-1', 'charger', 'Charger'),
+          ]),
+          item('p', 'phone', [number('IMEI-2', 'phone', 'HP A15')]),
+        ].map(invoiceItemOf).toList(),
+        fallbackName: '',
+      );
+      expect(receiptSerialRows(lines[0].serials!, labels, 40), [
+        '  Komponen: HP A15',
+        '    SN: IMEI-1',
+        '  Komponen: Charger',
+        '    SN: CH-1',
+      ]);
+      // The line's own numbers stay as on any other line.
+      expect(
+          receiptSerialRows(lines[1].serials!, labels, 40), ['  SN: IMEI-2']);
+    });
+
+    test('a cart bundle prints its components on the receipt rows', () {
+      final line = posReceiptLines(
+        invoiceItems: [invoiceItemOf(cartReceiptItem(bundleLine))],
+        fallbackName: '',
+      ).single;
+      expect(receiptSerialRows(line.serials!, labels, 32), [
+        '  Komponen: HP A15',
+        '    SN: IMEI-1',
+        '  Komponen: Obat',
+        '    No. Produksi: LOT-9 x1',
+        '    (ED 31-01-2027)',
+      ]);
+    });
+
+    test('without the component word the numbers print as on any line', () {
+      const plain = ReceiptSerialLabels(
+          serial: 'SN', batch: 'No. Produksi', expiry: 'ED');
+      final serials = cartReceiptItem(bundleLine).serialNumbers!;
+      expect(receiptSerialRows(serials, plain, 48), [
+        '  SN: IMEI-1',
+        '  No. Produksi: LOT-9 x1 (ED 31-01-2027)',
+      ]);
     });
   });
 

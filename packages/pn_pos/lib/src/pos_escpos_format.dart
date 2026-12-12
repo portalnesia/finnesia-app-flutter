@@ -159,6 +159,7 @@ class ReceiptEscPosLabels {
     required this.discountDetail,
     required this.initialDiscount,
     required this.finnesiaBranding,
+    this.serial,
   });
 
   final String title;
@@ -200,6 +201,11 @@ class ReceiptEscPosLabels {
     String value,
   ) initialDiscount;
   final String finnesiaBranding;
+
+  /// Prefixes of the serial and production number rows under a line ("SN", "No. Produksi",
+  /// "ED", and "Komponen" over a bundle component's numbers). Without them the numbers are not
+  /// printed.
+  final ReceiptSerialLabels? serial;
 }
 
 /// The words for one discount under a receipt line; shared by the paper and the screen receipt.
@@ -277,6 +283,15 @@ List<Uint8List> _saleLineRows(
     final note = line.note;
     if (note != null) {
       ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
+    }
+    // One row per number, after the note: the web receipt prints the same rows in the same
+    // place, so both tills put out the same bytes.
+    final serials = line.serials;
+    final serialLabels = labels.serial;
+    if (serials != null && serialLabels != null) {
+      for (final row in receiptSerialRows(serials, serialLabels, columns)) {
+        ops.add(cmdText(row));
+      }
     }
     // Quantity x price, not the line total: the discounts under it would otherwise come off a
     // figure they were already taken from, and its tax would show again in the totals.

@@ -9,11 +9,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/datetime.dart';
+import 'package:pn_pos/src/pos_bundle_recipe.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
 import 'package:pn_pos/src/pos_merge.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
@@ -52,6 +55,10 @@ enum MergeOutcome {
 
   /// The store did not keep the result, so the till and the queue are as they were.
   notStored,
+
+  /// An IMEI is in both baskets ([HoldController.serialConflicts]): one phone would be sold
+  /// twice, so nothing was changed.
+  serialConflict,
 }
 
 /// What moving lines to another held basket came to.
@@ -66,6 +73,10 @@ enum MoveOutcome {
 
   /// The store did not keep the result, so the till and the queue are as they were.
   notStored,
+
+  /// An IMEI that would move is already in the basket it would move into
+  /// ([HoldController.serialConflicts]); nothing was changed.
+  serialConflict,
 }
 
 /// How a move ended, with what the toast says: how many pieces went and where.
@@ -84,6 +95,7 @@ class HoldController extends ChangeNotifier {
     required this.detail,
     required this._analytics,
     this.now = DateTime.now,
+    this.serialRecipes,
   }) {
     cart.addListener(_onCartChanged);
   }
@@ -94,6 +106,27 @@ class HoldController extends ChangeNotifier {
   final TransactionDetailController detail;
   final AnalyticsPort _analytics;
   final DateTime Function() now;
+
+  /// What the last serial sync says about which products take numbers (`plan/nomor-seri`); null,
+  /// or returning null, while the add-on is off or nothing was synced yet. A held basket keeps
+  /// the products as they were when it was held; brought onto the till (resumed or merged in) its
+  /// lines take numbers the way the products do now.
+  final SerialRecipes? Function()? serialRecipes;
+
+  /// The IMEIs that refused the last merge or move ([MergeOutcome.serialConflict],
+  /// [MoveOutcome.serialConflict]), as the incoming side spells them.
+  List<String> get serialConflicts => _serialConflicts;
+  List<String> _serialConflicts = const [];
+
+  /// The numbers the other held baskets of this outlet keep, so the cart on the till is not
+  /// offered or given them again. Not the resumed basket's: its numbers are the cart's own.
+  List<TakenSerial> get takenSerials =>
+      heldTakenSerials(_orders, outletId, exceptId: _resumed?.id);
+
+  List<CartLine> _fresh(List<CartLine> held) {
+    final recipes = serialRecipes?.call();
+    return recipes == null ? held : refreshHeldSerials(held, recipes);
+  }
 
   /// An empty cart can never legitimately be "the resumed basket": whether it emptied by
   /// "Clear" or by removing the last line one at a time, forgetting the link is what stops a
@@ -294,11 +327,22 @@ class HoldController extends ChangeNotifier {
         .firstOrNull;
     if (stored == null) return MergeOutcome.sourceMissing;
 
+    final sourceLines = _fresh(stored.lines);
+    // One IMEI in both baskets would be one phone sold twice: the merge is refused, naming it.
+    final conflicts = basketSerialConflicts(
+      serialView(cart.inputLines.toList()),
+      serialView(sourceLines),
+    );
+    if (conflicts.isNotEmpty) {
+      _serialConflicts = conflicts;
+      return MergeOutcome.serialConflict;
+    }
+
     final merged = mergeHeldHeader(_draft(resumed?.label ?? ''), stored);
     // Lines fold by their parts; the source's promotion picks and override log follow its lines,
     // and the joined basket's promotions are worked out again before it is stored, keeping what
     // was entered on each line.
-    final joined = mergeLinesTracked(cart.inputLines.toList(), stored.lines);
+    final joined = mergeLinesTracked(cart.inputLines.toList(), sourceLines);
     final promotionHeader = mergePromotionHeader(
       cart.promotionHeader,
       stored.promotionHeader,
@@ -376,12 +420,14 @@ class HoldController extends ChangeNotifier {
     SplitSelection selection, {
     String? targetId,
     String newLabel = '',
+    SerialPicks picks = const {},
   }) async {
-    MoveResult refused(MoveOutcome outcome) =>
-        (outcome: outcome, pieces: 0, targetLabel: '');
+    MoveResult refused(MoveOutcome outcome, [String targetLabel = '']) =>
+        (outcome: outcome, pieces: 0, targetLabel: targetLabel);
 
     if (cart.lines.isEmpty) return refused(MoveOutcome.nothingSelected);
-    final divided = splitLines(cart.inputLines.toList(), selection);
+    // The IMEIs the cashier ticked move with their units.
+    final divided = splitLines(cart.inputLines.toList(), selection, picks);
     if (divided.picked.isEmpty) return refused(MoveOutcome.nothingSelected);
 
     final resumed = _resumed;
@@ -394,6 +440,14 @@ class HoldController extends ChangeNotifier {
           .where((o) => o.id == targetId && o.outletId == outletId)
           .firstOrNull;
       if (existing == null) return refused(MoveOutcome.targetMissing);
+      final conflicts = basketSerialConflicts(
+        serialView(existing.lines),
+        serialView(divided.picked),
+      );
+      if (conflicts.isNotEmpty) {
+        _serialConflicts = conflicts;
+        return refused(MoveOutcome.serialConflict, existing.label);
+      }
     }
 
     final joined = mergeLinesTracked(
@@ -509,7 +563,7 @@ class HoldController extends ChangeNotifier {
     }
     // The promotions are worked out again for the hour the basket is resumed at.
     cart.replaceAll(
-      order.lines,
+      _fresh(order.lines),
       billDiscount: heldBillDiscount(order),
       promotionHeader: order.promotionHeader,
     );

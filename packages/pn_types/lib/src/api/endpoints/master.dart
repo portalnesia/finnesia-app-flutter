@@ -7,6 +7,7 @@
 
 import '../../category.dart';
 import '../../master_data.dart';
+import '../../pos_serial.dart';
 import '../endpoint.dart';
 import '../parsers.dart';
 
@@ -37,5 +38,12 @@ abstract final class MasterApi {
   static final unitsList = ReadEndpoint<List<Unit>>(
     '/api/v1/master/units',
     parseList(Unit.fromJson),
+  );
+
+  // Open to every active member. The till reads one setting of it,
+  // `restriction.serial_number.required` (a sale must carry all its numbers).
+  static final preferences = ReadEndpoint<CompanyPreference>(
+    '/api/v1/master/preferences',
+    parseObject(CompanyPreference.fromJson),
   );
 }

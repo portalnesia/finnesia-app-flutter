@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_sync.dart';
+import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
@@ -37,6 +38,7 @@ class QueueSync extends ChangeNotifier {
     required SessionHolder session,
     required this._analytics,
     this.interval = const Duration(seconds: 60),
+    this._serialWarnings,
   }) : _session = session,
        _lastToken = session.current?.sessionToken ?? '' {
     _unsubscribeSession = _session.subscribe(_onSessionChanged);
@@ -46,6 +48,16 @@ class QueueSync extends ChangeNotifier {
   final PendingSaleStore _queue;
   final SessionHolder _session;
   final AnalyticsPort _analytics;
+
+  // Where a sale the server took without some of its numbers is noted for the cashier
+  // (`plan/nomor-seri` §6.3). Null: not noted.
+  final SerialWarningStore? _serialWarnings;
+
+  /// Tells listeners after every pass that sent at least one sale: those sales took serial numbers
+  /// out of the outlet's stock, and the till reads its numbers on hand again (the web's
+  /// `POS_SERIAL_REFRESH_EVENT`).
+  Listenable get salesSent => _salesSent;
+  final _salesSent = ValueNotifier<int>(0);
 
   /// How often [start] repeats a pass.
   final Duration interval;
@@ -117,21 +129,29 @@ class QueueSync extends ChangeNotifier {
       // queued is what keeps a signed-in, empty tablet from polling the server once a minute
       // for no reason.
       final openShiftId = await _openShiftId(current.outletId);
-      await syncQueue(
-        _queue,
-        send: _send,
-        openShiftId: openShiftId,
-        cashierId: cashierId,
-        onSynced: (entry, sale) async {
-          if (sale == null) return;
-          await logTenantSaleCompleted(
-            _analytics,
-            sale: sale,
-            payload: entry.payload,
-            offline: true,
-          );
-        },
-      );
+      var sent = 0;
+      try {
+        await syncQueue(
+          _queue,
+          send: _send,
+          openShiftId: openShiftId,
+          cashierId: cashierId,
+          serialWarnings: _serialWarnings,
+          onSynced: (entry, sale) async {
+            sent++;
+            if (sale == null) return;
+            await logTenantSaleCompleted(
+              _analytics,
+              sale: sale,
+              payload: entry.payload,
+              offline: true,
+            );
+          },
+        );
+      } finally {
+        // Also when the pass stopped part way: what went out has left the stock all the same.
+        if (sent > 0 && !_disposed) _salesSent.value++;
+      }
     }
 
     await _refreshCounts(current.outletId);
@@ -239,6 +259,7 @@ class QueueSync extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _unsubscribeSession();
+    _salesSent.dispose();
     super.dispose();
   }
 }

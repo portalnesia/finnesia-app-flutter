@@ -21,7 +21,11 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/branding/company_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/shift/cash_movement_sheet.dart';
 import 'package:pos/screens/shift/close_shift_screen.dart';
@@ -275,11 +279,13 @@ Future<Rig> pumpShift(
   ThemeMode theme = ThemeMode.light,
   bool settle = true,
   PosSession? session,
+  Widget Function(Widget app)? wrap,
 }) async {
   useSize(tester, size, textScale);
   final rig = Rig(storedSession(session ?? signedIn));
   await rig.theme.select(theme);
-  await tester.pumpWidget(appWith(rig, http));
+  final app = appWith(rig, http);
+  await tester.pumpWidget(wrap?.call(app) ?? app);
   await tester.pumpAndSettle();
   await tester.tap(find.text('open shift screen'));
   if (settle) {
@@ -666,6 +672,45 @@ void main() {
       await pumpShift(tester, http);
 
       expect(find.text(l10n.shiftDetailSaleVoided), findsOneWidget);
+    });
+
+    testWidgets('a sale the server posted without some numbers is marked, '
+        'and only that one', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      final store = FakeSerialWarningStore();
+      await store.put(
+        const SerialWarningEntry(
+          companyId: 'comp_1',
+          clientRef: 'REF-1',
+          saleId: 'a',
+          saleNumber: 'POS-a',
+          paidAt: '2026-09-20T03:00:00.000Z',
+          warnings: [
+            POSSerialWarning(lineNo: 1, number: 'IMEI-2', code: 'serial_x'),
+          ],
+        ),
+      );
+
+      await pumpShift(
+        tester,
+        http,
+        wrap: (app) =>
+            SerialWarningsScope(store: store, companyId: 'comp_1', child: app),
+      );
+
+      expect(find.byKey(const Key('sale-warned-a')), findsOneWidget);
+      expect(find.text(l10n.serialWarnedBadge), findsOneWidget);
+      expect(find.byKey(const Key('sale-warned-b')), findsNothing);
+    });
+
+    testWidgets('without notes no sale is marked', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+
+      await pumpShift(tester, http);
+
+      expect(find.text(l10n.serialWarnedBadge), findsNothing);
     });
 
     testWidgets('a shift with no sales says so', (tester) async {

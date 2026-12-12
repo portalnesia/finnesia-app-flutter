@@ -13,6 +13,8 @@ import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/native/db/app_database.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
+import 'package:pos/native/pricing/pricing_cache_sqlite.dart';
+import 'package:pos/native/queue/pending_sale_sqlite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 // Where the database file goes, and that what is written to it is still there when it is opened
@@ -96,13 +98,127 @@ void main() {
   // orders, and these tests read the schema back out of SQLite: the columns, the constraints the
   // store will lean on, and the indexes the queue is read by.
 
+  group('the upgrade to version 3 (serial numbers)', () {
+    Future<Database> openOld(
+      int version,
+      Future<void> Function(Database db) create,
+    ) async {
+      final before = await databaseFactoryFfi.openDatabase(
+        '${support.path}/finnesia_pos.db',
+        options: OpenDatabaseOptions(
+          version: version,
+          onCreate: (db, _) => create(db),
+        ),
+      );
+      await before.insert('held_orders', {
+        'id': 'h1',
+        'label': 'Meja 1',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '[]',
+      });
+      return before;
+    }
+
+    Future<Database> reopen() async {
+      final after = await openAppDatabase(
+        factory: databaseFactoryFfi,
+        supportDirectory: () async => support,
+      );
+      addTearDown(after.close);
+      return after;
+    }
+
+    test('a version 2 file keeps its baskets, queue and pricing cache, and '
+        'gains the serial tables', () async {
+      final before = await openOld(2, (db) async {
+        await SqliteHoldOrderStore.createTable(db);
+        await SqlitePendingSaleStore.createTable(db);
+        await SqlitePricingCacheStore.createTable(db);
+      });
+      await before.insert('pending_sales', {
+        'client_ref': 'ref_1',
+        'company_id': 'co_1',
+        'outlet_id': 'out_1',
+        'cashier_id': 'u_1',
+        'status': 'pending',
+        'paid_at': '2026-12-12T03:00:00.000Z',
+        'created_at': '2026-12-12T03:00:00.000Z',
+        'payload': '{}',
+        'receipt': '{}',
+      });
+      await before.insert('pricing_cache', {
+        'company_id': 'co_1',
+        'outlet_id': 'out_1',
+        'promotions': '{"enabled":true}',
+      });
+      await before.close();
+
+      final after = await reopen();
+
+      expect(await after.getVersion(), 3);
+      expect(
+        await _tableNames(after),
+        containsAll(['serial_cache', 'pos_serial_warnings']),
+      );
+      expect(await after.query('held_orders'), hasLength(1));
+      expect(await after.query('pending_sales'), hasLength(1));
+      expect(
+        (await after.query('pricing_cache')).single['promotions'],
+        '{"enabled":true}',
+      );
+    });
+
+    test(
+      'a version 1 file keeps its baskets and gains every later table',
+      () async {
+        final before = await openOld(1, SqliteHoldOrderStore.createTable);
+        await before.close();
+
+        final after = await reopen();
+
+        expect(await after.getVersion(), 3);
+        expect(await after.query('held_orders'), hasLength(1));
+        expect(
+          await _tableNames(after),
+          containsAll(['pricing_cache', 'serial_cache', 'pos_serial_warnings']),
+        );
+      },
+    );
+
+    test(
+      'opening a version 3 file again does not fail or empty the tables',
+      () async {
+        final first = await reopen();
+        await first.insert('serial_cache', {
+          'company_id': 'co_1',
+          'outlet_id': 'out_1',
+          'synced_at': 't',
+          'numbers': '[]',
+        });
+        await first.close();
+
+        final again = await reopen();
+
+        expect(await again.query('serial_cache'), hasLength(1));
+      },
+    );
+  });
+
   group('the pending sales table', () {
     test('a new database has both tables', () async {
       final db = await _inMemory();
 
       expect(
         await _tableNames(db),
-        containsAll(['held_orders', 'pending_sales', 'pricing_cache']),
+        containsAll([
+          'held_orders',
+          'pending_sales',
+          'pricing_cache',
+          'serial_cache',
+          'pos_serial_warnings',
+        ]),
       );
     });
 
@@ -306,9 +422,11 @@ void main() {
         );
         addTearDown(after.close);
 
-        expect(await after.getVersion(), 2);
+        expect(await after.getVersion(), 3);
         expect(await _tableNames(after), isNot(contains('pending_sales')));
         expect(await _tableNames(after), contains('pricing_cache'));
+        expect(await _tableNames(after), contains('serial_cache'));
+        expect(await _tableNames(after), contains('pos_serial_warnings'));
       },
     );
   });

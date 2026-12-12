@@ -6,11 +6,14 @@
  */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_pos/src/price_resolver.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/native/db/app_database.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
@@ -161,6 +164,143 @@ void main() {
       await s.writeAll([withCategory]);
 
       expect(await s.readAll(), [withCategory]);
+    });
+  });
+
+  group('serial and production numbers', () {
+    const phone = Product(
+      id: 'p2',
+      name: 'Ponsel',
+      unitId: 'u1',
+      sellPrice: 2000000,
+      type: ProductType.inventory,
+      serialTracking: SerialTracking.unique,
+    );
+    const bundle = Product(
+      id: 'b1',
+      name: 'Paket Ponsel',
+      unitId: 'u1',
+      sellPrice: 2500000,
+      type: ProductType.bundle,
+    );
+
+    test('the numbers of a line come back with it', () async {
+      final s = await store();
+      final held = order(
+        'a',
+        lines: [
+          const CartLine(
+            id: 'l1',
+            product: phone,
+            qty: 2,
+            serials: [
+              CartSerial(number: '356938035643809', serialNumberId: 'sn_1'),
+              CartSerial(number: '356938035643817', unseen: true),
+            ],
+          ),
+          const CartLine(
+            id: 'l2',
+            product: kopi,
+            qty: 5,
+            serials: [
+              CartSerial(
+                number: 'LOT-7',
+                quantity: 2.5,
+                expiryDate: '2027-03-01',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await s.writeAll([held]);
+
+      final back = (await s.readAll()).single;
+      expect(back, held);
+      expect(back.lines[0].serials?.map((n) => n.number), [
+        '356938035643809',
+        '356938035643817',
+      ]);
+      expect(back.lines[0].serials?.last.unseen, true);
+      expect(back.lines[1].serials?.single.quantity, 2.5);
+    });
+
+    test(
+      'a numbered bundle keeps its parts and the numbers of each part',
+      () async {
+        final s = await store();
+        final held = order(
+          'a',
+          lines: [
+            const CartLine(
+              id: 'l1',
+              product: bundle,
+              qty: 1,
+              bundleComponents: [
+                BundleSerialComponent(
+                  productId: 'p2',
+                  name: 'Ponsel',
+                  tracking: SerialTracking.unique,
+                  perUnit: 1,
+                ),
+                BundleSerialComponent(
+                  productId: 'p3',
+                  name: 'Susu',
+                  tracking: SerialTracking.batch,
+                  perUnit: 2,
+                ),
+              ],
+              componentSerials: {
+                'p2': [CartSerial(number: '356938035643809')],
+                'p3': [CartSerial(number: 'LOT-7', quantity: 2)],
+              },
+            ),
+          ],
+        );
+
+        await s.writeAll([held]);
+
+        final line = (await s.readAll()).single.lines.single;
+        expect(line, held.lines.single);
+        expect(line.bundleComponents?.map((c) => c.productId), ['p2', 'p3']);
+        expect(line.componentSerials?['p3']?.single.quantity, 2);
+      },
+    );
+
+    test(
+      'a line with an empty list of numbers keeps it empty, not null',
+      () async {
+        final s = await store();
+        final held = order(
+          'a',
+          lines: [
+            const CartLine(id: 'l1', product: phone, qty: 1, serials: []),
+          ],
+        );
+
+        await s.writeAll([held]);
+
+        expect((await s.readAll()).single.lines.single.serials, isEmpty);
+      },
+    );
+
+    test('a basket held before numbers existed reads with none', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      await sqlite.insert('held_orders', {
+        'id': 'old',
+        'label': 'Meja 1',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}]}',
+      });
+
+      final line = (await s.readAll()).single.lines.single;
+
+      expect(line.serials, isNull);
+      expect(line.bundleComponents, isNull);
+      expect(line.componentSerials, isNull);
     });
   });
 

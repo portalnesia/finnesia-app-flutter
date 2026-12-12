@@ -27,6 +27,8 @@ Future<SplitPlan?> showSplitBillSheet(
   required BillDiscount billDiscount,
   POSPreferences? preferences,
   SplitPlan Function(SplitSelection selection)? planner,
+  SplitPlan Function(SplitSelection selection, SerialPicks picks)?
+  serialPlanner,
 }) => showPosSheet<SplitPlan>(
   context,
   heightFactor: 0.85,
@@ -35,6 +37,7 @@ Future<SplitPlan?> showSplitBillSheet(
     billDiscount: billDiscount,
     preferences: preferences,
     planner: planner,
+    serialPlanner: serialPlanner,
   ),
 );
 
@@ -50,6 +53,7 @@ class SplitBillSheet extends StatefulWidget {
     required this.billDiscount,
     this.preferences,
     this.planner,
+    this.serialPlanner,
   });
 
   final List<CartLine> lines;
@@ -60,6 +64,11 @@ class SplitBillSheet extends StatefulWidget {
   /// cart is split with its promotions worked out again. Null: `planSplit`, as before.
   final SplitPlan Function(SplitSelection selection)? planner;
 
+  /// Like [planner], and told which IMEIs the cashier ticked as well; wins over it. A till that
+  /// sells numbered goods passes this one, or the ticks would not reach the part it pays.
+  final SplitPlan Function(SplitSelection selection, SerialPicks picks)?
+  serialPlanner;
+
   @override
   State<SplitBillSheet> createState() => _SplitBillSheetState();
 }
@@ -67,23 +76,29 @@ class SplitBillSheet extends StatefulWidget {
 class _SplitBillSheetState extends State<SplitBillSheet> {
   // Each opening starts from nothing picked: a leftover pick from the last customer would be paid
   // for by the next one.
-  SplitSelection _selection = const {};
+  UniquePicks _picked = const UniquePicks();
 
-  SplitPlan get _plan =>
-      widget.planner?.call(_selection) ??
-      planSplit(
-        widget.lines,
-        _selection,
-        widget.billDiscount,
-        preferences: widget.preferences,
-      );
+  SplitSelection get _selection => _picked.selection;
 
-  void _set(CartLine line, num qty) => setState(() {
-    _selection = normalizeSelection(widget.lines, {
-      ..._selection,
-      line.id: qty,
-    });
-  });
+  SplitPlan get _plan {
+    final picks = _picked.serialPicks;
+    final serialPlanner = widget.serialPlanner;
+    if (serialPlanner != null) return serialPlanner(_selection, picks);
+    return widget.planner?.call(_selection) ??
+        planSplit(
+          widget.lines,
+          _selection,
+          widget.billDiscount,
+          preferences: widget.preferences,
+          picks: picks,
+        );
+  }
+
+  void _set(CartLine line, num qty) =>
+      setState(() => _picked = _picked.withQty(widget.lines, line, qty));
+
+  void _toggle(CartLine line, String number) =>
+      setState(() => _picked = _picked.toggled(widget.lines, line, number));
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +128,9 @@ class _SplitBillSheetState extends State<SplitBillSheet> {
                   line: line,
                   qty: _selection[line.id] ?? 0,
                   onChanged: (qty) => _set(line, qty),
+                  pickedSerials: _picked.picks[line.id] ?? const [],
+                  onSerialToggle: (number) => _toggle(line, number),
+                  serialPickLabel: l10n.splitSerialPick,
                 ),
             ],
           ),

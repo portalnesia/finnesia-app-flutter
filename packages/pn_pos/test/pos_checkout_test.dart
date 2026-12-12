@@ -5,10 +5,14 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_checkout.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -348,4 +352,133 @@ void main() {
       expect(json.containsKey('discount_overrides'), isFalse);
     });
   });
+
+  // Nomor seri (Tahap 5). A sale without numbered goods must post byte for byte what it posted
+  // before numbers existed: [goldenCheckout] is the JSON this function produced on the commit
+  // before them (captured by running it, not written by hand).
+  group('serial numbers', () {
+    test('a sale without numbered goods posts exactly what it posted before',
+        () {
+      expect(jsonEncode(goldenBuild().toJson()), goldenCheckout);
+      expect(jsonEncode(goldenBuild(serials: false).toJson()), goldenCheckout);
+    });
+
+    test('a numbered line sends its numbers, an empty list when it has none',
+        () {
+      final phone = product.copyWith(
+        id: 'prod_phone',
+        serialTracking: SerialTracking.unique,
+      );
+      final payload = build(
+        lines: [
+          CartLine(
+            id: 'l1',
+            product: phone,
+            qty: 2,
+            serials: const [CartSerial(number: 'A1', quantity: 1)],
+          ),
+          CartLine(id: 'l2', product: phone.copyWith(id: 'prod_2'), qty: 1),
+          line,
+        ],
+      ).toJson();
+      final items = payload['items']! as List;
+      expect((items[0] as Map)['serial_numbers'], [
+        {'number': 'A1'},
+      ]);
+      expect((items[1] as Map)['serial_numbers'], isEmpty);
+      expect((items[2] as Map).containsKey('serial_numbers'), isFalse);
+      expect(payload.containsKey('from_queue'), isFalse);
+    });
+
+    test('the add-on off sends no numbers at all', () {
+      final payload = buildCheckoutPayload(
+        shiftId: 'shift_1',
+        outletId: 'out_1',
+        customerId: '',
+        notes: '',
+        tableNumber: '',
+        queueNumber: '',
+        discountAmount: 0,
+        transactionDate: '2026-09-18',
+        lines: [
+          CartLine(
+            id: 'l1',
+            product: product.copyWith(serialTracking: SerialTracking.unique),
+            qty: 1,
+            serials: const [CartSerial(number: 'A1', quantity: 1)],
+          ),
+        ],
+        payments: const [cash],
+        serials: false,
+      ).toJson();
+      expect(
+        ((payload['items']! as List).single as Map)
+            .containsKey('serial_numbers'),
+        isFalse,
+      );
+    });
+  });
 }
+
+const _plain = Product(
+  id: 'p1',
+  name: 'Kopi',
+  unitId: 'u1',
+  sellPrice: 18000,
+  type: ProductType.inventory,
+);
+const _taxed = Product(
+  id: 'p2',
+  name: 'Teh',
+  unitId: 'u1',
+  sellPrice: 10000,
+  taxId: 'tax_1',
+  tax: ProductTax(id: 'tax_1', rate: 11),
+);
+
+/// Plain, noted and taxed, percent, flat, formula, and priced-with-a-starting-discount lines: every
+/// shape a checkout item had before numbers.
+const goldenLines = [
+  CartLine(id: 'l1', product: _plain, qty: 2),
+  CartLine(
+    id: 'l2',
+    product: _taxed,
+    qty: 1,
+    note: 'tidak manis',
+    discountPercent: 10,
+  ),
+  CartLine(id: 'l3', product: _plain, qty: 3, discountAmount: 1500),
+  CartLine(id: 'l4', product: _taxed, qty: 1, discountFormula: '10+5'),
+  CartLine(
+    id: 'l5',
+    product: _plain,
+    qty: 1,
+    unitPrice: 17000,
+    initialDiscount: LineInitialDiscount(
+      formula: '5',
+      source: POSInitialDiscountSource.product,
+      label: '',
+    ),
+    discountFormula: '5',
+  ),
+];
+
+POSCheckoutDTO goldenBuild({bool serials = true}) => buildCheckoutPayload(
+      shiftId: 'shift_1',
+      outletId: 'out_1',
+      customerId: 'cus_1',
+      notes: 'memo',
+      tableNumber: '4',
+      queueNumber: '7',
+      discountAmount: 2000,
+      transactionDate: '2026-12-12',
+      lines: goldenLines,
+      payments: const [
+        POSTenderDTO(method: POSTenderMethod.cash, amount: 100000),
+      ],
+      preferences: const POSPreferences(requireShift: true, taxEnabled: true),
+      serials: serials,
+    );
+
+const goldenCheckout =
+    '{"outlet_id":"out_1","transaction_date":"2026-12-12","items":[{"product_id":"p1","unit_id":"u1","quantity":2,"price":18000},{"product_id":"p2","unit_id":"u1","quantity":1,"price":10000,"tax_id":"tax_1","discount_percent":10,"note":"tidak manis"},{"product_id":"p1","unit_id":"u1","quantity":3,"price":18000,"discount_amount":1500},{"product_id":"p2","unit_id":"u1","quantity":1,"price":10000,"tax_id":"tax_1","discount_formula":"10+5"},{"product_id":"p1","unit_id":"u1","quantity":1,"price":17000,"discount_formula":"5","manual_discount_formula":"5","initial_discount_formula":"5","initial_discount_source":"PRODUCT","excludes_header_discount":false}],"payments":[{"method":"CASH","amount":100000}],"shift_id":"shift_1","customer_id":"cus_1","discount_amount":2000,"notes":"memo","table_number":"4","queue_number":"7"}';

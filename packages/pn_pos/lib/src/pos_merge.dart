@@ -7,8 +7,10 @@
 
 import 'package:pn_types/src/pos_promotion.dart';
 
+import 'pos_bundle_serial.dart';
 import 'pos_cart.dart';
 import 'pos_hold.dart';
+import 'pos_serial.dart';
 
 /// Longest memo a merged basket may carry.
 ///
@@ -79,11 +81,29 @@ List<CartLine> mergeLines(List<CartLine> target, List<CartLine> incoming) =>
       merged.add(line.copyWith(id: id));
       idMap[line.id] = id;
     } else {
-      merged[at] = merged[at].copyWith(qty: merged[at].qty + line.qty);
+      merged[at] = _fold(merged[at], line);
       idMap[line.id] = merged[at].id;
     }
   }
   return (lines: merged, idMap: idMap);
+}
+
+// [line] added into [host]. The numbers go with their units: an IMEI on both sides is refused
+// before a merge gets here (`basketSerialConflicts`); a lot on both sides adds up.
+CartLine _fold(CartLine host, CartLine line) {
+  final serials = host.serials != null || line.serials != null
+      ? foldSerials(host.serials ?? const [], line.serials ?? const [])
+      : null;
+  final componentSerials =
+      host.componentSerials != null || line.componentSerials != null
+          ? foldComponentSerials(host.componentSerials, line.componentSerials)
+          : null;
+  return host.copyWith(
+    qty: host.qty + line.qty,
+    serials: serials,
+    componentSerials: componentSerials,
+    bundleComponents: host.bundleComponents ?? line.bundleComponents,
+  );
 }
 
 /// [overrides] without an entry that is equal in every field to one before it. Two logs joined can

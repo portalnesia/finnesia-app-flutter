@@ -11,6 +11,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'category.dart';
 import 'pos_promotion.dart';
+import 'pos_serial.dart';
 
 part 'pos.freezed.dart';
 part 'pos.g.dart';
@@ -234,6 +235,12 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
     /// The line holds a promotion that allows no other discount: the bill discount skipped it.
     @JsonKey(name: 'excludes_header_discount', includeIfNull: false)
     bool? excludesHeaderDiscount,
+
+    /// The serial or batch numbers sold on the line; a bundle line carries those of its
+    /// components. Absent on a line without numbers, and left out of the JSON then, so a line
+    /// without numbers and a receipt queued by an older build read and write exactly as before.
+    @JsonKey(name: 'serial_numbers', includeIfNull: false)
+    List<POSSerialAssignment>? serialNumbers,
   }) = _SalesInvoiceItem;
 
   factory SalesInvoiceItem.fromJson(Map<String, dynamic> json) =>
@@ -311,6 +318,11 @@ abstract class POSSale with _$POSSale {
     List<POSSalePayment>? payments,
     SalesInvoice? invoice,
     NamedRef? cashier,
+
+    /// The numbers the server dropped from this sale (a queued sale, or the add-on switched
+    /// off). Null when none were.
+    @JsonKey(name: 'serial_warnings', includeIfNull: false)
+    List<POSSerialWarning>? serialWarnings,
   }) = _POSSale;
 
   factory POSSale.fromJson(Map<String, dynamic> json) =>
@@ -360,6 +372,13 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
     /// The line holds a promotion that does not allow other discounts: the bill discount skips
     /// it.
     @JsonKey(name: 'excludes_header_discount') bool? excludesHeaderDiscount,
+
+    /// The numbers sold on the line. Null: the key is not written (a product without numbers,
+    /// or the add-on off). `[]`: written, so the server knows the till knows numbers and the
+    /// line has none. Keep it the last field: the payload of a line without numbers must stay
+    /// what it was.
+    @JsonKey(name: 'serial_numbers')
+    List<POSSerialAssignmentInput>? serialNumbers,
   }) = _POSCheckoutItemDTO;
 
   factory POSCheckoutItemDTO.fromJson(Map<String, dynamic> json) =>
@@ -409,6 +428,11 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     /// log (at most 50).
     @JsonKey(name: 'discount_overrides')
     List<POSDiscountOverride>? discountOverrides,
+
+    /// True only when the offline queue sends the sale again and a line carries numbers: the
+    /// money is taken, so a number the server cannot take is dropped and reported instead of
+    /// refusing the sale. Null (never false) otherwise, so the key stays off the wire.
+    @JsonKey(name: 'from_queue') bool? fromQueue,
   }) = _POSCheckoutDTO;
 
   factory POSCheckoutDTO.fromJson(Map<String, dynamic> json) =>

@@ -22,14 +22,17 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 
 import 'discount_formula.dart';
 import 'discount_formula_text.dart';
 import 'format.dart' show posCurrencyPrefix, posNumberLocale;
 import 'js_compat.dart';
+import 'pos_bundle_serial.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
 import 'pos_promotion.dart';
+import 'pos_serial.dart';
 
 part 'pos_receipt.freezed.dart';
 
@@ -110,6 +113,11 @@ typedef InvoiceItem = ({
   String? initialDiscountFormula,
   POSInitialDiscountSource? initialDiscountSource,
   String? initialDiscountLabel,
+
+  /// The serial or production numbers sold on the line, as the receipt prints them: a number of
+  /// the line's own product has no product name ([invoiceItemOf] drops it), a bundle
+  /// component's keeps it. Null or empty on a line without numbers.
+  List<POSSerialAssignment>? serials,
 });
 
 /// One row of the receipt.
@@ -141,7 +149,71 @@ typedef ReceiptLine = ({
 
   /// Trimmed note, or `null` when the line has none.
   String? note,
+
+  /// The numbers printed under the line ([receiptSerialRows]); null when it has none.
+  List<POSSerialAssignment>? serials,
 });
+
+/// The words of the number rows; [component] heads a bundle component's numbers ("Komponen").
+/// Without it a bundle's numbers print as on any other line.
+///
+/// Ported from `ReceiptSerialLabels` in `pos-receipt.ts`.
+class ReceiptSerialLabels extends SerialReceiptLabels {
+  const ReceiptSerialLabels({
+    required super.serial,
+    required super.batch,
+    required super.expiry,
+    this.component,
+  });
+
+  /// Before a component's name: "Komponen".
+  final String? component;
+}
+
+/// The rows printed under a receipt line for its numbers. A bundle line's numbers come under the
+/// name of their component ("Komponen: HP A15"), one indent step further; a number whose
+/// component is not known is printed as on any other line. The heading is not wrapped, as the
+/// line's own name is not.
+///
+/// Ported from `receiptSerialRows` in `pos-receipt.ts`.
+List<String> receiptSerialRows(
+  List<POSSerialAssignment> serials,
+  ReceiptSerialLabels labels,
+  int columns, {
+  String indent = '  ',
+}) {
+  final component = labels.component;
+  // The source's truthiness: an empty word or name heads nothing.
+  String? nameOf(POSSerialAssignment s) {
+    final name = s.productName;
+    return component == null ||
+            component.isEmpty ||
+            name == null ||
+            name.isEmpty
+        ? null
+        : name;
+  }
+
+  final rows = <String>[];
+  var i = 0;
+  while (i < serials.length) {
+    final name = nameOf(serials[i]);
+    var j = i + 1;
+    while (j < serials.length && nameOf(serials[j]) == name) {
+      j++;
+    }
+    final group = serials.sublist(i, j);
+    if (name != null) {
+      rows.add('$indent$component: $name');
+      rows.addAll(
+          serialReceiptRows(group, labels, columns, indent: '$indent  '));
+    } else {
+      rows.addAll(serialReceiptRows(group, labels, columns, indent: indent));
+    }
+    i = j;
+  }
+  return rows;
+}
 
 /// Builds the receipt rows for a sale.
 ///
@@ -195,6 +267,8 @@ ReceiptLine _receiptLine(InvoiceItem item, String fallbackName) {
     gross: item.quantity * item.price,
     total: item.lineTotal,
     note: trimmedNote(item.note),
+    serials:
+        item.serials == null || item.serials!.isEmpty ? null : item.serials,
   );
 }
 
@@ -312,7 +386,26 @@ InvoiceItem invoiceItemOf(SalesInvoiceItem item) => (
       initialDiscountFormula: item.initialDiscountFormula,
       initialDiscountSource: item.initialDiscountSource,
       initialDiscountLabel: item.initialDiscountLabel,
+      serials: _ownedSerials(item),
     );
+
+/// A line's numbers for the receipt. The server names the product of every number; only a number
+/// of another product than the line's (a bundle's component) keeps that name, so the receipt
+/// heads it "Komponen: …" while the line's own numbers print as on any other line.
+///
+/// Ported from `ownedSerials` in `pos-receipt.ts`; the line's product id is its product
+/// relation's here, the only place this wire type carries it.
+List<POSSerialAssignment>? _ownedSerials(SalesInvoiceItem item) {
+  final numbers = item.serialNumbers;
+  if (numbers == null) return null;
+  final productId = item.product?.id;
+  return [
+    for (final n in numbers)
+      n.productId != null && n.productId != '' && n.productId != productId
+          ? n
+          : n.copyWith(productName: null),
+  ];
+}
 
 /// A cart line in the shape the server stores a sale line, so the cart, an offline receipt and a
 /// posted receipt all tell discounts the same way ([posReceiptLines]).
@@ -322,7 +415,14 @@ InvoiceItem invoiceItemOf(SalesInvoiceItem item) => (
 /// source's total-only shortcut. A line without promotions and without a starting discount is
 /// written exactly as before: its old percent/amount fields and none of the new keys, so a
 /// queued receipt of either shape reads the same.
-SalesInvoiceItem cartReceiptItem(CartLine line, {POSPreferences? preferences}) {
+///
+/// [serials] false while the serial number add-on is off: the sale sends no numbers
+/// (`posCheckoutItem`), so the paper prints none either.
+SalesInvoiceItem cartReceiptItem(
+  CartLine line, {
+  POSPreferences? preferences,
+  bool serials = true,
+}) {
   final amounts = calcLineAmounts(
     toCartMathLine(line, preferences: preferences),
   );
@@ -346,6 +446,7 @@ SalesInvoiceItem cartReceiptItem(CartLine line, {POSPreferences? preferences}) {
       name: line.product.name,
       category: line.product.category,
     ),
+    serialNumbers: serials ? _cartReceiptSerials(line) : null,
   );
   if (!sendsDiscountParts(line)) {
     final formula = line.discountFormula ?? '';
@@ -356,6 +457,44 @@ SalesInvoiceItem cartReceiptItem(CartLine line, {POSPreferences? preferences}) {
     );
   }
   return _withDiscountParts(head, line);
+}
+
+/// The numbers of a cart line in the shape a posted line returns them, so an offline receipt and
+/// an unpaid bill print them the way the posted sale will. A number's note is never printed.
+/// Null for a line without numbers, which then writes no `serial_numbers` key.
+///
+/// Ported from `cartReceiptSerials` in `pos-receipt.ts`.
+List<POSSerialAssignment>? _cartReceiptSerials(CartLine line) {
+  if (numberedBundle(line)) {
+    final numbers = [
+      for (final c in line.bundleComponents!)
+        for (final s
+            in line.componentSerials?[c.productId] ?? const <CartSerial>[])
+          POSSerialAssignment(
+            serialNumberId: s.serialNumberId,
+            number: s.number,
+            kind: c.tracking,
+            quantity: s.quantity,
+            expiryDate: s.expiryDate,
+            productId: c.productId,
+            productName: c.name,
+          ),
+    ];
+    return numbers.isEmpty ? null : numbers;
+  }
+  final kind = productTracking(line.product);
+  final serials = line.serials;
+  if (kind == null || serials == null || serials.isEmpty) return null;
+  return [
+    for (final s in serials)
+      POSSerialAssignment(
+        serialNumberId: s.serialNumberId,
+        number: s.number,
+        kind: kind,
+        quantity: s.quantity,
+        expiryDate: s.expiryDate,
+      ),
+  ];
 }
 
 SalesInvoiceItem _withDiscountParts(SalesInvoiceItem head, CartLine line) {

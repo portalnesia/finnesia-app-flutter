@@ -15,8 +15,10 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -319,6 +321,68 @@ void main() {
     test('prints the date it is given', () {
       final text = printed(billOf(basket()));
       expect(text, contains(formatDateTime('2026-12-09T12:30:00.000Z')));
+    });
+  });
+
+  // KONTRAK-POS-FLUTTER §8: the bill and the temporary receipt of a queued sale print the numbers
+  // the cart holds, and none while the add-on is off (`cartReceiptItem(..., serials: false)`).
+  group('serial numbers on a slip built from the cart', () {
+    const phone = Product(
+      id: 'p9',
+      name: 'HP',
+      unitId: 'u1',
+      sellPrice: 1000000,
+      serialTracking: SerialTracking.unique,
+    );
+    final lines = [
+      ...basket(),
+      const CartLine(
+        id: 'l3',
+        product: phone,
+        qty: 1,
+        serials: [CartSerial(number: 'IMEI-1', serialNumberId: 's1')],
+      ),
+    ];
+    BillSale bill({bool? serials}) => cartBillSale(
+          lines: lines,
+          transactionPromotions: const [],
+          summary: summarizeCart(lines, const [], const BillDiscount(), null),
+          printedAt: '2026-12-09T12:30:00.000Z',
+          serials: serials ?? true,
+        );
+    PendingSale queued({bool? serials}) => buildPendingSale(
+          clientRef: 'REF',
+          companyId: 'c',
+          outletId: 'o',
+          cashierId: 'u',
+          shiftId: null,
+          transactionDate: '2026-12-09',
+          lines: lines,
+          payments: const [
+            POSTenderDTO(method: POSTenderMethod.cash, amount: 2000000),
+          ],
+          discountAmount: 0,
+          serials: serials ?? true,
+        );
+
+    test('the bill carries them', () {
+      expect(
+        bill().invoiceItems!.last.serials!.single.number,
+        'IMEI-1',
+      );
+      expect(bill().invoiceItems!.first.serials, isNull);
+    });
+
+    test('the queued receipt carries them', () {
+      expect(
+        queued().receipt.items.last.serialNumbers!.single.number,
+        'IMEI-1',
+      );
+    });
+
+    test('neither carries them while the add-on is off', () {
+      expect(bill(serials: false).invoiceItems!.last.serials, isNull);
+      expect(queued(serials: false).receipt.items.last.serialNumbers, isNull);
     });
   });
 }

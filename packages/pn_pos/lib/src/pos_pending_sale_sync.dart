@@ -9,6 +9,8 @@ import 'package:pn_types/src/pos.dart';
 
 import 'pos_pending_sale.dart';
 import 'pos_pending_sale_store.dart';
+import 'pos_serial_warning.dart';
+import 'pos_serial_warning_store.dart';
 
 /// What a single send attempt came to.
 ///
@@ -133,6 +135,10 @@ Future<void> syncQueue(
   /// A non-throwing side channel, called only after the consumed row is removed.
   /// Reporting before removal would count a replay again when storage fails.
   Future<void> Function(PendingSale entry, POSSale? sale)? onSynced,
+
+  /// Where a sale posted with numbers dropped (`serial_warnings`) is noted for the cashier.
+  /// Null keeps nothing.
+  SerialWarningStore? serialWarnings,
 }) async {
   // One read for the whole pass, whatever the queue holds. A read per sale would be O(n) storage
   // work for a loop that is already O(n) requests.
@@ -148,6 +154,11 @@ Future<void> syncQueue(
     );
     switch (outcome) {
       case SendSucceeded(:final sale):
+        // Kept before the row goes: a replay of the same `client_ref` answers the same warnings
+        // and replaces this entry, while a note kept after the removal would be lost to a crash
+        // in between. The warning store swallows its own failures, so it cannot stop the pass.
+        final warned = serialWarningEntryOf(entry, sale);
+        if (warned != null) await serialWarnings?.put(warned);
         // Removing it is what stops a reconnect from posting the same sale a second time.
         await store.remove(entry.clientRef);
         await onSynced?.call(entry, sale);

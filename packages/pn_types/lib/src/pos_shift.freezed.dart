@@ -2110,7 +2110,8 @@ mixin _$POSShift {
  String get id; String get number;@JsonKey(name: 'cashier_id') String get cashierId;@JsonKey(name: 'outlet_id') String get outletId;@JsonKey(name: 'opened_at') String get openedAt;@JsonKey(name: 'opening_cash') num get openingCash;@JsonKey(name: 'total_sales') num get totalSales;@JsonKey(name: 'total_transactions') int get totalTransactions;/// Whether the drawer is still counting. Only the history list needs it (the active shift is
 /// open by definition), and a value this build does not know reads as `null`, like
 /// [ShiftSummaryResponse.status]: one row from a newer API must not take the whole list down.
-@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? get status;@JsonKey(name: 'closed_at') String? get closedAt; NamedRef? get cashier;
+@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? get status;@JsonKey(name: 'closed_at') String? get closedAt; NamedRef? get cashier;/// The warehouse the shift sells from; the serial number sync asks for its stock.
+@JsonKey(name: 'warehouse_id') String? get warehouseId;
 /// Create a copy of POSShift
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2124,20 +2125,20 @@ $POSShiftCopyWith<POSShift> get copyWith => _$POSShiftCopyWithImpl<POSShift>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as POSShift;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSShift&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.cashierId, _this.cashierId) || other.cashierId == _this.cashierId)&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.totalSales, _this.totalSales) || other.totalSales == _this.totalSales)&&(identical(other.totalTransactions, _this.totalTransactions) || other.totalTransactions == _this.totalTransactions)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.closedAt, _this.closedAt) || other.closedAt == _this.closedAt)&&(identical(other.cashier, _this.cashier) || other.cashier == _this.cashier));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSShift&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.cashierId, _this.cashierId) || other.cashierId == _this.cashierId)&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.openedAt, _this.openedAt) || other.openedAt == _this.openedAt)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.totalSales, _this.totalSales) || other.totalSales == _this.totalSales)&&(identical(other.totalTransactions, _this.totalTransactions) || other.totalTransactions == _this.totalTransactions)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.closedAt, _this.closedAt) || other.closedAt == _this.closedAt)&&(identical(other.cashier, _this.cashier) || other.cashier == _this.cashier)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSShift;
-  return Object.hash(runtimeType,_this.id,_this.number,_this.cashierId,_this.outletId,_this.openedAt,_this.openingCash,_this.totalSales,_this.totalTransactions,_this.status,_this.closedAt,_this.cashier);
+  return Object.hash(runtimeType,_this.id,_this.number,_this.cashierId,_this.outletId,_this.openedAt,_this.openingCash,_this.totalSales,_this.totalTransactions,_this.status,_this.closedAt,_this.cashier,_this.warehouseId);
 }
 
 @override
 String toString() {
   final _this = this as POSShift;
-  return 'POSShift(id: ${_this.id}, number: ${_this.number}, cashierId: ${_this.cashierId}, outletId: ${_this.outletId}, openedAt: ${_this.openedAt}, openingCash: ${_this.openingCash}, totalSales: ${_this.totalSales}, totalTransactions: ${_this.totalTransactions}, status: ${_this.status}, closedAt: ${_this.closedAt}, cashier: ${_this.cashier})';
+  return 'POSShift(id: ${_this.id}, number: ${_this.number}, cashierId: ${_this.cashierId}, outletId: ${_this.outletId}, openedAt: ${_this.openedAt}, openingCash: ${_this.openingCash}, totalSales: ${_this.totalSales}, totalTransactions: ${_this.totalTransactions}, status: ${_this.status}, closedAt: ${_this.closedAt}, cashier: ${_this.cashier}, warehouseId: ${_this.warehouseId})';
 }
 
 
@@ -2148,7 +2149,7 @@ abstract mixin class $POSShiftCopyWith<$Res>  {
   factory $POSShiftCopyWith(POSShift value, $Res Function(POSShift) _then) = _$POSShiftCopyWithImpl;
 @useResult
 $Res call({
- String id, String number,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'closed_at') String? closedAt, NamedRef? cashier
+ String id, String number,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'closed_at') String? closedAt, NamedRef? cashier,@JsonKey(name: 'warehouse_id') String? warehouseId
 });
 
 
@@ -2165,7 +2166,7 @@ class _$POSShiftCopyWithImpl<$Res>
 
 /// Create a copy of POSShift
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? number = null,Object? cashierId = null,Object? outletId = null,Object? openedAt = null,Object? openingCash = null,Object? totalSales = null,Object? totalTransactions = null,Object? status = freezed,Object? closedAt = freezed,Object? cashier = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? number = null,Object? cashierId = null,Object? outletId = null,Object? openedAt = null,Object? openingCash = null,Object? totalSales = null,Object? totalTransactions = null,Object? status = freezed,Object? closedAt = freezed,Object? cashier = freezed,Object? warehouseId = freezed,}) {
   return _then(POSShift(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,number: null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
@@ -2178,7 +2179,8 @@ as num,totalTransactions: null == totalTransactions ? _self.totalTransactions : 
 as int,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ShiftStatus?,closedAt: freezed == closedAt ? _self.closedAt : closedAt // ignore: cast_nullable_to_non_nullable
 as String?,cashier: freezed == cashier ? _self.cashier : cashier // ignore: cast_nullable_to_non_nullable
-as NamedRef?,
+as NamedRef?,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of POSShift
@@ -2275,10 +2277,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String number, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'closed_at')  String? closedAt,  NamedRef? cashier)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String number, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'closed_at')  String? closedAt,  NamedRef? cashier, @JsonKey(name: 'warehouse_id')  String? warehouseId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSShift() when $default != null:
-return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.openedAt,_that.openingCash,_that.totalSales,_that.totalTransactions,_that.status,_that.closedAt,_that.cashier);case _:
+return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.openedAt,_that.openingCash,_that.totalSales,_that.totalTransactions,_that.status,_that.closedAt,_that.cashier,_that.warehouseId);case _:
   return orElse();
 
 }
@@ -2296,10 +2298,10 @@ return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.opene
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String number, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'closed_at')  String? closedAt,  NamedRef? cashier)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String number, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'closed_at')  String? closedAt,  NamedRef? cashier, @JsonKey(name: 'warehouse_id')  String? warehouseId)  $default,) {final _that = this;
 switch (_that) {
 case _POSShift():
-return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.openedAt,_that.openingCash,_that.totalSales,_that.totalTransactions,_that.status,_that.closedAt,_that.cashier);case _:
+return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.openedAt,_that.openingCash,_that.totalSales,_that.totalTransactions,_that.status,_that.closedAt,_that.cashier,_that.warehouseId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2316,10 +2318,10 @@ return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.opene
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String number, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'closed_at')  String? closedAt,  NamedRef? cashier)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String number, @JsonKey(name: 'cashier_id')  String cashierId, @JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opened_at')  String openedAt, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'total_sales')  num totalSales, @JsonKey(name: 'total_transactions')  int totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ShiftStatus? status, @JsonKey(name: 'closed_at')  String? closedAt,  NamedRef? cashier, @JsonKey(name: 'warehouse_id')  String? warehouseId)?  $default,) {final _that = this;
 switch (_that) {
 case _POSShift() when $default != null:
-return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.openedAt,_that.openingCash,_that.totalSales,_that.totalTransactions,_that.status,_that.closedAt,_that.cashier);case _:
+return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.openedAt,_that.openingCash,_that.totalSales,_that.totalTransactions,_that.status,_that.closedAt,_that.cashier,_that.warehouseId);case _:
   return null;
 
 }
@@ -2331,7 +2333,7 @@ return $default(_that.id,_that.number,_that.cashierId,_that.outletId,_that.opene
 @JsonSerializable()
 
 class _POSShift implements POSShift {
-  const _POSShift({required this.id, required this.number, @JsonKey(name: 'cashier_id') required this.cashierId, @JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'opened_at') required this.openedAt, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'total_sales') required this.totalSales, @JsonKey(name: 'total_transactions') required this.totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, @JsonKey(name: 'closed_at') this.closedAt, this.cashier});
+  const _POSShift({required this.id, required this.number, @JsonKey(name: 'cashier_id') required this.cashierId, @JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'opened_at') required this.openedAt, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'total_sales') required this.totalSales, @JsonKey(name: 'total_transactions') required this.totalTransactions, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, @JsonKey(name: 'closed_at') this.closedAt, this.cashier, @JsonKey(name: 'warehouse_id') this.warehouseId});
   factory _POSShift.fromJson(Map<String, dynamic> json) => _$POSShiftFromJson(json);
 
 @override final  String id;
@@ -2348,6 +2350,8 @@ class _POSShift implements POSShift {
 @override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  ShiftStatus? status;
 @override@JsonKey(name: 'closed_at') final  String? closedAt;
 @override final  NamedRef? cashier;
+/// The warehouse the shift sells from; the serial number sync asks for its stock.
+@override@JsonKey(name: 'warehouse_id') final  String? warehouseId;
 
 /// Create a copy of POSShift
 /// with the given fields replaced by the non-null parameter values.
@@ -2362,18 +2366,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSShift&&(identical(other.id, id) || other.id == id)&&(identical(other.number, number) || other.number == number)&&(identical(other.cashierId, cashierId) || other.cashierId == cashierId)&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.totalSales, totalSales) || other.totalSales == totalSales)&&(identical(other.totalTransactions, totalTransactions) || other.totalTransactions == totalTransactions)&&(identical(other.status, status) || other.status == status)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.cashier, cashier) || other.cashier == cashier));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSShift&&(identical(other.id, id) || other.id == id)&&(identical(other.number, number) || other.number == number)&&(identical(other.cashierId, cashierId) || other.cashierId == cashierId)&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.openedAt, openedAt) || other.openedAt == openedAt)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.totalSales, totalSales) || other.totalSales == totalSales)&&(identical(other.totalTransactions, totalTransactions) || other.totalTransactions == totalTransactions)&&(identical(other.status, status) || other.status == status)&&(identical(other.closedAt, closedAt) || other.closedAt == closedAt)&&(identical(other.cashier, cashier) || other.cashier == cashier)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,number,cashierId,outletId,openedAt,openingCash,totalSales,totalTransactions,status,closedAt,cashier);
+    return Object.hash(runtimeType,id,number,cashierId,outletId,openedAt,openingCash,totalSales,totalTransactions,status,closedAt,cashier,warehouseId);
 }
 
 @override
 String toString() {
-    return 'POSShift(id: $id, number: $number, cashierId: $cashierId, outletId: $outletId, openedAt: $openedAt, openingCash: $openingCash, totalSales: $totalSales, totalTransactions: $totalTransactions, status: $status, closedAt: $closedAt, cashier: $cashier)';
+    return 'POSShift(id: $id, number: $number, cashierId: $cashierId, outletId: $outletId, openedAt: $openedAt, openingCash: $openingCash, totalSales: $totalSales, totalTransactions: $totalTransactions, status: $status, closedAt: $closedAt, cashier: $cashier, warehouseId: $warehouseId)';
 }
 
 
@@ -2384,7 +2388,7 @@ abstract mixin class _$POSShiftCopyWith<$Res> implements $POSShiftCopyWith<$Res>
   factory _$POSShiftCopyWith(_POSShift value, $Res Function(_POSShift) _then) = __$POSShiftCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String number,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'closed_at') String? closedAt, NamedRef? cashier
+ String id, String number,@JsonKey(name: 'cashier_id') String cashierId,@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opened_at') String openedAt,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'total_sales') num totalSales,@JsonKey(name: 'total_transactions') int totalTransactions,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ShiftStatus? status,@JsonKey(name: 'closed_at') String? closedAt, NamedRef? cashier,@JsonKey(name: 'warehouse_id') String? warehouseId
 });
 
 
@@ -2401,7 +2405,7 @@ class __$POSShiftCopyWithImpl<$Res>
 
 /// Create a copy of POSShift
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? number = null,Object? cashierId = null,Object? outletId = null,Object? openedAt = null,Object? openingCash = null,Object? totalSales = null,Object? totalTransactions = null,Object? status = freezed,Object? closedAt = freezed,Object? cashier = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? number = null,Object? cashierId = null,Object? outletId = null,Object? openedAt = null,Object? openingCash = null,Object? totalSales = null,Object? totalTransactions = null,Object? status = freezed,Object? closedAt = freezed,Object? cashier = freezed,Object? warehouseId = freezed,}) {
   return _then(_POSShift(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,number: null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
@@ -2414,7 +2418,8 @@ as num,totalTransactions: null == totalTransactions ? _self.totalTransactions : 
 as int,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ShiftStatus?,closedAt: freezed == closedAt ? _self.closedAt : closedAt // ignore: cast_nullable_to_non_nullable
 as String?,cashier: freezed == cashier ? _self.cashier : cashier // ignore: cast_nullable_to_non_nullable
-as NamedRef?,
+as NamedRef?,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

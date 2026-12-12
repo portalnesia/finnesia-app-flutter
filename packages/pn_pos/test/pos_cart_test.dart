@@ -6,8 +6,10 @@
  */
 
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/price_resolver.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -409,6 +411,128 @@ void main() {
         hasPricingParts(plain.copyWith(excludesHeaderDiscount: false)),
         isTrue,
       );
+    });
+  });
+
+  // `pos-cart.test.ts` "serial numbers on cart lines" (nomor seri, Tahap 5).
+  group('serial numbers on cart lines', () {
+    final phone = product(id: 'prd_phone', name: 'HP')
+        .copyWith(serialTracking: SerialTracking.unique);
+    final milk = product(id: 'prd_milk', name: 'Susu')
+        .copyWith(serialTracking: SerialTracking.batch);
+    CartSerial imei(String number) => CartSerial(number: number, quantity: 1);
+
+    test('keeps the numbers of a line a tap adds a unit to', () {
+      final lines = [
+        CartLine(id: 'l1', product: phone, qty: 1, serials: [imei('A1')]),
+      ];
+      expect(
+        addToCart(lines, phone)[0],
+        CartLine(id: 'l1', product: phone, qty: 2, serials: [imei('A1')]),
+      );
+    });
+
+    test(
+        'never takes a UNIQUE line below its IMEIs: an IMEI leaves only by being removed',
+        () {
+      final lines = [
+        CartLine(
+          id: 'l1',
+          product: phone,
+          qty: 3,
+          serials: [imei('A1'), imei('A2')],
+        ),
+      ];
+      expect(setLineQty(lines, 'l1', 1)[0].qty, 2);
+      expect(setLineQty(lines, 'l1', 2)[0].serials, [imei('A1'), imei('A2')]);
+    });
+
+    test(
+        'takes the units of a BATCH line that goes down from its last lot first',
+        () {
+      final lines = [
+        CartLine(
+          id: 'l1',
+          product: milk,
+          qty: 5,
+          serials: const [
+            CartSerial(number: 'L1', quantity: 3),
+            CartSerial(number: 'L2', quantity: 2),
+          ],
+        ),
+      ];
+      expect(
+        setLineQty(lines, 'l1', 2)[0],
+        CartLine(
+          id: 'l1',
+          product: milk,
+          qty: 2,
+          serials: const [CartSerial(number: 'L1', quantity: 2)],
+        ),
+      );
+      // Going up leaves the lots alone: the new units have no number yet.
+      expect(setLineQty(lines, 'l1', 7)[0].serials, lines[0].serials);
+    });
+
+    test('leaves a line without numbers as it was', () {
+      final lines = [CartLine(id: 'l1', product: product(), qty: 2)];
+      expect(
+        setLineQty(lines, 'l1', 1)[0],
+        CartLine(id: 'l1', product: product(), qty: 1),
+      );
+    });
+
+    test(
+        'setLineSerials replaces the numbers; a UNIQUE line grows to its IMEI count',
+        () {
+      final lines = [
+        CartLine(id: 'l1', product: phone, qty: 1, serials: [imei('A1')]),
+        CartLine(id: 'l2', product: milk, qty: 4),
+      ];
+      final next = setLineSerials(lines, 'l1', [imei('B1'), imei('B2')]);
+      expect(
+        next[0],
+        CartLine(
+          id: 'l1',
+          product: phone,
+          qty: 2,
+          serials: [imei('B1'), imei('B2')],
+        ),
+      );
+      expect(
+        setLineSerials(lines, 'l2', const [
+          CartSerial(number: 'L1', quantity: 1),
+        ])[1],
+        CartLine(
+          id: 'l2',
+          product: milk,
+          qty: 4,
+          serials: const [CartSerial(number: 'L1', quantity: 1)],
+        ),
+      );
+      expect(lines[0].serials, [imei('A1')]);
+    });
+
+    test(
+        'setLineSerials takes a removed IMEI off with its unit, and the line with its last unit',
+        () {
+      final lines = [
+        CartLine(
+          id: 'l1',
+          product: phone,
+          qty: 3,
+          serials: [imei('A1'), imei('A2')],
+        ),
+      ];
+      // One IMEI removed: 3 units become 2, one of them still without an IMEI.
+      expect(
+        setLineSerials(lines, 'l1', [imei('A2')])[0],
+        CartLine(id: 'l1', product: phone, qty: 2, serials: [imei('A2')]),
+      );
+      final single = [
+        CartLine(id: 'l1', product: phone, qty: 1, serials: [imei('A1')]),
+      ];
+      expect(setLineSerials(single, 'l1', const []), isEmpty);
     });
   });
 }

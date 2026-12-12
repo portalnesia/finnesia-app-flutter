@@ -56,6 +56,7 @@ class PaymentScreen extends StatefulWidget {
     this.cashierName,
     this.onSent,
     this.onDone,
+    this.serials = false,
   });
 
   /// What the customer pays: the basket's total **after** the bill discount.
@@ -133,6 +134,11 @@ class PaymentScreen extends StatefulWidget {
   /// A refusal does not call it, and neither does a queued sale: the till must not treat a sale
   /// that is still only on this tablet as recorded.
   final void Function(CheckoutOutcome outcome)? onDone;
+
+  /// The serial-number add-on is on at this till (`serialNumbersEnabled`): numbered lines send
+  /// their numbers, and the queued sale's receipt prints them. Off by default, as a till that has
+  /// not read the numbers treats the add-on (`plan/nomor-seri` §9).
+  final bool serials;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -278,6 +284,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       preferences: widget.preferences,
       transactionPromotions: widget.transactionPromotions,
       discountOverrides: widget.discountOverrides,
+      serials: widget.serials,
     );
     widget.onSent?.call(payload);
 
@@ -308,6 +315,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             cashierName: widget.cashierName,
             transactionPromotions: widget.transactionPromotions,
             discountOverrides: widget.discountOverrides,
+            serials: widget.serials,
           ),
         ),
         payload: payload,

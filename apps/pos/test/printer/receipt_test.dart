@@ -13,6 +13,7 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/receipt.dart';
 
@@ -214,6 +215,114 @@ void main() {
         _paper(_sale(), outletName: null),
         isNot(contains('Outlet Pusat')),
       );
+    });
+  });
+
+  group('serial and production numbers', () {
+    List<SalesInvoiceItem> numbered() => const [
+      SalesInvoiceItem(
+        id: 'i1',
+        quantity: 2,
+        price: 2000000,
+        lineSubtotal: 4000000,
+        lineTotal: 4000000,
+        product: SalesInvoiceItemProduct(id: 'p1', name: 'HP Samsung A15'),
+        serialNumbers: [
+          POSSerialAssignment(
+            serialNumberId: 's1',
+            number: '356789012345678',
+            kind: SerialTracking.unique,
+            quantity: 1,
+          ),
+          POSSerialAssignment(
+            serialNumberId: 's2',
+            number: '356789012345679',
+            kind: SerialTracking.unique,
+            quantity: 1,
+          ),
+        ],
+      ),
+      SalesInvoiceItem(
+        id: 'i2',
+        quantity: 3,
+        price: 15000,
+        lineSubtotal: 45000,
+        lineTotal: 45000,
+        product: SalesInvoiceItemProduct(id: 'p2', name: 'Susu UHT'),
+        serialNumbers: [
+          POSSerialAssignment(
+            serialNumberId: 's3',
+            number: 'LOT-2412',
+            kind: SerialTracking.batch,
+            quantity: 3,
+            expiryDate: '2027-01-31',
+          ),
+        ],
+      ),
+    ];
+
+    test('prints the IMEIs and the lot under the goods, in Indonesian', () {
+      final paper = _paper(_sale(items: numbered()));
+
+      expect(paper, contains('  SN: 356789012345678\n'));
+      expect(paper, contains('  SN: 356789012345679\n'));
+      // 32 columns: the date token does not fit after the lot and goes on to the next row.
+      expect(
+        paper,
+        contains('  No. Produksi: LOT-2412 x3\n  (ED 31-01-2027)\n'),
+      );
+    });
+
+    test('uses the English words for an English cashier', () {
+      final paper = _paper(_sale(items: numbered()), locale: 'en');
+
+      expect(paper, contains('  SN: 356789012345678\n'));
+      expect(paper, contains('  Prod. No.: LOT-2412 x3\n  (EXP 31-01-2027)\n'));
+    });
+
+    test('the numbers sit between the name and the quantity line', () {
+      final paper = _paper(_sale(items: numbered()));
+
+      expect(
+        paper,
+        matches(RegExp(r'HP Samsung A15\n(  SN: \d+\n){2}2 x', dotAll: false)),
+      );
+    });
+
+    test('a sale without numbers prints exactly what it printed before', () {
+      final paper = _paper(_sale());
+
+      expect(paper, isNot(contains('SN:')));
+      expect(paper, isNot(contains('No. Produksi')));
+    });
+
+    test('names the component a bundle number belongs to', () {
+      final paper = _paper(
+        _sale(
+          items: const [
+            SalesInvoiceItem(
+              id: 'i1',
+              quantity: 1,
+              price: 2100000,
+              lineSubtotal: 2100000,
+              lineTotal: 2100000,
+              product: SalesInvoiceItemProduct(id: 'b1', name: 'Paket HP'),
+              serialNumbers: [
+                POSSerialAssignment(
+                  serialNumberId: 's1',
+                  number: 'IMEI-1',
+                  kind: SerialTracking.unique,
+                  quantity: 1,
+                  productId: 'p1',
+                  productName: 'HP A15',
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      expect(paper, contains('  Komponen: HP A15\n    SN: IMEI-1\n'));
     });
   });
 

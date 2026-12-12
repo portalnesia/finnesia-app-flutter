@@ -23,6 +23,7 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/notifications/notification_inbox_controller.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/notifications/notification_inbox_screen.dart';
 import 'package:pos/screens/shift/shift_leave_dialog.dart';
 
@@ -34,6 +35,19 @@ import 'package:pos/screens/shift/shift_leave_dialog.dart';
 /// setting and not the app's, so they came out black on the dark theme. Reads the resolved
 /// [Theme], not the device setting, so the cashier's in-app light/dark choice is what the bars
 /// follow.
+/// The notes of numbers the server dropped from queued sales, for the queue, the shift's sales
+/// and a sale's detail (`plan/nomor-seri` §6.3). Once, above the navigator: those screens are
+/// pushed from several places. The company is the pairing's, which the services are bound to.
+Widget _withSerialWarnings(AppServices services, Widget child) {
+  final store = services.serialWarningStore;
+  if (store == null) return child;
+  return SerialWarningsScope(
+    store: store,
+    companyId: services.session.current?.companyId ?? '',
+    child: child,
+  );
+}
+
 class _SystemBars extends StatelessWidget {
   const _SystemBars({required this.child});
 
@@ -462,7 +476,10 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
           child: Stack(
             children: [
               result is BootReady
-                  ? AppScope(services: result.services, child: child!)
+                  ? AppScope(
+                      services: result.services,
+                      child: _withSerialWarnings(result.services, child!),
+                    )
                   : child!,
               // Above every screen, like the banner's Telegram/Play Store counterpart: a
               // cashier mid-sale is never interrupted by it, but it is never hidden either.

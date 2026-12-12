@@ -16,6 +16,7 @@ import 'package:pn_pos/src/pos_escpos_format.dart'
         defaultTearFeedLines,
         formatBillEscPos,
         formatReceiptEscPos;
+import 'package:pn_pos/src/pos_receipt.dart' show ReceiptSerialLabels;
 import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -154,6 +155,13 @@ ReceiptEscPosLabels receiptLabels(L10n l10n) => ReceiptEscPosLabels(
       initialDiscountLabel(l10n, source, label, value),
   // The footer is unconditional for Flutter customer receipts, regardless of tenant plan.
   finnesiaBranding: receiptBrandingText,
+  // A line with no numbers prints none of this, so the words cost nothing on a sale without them.
+  serial: ReceiptSerialLabels(
+    serial: l10n.receiptSerial,
+    batch: l10n.receiptBatch,
+    expiry: l10n.receiptExpiry,
+    component: l10n.receiptComponent,
+  ),
 );
 
 /// The starting discount under a line, by where it came from (contract §6): the customer's or

@@ -23,8 +23,10 @@ import 'package:pn_types/src/pos_promotion.dart';
 
 import 'discount_formula.dart';
 import 'permissions.dart';
+import 'pos_bundle_serial.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
+import 'pos_serial.dart';
 import 'pos_split.dart';
 import 'price_resolver.dart';
 import 'promotion_engine.dart';
@@ -244,7 +246,9 @@ String lineManualFormula(CartLine line) {
       _canonicalOrEmpty(initial);
 }
 
-bool _scheduleApplies(POSPromotionRule r, PromotionContext ctx) =>
+/// Whether [r]'s schedule holds at the till, at the device's date and clock, at this branch and
+/// outlet. Shared with the offers list, which must leave out what the cart cannot use.
+bool promotionScheduleApplies(POSPromotionRule r, PromotionContext ctx) =>
     promoScheduleMatches(
       promoScheduleFromSync(r.schedule),
       date: ctx.date,
@@ -277,7 +281,7 @@ CartPromotionResult applyCartPromotions(
   final excluded = ctx.excludedPromotionIds.toSet();
   final live = [
     for (final r in rules ?? const <POSPromotionRule>[])
-      if (!excluded.contains(r.id) && _scheduleApplies(r, ctx)) r,
+      if (!excluded.contains(r.id) && promotionScheduleApplies(r, ctx)) r,
   ];
   final picked = ctx.manualPromotionIds.toSet();
   final used = [
@@ -334,6 +338,9 @@ CartPromotionResult applyCartPromotions(
           allowOthers,
         ),
     ],
+    // A transaction promotion that allows no other discount keeps the cashier's bill discount
+    // off the sale (summarizeCart); the lines keep their own discounts, since the promotion is
+    // measured on them.
     transactionPromotions: [
       for (final a in result?.transaction ?? const <PromoApplied>[])
         AppliedTransactionPromo(
@@ -342,6 +349,8 @@ CartPromotionResult applyCartPromotions(
           formula: a.formula,
           sequence: a.sequence,
           discountAmount: a.discountAmount,
+          allowOtherDiscounts:
+              allowOthers[a.promotionId] == false ? false : null,
         ),
     ],
     manualPromotions: [
@@ -430,6 +439,9 @@ final class CartSummary {
     required this.bill,
     required this.grandTotal,
     required this.allLinesExclusive,
+    this.billLockedBy,
+    this.billAmountCap,
+    this.billCapped = false,
   });
 
   final CartTotals totals;
@@ -444,14 +456,91 @@ final class CartSummary {
 
   /// Every line is held by an exclusive promotion: no bill discount can be given.
   final bool allLinesExclusive;
+
+  /// The name of a transaction promotion on the sale that allows no other discount: the bill
+  /// discount is closed while it is on, like a line an exclusive promotion holds. Null without
+  /// one.
+  final String? billLockedBy;
+
+  /// The most a flat bill discount can be while some lines, not all, are held by an exclusive
+  /// promotion: what the other lines come to (never more than what the transaction promotions
+  /// leave). Null otherwise, when a flat amount is only capped at what the promotions leave.
+  final num? billAmountCap;
+
+  /// The flat amount entered was cut to [billAmountCap].
+  final bool billCapped;
+
+  /// What [resolveCartBill] reads off this summary.
+  CartBillFigures get figures => (
+        totals: totals,
+        promotionDiscount: promotionDiscount,
+        billBasis: billBasis,
+        allLinesExclusive: allLinesExclusive,
+        billLockedBy: billLockedBy,
+        billAmountCap: billAmountCap,
+      );
 }
 
-/// The cart's figures. The cashier's percent bill discount is taken from the lines that are not
-/// held by an exclusive promotion, before the transaction promotions (the server works it out
-/// the same way); a flat one is capped at what the promotions leave. Without promotions or
-/// excluded lines this is exactly the old figure. With every line held by an exclusive
-/// promotion there is no bill discount at all: the server would zero a percent but post a flat
-/// amount as sent, so the till neither counts nor sends one.
+/// What [resolveCartBill] reads off a cart's figures (`CartBillFigures` in the source).
+typedef CartBillFigures = ({
+  CartTotals totals,
+  num promotionDiscount,
+  num billBasis,
+  bool allLinesExclusive,
+  String? billLockedBy,
+  num? billAmountCap,
+});
+
+/// What a bill discount comes to on a cart: the one entered ([summarizeCart]) or a draft the
+/// cashier is typing, worked out the same way. Port of `resolveCartBill` in `pos-promotion.ts`.
+///
+/// - Nothing while every line is held by an exclusive promotion or a transaction promotion that
+///   allows no other discount is on the sale.
+/// - A percent of the lines not held by an exclusive promotion (billBasis), before the
+///   transaction promotions.
+/// - A flat amount, with some lines held, capped at billAmountCap: it is shared only over the
+///   other lines, so it cannot be more than they come to ([capped] says it was cut). Without
+///   held lines it is capped at what the transaction promotions leave, as it always was.
+({ResolvedBillDiscount bill, bool capped}) resolveCartBill(
+  CartBillFigures figures,
+  BillDiscount discount,
+) {
+  if (figures.allLinesExclusive || figures.billLockedBy != null) {
+    return (bill: (amount: 0, percent: 0), capped: false);
+  }
+  final percent = discount.percent;
+  if (percent != null && percent != 0) {
+    return (
+      bill: resolveBillDiscount(
+          BillDiscount(percent: percent), figures.billBasis),
+      capped: false,
+    );
+  }
+  final cap = figures.billAmountCap;
+  if (cap != null) {
+    return (
+      bill: resolveBillDiscount(BillDiscount(amount: discount.amount), cap),
+      capped: (discount.amount ?? 0) > cap,
+    );
+  }
+  final afterPromotions =
+      max(0, figures.totals.grandTotal - figures.promotionDiscount);
+  return (
+    bill: resolveBillDiscount(
+      BillDiscount(amount: discount.amount),
+      afterPromotions,
+    ),
+    capped: false,
+  );
+}
+
+/// The cart's figures. The cashier's bill discount ([resolveCartBill]) leaves out the lines held
+/// by an exclusive promotion: a percent is taken from the other lines, before the transaction
+/// promotions, and a flat amount is capped at what they come to. A transaction promotion that
+/// allows no other discount, or every line held, closes it: the till then neither counts nor
+/// sends one, while the cashier's entry stays on the cart and comes back once the promotion is
+/// off. The server works it out the same way. Without promotions or excluded lines this is
+/// exactly the old figure.
 CartSummary summarizeCart(
   List<CartLine> lines,
   List<AppliedTransactionPromo> transactionPromotions,
@@ -475,15 +564,31 @@ CartSummary summarizeCart(
   final afterPromotions = max(0, totals.grandTotal - promotionDiscount);
   final allLinesExclusive =
       lines.isNotEmpty && lines.every((l) => l.excludesHeaderDiscount == true);
-  final percent = billDiscount.percent;
-  final ResolvedBillDiscount bill = allLinesExclusive
-      ? (amount: 0, percent: 0)
-      : percent != null && percent != 0
-          ? resolveBillDiscount(BillDiscount(percent: percent), billBasis)
-          : resolveBillDiscount(
-              BillDiscount(amount: billDiscount.amount),
-              afterPromotions,
-            );
+  String? billLockedBy;
+  for (final p in transactionPromotions) {
+    if (p.allowOtherDiscounts == false) {
+      billLockedBy = p.name;
+      break;
+    }
+  }
+  final someExclusive =
+      !allLinesExclusive && lines.any((l) => l.excludesHeaderDiscount == true);
+  // Rounded to the cent, as the server rounds its own basis, so a cut amount is the same on both.
+  final billAmountCap = someExclusive && billLockedBy == null
+      ? min(roundMoney2(billBasis), afterPromotions)
+      : null;
+  final resolved = resolveCartBill(
+    (
+      totals: totals,
+      promotionDiscount: promotionDiscount,
+      billBasis: billBasis,
+      allLinesExclusive: allLinesExclusive,
+      billLockedBy: billLockedBy,
+      billAmountCap: billAmountCap,
+    ),
+    billDiscount,
+  );
+  final bill = resolved.bill;
   return CartSummary(
     totals: totals,
     promotionDiscount: promotionDiscount,
@@ -491,6 +596,9 @@ CartSummary summarizeCart(
     bill: bill,
     grandTotal: max(0, afterPromotions - bill.amount),
     allLinesExclusive: allLinesExclusive,
+    billLockedBy: billLockedBy,
+    billAmountCap: billAmountCap,
+    billCapped: resolved.capped,
   );
 }
 
@@ -505,21 +613,26 @@ num billDiscountCeiling(CartSummary summary) =>
 ///
 /// A percent of 100 or more is refused outright; a smaller one when what it takes off the lines
 /// no exclusive promotion holds leaves nothing of [billDiscountCeiling]; an amount when it reaches
-/// the ceiling. With every line held by an exclusive promotion there is no basis at all, and any
-/// discount is refused. An empty draft never is.
+/// the ceiling, or, with some lines held ([CartSummary.billAmountCap]), when what is left of it
+/// after the cut to the cap does. With every line held by an exclusive promotion there is no
+/// basis at all, and any discount is refused. While a transaction promotion that allows no other
+/// discount is on, a draft takes nothing off ([resolveCartBill]), as on the web. An empty draft
+/// is never refused.
 bool billDiscountTooLarge(BillDiscount draft, CartSummary summary) {
   final percent = draft.percent ?? 0;
   final amount = draft.amount ?? 0;
   if (percent <= 0 && amount <= 0) return false;
   if (summary.allLinesExclusive) return true;
   final ceiling = billDiscountCeiling(summary);
+  num off(BillDiscount d) => resolveCartBill(summary.figures, d).bill.amount;
   if (percent > 0) {
     if (percent >= 100) return true;
-    final off = resolveBillDiscount(
-      BillDiscount(percent: percent),
-      summary.billBasis,
-    ).amount;
-    return ceiling - off <= 0;
+    return ceiling - off(BillDiscount(percent: percent)) <= 0;
+  }
+  // With some lines held a flat amount above the cap is cut to it rather than refused (the cap
+  // says why); only what is left after the cut decides.
+  if (summary.billAmountCap != null) {
+    return ceiling - off(BillDiscount(amount: amount)) <= 0;
   }
   return amount >= ceiling;
 }
@@ -532,7 +645,18 @@ bool sendsDiscountParts(CartLine line) =>
 /// as before (same keys), so an older server and the offline queue read it as they always did;
 /// only its price may come from the adjustments. A line with either sends its parts: the server
 /// then rebuilds the formula from the promotions and the manual part.
-POSCheckoutItemDTO posCheckoutItem(CartLine line, {required bool taxEnabled}) {
+///
+/// The numbers go last (`serial_numbers` is the DTO's last field), and only for a numbered product
+/// or a numbered bundle: every other line keeps the payload an older server already reads, key for
+/// key. [serials] false (the add-on is off) sends no numbers at all, not even those a basket held
+/// while it was on still carries: the server refuses numbers while the add-on is off
+/// (`serial_feature_off`), and the cashier could not remove them from a cart that no longer shows
+/// them.
+POSCheckoutItemDTO posCheckoutItem(
+  CartLine line, {
+  required bool taxEnabled,
+  bool serials = true,
+}) {
   final note = line.note;
   final head = POSCheckoutItemDTO(
     productId: line.product.id,
@@ -541,6 +665,10 @@ POSCheckoutItemDTO posCheckoutItem(CartLine line, {required bool taxEnabled}) {
     price: linePrice(line),
     note: note == null || note.isEmpty ? null : note,
     taxId: taxEnabled ? line.product.taxId : null,
+    // A bundle sends its components' numbers on its own line.
+    serialNumbers: serials
+        ? bundleCheckoutPayload(line) ?? serialCheckoutPayload(line)
+        : null,
   );
   if (!sendsDiscountParts(line)) {
     final formula = line.discountFormula;
@@ -856,9 +984,11 @@ PromotionSplitPlan repricedSplit(
   SplitSelection selection,
   BillDiscount billDiscount,
   POSPreferences? preferences,
-  CartPromotionResult Function(List<CartLine> lines) evaluate,
-) {
-  final split = splitLines(lines, selection);
+  CartPromotionResult Function(List<CartLine> lines) evaluate, {
+  /// The numbers the cashier chose to move with the part; see [splitLines].
+  SerialPicks picks = const {},
+}) {
+  final split = splitLines(lines, selection, picks);
   final part = evaluate(split.picked);
   final rest = evaluate(split.remaining);
   final whole = evaluate(lines);

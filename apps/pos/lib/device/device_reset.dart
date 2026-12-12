@@ -8,6 +8,8 @@
 import 'package:pn_pos/src/pos_hold_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_serial_cache_store.dart';
+import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
@@ -32,6 +34,10 @@ typedef DeviceResetDeps = ({
 
   /// Null when the app runs without the pricing cache (tests that do not wire one).
   PricingCacheStore? pricingCache,
+
+  /// Null when the app runs without the serial number stores (tests that do not wire them).
+  SerialCacheStore? serialCache,
+  SerialWarningStore? serialWarnings,
   AnalyticsPort analytics,
 });
 
@@ -167,4 +173,7 @@ Future<void> _unpair(DeviceResetDeps deps) async {
   await deps.holdStore.writeAll(const []);
   // The cached promotions and customer prices are the tenant's, like the baskets.
   await deps.pricingCache?.clearAll();
+  // The stock numbers and the notes of dropped numbers are the tenant's too.
+  await deps.serialCache?.clearAll();
+  await deps.serialWarnings?.clearAll();
 }

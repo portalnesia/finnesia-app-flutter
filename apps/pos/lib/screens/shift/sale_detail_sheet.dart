@@ -16,6 +16,7 @@ import 'package:pn_pos/src/pos_escpos_format.dart'
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_reprint.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
 import 'package:pn_pos/src/pos_tender.dart';
 import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
@@ -30,6 +31,7 @@ import 'package:pos/printer/receipt.dart';
 import 'package:pos/sale/invoice_item.dart';
 import 'package:pos/screens/common/category_ticket_buttons.dart';
 import 'package:pos/screens/common/print_flow.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/common/tender_label.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/state/granted_permissions.dart';
@@ -67,6 +69,17 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
   Loadable<POSSale>? _sale;
   GrantedPermissions? _access;
 
+  /// The numbers the server dropped when this sale was sent from the queue, kept on this device.
+  SerialWarningEntry? _warning;
+
+  Future<void> _loadWarning() async {
+    final scope = SerialWarningsScope.maybeOf(context);
+    if (scope == null) return;
+    final entries = await scope.store.readAll(scope.companyId);
+    final found = serialWarningsBySale(entries)[widget.saleId];
+    if (mounted) setState(() => _warning = found);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -82,6 +95,7 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
       membership: resolvePermissionViewer(services.session.current)
           .activeUserCompany,
     )..load();
+    _loadWarning();
   }
 
   @override
@@ -113,6 +127,7 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
                 listenable: _access!,
                 builder: (context, _) => _SaleBody(
                   sale: data,
+                  warning: _warning,
                   canPrintReceipt: canReprintReceipt(_access!.permissions),
                 ),
               ),
@@ -125,9 +140,16 @@ class _SaleDetailSheetState extends State<SaleDetailSheet> {
 }
 
 class _SaleBody extends StatelessWidget {
-  const _SaleBody({required this.sale, required this.canPrintReceipt});
+  const _SaleBody({
+    required this.sale,
+    required this.canPrintReceipt,
+    this.warning,
+  });
 
   final POSSale sale;
+
+  /// Numbers the server dropped from this sale, when it came through the queue.
+  final SerialWarningEntry? warning;
 
   /// The sale was printed when it went through, so printing it from here is a reprint
   /// (`pos.sale.reprint`). Without it the kitchen/bar tickets stay: they go to the kitchen, never
@@ -196,6 +218,10 @@ class _SaleBody extends StatelessWidget {
             l10n.saleDetailVoided,
             style: theme.titleSmall!.copyWith(color: pn.errorText),
           ),
+        ],
+        if (warning case final warning?) ...[
+          const SizedBox(height: 12),
+          _WarningCard(entry: warning),
         ],
         const SizedBox(height: 8),
         if (cashier != null && cashier.isNotEmpty)
@@ -357,4 +383,42 @@ String _oldStyleDiscount(L10n l10n, ReceiptLine line) {
       ? l10n.tillDiscount
       : l10n.receiptDiscountDetail(detail);
   return '$label -${formatCurrency(line.discount)}';
+}
+
+/// The numbers that were dropped when the sale was sent, and why: the same words as the queue
+/// screen, kept here so a cashier who finds the sale in the history can still see what is missing.
+class _WarningCard extends StatelessWidget {
+  const _WarningCard({required this.entry});
+
+  final SerialWarningEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final pn = context.pn;
+    return DecoratedBox(
+      key: const Key('sale-warned-card'),
+      decoration: BoxDecoration(
+        border: Border.all(color: pn.errorText),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.serialWarnedTitle,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SerialWarningRows(entry: entry),
+          ],
+        ),
+      ),
+    );
+  }
 }

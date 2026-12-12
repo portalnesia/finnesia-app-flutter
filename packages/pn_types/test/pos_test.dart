@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:test/test.dart';
 
 // Every input here is a string the API really sends, run through `jsonDecode` the way
@@ -754,6 +755,245 @@ void main() {
       );
       expect(plain.toJson().containsKey('promotions'), isFalse);
       expect(plain.toJson().containsKey('discount_overrides'), isFalse);
+    });
+  });
+
+  group('serial numbers on the checkout', () {
+    const base = POSCheckoutItemDTO(
+      productId: 'p',
+      unitId: 'u',
+      quantity: 1,
+      price: 15000,
+    );
+
+    test('a line without the field writes no serial_numbers key', () {
+      expect(base.serialNumbers, isNull);
+      expect(base.toJson().containsKey('serial_numbers'), isFalse);
+      expect(base.toJson(), {
+        'product_id': 'p',
+        'unit_id': 'u',
+        'quantity': 1,
+        'price': 15000,
+      });
+    });
+
+    test(
+      'an empty list is written: the till knows numbers, the line has none',
+      () {
+        final json = base.copyWith(serialNumbers: const []).toJson();
+
+        expect(json.containsKey('serial_numbers'), isTrue);
+        expect(json['serial_numbers'], <Object?>[]);
+      },
+    );
+
+    test('writes serial numbers without a quantity and lots with one', () {
+      final item = base.copyWith(
+        serialNumbers: const [
+          POSSerialAssignmentInput(number: 'A1'),
+          POSSerialAssignmentInput(number: 'LOT-1', quantity: 2),
+        ],
+      );
+      final json =
+          jsonDecode(jsonEncode(item.toJson())) as Map<String, dynamic>;
+
+      expect(json['serial_numbers'], [
+        {'number': 'A1'},
+        {'number': 'LOT-1', 'quantity': 2},
+      ]);
+      expect(POSCheckoutItemDTO.fromJson(json), item);
+    });
+
+    test('serial_numbers is the last key of the line', () {
+      final item = base.copyWith(
+        note: 'x',
+        excludesHeaderDiscount: true,
+        serialNumbers: const [POSSerialAssignmentInput(number: 'A1')],
+      );
+
+      expect(item.toJson().keys.last, 'serial_numbers');
+    });
+
+    test('from_queue is absent unless set, and written when true', () {
+      const plain = POSCheckoutDTO(
+        outletId: 'o',
+        transactionDate: '2026-12-12',
+        items: [],
+        payments: [],
+      );
+
+      expect(plain.fromQueue, isNull);
+      expect(plain.toJson().containsKey('from_queue'), isFalse);
+      expect(plain.copyWith(fromQueue: true).toJson()['from_queue'], true);
+      expect(
+        POSCheckoutDTO.fromJson(
+          plain.copyWith(fromQueue: true).toJson(),
+        ).fromQueue,
+        isTrue,
+      );
+    });
+  });
+
+  group('serial numbers on a sold line', () {
+    const item = SalesInvoiceItem(
+      id: 'i1',
+      quantity: 2,
+      price: 15000,
+      lineSubtotal: 30000,
+      lineTotal: 30000,
+    );
+
+    // The JSON of a fully filled line as it was written before the serial fields existed. A
+    // queued receipt stored by an older build must read back the same, and a line without
+    // numbers must write the same bytes.
+    test('a line without numbers writes exactly what it wrote before', () {
+      const full = SalesInvoiceItem(
+        id: 'i1',
+        quantity: 2,
+        price: 15000,
+        discountPercent: 10,
+        discountAmount: 500,
+        taxId: 't1',
+        taxRate: 11,
+        isTaxInclusive: true,
+        lineSubtotal: 30000,
+        lineTax: 3000,
+        lineTotal: 33000,
+        description: 'Kopi',
+        note: 'tanpa es',
+        product: SalesInvoiceItemProduct(id: 'p1', name: 'Kopi'),
+        discountFormula: '10+5',
+        manualDiscountFormula: '5',
+        initialDiscountFormula: '5',
+        initialDiscountSource: POSInitialDiscountSource.adjustment,
+        initialDiscountLabel: 'Grosir',
+        excludesHeaderDiscount: false,
+      );
+
+      expect(full.toJson(), {
+        'id': 'i1',
+        'quantity': 2,
+        'price': 15000,
+        'discount_percent': 10,
+        'discount_amount': 500,
+        'tax_id': 't1',
+        'tax_rate': 11,
+        'is_tax_inclusive': true,
+        'line_subtotal': 30000,
+        'line_tax': 3000,
+        'line_total': 33000,
+        'description': 'Kopi',
+        'note': 'tanpa es',
+        'product': {'id': 'p1', 'name': 'Kopi'},
+        'discount_formula': '10+5',
+        'manual_discount_formula': '5',
+        'initial_discount_formula': '5',
+        'initial_discount_source': 'ADJUSTMENT',
+        'initial_discount_label': 'Grosir',
+        'excludes_header_discount': false,
+      });
+      expect(item.toJson().containsKey('serial_numbers'), isFalse);
+    });
+
+    test('reads the numbers the server sent, with the owning product', () {
+      final line = SalesInvoiceItem.fromJson(
+        jsonDecode(
+              '{"id":"i1","quantity":1,"price":1,"line_subtotal":1,"line_total":1,'
+              '"serial_numbers":[{"serial_number_id":"sn1","number":"IMEI-1",'
+              '"kind":"UNIQUE","quantity":1,"expiry_date":null,"note":null,'
+              '"filling_id":null,"product_id":"p1","product_name":"HP"}]}',
+            )
+            as Map<String, dynamic>,
+      );
+
+      expect(line.serialNumbers, hasLength(1));
+      expect(line.serialNumbers!.single.number, 'IMEI-1');
+      expect(line.serialNumbers!.single.productName, 'HP');
+    });
+
+    test('a line with no numbers key or null reads as null', () {
+      expect(
+        SalesInvoiceItem.fromJson(
+          jsonDecode(
+                '{"id":"i1","quantity":1,"price":1,"line_subtotal":1,"line_total":1}',
+              )
+              as Map<String, dynamic>,
+        ).serialNumbers,
+        isNull,
+      );
+      expect(
+        SalesInvoiceItem.fromJson(
+          jsonDecode(
+                '{"id":"i1","quantity":1,"price":1,"line_subtotal":1,"line_total":1,'
+                '"serial_numbers":null}',
+              )
+              as Map<String, dynamic>,
+        ).serialNumbers,
+        isNull,
+      );
+    });
+
+    test('numbers survive the encode a queued receipt goes through', () {
+      final numbered = item.copyWith(
+        serialNumbers: const [
+          POSSerialAssignment(
+            number: 'LOT-1',
+            kind: SerialTracking.batch,
+            quantity: 2,
+            productId: 'p1',
+            productName: 'Kopi',
+          ),
+        ],
+      );
+
+      final json =
+          jsonDecode(jsonEncode(numbered.toJson())) as Map<String, dynamic>;
+
+      expect(
+        (json['serial_numbers'] as List).single,
+        isA<Map<String, dynamic>>(),
+      );
+      expect(SalesInvoiceItem.fromJson(json), numbered);
+    });
+  });
+
+  group('serial warnings on a sale', () {
+    const sale = {
+      'id': 'x1',
+      'number': 'POS-0001',
+      'shift_id': 's1',
+      'outlet_id': 'o1',
+      'cashier_id': 'u1',
+      'transaction_date': '2026-12-12',
+      'subtotal': 1000,
+      'discount_amount': 0,
+      'tax_amount': 0,
+      'grand_total': 1000,
+      'tendered_amount': 1000,
+      'change_amount': 0,
+      'created_at': '2026-12-12T03:00:00Z',
+    };
+
+    test('reads the numbers the server dropped', () {
+      final s = POSSale.fromJson({
+        ...sale,
+        'serial_warnings': [
+          {
+            'line_no': 2,
+            'product_id': 'p1',
+            'number': 'IMEI-2',
+            'code': 'serial_not_available',
+          },
+        ],
+      });
+
+      expect(s.serialWarnings, hasLength(1));
+      expect(s.serialWarnings!.single.lineNo, 2);
+      expect(s.serialWarnings!.single.code, 'serial_not_available');
+    });
+
+    test('a sale without them reads null', () {
+      expect(POSSale.fromJson(sale).serialWarnings, isNull);
     });
   });
 }
