@@ -343,12 +343,6 @@ abstract class L10n {
   /// **'{name} dihapus'**
   String tillLineRemoved(String name);
 
-  /// No description provided for @tillStatusCashier.
-  ///
-  /// In id, this message translates to:
-  /// **'Kasir: {name}'**
-  String tillStatusCashier(String name);
-
   /// No description provided for @tillStatusShift.
   ///
   /// In id, this message translates to:

@@ -160,11 +160,6 @@ class L10nEn extends L10n {
   }
 
   @override
-  String tillStatusCashier(String name) {
-    return 'Cashier: $name';
-  }
-
-  @override
   String tillStatusShift(String number) {
     return 'Shift $number';
   }

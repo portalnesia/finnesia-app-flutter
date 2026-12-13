@@ -93,14 +93,6 @@
       }
     }
   },
-  "tillStatusCashier": "Cashier: {name}",
-  "@tillStatusCashier": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "tillStatusShift": "Shift {number}",
   "@tillStatusShift": {
     "placeholders": {
