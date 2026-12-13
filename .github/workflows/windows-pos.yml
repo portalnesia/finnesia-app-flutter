@@ -446,7 +446,24 @@ jobs:
         env:
           MSIX: ${{ steps.msix.outputs.path }}
         run: |
-          unzip -p "$MSIX" AppxManifest.xml > /tmp/AppxManifest.xml
+          # Read through .NET, not `unzip`: the windows-2025 runner image's Git Bash ships without
+          # `unzip` (exit 127, 2026-12-13), and an MSIX is a zip that .NET opens on every image.
+          # A missing entry throws, so the step fails rather than checking an empty file. The file
+          # is written by .NET to the Windows form of /tmp, so the console code page never touches it.
+          MANIFEST_OUT="$(cygpath -w /tmp/AppxManifest.xml)" && export MANIFEST_OUT
+          rm -f /tmp/AppxManifest.xml
+          pwsh -NoProfile -NonInteractive -Command '
+            $ErrorActionPreference = "Stop"
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $env:MSIX).Path)
+            try {
+              $entry = $zip.GetEntry("AppxManifest.xml")
+              if ($null -eq $entry) { throw "AppxManifest.xml is not in $env:MSIX" }
+              $reader = New-Object IO.StreamReader($entry.Open(), [Text.Encoding]::UTF8)
+              try { $text = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            } finally { $zip.Dispose() }
+            [IO.File]::WriteAllText($env:MANIFEST_OUT, $text, (New-Object Text.UTF8Encoding($false)))
+          '
 
           if [ ! -s /tmp/AppxManifest.xml ]; then
             echo "::error::AppxManifest.xml tidak terbaca dari paket; pemeriksaan tidak akan membuktikan apa pun"
