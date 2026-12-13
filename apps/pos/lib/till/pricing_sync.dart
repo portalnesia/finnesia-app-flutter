@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pos/till/till_refresh.dart';
 
 /// Keeps the till's promotions and price adjustments current (`plan/promo-diskon`, contract §3).
 ///
@@ -53,6 +54,18 @@ class PricingSync extends ChangeNotifier {
   /// What the till prices with right now.
   PricingSnapshot get snapshot => _snapshot;
 
+  Object? _lastFailure;
+  bool _wasUsingStored = false;
+
+  /// Why the last ask could not bring the lists in (no answer, or a server error), or null when
+  /// it did. A 403 or a 404 is an answer, not a failure ([isReportableRefreshFailure]).
+  Object? get lastFailure => _lastFailure;
+
+  /// The last ask failed, so the till prices from the lists it read before. Listeners are told
+  /// when this changes, not at every ask: the till says it once, and the five-minute asks that
+  /// keep failing say nothing new.
+  bool get isUsingStored => _lastFailure != null;
+
   /// Reads the cache, then asks the server, and keeps asking on its own timer. Safe to call
   /// once; a till that is not paired to an outlet asks nothing.
   Future<void> start() async {
@@ -71,16 +84,19 @@ class PricingSync extends ChangeNotifier {
 
   Future<void> _run() async {
     var reached = true;
+    Object? failed;
     Future<T> marked<T>(Future<T> Function() fetch) async {
       try {
         return await fetch();
-      } on ApiError {
+      } on ApiError catch (error) {
         // The server answered, even if with a 404 or a 403 (a server without promotions, a role
         // without them): asking again in a minute would get the same answer all shift.
+        if (isReportableRefreshFailure(error)) failed ??= error;
         rethrow;
-      } on Object {
+      } on Object catch (error) {
         // No answer at all: the network. The one case asked about sooner.
         reached = false;
+        failed ??= error;
         rethrow;
       }
     }
@@ -96,7 +112,12 @@ class PricingSync extends ChangeNotifier {
       stillWanted: () => !_disposed,
     );
     if (_disposed) return;
+    _lastFailure = failed;
     _apply(next);
+    if (isUsingStored != _wasUsingStored) {
+      _wasUsingStored = isUsingStored;
+      notifyListeners();
+    }
     _timer?.cancel();
     _timer = Timer(reached ? interval : retryInterval, sync);
     if (reached) onReached?.call();

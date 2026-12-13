@@ -12,8 +12,12 @@ import 'package:pn_pos/src/pos_pending_sale_fake.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_sync.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -77,7 +81,7 @@ PendingSale buildTaxSale({
     transactionDate: '2026-10-17',
     lines: [line],
     payments: const [
-      POSTenderDTO(method: POSTenderMethod.cash, amount: 20000),
+      POSTenderDTO(method: 'CASH', amount: 20000),
     ],
     discountAmount: 0,
     preferences: preferences,
@@ -125,9 +129,7 @@ PendingSale sale({
             price: 1000,
           ),
         ],
-        payments: const [
-          POSTenderDTO(method: POSTenderMethod.cash, amount: 1000)
-        ],
+        payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
         customerId: customerId,
         discountAmount: discountAmount,
         tableNumber: tableNumber,
@@ -175,7 +177,7 @@ void main() {
       expect(payload.outletId, 'out_1');
       expect(payload.transactionDate, '2026-09-11');
       expect(payload.items.single.productId, 'prd_1');
-      expect(payload.payments.single.method, POSTenderMethod.cash);
+      expect(payload.payments.single.method, 'CASH');
       expect(payload.payments.single.amount, 1000);
     });
 
@@ -306,6 +308,61 @@ void main() {
       );
 
       expect(PendingSale.fromJson(entry.toJson()), entry);
+    });
+
+    // Entries written by an older build carry the five built-in codes; a newer list can have
+    // queued a method the company added (its id), and a much older one a retired GIRO. Every
+    // one of them is money already taken, so the decode must never throw on the method, and
+    // the payload must send the code back as it was written.
+    test('reads stored entries whatever method code they carry', () {
+      for (final code in [
+        'CASH',
+        'TRANSFER',
+        '01JABCDEFGHJKMNPQRSTVWXYZ0',
+        'GIRO'
+      ]) {
+        final json =
+            jsonDecode(jsonEncode(sale().toJson())) as Map<String, dynamic>;
+        ((json['payload'] as Map<String, dynamic>)['payments'] as List)
+            .cast<Map<String, dynamic>>()
+            .single['method'] = code;
+
+        final read = PendingSale.fromJson(json);
+
+        expect(read.payload.payments.single.method, code);
+        expect(
+          toCheckoutPayload(read).toJson()['payments'],
+          [
+            {'method': code, 'amount': 1000},
+          ],
+        );
+      }
+    });
+
+    // An entry queued before sales channels has no key in its payload: it replays without a
+    // channel, so the server takes the outlet's default, as it did when the sale was rung up.
+    test('reads an entry queued before sales channels as sent without one', () {
+      final json =
+          jsonDecode(jsonEncode(sale().toJson())) as Map<String, dynamic>;
+      expect(
+        (json['payload'] as Map<String, dynamic>)
+            .containsKey('sales_channel_id'),
+        isFalse,
+      );
+      final out = toCheckoutPayload(PendingSale.fromJson(json)).toJson();
+      expect(out.containsKey('sales_channel_id'), isFalse);
+    });
+
+    test('keeps the sales channel through the store and the replay', () {
+      final plain = sale();
+      final entry = plain.copyWith(
+        payload: plain.payload.copyWith(salesChannelId: 'ch_gofood'),
+      );
+      final read = PendingSale.fromJson(
+        jsonDecode(jsonEncode(entry.toJson())) as Map<String, dynamic>,
+      );
+      expect(read, entry);
+      expect(toCheckoutPayload(read).toJson()['sales_channel_id'], 'ch_gofood');
     });
 
     test('starts at zero attempts and keeps a failed sale with its reason', () {
@@ -1072,6 +1129,7 @@ void main() {
       DateTime? now,
       List<AppliedTransactionPromo> transactionPromotions = const [],
       List<CartDiscountOverride> discountOverrides = const [],
+      String salesChannelId = '',
     }) =>
         buildPendingSale(
           transactionPromotions: transactionPromotions,
@@ -1091,10 +1149,23 @@ void main() {
           discountAmount: discountAmount,
           discountPercent: discountPercent,
           lines: basket ?? lines(),
-          payments: payments ??
-              [POSTenderDTO(method: POSTenderMethod.cash, amount: tendered)],
+          payments:
+              payments ?? [POSTenderDTO(method: 'CASH', amount: tendered)],
           now: now,
+          salesChannelId: salesChannelId,
         );
+
+    test('queues the sales channel of the cart, none when it has none', () {
+      final picked = build(salesChannelId: 'ch_gofood');
+      expect(picked.payload.salesChannelId, 'ch_gofood');
+      expect(
+          toCheckoutPayload(picked).toJson()['sales_channel_id'], 'ch_gofood');
+      expect(build().payload.salesChannelId, isNull);
+      expect(
+        toCheckoutPayload(build()).toJson().containsKey('sales_channel_id'),
+        isFalse,
+      );
+    });
 
     test('carries the basket, the payments and who rang it up', () {
       final entry = build();
@@ -1201,8 +1272,8 @@ void main() {
       final entry = build(
         tendered: 0,
         payments: const [
-          POSTenderDTO(method: POSTenderMethod.cash, amount: 20000),
-          POSTenderDTO(method: POSTenderMethod.transfer, amount: 20000),
+          POSTenderDTO(method: 'CASH', amount: 20000),
+          POSTenderDTO(method: 'TRANSFER', amount: 20000),
         ],
       );
 
@@ -1347,7 +1418,11 @@ void main() {
         );
 
         expect(entry.payload.promotions, const [
-          POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#1000'),
+          POSAppliedPromotionInput(
+            promotionId: 'prm_t',
+            formula: '#1000',
+            amount: 1000,
+          ),
         ]);
         expect(entry.payload.discountOverrides?.single.promotionId, 'prm_x');
       });
@@ -1495,6 +1570,51 @@ void main() {
         expect(entry.payload.discountAmount, 34000);
       });
 
+      // pos-bill-discount-cases.json "a flat amount above what the other lines come to is cut
+      // to it": the queue posts the cut amount, as the web does.
+      test(
+          'queues and prints a flat bill discount cut to the lines no exclusive promotion holds',
+          () {
+        final entry = build(
+          basket: [
+            const CartLine(
+              id: 'l1',
+              product: kopi,
+              qty: 2,
+              excludesHeaderDiscount: true,
+            ),
+            const CartLine(id: 'l2', product: teh, qty: 1),
+          ],
+          discountAmount: 8000,
+        );
+
+        expect(entry.payload.discountAmount, 5000);
+        expect(entry.payload.discountPercent, isNull);
+        expect(entry.receipt.discountAmount, 5000);
+        expect(entry.receipt.grandTotal, 30000);
+      });
+
+      test(
+          'queues no bill discount beside a transaction promotion that allows no other discount',
+          () {
+        final entry = build(
+          transactionPromotions: [hemat.copyWith(allowOtherDiscounts: false)],
+          discountAmount: 3000,
+        );
+
+        expect(entry.payload.discountAmount, isNull);
+        expect(entry.payload.discountPercent, isNull);
+        expect(entry.payload.promotions, const [
+          POSAppliedPromotionInput(
+            promotionId: 'prm_t',
+            formula: '#1000',
+            amount: 1000,
+          ),
+        ]);
+        expect(entry.receipt.discountAmount, 1000);
+        expect(entry.receipt.grandTotal, 34000);
+      });
+
       test(
           'gives no bill discount when every line holds an exclusive promotion',
           () {
@@ -1526,6 +1646,209 @@ void main() {
       expect(entry.payload.items.single.taxId, isNull);
       expect(entry.receipt.taxAmount, 0);
       expect(entry.receipt.grandTotal, 10000);
+    });
+  });
+
+  // Nomor seri (Tahap 5). `use-pos-sync.test.ts` "syncQueue - serial numbers", plus the
+  // byte-identity of a queued sale without numbered goods.
+  group('serial numbers', () {
+    const plain = Product(
+      id: 'p1',
+      name: 'Kopi',
+      unitId: 'u1',
+      sellPrice: 18000,
+      type: ProductType.inventory,
+    );
+    const taxed = Product(
+      id: 'p2',
+      name: 'Teh',
+      unitId: 'u1',
+      sellPrice: 10000,
+      taxId: 'tax_1',
+      tax: ProductTax(id: 'tax_1', rate: 11),
+    );
+    const goldenLines = [
+      CartLine(id: 'l1', product: plain, qty: 2),
+      CartLine(
+        id: 'l2',
+        product: taxed,
+        qty: 1,
+        note: 'tidak manis',
+        discountPercent: 10,
+      ),
+      CartLine(id: 'l3', product: plain, qty: 3, discountAmount: 1500),
+      CartLine(id: 'l4', product: taxed, qty: 1, discountFormula: '10+5'),
+      CartLine(
+        id: 'l5',
+        product: plain,
+        qty: 1,
+        unitPrice: 17000,
+        initialDiscount: LineInitialDiscount(
+          formula: '5',
+          source: POSInitialDiscountSource.product,
+          label: '',
+        ),
+        discountFormula: '5',
+      ),
+    ];
+
+    PendingSale golden({bool serials = true, List<CartLine>? lines}) =>
+        buildPendingSale(
+          clientRef: 'REF-1',
+          companyId: 'comp_1',
+          outletId: 'out_1',
+          cashierId: 'user_1',
+          shiftId: 'shift_1',
+          transactionDate: '2026-12-12',
+          lines: lines ?? goldenLines,
+          payments: const [
+            POSTenderDTO(method: 'CASH', amount: 100000),
+          ],
+          discountAmount: 2000,
+          preferences:
+              const POSPreferences(requireShift: true, taxEnabled: true),
+          now: DateTime.utc(2026, 12, 12),
+          serials: serials,
+        );
+
+    // Captured by running buildPendingSale/toCheckoutPayload on the commit before numbers.
+    const goldenItems =
+        '"items":[{"product_id":"p1","unit_id":"u1","quantity":2,"price":18000},{"product_id":"p2","unit_id":"u1","quantity":1,"price":10000,"tax_id":"tax_1","discount_percent":10,"note":"tidak manis"},{"product_id":"p1","unit_id":"u1","quantity":3,"price":18000,"discount_amount":1500},{"product_id":"p2","unit_id":"u1","quantity":1,"price":10000,"tax_id":"tax_1","discount_formula":"10+5"},{"product_id":"p1","unit_id":"u1","quantity":1,"price":17000,"discount_formula":"5","manual_discount_formula":"5","initial_discount_formula":"5","initial_discount_source":"PRODUCT","excludes_header_discount":false}]';
+    const goldenPending =
+        '{"outlet_id":"out_1","transaction_date":"2026-12-12",$goldenItems,"payments":[{"method":"CASH","amount":100000}],"discount_amount":2000}';
+    const goldenQueued =
+        '{"outlet_id":"out_1","transaction_date":"2026-12-12",$goldenItems,"payments":[{"method":"CASH","amount":100000}],"shift_id":"shift_1","discount_amount":2000,"client_ref":"REF-1","paid_at":"2026-12-12T00:00:00.000Z"}';
+
+    test(
+        'a queued sale without numbered goods is stored and sent exactly as before',
+        () {
+      final entry = golden();
+      expect(jsonEncode(entry.payload.toJson()), goldenPending);
+      expect(
+        jsonEncode(toCheckoutPayload(entry, openShiftId: 'shift_1').toJson()),
+        goldenQueued,
+      );
+      expect(
+          jsonEncode(golden(serials: false).payload.toJson()), goldenPending);
+    });
+
+    test(
+        'says a queued sale with serial numbers is sent from the queue, and leaves other sales as they were',
+        () {
+      final numbered = sale().copyWith.payload(
+        items: const [
+          POSCheckoutItemDTO(
+            productId: 'prd_1',
+            unitId: 'unt_1',
+            quantity: 1,
+            price: 1000,
+            serialNumbers: [POSSerialAssignmentInput(number: 'A1')],
+          ),
+        ],
+      );
+      expect(toCheckoutPayload(numbered).toJson()['from_queue'], true);
+      // An empty list is a key too: the till knew numbers and the line had none.
+      final empty = sale().copyWith.payload(
+        items: const [
+          POSCheckoutItemDTO(
+            productId: 'prd_1',
+            unitId: 'unt_1',
+            quantity: 1,
+            price: 1000,
+            serialNumbers: [],
+          ),
+        ],
+      );
+      expect(toCheckoutPayload(empty).fromQueue, true);
+      expect(toCheckoutPayload(sale()).toJson().containsKey('from_queue'),
+          isFalse);
+    });
+
+    test('a queued numbered line carries its numbers in the stored payload',
+        () {
+      final phone = plain.copyWith(serialTracking: SerialTracking.batch);
+      final entry = golden(lines: [
+        CartLine(
+          id: 'l1',
+          product: phone,
+          qty: 2,
+          serials: const [CartSerial(number: 'LOT-1', quantity: 2)],
+        ),
+      ]);
+      expect(entry.payload.items.single.serialNumbers, const [
+        POSSerialAssignmentInput(number: 'LOT-1', quantity: 2),
+      ]);
+      expect(
+        golden(serials: false, lines: [
+          CartLine(id: 'l1', product: phone, qty: 2),
+        ]).payload.items.single.serialNumbers,
+        isNull,
+      );
+    });
+
+    group('syncQueue', () {
+      const answer = POSSale(
+        id: 'sale_9',
+        number: 'POS/0009',
+        shiftId: 'shift_1',
+        outletId: 'out_1',
+        cashierId: 'user_1',
+        transactionDate: '2026-09-11',
+        subtotal: 1000,
+        discountAmount: 0,
+        taxAmount: 0,
+        grandTotal: 1000,
+        tenderedAmount: 1000,
+        changeAmount: 0,
+        createdAt: '2026-09-11T10:00:02.000Z',
+        serialWarnings: [
+          POSSerialWarning(
+            lineNo: 1,
+            productId: 'prd_1',
+            number: 'IMEI-2',
+            code: 'serial_not_available',
+          ),
+        ],
+      );
+
+      test(
+          'keeps the numbers the server dropped, for the queue screen and the sales history',
+          () async {
+        final store = FakePendingSaleStore();
+        final warnings = FakeSerialWarningStore();
+        await store.enqueue(sale());
+        await syncQueue(
+          store,
+          send: (_) async => const SendSucceeded(answer),
+          serialWarnings: warnings,
+        );
+        expect(await store.count(), 0);
+        expect(await warnings.readAll('comp_1'), [
+          SerialWarningEntry(
+            companyId: 'comp_1',
+            clientRef: '01J0000000000000000000000A',
+            saleId: 'sale_9',
+            saleNumber: 'POS/0009',
+            paidAt: '2026-09-11T10:00:00.000Z',
+            itemNames: const ['Kopi Susu'],
+            warnings: answer.serialWarnings!,
+          ),
+        ]);
+      });
+
+      test('keeps nothing for a sale the server took whole', () async {
+        final store = FakePendingSaleStore();
+        final warnings = FakeSerialWarningStore();
+        await store.enqueue(sale());
+        await syncQueue(
+          store,
+          send: (_) async =>
+              SendSucceeded(answer.copyWith(serialWarnings: null)),
+          serialWarnings: warnings,
+        );
+        expect(await warnings.readAll('comp_1'), isEmpty);
+        expect(warnings.puts, 0);
+      });
     });
   });
 }

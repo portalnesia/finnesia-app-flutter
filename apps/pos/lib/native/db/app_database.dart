@@ -9,8 +9,12 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
+import 'package:pos/native/payment_method/payment_method_cache_sqlite.dart';
 import 'package:pos/native/pricing/pricing_cache_sqlite.dart';
 import 'package:pos/native/queue/pending_sale_sqlite.dart';
+import 'package:pos/native/serial/serial_cache_sqlite.dart';
+import 'package:pos/native/serial/serial_warning_sqlite.dart';
+import 'package:pos/native/till_cache/till_cache_sqlite.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -77,17 +81,35 @@ Future<String> _fileInSupportDirectory(
 }
 
 /// Bumped with every migration. Version 1 is the held orders and the pending-sale queue;
-/// version 2 adds the promotions and price adjustments cache (`plan/promo-diskon`).
-const _version = 2;
+/// version 2 adds the promotions and price adjustments cache (`plan/promo-diskon`);
+/// version 3 adds the serial number cache and the dropped-number notes (`plan/nomor-seri`);
+/// version 4 adds the till's last loaded payment methods; version 5 adds the copy of the till's
+/// first screen (categories, products, stock, customers, settings); version 6 adds the shift
+/// gate's last answer per cashier, for a till that opens without a connection.
+const _version = 6;
 
 Future<void> _create(Database db) async {
   await SqliteHoldOrderStore.createTable(db);
   await SqlitePendingSaleStore.createTable(db);
   await SqlitePricingCacheStore.createTable(db);
+  await _createSerialTables(db);
+  await SqlitePaymentMethodCacheStore.createTable(db);
+  await SqliteTillCacheStore.createTable(db);
+  await SqliteTillCacheStore.createShiftTable(db);
 }
 
 /// Released tablets hold version 1 files with sales in them, so a new table arrives as an
 /// upgrade that only adds: nothing already stored is touched.
 Future<void> _upgrade(Database db, int from, int to) async {
   if (from < 2) await SqlitePricingCacheStore.createTable(db);
+  if (from < 3) await _createSerialTables(db);
+  if (from < 4) await SqlitePaymentMethodCacheStore.createTable(db);
+  if (from < 5) await SqliteTillCacheStore.createTable(db);
+  if (from < 6) await SqliteTillCacheStore.createShiftTable(db);
+}
+
+/// Version 3's tables, one place for [_create] and [_upgrade] so they cannot drift apart.
+Future<void> _createSerialTables(Database db) async {
+  await SqliteSerialCacheStore.createTable(db);
+  await SqliteSerialWarningStore.createTable(db);
 }

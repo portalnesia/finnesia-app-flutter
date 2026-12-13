@@ -14,7 +14,7 @@ class L10nEn extends L10n {
 
   @override
   String get shiftLoadFailed =>
-      'Could not read the shift data. Check the connection and try again.';
+      'This tablet cannot reach the server. Connect to the internet, then try again. Without a connection, the till opens only on shift data read on this tablet in the last 12 hours.';
 
   @override
   String get shiftRequiredTitle => 'Open a shift first';
@@ -34,7 +34,7 @@ class L10nEn extends L10n {
 
   @override
   String get shiftOpenUnavailable =>
-      'Could not reach the server. Check the connection and try again.';
+      'Opening a shift needs a connection to the server. Check the internet, then try again.';
 
   @override
   String get shiftOpening => 'Opening shift…';
@@ -270,7 +270,7 @@ class L10nEn extends L10n {
 
   @override
   String get pairingCodeHint =>
-      'You can find the code in the Finnesia dashboard, under Outlet.';
+      'In the Finnesia dashboard, open Master › Organization › Outlets & Stores and tap Activate Cashier Device on this outlet. The code lasts 5 minutes.';
 
   @override
   String get pairingSubmit => 'Pair';
@@ -1299,6 +1299,9 @@ class L10nEn extends L10n {
   String get posTenderMethodKOMPLIMEN => 'Complimentary';
 
   @override
+  String get posTenderMethodGIRO => 'Giro';
+
+  @override
   String get posTenderAmount => 'Payment Amount';
 
   @override
@@ -1330,7 +1333,8 @@ class L10nEn extends L10n {
   String get posTenderEmptyCart => 'The cart is still empty';
 
   @override
-  String get posInsufficientCash => 'Not enough money';
+  String get posInsufficientCash =>
+      'The payments do not cover the bill yet. Add the missing amount.';
 
   @override
   String get posPaymentSuccess => 'Payment successful';
@@ -1621,7 +1625,7 @@ class L10nEn extends L10n {
 
   @override
   String get closeShiftLoadFailed =>
-      'The shift figures could not be read. Check the connection and try again.';
+      'Closing a shift needs a connection to the server. Check the internet, then try again.';
 
   @override
   String closeShiftOverrideNotice(String cashier) {
@@ -2130,7 +2134,17 @@ class L10nEn extends L10n {
 
   @override
   String get tillBillDiscountAllExclusive =>
-      'Every item has a promotion that cannot be combined with other discounts, so this bill takes no discount.';
+      'Every item already has a promotion that cannot be combined, so this bill cannot get an extra discount.';
+
+  @override
+  String tillBillDiscountPromoLocked(String name) {
+    return 'This bill already has the promotion $name, so it cannot get an extra discount.';
+  }
+
+  @override
+  String tillBillDiscountCapped(String amount) {
+    return 'The bill discount can be at most $amount, because the other items already have a promotion that cannot be combined.';
+  }
 
   @override
   String get tillPromoShort => 'Promo';
@@ -2155,8 +2169,68 @@ class L10nEn extends L10n {
 
   @override
   String tillPromoExclusiveLocked(String name) {
-    return '$name cannot be combined with other discounts, so this line takes no discount.';
+    return 'This item already has the promotion $name, so it cannot get an extra discount.';
   }
+
+  @override
+  String get tillPromoTransactionAvailable =>
+      'Transaction promotions, one can be used';
+
+  @override
+  String get tillPromoTransactionInUse =>
+      'Transaction promotions, one is applied';
+
+  @override
+  String get tillPromoTransactionInUseAvailable =>
+      'Transaction promotions, one is applied and another can be used';
+
+  @override
+  String get tillLineDiscountPromoAvailable =>
+      'Line discount, a promotion applies to this item';
+
+  @override
+  String get tillLineDiscountInUse => 'Line discount, a discount is applied';
+
+  @override
+  String get tillLineDiscountInUsePromoAvailable =>
+      'Line discount, a discount is applied and another promotion applies to this item';
+
+  @override
+  String get tillLineNoteFilled => 'Line note, filled in';
+
+  @override
+  String tillPromoReasonMinQty(String need, String item, String have) {
+    return 'Buy at least $need $item (now $have)';
+  }
+
+  @override
+  String get tillPromoReasonItems => 'items of this promotion';
+
+  @override
+  String tillPromoReasonMinAmount(String need, String have) {
+    return 'Spend at least $need (now $have)';
+  }
+
+  @override
+  String tillPromoReasonNotCombinable(String name) {
+    return 'This item already has the promotion $name, so this promotion cannot be added';
+  }
+
+  @override
+  String tillPromoReasonNotCombinableBill(String name) {
+    return 'This bill already has the promotion $name, so this promotion cannot be added';
+  }
+
+  @override
+  String get tillPromoReasonAllNotCombinable =>
+      'Every item already has a promotion that cannot be combined, so this promotion cannot be added';
+
+  @override
+  String get tillPromoReasonOtherLine =>
+      'The discount goes to a cheaper item in the cart';
+
+  @override
+  String get tillPromoReasonNotApplied => 'Cannot be used on this cart yet';
 
   @override
   String get tillInitialDiscountChange => 'Change';
@@ -2168,4 +2242,346 @@ class L10nEn extends L10n {
   String tillInitialDiscountChangeDesc(String name) {
     return 'New starting discount for $name. The change is logged with the sale.';
   }
+
+  @override
+  String get serialKindUnique => 'IMEI';
+
+  @override
+  String get serialKindBatch => 'production number';
+
+  @override
+  String serialLineUnique(String numbers) {
+    return 'IMEI: $numbers';
+  }
+
+  @override
+  String serialLineBatch(String numbers) {
+    return 'Production no.: $numbers';
+  }
+
+  @override
+  String serialLineMore(String count) {
+    return '+$count more';
+  }
+
+  @override
+  String serialLineEmpty(String kind) {
+    return 'Fill in $kind';
+  }
+
+  @override
+  String serialLineMissing(String count) {
+    return '$count missing';
+  }
+
+  @override
+  String serialLineOpen(
+    String kind,
+    String product,
+    String filled,
+    String quantity,
+  ) {
+    return 'Fill in $kind for $product, $filled of $quantity filled';
+  }
+
+  @override
+  String serialStepperLocked(String product) {
+    return 'The quantity of $product follows its IMEIs. Add one by scanning an IMEI or tapping the product, remove one by deleting its IMEI.';
+  }
+
+  @override
+  String serialPayMissing(
+    String kind,
+    String product,
+    String filled,
+    String quantity,
+  ) {
+    return 'Fill in the $kind of $product ($filled of $quantity).';
+  }
+
+  @override
+  String serialPayExceeds(String product, String filled, String quantity) {
+    return '$product has $filled numbers for $quantity items. Remove the extra numbers.';
+  }
+
+  @override
+  String serialNotAvailable(String number) {
+    return 'Number $number is not in this outlet\'s stock, or is already in the cart or a held order. Pick another number.';
+  }
+
+  @override
+  String get serialUnseen => 'Not yet in this device\'s stock';
+
+  @override
+  String serialDuplicateCart(String number) {
+    return 'Number $number is already in this cart.';
+  }
+
+  @override
+  String serialDuplicateHeld(String number) {
+    return 'Number $number is already in a held order. Resume that order, or remove the number from it first.';
+  }
+
+  @override
+  String serialCountExceeds(String number) {
+    return 'Number $number is more than the items on this line.';
+  }
+
+  @override
+  String serialScanNoProduct(String number) {
+    return 'Number $number belongs to a product this device has not loaded yet. Find the product in the catalogue first, then scan again.';
+  }
+
+  @override
+  String serialAutofillShort(String product, String filled, String quantity) {
+    return 'The production numbers of $product on this device only cover $filled of $quantity. Fill in the rest in the number dialog.';
+  }
+
+  @override
+  String mergeSerialConflict(String numbers) {
+    return 'Cannot merge: IMEI $numbers is in both orders. Remove it from one of them first.';
+  }
+
+  @override
+  String moveSerialConflict(String numbers, String name) {
+    return 'Cannot move: IMEI $numbers is already in $name.';
+  }
+
+  @override
+  String get splitSerialPick => 'IMEIs paid now';
+
+  @override
+  String get moveSerialPick => 'IMEIs that move';
+
+  @override
+  String get receiptSerial => 'SN';
+
+  @override
+  String get receiptBatch => 'Prod. No.';
+
+  @override
+  String get receiptExpiry => 'EXP';
+
+  @override
+  String get receiptComponent => 'Component';
+
+  @override
+  String serialComponentTitle(String component, String bundle) {
+    return 'Component: $component ($bundle)';
+  }
+
+  @override
+  String serialComponentLine(String component, String text) {
+    return '$component: $text';
+  }
+
+  @override
+  String serialBundleRecipeUnknown(String bundle) {
+    return 'The components of $bundle could not be read. Fill in their numbers later through Serial Number Filling in the back office.';
+  }
+
+  @override
+  String get serialWarnedStatus => 'Sent, some numbers dropped';
+
+  @override
+  String serialWarnedSale(String number) {
+    return 'Sale $number';
+  }
+
+  @override
+  String serialWarningRow(String product, String number, String reason) {
+    return '$product: number $number dropped, $reason.';
+  }
+
+  @override
+  String serialWarningLine(String line) {
+    return 'Line $line';
+  }
+
+  @override
+  String get serialReasonNotAvailable => 'not in the outlet\'s warehouse';
+
+  @override
+  String get serialReasonFeatureOff =>
+      'the Serial/Production Numbers add-on is off';
+
+  @override
+  String get serialReasonDuplicate => 'listed twice in this sale';
+
+  @override
+  String get serialReasonOther => 'could not be recorded';
+
+  @override
+  String get serialWarnedHint =>
+      'The sale is recorded without these numbers. Fill them in through Serial Number Filling in the back office.';
+
+  @override
+  String serialWarnedDismiss(String number) {
+    return 'Dismiss the note on sale $number';
+  }
+
+  @override
+  String get serialWarnedBadge => 'Numbers incomplete';
+
+  @override
+  String get serialWarnedTitle => 'Numbers dropped when the sale was sent';
+
+  @override
+  String serialDialogTitle(String product) {
+    return 'Serial/Batch No.: $product';
+  }
+
+  @override
+  String serialCounter(String filled, String quantity) {
+    return '$filled of $quantity filled in';
+  }
+
+  @override
+  String get serialNumberHint => 'Type or scan a number, then press Enter';
+
+  @override
+  String get serialAdd => 'Add';
+
+  @override
+  String get serialQuantity => 'Quantity';
+
+  @override
+  String serialRemove(String number) {
+    return 'Remove number $number';
+  }
+
+  @override
+  String get serialEmpty => 'No numbers on this line yet.';
+
+  @override
+  String get serialSave => 'Save';
+
+  @override
+  String get serialCancel => 'Cancel';
+
+  @override
+  String get serialAutofill => 'Fill automatically';
+
+  @override
+  String get serialPick => 'Pick a number from the warehouse';
+
+  @override
+  String get serialSearchPlaceholder => 'Search numbers...';
+
+  @override
+  String get serialSearchEmpty => 'No matching numbers in this warehouse.';
+
+  @override
+  String serialAvailable(String quantity) {
+    return '$quantity left';
+  }
+
+  @override
+  String get serialExpired => 'Expired';
+
+  @override
+  String serialZeroQuantity(String number) {
+    return 'Number $number still has a quantity of 0. Enter how many, or remove the number.';
+  }
+
+  @override
+  String get tillRefresh => 'Refresh data';
+
+  @override
+  String tillRefreshFailed(String parts) {
+    return 'Could not refresh $parts. The till keeps using the last data it read; try again once the connection is back.';
+  }
+
+  @override
+  String get tillRefreshPartProducts => 'products';
+
+  @override
+  String get tillRefreshPartStock => 'stock';
+
+  @override
+  String get tillRefreshPartPricing => 'promotions and special prices';
+
+  @override
+  String get tillRefreshPartCustomers => 'customers';
+
+  @override
+  String get tillRefreshPartSettings => 'till settings';
+
+  @override
+  String get tillRefreshPartSerials => 'serial numbers';
+
+  @override
+  String get tillRefreshPartPermissions => 'cashier permissions';
+
+  @override
+  String get tillRefreshPartPaymentMethods => 'payment methods';
+
+  @override
+  String get tillRefreshPartProfile => 'profile';
+
+  @override
+  String get tillPricingStale =>
+      'Promotions and special prices could not be updated. The till is using the last ones it saved.';
+
+  @override
+  String tillStatusCopy(String time) {
+    return 'Data last updated $time';
+  }
+
+  @override
+  String tillStatusOfflineShift(String time) {
+    return 'Offline, using the last shift read ($time)';
+  }
+
+  @override
+  String get shiftEndedElsewhere =>
+      'The shift you were using was closed on another device. Sales saved on this tablet will still be sent.';
+
+  @override
+  String get shiftEndedElsewhereCartHeld =>
+      'The shift you were using was closed on another device. The unpaid basket was saved as a held order: open it again from the Held button once a shift is open. Sales saved on this tablet will still be sent.';
+
+  @override
+  String get shiftEndedElsewhereCartNotStored =>
+      'The shift you were using was closed on another device. The unpaid basket could not be saved on this tablet, so its items need to be entered again once a shift is open. Sales saved on this tablet will still be sent.';
+
+  @override
+  String get tillDetailSalesChannel => 'Sales Channel';
+
+  @override
+  String get tillDetailSalesChannelLocked =>
+      'Changing the channel needs the Change Sales Channel at the Till permission. Ask the store owner to grant it.';
+
+  @override
+  String tillSalesChannelMark(String name) {
+    return 'Sales channel: $name';
+  }
+
+  @override
+  String get tillGridBasePrice => 'Selling price';
+
+  @override
+  String get quickProductNameRequired => 'Product name (required)';
+
+  @override
+  String get quickCustomerNameRequired => 'Customer name (required)';
+
+  @override
+  String get cashMovementAmountRequired => 'Amount (required)';
+
+  @override
+  String get cashMovementAmountMissing => 'Enter an amount greater than zero.';
+
+  @override
+  String get cashMovementReasonMissing => 'Say what the money was for.';
+
+  @override
+  String get cashMovementAccountMissing =>
+      'Pick the account on the other side of this movement.';
+
+  @override
+  String get closeShiftNotesLabelRequired => 'Note (required)';
+
+  @override
+  String get pairingCodeLabelRequired => 'Pairing code (required)';
 }

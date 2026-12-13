@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/file_ref.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pn_ui/src/theme/app_theme.dart';
+import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/catalog_pane.dart';
 
 import '../../support/app_harness.dart';
@@ -24,6 +26,8 @@ const attached = FileRef(
   status: 'attached',
   url: 'https://cdn.example.com/teh.png',
 );
+
+final l10n = lookupL10n(const Locale('id'));
 
 /// The tile's own box: 156.8 wide at a five-column 816px catalogue, 240 tall.
 const tile = Size(156.8, 240);
@@ -46,6 +50,7 @@ Future<void> pumpCard(
   double textScale = 1,
   Size size = tile,
   String? serverBase,
+  num? price,
 }) async {
   await tester.pumpWidget(
     harness(
@@ -59,6 +64,7 @@ Future<void> pumpCard(
             stock: null,
             onPick: (_) {},
             serverBase: serverBase,
+            price: price,
           ),
         ),
       ),
@@ -170,6 +176,83 @@ void main() {
       await pumpCard(tester, product(image: attached));
 
       expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    });
+  });
+
+  // SPEC §B.1: the card shows what a line of one would cost the customer on the cart's channel,
+  // with the selling price struck through beside it when the two differ.
+  group('ProductCard price', () {
+    Finder struck() => find.byWidgetPredicate(
+      (w) => w is Text && w.style?.decoration == TextDecoration.lineThrough,
+      description: 'a struck-through price',
+    );
+
+    testWidgets('shows the price it is given and strikes the selling price', (
+      tester,
+    ) async {
+      await pumpCard(tester, product(), price: 12000);
+
+      expect(find.text('Rp 12.000'), findsOneWidget);
+      expect(struck(), findsOneWidget);
+      final base = tester.widget<Text>(struck());
+      expect(base.data, 'Rp 15.000');
+      final shown = tester.widget<Text>(find.text('Rp 12.000'));
+      expect(base.style!.fontSize, lessThan(shown.style!.fontSize!));
+      final context = tester.element(struck());
+      expect(base.style!.color, context.pn.inkMuted);
+    });
+
+    testWidgets('names the struck price for a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpCard(tester, product(), price: 12000);
+
+      expect(
+        find.bySemanticsLabel(RegExp(l10n.tillGridBasePrice)),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('strikes nothing when the price is the selling price', (
+      tester,
+    ) async {
+      await pumpCard(tester, product(), price: 15000);
+
+      expect(find.text('Rp 15.000'), findsOneWidget);
+      expect(struck(), findsNothing);
+    });
+
+    testWidgets('shows the selling price when it is given none', (
+      tester,
+    ) async {
+      await pumpCard(tester, product());
+
+      expect(find.text('Rp 15.000'), findsOneWidget);
+      expect(struck(), findsNothing);
+    });
+
+    testWidgets('fits a tile at text 1.3 with a price in millions', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        product(
+          name: 'Teh Botol Sosro 450ml Kemasan Isi 6 Botol',
+          image: attached,
+          sellPrice: 15000000,
+        ),
+        price: 12500000,
+        textScale: 1.3,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Rp 12.500.000'), findsOneWidget);
+      expect(find.text('Rp 15.000.000'), findsOneWidget);
+      final card = tester.getRect(find.byType(ProductCard));
+      expect(
+        tester.getRect(find.text('Rp 12.500.000')).right,
+        lessThanOrEqualTo(card.right),
+      );
     });
   });
 

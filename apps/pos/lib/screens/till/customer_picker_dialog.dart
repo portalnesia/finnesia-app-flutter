@@ -7,10 +7,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_types/src/master_data.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/till/quick_create.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -72,7 +74,10 @@ class _CustomerPickerDialogState extends State<CustomerPickerDialog> {
     return Dialog(
       key: const Key('customer-picker'),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+        constraints: const BoxConstraints(
+          maxWidth: PnDialog.width,
+          maxHeight: 640,
+        ),
         child: _creating
             ? _NewCustomer(
                 controller: controller,
@@ -242,22 +247,15 @@ class _NewCustomer extends StatefulWidget {
 }
 
 class _NewCustomerState extends State<_NewCustomer> {
-  final _name = TextEditingController();
+  late final _form = _NewCustomerController(widget.controller);
+  // What the cashier typed into the picker, so they retype nothing.
+  late final _name = TextEditingController(text: _form.name);
   final _phone = TextEditingController();
   final _email = TextEditingController();
 
-  var _saving = false;
-  String? _problem;
-
-  @override
-  void initState() {
-    super.initState();
-    // What the cashier typed into the picker, so they retype nothing.
-    _name.text = widget.controller.search.trim();
-  }
-
   @override
   void dispose() {
+    _form.dispose();
     _name.dispose();
     _phone.dispose();
     _email.dispose();
@@ -265,48 +263,25 @@ class _NewCustomerState extends State<_NewCustomer> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
-    final l10n = L10n.of(context);
-    setState(() {
-      _saving = true;
-      _problem = null;
-    });
-
-    final outcome = await widget.controller.create(
-      name: _name.text,
-      phone: _phone.text,
-      email: _email.text,
-    );
+    final outcome = await _form.submit();
     if (!mounted) return;
-
-    switch (outcome) {
-      case QuickCreateOk(:final created):
-        // Picked straight away: the cashier made this customer to use them, and making them find
-        // the name they just typed would be a strange way to finish.
-        widget.controller.pickCustomer(TransactionDetail.fromContact(created));
-        widget.onCreated();
-      case QuickCreateInvalid():
-        setState(() {
-          _saving = false;
-          _problem = l10n.quickNameRequired;
-        });
-      case QuickCreateRejected(:final message):
-        setState(() {
-          _saving = false;
-          _problem = message;
-        });
-      case QuickCreateUnavailable():
-        setState(() {
-          _saving = false;
-          _problem = l10n.tillDetailCreateNoAnswer;
-        });
+    if (outcome case QuickCreateOk(:final created)) {
+      // Picked straight away: the cashier made this customer to use them, and making them find
+      // the name they just typed would be a strange way to finish.
+      widget.controller.pickCustomer(TransactionDetail.fromContact(created));
+      widget.onCreated();
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _form, builder: _build);
+
+  Widget _build(BuildContext context, Widget? _) {
     final l10n = L10n.of(context);
-    final problem = _problem;
+    final form = _form;
+    final problem = form.problem;
+    final saving = form.isSaving;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -317,11 +292,17 @@ class _NewCustomerState extends State<_NewCustomer> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (problem != null) ...[
-                  Text(
-                    problem,
-                    style: Theme.of(context).textTheme.bodyMedium!
-                        .copyWith(color: context.pn.errorText),
+                // Not when every part of a refusal is already under a field.
+                if (problem != null && problem.showsMessage) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      problem.mayHaveSucceeded
+                          ? l10n.tillDetailCreateNoAnswer
+                          : (problem.message ?? l10n.tillDetailCreateNoAnswer),
+                      style: Theme.of(context).textTheme.bodyMedium!
+                          .copyWith(color: context.pn.errorText),
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -330,29 +311,42 @@ class _NewCustomerState extends State<_NewCustomer> {
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(
-                    labelText: l10n.quickCustomerName,
+                    labelText: l10n.quickCustomerNameRequired,
                     hintText: l10n.quickCustomerNamePh,
+                    errorText:
+                        form.fieldErrors['name'] ??
+                        (form.nameMissing ? l10n.quickNameRequired : null),
+                    errorMaxLines: 3,
                   ),
+                  onChanged: form.setName,
                 ),
                 const SizedBox(height: 12),
                 TextField(
+                  key: const Key('new-customer-phone'),
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   autofillHints: const [AutofillHints.telephoneNumber],
                   decoration: InputDecoration(
                     labelText: l10n.quickCustomerPhone,
                     hintText: l10n.quickCustomerPhonePh,
+                    errorText: form.fieldErrors['phone'],
+                    errorMaxLines: 3,
                   ),
+                  onChanged: form.setPhone,
                 ),
                 const SizedBox(height: 12),
                 TextField(
+                  key: const Key('new-customer-email'),
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   decoration: InputDecoration(
                     labelText: l10n.quickCustomerEmail,
                     hintText: l10n.quickCustomerEmailPh,
+                    errorText: form.fieldErrors['email'],
+                    errorMaxLines: 3,
                   ),
+                  onChanged: form.setEmail,
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -361,7 +355,7 @@ class _NewCustomerState extends State<_NewCustomer> {
                       child: SizedBox(
                         height: PnTouch.min,
                         child: OutlinedButton(
-                          onPressed: _saving ? null : widget.onCancel,
+                          onPressed: saving ? null : widget.onCancel,
                           child: Text(l10n.commonCancel),
                         ),
                       ),
@@ -372,11 +366,9 @@ class _NewCustomerState extends State<_NewCustomer> {
                         height: PnTouch.min,
                         child: FilledButton(
                           key: const Key('save-customer'),
-                          onPressed: _saving ? null : _save,
+                          onPressed: saving ? null : _save,
                           child: Text(
-                            _saving
-                                ? l10n.commonSaving
-                                : l10n.quickCustomerSave,
+                            saving ? l10n.commonSaving : l10n.quickCustomerSave,
                           ),
                         ),
                       ),
@@ -389,5 +381,81 @@ class _NewCustomerState extends State<_NewCustomer> {
         ),
       ],
     );
+  }
+}
+
+/// The new-customer form's state, in the shape every form keeps it: the values, what is missing
+/// once a save was tried, and what the server said, per field where it named one.
+///
+/// The create itself is [TransactionDetailController.create]: it offers the customer at the top of
+/// the list, which this form cannot do.
+class _NewCustomerController extends ChangeNotifier {
+  _NewCustomerController(this._detail) : name = _detail.search.trim();
+
+  final TransactionDetailController _detail;
+
+  String name;
+  String phone = '';
+  String email = '';
+
+  void setName(String value) {
+    name = value;
+    _edited('name');
+  }
+
+  void setPhone(String value) {
+    phone = value;
+    _edited('phone');
+  }
+
+  void setEmail(String value) {
+    email = value;
+    _edited('email');
+  }
+
+  void _edited(String field) {
+    problem = problem?.withoutField(field);
+    notifyListeners();
+  }
+
+  /// Whether a save has been tried: the name is called missing only from then on.
+  bool showErrors = false;
+
+  /// The name is empty once trimmed, after a save was tried.
+  bool get nameMissing => showErrors && name.trim().isEmpty;
+
+  bool isSaving = false;
+
+  /// Why the last save did not work. Null when there is nothing to say.
+  SubmitProblem? problem;
+
+  /// The server's message for each field it refused, by its JSON name.
+  Map<String, String> get fieldErrors => problem?.fieldErrors ?? const {};
+
+  bool _disposed = false;
+
+  Future<QuickCreateOutcome<Contact>> submit() async {
+    // A second press while one is out gets the same answer and sends nothing (QuickCreateRunner).
+    isSaving = true;
+    problem = null;
+    notifyListeners();
+    final outcome = await _detail.create(
+      name: name,
+      phone: phone,
+      email: email,
+    );
+    // The dialog closes on a customer, and a closed dialog has disposed this.
+    if (_disposed) return outcome;
+    isSaving = false;
+    if (outcome is QuickCreateInvalid<Contact>) showErrors = true;
+    problem = submitProblemOf(outcome);
+    notifyListeners();
+    return outcome;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

@@ -10,6 +10,7 @@ import 'package:pn_pos/src/shift_gate.dart';
 import 'package:pn_pos/src/shift_leave_reminder.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
+import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
@@ -17,6 +18,7 @@ import 'package:pos/screens/shift/open_shift_notice_panels.dart';
 import 'package:pos/screens/shift/open_shift_panel.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/state/shift_controller.dart';
+import 'package:pos/till/cart_parking.dart';
 
 /// S4: the screen between a signed-in cashier and the till.
 ///
@@ -48,6 +50,9 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
   ValueNotifier<int>? _shiftClosed;
   ValueNotifier<POSShift?>? _activeShift;
   ValueNotifier<POSShift?>? _leaveReminder;
+  ValueNotifier<DateTime?>? _keptAt;
+  ValueNotifier<int>? _shiftRecheck;
+  ValueNotifier<int>? _shiftRejected;
 
   @override
   void didChangeDependencies() {
@@ -60,6 +65,13 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
       outletId: session?.outletId ?? '',
       userId: session?.user?.id,
       analytics: services.analytics,
+      // The last answer, kept per cashier, opens the till when the server cannot be reached.
+      copyStore: services.tillCacheStore,
+      companyId: session?.companyId ?? '',
+      now: services.loginDeps.now,
+      // The shift turned out to be gone: the till keeps its basket as a held basket before it
+      // gives way to the shift screen.
+      onShiftEnded: services.cartParking.park,
     );
     _controller = controller;
     // Told every time the controller has something new to report, so the shell above this gate
@@ -67,19 +79,31 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
     // of. Registered before `load()`, so the first answer is reported too.
     _activeShift = services.activeShift;
     _leaveReminder = services.shiftLeaveReminder;
+    _keptAt = services.shiftKeptAt;
     controller.addListener(_reportActiveShift);
     controller.load();
     // A shift closed from inside the app: the drawer this gate let the cashier into no longer
     // exists, and the till would keep selling into it. Reading again answers with the open form.
     _shiftClosed = services.shiftClosed..addListener(_onShiftClosed);
+    // The till reached the server again: a gate standing on the kept copy reads the shift again,
+    // and a shift closed elsewhere meanwhile sends the cashier to the shift screen.
+    _shiftRecheck = services.shiftRecheck..addListener(_onShiftRecheck);
+    // The server refused a sale because the shift is gone: read it again whatever the gate stands
+    // on, so the till gives way the same way.
+    _shiftRejected = services.shiftRejected..addListener(_onShiftRejected);
   }
 
+  void _onShiftRejected() => _controller?.confirmShift();
+
   void _onShiftClosed() => _controller?.load();
+
+  void _onShiftRecheck() => _controller?.recheck();
 
   void _reportActiveShift() {
     final controller = _controller;
     final shift = controller?.activeShift;
     _activeShift?.value = shift;
+    _keptAt?.value = controller?.keptAt;
     // The app's exit paths remind the cashier of this shift before letting them go. Whether the
     // shift was resumed does not matter: a shift left at the "already open" panel is still an
     // open drawer.
@@ -98,6 +122,8 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
   @override
   void dispose() {
     _shiftClosed?.removeListener(_onShiftClosed);
+    _shiftRecheck?.removeListener(_onShiftRecheck);
+    _shiftRejected?.removeListener(_onShiftRejected);
     _controller?.removeListener(_reportActiveShift);
     // The shift this gate reported is not cleared here. Dispose runs while the framework tears
     // the tree down, and the screens still mounted listen to those notifiers, so a write now
@@ -130,6 +156,16 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
             ),
           );
         }
+        // The till was selling on the kept copy and the server, reached again, no longer has that
+        // shift open: said above whichever panel the cashier is sent to, until they act on it.
+        final notice = controller.shiftEndedElsewhere
+            ? switch (controller.cartParked) {
+                CartParkOutcome.held => l10n.shiftEndedElsewhereCartHeld,
+                CartParkOutcome.notStored =>
+                  l10n.shiftEndedElsewhereCartNotStored,
+                _ => l10n.shiftEndedElsewhere,
+              }
+            : null;
         // `resolveShiftGate` answers alreadyOpen and heldByOther only for a shift that exists (the
         // first returns shiftRequired when there is none, the second reads its cashier), so the
         // `!` below cannot be null.
@@ -140,15 +176,18 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
             controller.preferences,
           ),
           ShiftGateState.shiftRequired => _Centered(
+            notice: notice,
             child: OpenShiftPanel(controller: controller),
           ),
           ShiftGateState.alreadyOpen => _Centered(
+            notice: notice,
             child: AlreadyOpenPanel(
               shift: controller.activeShift!,
               onContinue: controller.resume,
             ),
           ),
           ShiftGateState.heldByOther => _Centered(
+            notice: notice,
             child: HeldByOtherPanel(shift: controller.activeShift!),
           ),
           ShiftGateState.loading => Scaffold(
@@ -163,22 +202,45 @@ class _ShiftGateScreenState extends State<ShiftGateScreen> {
 /// One column in the middle of the screen, the same at every width: each panel here is a title,
 /// a sentence and one action, and two columns would be a layout for the sake of a layout.
 class _Centered extends StatelessWidget {
-  const _Centered({required this.child});
+  const _Centered({required this.child, this.notice});
 
   final Widget child;
 
+  /// A sentence above the panel about why the cashier is here, or null.
+  final String? notice;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: child,
+  Widget build(BuildContext context) {
+    final shown = notice;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: shown == null
+                  ? child
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            shown,
+                            style: Theme.of(context).textTheme.bodyMedium!
+                                .copyWith(color: context.pn.errorText),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        child,
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -11,8 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
+import 'package:pn_types/src/native/store_fake.dart';
+import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/menu/menu_controller.dart';
+import 'package:pos/session/session_holder.dart';
+
+import '../support/boot_rig.dart';
 
 // Reported from a tablet: the Menu's account card said "Tidak diketahui" for a cashier who was
 // signed in.
@@ -34,9 +39,11 @@ TransportResponse ok(Object? data) => TransportResponse(
   body: jsonEncode({'data': data}),
 );
 
-/// A backend whose profile endpoint answers, and whose outlet read is not needed.
+/// A backend whose profile endpoint answers, and whose outlet read is not needed. [session] is
+/// where the Menu keeps what it fetched; a fresh one with nobody signed in by default.
 ({MenuScreenController menu, FakeApiTransport transport}) rigWithMe({
   required bool hasMe,
+  SessionHolder? session,
 }) {
   final transport = FakeApiTransport();
   if (hasMe) {
@@ -53,6 +60,7 @@ TransportResponse ok(Object? data) => TransportResponse(
   }
   final menu = MenuScreenController(
     client: ApiClient(transport: transport, language: () => 'id'),
+    session: session ?? SessionHolder(FakeStorePort()),
     // No outlet: this test is about the profile, and an empty outlet asks for nothing.
     outletId: '',
   );
@@ -76,6 +84,33 @@ void main() {
         transport.requests.map((r) => r.path.split('?').first),
         contains('/api/auth/me'),
       );
+      expect(menu.profile?.name, 'Budi');
+    });
+
+    // The Menu used to keep what it fetched to itself, and the header behind it still said "U".
+    test('is kept in the session, so every screen shows it', () async {
+      final store = FakeStorePort();
+      final session = SessionHolder(store);
+      await session.save(paired.copyWith(user: anonymousProfile));
+      final (:menu, transport: _) = rigWithMe(hasMe: true, session: session);
+
+      await menu.loadProfile(anonymousProfile);
+
+      expect(session.current?.user?.name, 'Budi');
+      expect(session.current?.user?.email, 'budi@perusahaan.com');
+      expect(store.values[sessionKey], contains('Budi'));
+    });
+
+    test('does not throw when the fetched profile cannot be stored', () async {
+      final store = FakeStorePort();
+      final session = SessionHolder(store);
+      await session.save(paired.copyWith(user: anonymousProfile));
+      final (:menu, transport: _) = rigWithMe(hasMe: true, session: session);
+      store.failNext(StoreException('the value could not be stored'));
+
+      await menu.loadProfile(anonymousProfile);
+
+      // The card still names the cashier: the store failing costs the copy, not the screen.
       expect(menu.profile?.name, 'Budi');
     });
 
@@ -108,6 +143,7 @@ void main() {
       transport.fail(TransportException('offline'));
       final menu = MenuScreenController(
         client: ApiClient(transport: transport, language: () => 'id'),
+        session: SessionHolder(FakeStorePort()),
         outletId: '',
       );
       addTearDown(menu.dispose);

@@ -8,7 +8,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_payment_method_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_serial_cache_store.dart';
+import 'package:pn_pos/src/pos_serial_warning_store.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
@@ -80,6 +84,19 @@ class Rig {
   /// no pricing sync at all, and the routed HTTP needs no answer for it.
   PricingCacheStore? pricingCacheStore;
 
+  /// The till's last loaded payment methods. Null, as most tests want: the till then asks for
+  /// no list, and offers the five built-in methods.
+  PaymentMethodCacheStore? paymentMethodCacheStore;
+
+  /// The numbers on hand and the notes of numbers dropped from queued sales. Null, as most tests
+  /// want: the till then runs no serial sync, and sells without numbers.
+  SerialCacheStore? serialCacheStore;
+  SerialWarningStore? serialWarningStore;
+
+  /// The copy of the till's first screen. Null, as most tests want: the till then keeps no copy
+  /// and shows only what the server answers.
+  TillCacheStore? tillCacheStore;
+
   // The same objects the app is given, so a test can pick a language the way a cashier does.
   late final EnumPreference<AppLanguage> language = languagePreference(
     preferences,
@@ -135,6 +152,10 @@ class Rig {
     scanner: scanner,
     analytics: analytics,
     pricingCacheStore: pricingCacheStore,
+    paymentMethodCacheStore: paymentMethodCacheStore,
+    serialCacheStore: serialCacheStore,
+    serialWarningStore: serialWarningStore,
+    tillCacheStore: tillCacheStore,
     language: language,
     theme: theme,
     link: link,
@@ -202,6 +223,36 @@ TransportResponse refreshedResponse() => TransportResponse(
   body:
       '{"data":{"session_token":"tok_new","session_refresh_token":"ref_new",'
       '"expires_at":"2026-09-27T12:00:00Z"}}',
+);
+
+/// Where the profile is read. Every launch with a cashier signed in reads it once in the
+/// background (`AppServices.refreshProfile`), so a test counting what a screen sent leaves it out.
+const profilePath = '/api/auth/me';
+
+/// What [profilePath] answers for `user_1`: the whole profile, photo included.
+TransportResponse profileResponse() => TransportResponse(
+  status: 200,
+  headers: const {'content-type': 'application/json'},
+  body: jsonEncode({
+    'data': {
+      'user': {
+        'id': 'user_1',
+        'name': 'Putu Aditya',
+        'email': 'putu@perusahaan.com',
+        'picture': 'https://content.portalnesia.com/img/avatar?file=putu',
+      },
+      'companies': <Object?>[],
+      'is_tester': false,
+    },
+  }),
+);
+
+/// `user_1` as [profileResponse] describes them.
+const fullProfile = SessionUser(
+  id: 'user_1',
+  name: 'Putu Aditya',
+  email: 'putu@perusahaan.com',
+  picture: 'https://content.portalnesia.com/img/avatar?file=putu',
 );
 
 /// [paired], ending at [end] (or with no end at all).

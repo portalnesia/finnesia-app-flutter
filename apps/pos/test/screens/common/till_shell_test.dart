@@ -5,12 +5,15 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pos/bootstrap.dart';
 import 'package:pos/screens/common/till_shell.dart';
 import 'package:pos/screens/menu/menu_screen.dart';
 import 'package:pos/screens/shift/shift_gate_screen.dart';
@@ -88,7 +91,83 @@ PosApp appWithGate(Rig rig, RoutedHttp http) => PosApp(
   ),
 );
 
+/// Stands in for a till screen: attaches a refresh the test finishes by hand.
+class _TillWithRefresh extends StatefulWidget {
+  const _TillWithRefresh(this.runs);
+
+  final List<Completer<bool>> runs;
+
+  @override
+  State<_TillWithRefresh> createState() => _TillWithRefreshState();
+}
+
+class _TillWithRefreshState extends State<_TillWithRefresh> {
+  late final AppServices _services;
+  var _attached = false;
+
+  Future<bool> _run() {
+    final run = Completer<bool>();
+    widget.runs.add(run);
+    return run.future;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_attached) return;
+    _attached = true;
+    _services = AppScope.of(context);
+    // After the frame: attaching tells the shell above, which is being built right now.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _services.tillRefresh.attach(_run),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('the till');
+}
+
 void main() {
+  // The refresh beside the shift detail: there while a till is open, spinning and taking no
+  // second tap while the data is read.
+  group('the refresh action', () {
+    testWidgets('is absent while no till is open', (tester) async {
+      await pumpShell(
+        tester,
+        Rig(storedSession(signedIn)),
+        const Text('the gate'),
+      );
+
+      expect(find.byTooltip('Perbarui data'), findsNothing);
+    });
+
+    testWidgets('refreshes the till, once, until it is done', (tester) async {
+      final runs = <Completer<bool>>[];
+      await pumpShell(
+        tester,
+        Rig(storedSession(signedIn)),
+        _TillWithRefresh(runs),
+      );
+
+      await tester.tap(find.byTooltip('Perbarui data'));
+      await tester.pump();
+      expect(runs, hasLength(1));
+
+      // A second tap while it runs starts nothing.
+      await tester.tap(find.byTooltip('Perbarui data'), warnIfMissed: false);
+      await tester.pump();
+      expect(runs, hasLength(1));
+
+      runs.single.complete(true);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Perbarui data'));
+      await tester.pump();
+      expect(runs, hasLength(2));
+      runs.last.complete(true);
+      await tester.pump();
+    });
+  });
+
   group('the shift detail action', () {
     testWidgets('is absent while no shift has ever been opened', (
       tester,

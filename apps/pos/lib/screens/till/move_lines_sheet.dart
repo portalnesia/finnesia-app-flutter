@@ -24,6 +24,7 @@ class MoveLinesRequest {
     required this.selection,
     this.targetId,
     this.newLabel = '',
+    this.picks = const {},
   });
 
   /// Units picked per cart line id.
@@ -35,6 +36,9 @@ class MoveLinesRequest {
   /// The name of the new basket as typed (blank means "call it by the time"). Unused with
   /// [targetId].
   final String newLabel;
+
+  /// The IMEIs the cashier ticked per line, for the lines that move in part; empty when none were.
+  final SerialPicks picks;
 }
 
 /// Opens the sheet where the cashier picks lines of the cart to move to another held basket of this
@@ -73,7 +77,9 @@ class MoveLinesSheet extends StatefulWidget {
 
 class _MoveLinesSheetState extends State<MoveLinesSheet> {
   // Each opening starts from nothing picked, as the split bill does.
-  SplitSelection _selection = const {};
+  UniquePicks _unique = const UniquePicks();
+
+  SplitSelection get _selection => _unique.selection;
 
   /// Null is "a new basket".
   String? _targetId;
@@ -92,12 +98,11 @@ class _MoveLinesSheetState extends State<MoveLinesSheet> {
 
   num get _total => widget.lines.fold<num>(0, (sum, l) => sum + l.qty);
 
-  void _set(CartLine line, num qty) => setState(() {
-    _selection = normalizeSelection(widget.lines, {
-      ..._selection,
-      line.id: qty,
-    });
-  });
+  void _set(CartLine line, num qty) =>
+      setState(() => _unique = _unique.withQty(widget.lines, line, qty));
+
+  void _toggle(CartLine line, String number) =>
+      setState(() => _unique = _unique.toggled(widget.lines, line, number));
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +132,9 @@ class _MoveLinesSheetState extends State<MoveLinesSheet> {
                   line: line,
                   qty: _selection[line.id] ?? 0,
                   onChanged: (qty) => _set(line, qty),
+                  pickedSerials: _unique.picks[line.id] ?? const [],
+                  onSerialToggle: (number) => _toggle(line, number),
+                  serialPickLabel: l10n.moveSerialPick,
                 ),
               Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 4),
@@ -205,6 +213,7 @@ class _MoveLinesSheetState extends State<MoveLinesSheet> {
                               ),
                               targetId: _targetId,
                               newLabel: _targetId == null ? _name.text : '',
+                              picks: _unique.serialPicks,
                             ),
                           ),
                     child: Text(l10n.tillMoveLinesConfirm),

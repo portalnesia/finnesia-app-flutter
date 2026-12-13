@@ -8,17 +8,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/permission_viewer.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart' show serialWarningsBySale;
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/layout/window_class.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_shift_report.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/screen_header.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
 import 'package:pos/screens/shift/cash_movement_sheet.dart';
 import 'package:pos/screens/shift/close_shift_screen.dart';
@@ -56,6 +59,17 @@ class _ShiftScreenState extends State<ShiftScreen> {
   ShiftDetailController? _controller;
   _Tab _tab = _Tab.figures;
 
+  /// The sales of this device that the server posted without some of their numbers.
+  Set<String> _warnedSales = const {};
+
+  Future<void> _loadWarned() async {
+    final scope = SerialWarningsScope.maybeOf(context);
+    if (scope == null) return;
+    final entries = await scope.store.readAll(scope.companyId);
+    if (!mounted) return;
+    setState(() => _warnedSales = serialWarningsBySale(entries).keys.toSet());
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -69,6 +83,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
       membership: resolvePermissionViewer(session).activeUserCompany,
       shift: widget.shift,
     )..load();
+    _loadWarned();
   }
 
   @override
@@ -94,9 +109,9 @@ class _ShiftScreenState extends State<ShiftScreen> {
                   children: [
                     // Wrapped, not replaced: the shift's own status stays where it was, and the
                     // avatar sits after it. A null status (nothing read yet) draws nothing at
-                    // all, and the avatar is still the company this tablet is on.
+                    // all, and the avatar is still the cashier signed in.
                     ?_statusBadge(controller, l10n),
-                    const CompanyAvatar(),
+                    const UserAvatar(),
                   ],
                 ),
               ),
@@ -121,7 +136,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
       _ => null,
     };
     if (status == null) return null;
-    return _Badge(
+    return PnBadge(
       text: status == ShiftStatus.open
           ? l10n.shiftDetailOpen
           : l10n.shiftDetailClosed,
@@ -254,6 +269,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
         l10n: l10n,
         now: DateTime.now(),
         platform: defaultTargetPlatform,
+        methodNames: services.tenderMethods.names,
       ),
     );
   }
@@ -269,11 +285,15 @@ class _ShiftScreenState extends State<ShiftScreen> {
     // screen turned from narrow to wide while they were showing lands on the sales.
     final tab = sideBySide && _tab == _Tab.figures ? _Tab.sales : _tab;
 
-    final figures = FiguresPane(summary: controller.summary);
+    final figures = FiguresPane(
+      summary: controller.summary,
+      methodNames: AppScope.of(context).tenderMethods.names,
+    );
     final list = switch (tab) {
       _Tab.movements => MovementsPane(movements: controller.movements),
       _ => SalesPane(
         sales: controller.sales,
+        warnedSaleIds: _warnedSales,
         onOpen: (sale) => showSaleDetailSheet(context, saleId: sale.id),
       ),
     };
@@ -461,28 +481,6 @@ class _Tabs extends StatelessWidget {
           selected: {selected},
           onSelectionChanged: (next) => onSelected(next.single),
         ),
-      ),
-    );
-  }
-}
-
-/// A short word in a box: the state of the shift. A control radius, not a pill (`DESIGN.md`).
-class _Badge extends StatelessWidget {
-  const _Badge({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final pn = context.pn;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(PnRadius.control),
-        border: Border.all(color: pn.outline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(text, style: Theme.of(context).textTheme.labelLarge),
       ),
     );
   }

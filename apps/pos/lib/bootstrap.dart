@@ -11,9 +11,14 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
+import 'package:pn_pos/src/pos_payment_method_cache.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
+import 'package:pn_pos/src/pos_serial_cache_store.dart';
+import 'package:pn_pos/src/pos_serial_warning_store.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_types/src/api/client.dart';
+import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/environment.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/native/app_info_port.dart';
@@ -37,7 +42,11 @@ import 'package:pos/pairing/pairing.dart';
 import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
+import 'package:pos/session/profile.dart';
 import 'package:pos/session/session_holder.dart';
+import 'package:pos/till/cart_parking.dart';
+import 'package:pos/till/tender_methods.dart';
+import 'package:pos/till/till_refresh.dart';
 
 /// What the app is made of once it is up: the pieces this layer wires together.
 ///
@@ -63,6 +72,10 @@ class AppServices extends ChangeNotifier {
     LinkPort? link,
     PushMessagingPort? pushMessaging,
     this.pricingCacheStore,
+    this.paymentMethodCacheStore,
+    this.serialCacheStore,
+    this.serialWarningStore,
+    this.tillCacheStore,
   }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? ''),
        pushController = pushMessaging == null
            ? null
@@ -79,6 +92,7 @@ class AppServices extends ChangeNotifier {
       queue: this.pendingSaleStore,
       session: session,
       analytics: analytics,
+      serialWarnings: serialWarningStore,
     );
     _lastAnalyticsSession = session.current;
     _setAccountMode(session.current?.branding?.accountMode, force: true);
@@ -99,11 +113,21 @@ class AppServices extends ChangeNotifier {
       if (next == null || next.sessionToken.isEmpty) {
         activeShift.value = null;
         shiftLeaveReminder.value = null;
+        shiftKeptAt.value = null;
       }
       _setAccountMode(
         next == null || _analyticsSignedOut ? null : next.branding?.accountMode,
       );
       notifyListeners();
+      // The login poll is served without `RequireAuth`, so the profile it hands over is an id with
+      // nothing else (`GetProfile`, `&model.User{ID: userID}`). A login that brought only that is
+      // completed from `/api/auth/me` straight away; one that brought a name or an email is not
+      // asked again.
+      final signedIn =
+          previous?.sessionToken.isNotEmpty != true &&
+          next != null &&
+          next.sessionToken.isNotEmpty;
+      if (signedIn && !_namesSomeone(next.user)) unawaited(refreshProfile());
     });
     // An incoming App Link is the browser's way of saying the login is done: wake the poll now
     // instead of letting it sit out its two-second interval.
@@ -179,6 +203,38 @@ class AppServices extends ChangeNotifier {
   /// take answers its fake transport queued for other requests.
   final PricingCacheStore? pricingCacheStore;
 
+  /// Where the till's last loaded payment methods are kept for offline use. Null: the till asks
+  /// for no list and offers the five methods the server has always accepted, which is what a
+  /// test that boots the app without one wants, for the reason given at [pricingCacheStore].
+  final PaymentMethodCacheStore? paymentMethodCacheStore;
+
+  /// The company's payment methods for the till. Loaded when the till opens ([TenderMethods]);
+  /// built once, like [pendingSaleStore], because the company is fixed for this object's life.
+  late final tenderMethods = TenderMethods(
+    store: paymentMethodCacheStore,
+    companyId: session.current?.companyId ?? '',
+    fetch: () =>
+        MasterApi.paymentMethodsList(client, query: tillPaymentMethodsQuery),
+  );
+
+  /// Where the numbers on hand are kept for checking a number offline (`plan/nomor-seri`). Null:
+  /// the till does not sync them and sells without numbers, which is what a test that boots the
+  /// app without one wants.
+  final SerialCacheStore? serialCacheStore;
+
+  /// Where the numbers the server dropped from queued sales are kept until the cashier has seen
+  /// them. Null: they are not kept.
+  final SerialWarningStore? serialWarningStore;
+
+  /// Where the copy of the till's first screen is kept, so a till that cannot reach the server
+  /// still shows the shop. Null: the till keeps no copy, which is what a test that boots the app
+  /// without one wants.
+  final TillCacheStore? tillCacheStore;
+
+  /// When the till's data is read again: the refresh button, and the return to the front
+  /// ([onForeground]). The till screen attaches the work while it is open.
+  late final tillRefresh = TillRefresh(now: loginDeps.now);
+
   /// Drains [pendingSaleStore] in the background (`plan/offline-queue/README.md` §5.2, step Q6).
   late final QueueSync queueSync;
 
@@ -224,6 +280,25 @@ class AppServices extends ChangeNotifier {
   /// the app's exit paths read it.
   final shiftLeaveReminder = ValueNotifier<POSShift?>(null);
 
+  /// When the answer the shift gate stands on was read, while it is the copy kept on the tablet
+  /// because the server could not be reached; null while the gate stands on the server's own
+  /// answer. The gate keeps this current; the till marks itself offline from it.
+  final shiftKeptAt = ValueNotifier<DateTime?>(null);
+
+  /// Counts the times the till reached the server again (a refresh, a promotion sync that got
+  /// through). The shift gate reads the shift again when it moves while it stands on the kept
+  /// copy: the drawer the till sells into may have been closed somewhere else meanwhile.
+  final shiftRecheck = ValueNotifier<int>(0);
+
+  /// Counts the sales the server refused because the shift is gone (`pos_shift_closed`,
+  /// `pos_shift_not_yours`). The shift gate reads the shift again when it moves, whatever it
+  /// stands on, and sends the cashier to the shift screen once the basket is parked.
+  final shiftRejected = ValueNotifier<int>(0);
+
+  /// The till's way of parking its basket when the shift turns out to be gone. The till screen
+  /// attaches it while it is open; the shift gate asks.
+  final cartParking = CartParking();
+
   /// The language and theme the cashier picked. The root reads them to build the app, the menu
   /// changes them, and the API client asks in the language on every request.
   final EnumPreference<AppLanguage> language;
@@ -260,6 +335,11 @@ class AppServices extends ChangeNotifier {
     shiftClosed.dispose();
     activeShift.dispose();
     shiftLeaveReminder.dispose();
+    shiftKeptAt.dispose();
+    shiftRecheck.dispose();
+    shiftRejected.dispose();
+    tenderMethods.dispose();
+    tillRefresh.dispose();
     super.dispose();
   }
 
@@ -280,6 +360,10 @@ class AppServices extends ChangeNotifier {
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
     pricingCache: pricingCacheStore,
+    paymentMethodCache: paymentMethodCacheStore,
+    serialCache: serialCacheStore,
+    serialWarnings: serialWarningStore,
+    tillCache: tillCacheStore,
     analytics: analytics,
   );
 
@@ -303,6 +387,42 @@ class AppServices extends ChangeNotifier {
     await _refreshSafely(loginDeps);
   }
 
+  /// Reads the signed-in cashier's profile from the server and keeps it in the session when it
+  /// changed, so the header and the Menu show the name and photo the account has now. Never
+  /// throws.
+  ///
+  /// Run at every launch, in the background, and after a login that brought only an id. A
+  /// profile that could not be read or kept leaves the session as it was: the header falling back
+  /// to a letter is what the cashier had before, and nobody asked for this read, so there is
+  /// nobody to tell. Nothing about the failure is logged, because the answer is personal data.
+  ///
+  /// One read at a time: a launch that also collects a login asks once, not twice.
+  Future<void> refreshProfile() => _profileRefresh ??= _readProfile()
+      .whenComplete(() => _profileRefresh = null);
+
+  Future<void>? _profileRefresh;
+
+  Future<void> _readProfile() async {
+    final current = session.current;
+    // `updateUser` keeps a profile only for the cashier the session names, so a session that
+    // names nobody has nothing to ask for.
+    if (current == null ||
+        current.sessionToken.isEmpty ||
+        current.user == null) {
+      return;
+    }
+    try {
+      final user = await fetchProfile(client);
+      if (user != null) await session.updateUser(user);
+    } on Object {
+      // Left as it was: see above. The same contract as the Menu's `loadProfile`.
+    }
+  }
+
+  /// Whether [user] can say who is signed in: a name or an email, as the Menu's card asks.
+  static bool _namesSomeone(SessionUser? user) =>
+      trimmedText(user?.name) != null || trimmedText(user?.email) != null;
+
   /// Picks up a login the app was killed in the middle of, if one was left behind.
   ///
   /// Never throws. Nobody has asked for this — it runs on its own at launch — so a failure has
@@ -325,9 +445,15 @@ class AppServices extends ChangeNotifier {
   /// It is also a moment to try the offline queue (D-Q8): a tablet that spent the afternoon out
   /// of coverage gets its pending sales sent the moment a cashier picks it back up, rather than
   /// waiting out whatever is left of the periodic interval.
+  ///
+  /// And a moment to read the till's data again, once [TillRefresh.autoAfter] has passed since
+  /// the last refresh that read everything: products, promotions and customers changed on the
+  /// web reach a till that was left in the background. Not awaited: the till keeps working while
+  /// it runs.
   void onForeground() {
     login.pollNow();
     queueSync.sync();
+    unawaited(tillRefresh.refreshIfStale());
   }
 }
 
@@ -395,6 +521,10 @@ Future<BootResult> bootstrap({
   LinkPort? link,
   PushMessagingPort? pushMessaging,
   PricingCacheStore? pricingCacheStore,
+  PaymentMethodCacheStore? paymentMethodCacheStore,
+  SerialCacheStore? serialCacheStore,
+  SerialWarningStore? serialWarningStore,
+  TillCacheStore? tillCacheStore,
   Future<void> Function() delay = _pollEvery2Seconds,
   Duration pollTimeout = _pollFor,
   DateTime Function() now = DateTime.now,
@@ -453,6 +583,10 @@ Future<BootResult> bootstrap({
       link: link,
       pushMessaging: pushMessaging,
       pricingCacheStore: pricingCacheStore,
+      paymentMethodCacheStore: paymentMethodCacheStore,
+      serialCacheStore: serialCacheStore,
+      serialWarningStore: serialWarningStore,
+      tillCacheStore: tillCacheStore,
     ),
   );
 }

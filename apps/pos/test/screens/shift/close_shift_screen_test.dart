@@ -5,17 +5,21 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/amount_entry.dart';
 import 'package:pos/screens/shift/close_shift_screen.dart';
 
 import '../../support/boot_rig.dart';
@@ -172,12 +176,12 @@ void main() {
     });
 
     // On every screen opened after login, not only the ones whose header was free.
-    testWidgets('the company avatar is in the header', (tester) async {
+    testWidgets('the user avatar is in the header', (tester) async {
       final http = RoutedHttp()..respond(summaryPath, ok(summaryBody()));
 
       await pumpClose(tester, http);
 
-      expect(find.byType(CompanyAvatar), findsOneWidget);
+      expect(find.byType(UserAvatar), findsOneWidget);
     });
 
     testWidgets('says it is loading while they are read', (tester) async {
@@ -268,18 +272,44 @@ void main() {
       }
     }
 
-    testWidgets('an uncounted drawer cannot be closed, and says why beside '
-        'the field that would fix it', (tester) async {
+    testWidgets('an uncounted drawer marks the note required, and says why '
+        'beside it', (tester) async {
       final http = RoutedHttp()..respond(summaryPath, ok(summaryBody()));
 
       await pumpClose(tester, http);
 
-      expect(tester.widget<FilledButton>(closeButton()).onPressed, isNull);
+      expect(find.text(l10n.closeShiftNotesLabelRequired), findsOneWidget);
       expect(find.text(l10n.closeShiftNoteNeededVariance), findsOneWidget);
     });
 
-    testWidgets('a note lets a drawer with a variance close', (tester) async {
+    testWidgets('closing a variance with no note says so under the note, as '
+        'an error, and closes nothing', (tester) async {
       final http = RoutedHttp()..respond(summaryPath, ok(summaryBody()));
+      await pumpClose(tester, http);
+      expect(tester.widget<FilledButton>(closeButton()).onPressed, isNotNull);
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      final notes = tester.widget<TextField>(
+        find.byKey(const Key('close-notes')),
+      );
+      expect(notes.decoration?.errorText, l10n.closeShiftNoteNeededVariance);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('close-notes')),
+          matching: find.text(l10n.closeShiftNoteNeededVariance),
+        ),
+        findsOneWidget,
+      );
+      expect(asked(http, closePath), 0);
+      expect(find.byType(CloseShiftScreen), findsOneWidget);
+    });
+
+    testWidgets('a note lets a drawer with a variance close', (tester) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(closePath, ok(closedShift()));
       await pumpClose(tester, http);
 
       await tester.enterText(
@@ -287,8 +317,10 @@ void main() {
         'Uang receh hilang',
       );
       await tester.pump();
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle(const Duration(seconds: 10));
 
-      expect(tester.widget<FilledButton>(closeButton()).onPressed, isNotNull);
+      expect(asked(http, closePath), 1);
     });
 
     testWidgets('a drawer that matches closes with no note, and asks for '
@@ -300,6 +332,44 @@ void main() {
 
       expect(tester.widget<FilledButton>(closeButton()).onPressed, isNotNull);
       expect(find.text(l10n.closeShiftNoteNeededVariance), findsNothing);
+      expect(find.text(l10n.closeShiftNotesLabel), findsOneWidget);
+      expect(find.text(l10n.closeShiftNotesLabelRequired), findsNothing);
+    });
+
+    testWidgets('what the server says about the count shows under it, and '
+        'not again at the bottom', (tester) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(
+          closePath,
+          TransportResponse(
+            status: 422,
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode({
+              'error': {
+                'message': 'Ditolak',
+                'description': 'Ditolak',
+                'details': [
+                  {'field': 'counted_cash', 'message': 'Tidak boleh negatif'},
+                ],
+              },
+            }),
+          ),
+        );
+      await pumpClose(tester, http);
+      await typed(tester, ['2', '7', '5', '00', '0']);
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AmountEntry),
+          matching: find.text('Tidak boleh negatif'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Ditolak'), findsNothing);
     });
   });
 
@@ -351,14 +421,31 @@ void main() {
 
       expect(find.text(l10n.shiftDetailVarianceNone), findsOneWidget);
       expect(find.text(l10n.closeShiftNoteNeededOverride), findsOneWidget);
-      expect(tester.widget<FilledButton>(closeButton()).onPressed, isNull);
+      expect(find.text(l10n.closeShiftNotesLabelRequired), findsOneWidget);
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('close-notes')))
+            .decoration
+            ?.errorText,
+        l10n.closeShiftNoteNeededOverride,
+      );
+      expect(asked(http, closePath), 0);
 
       await tester.enterText(
         find.byKey(const Key('close-notes')),
         'Kasir pulang',
       );
       await tester.pump();
-      expect(tester.widget<FilledButton>(closeButton()).onPressed, isNotNull);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('close-notes')))
+            .decoration
+            ?.errorText,
+        isNull,
+      );
     });
 
     testWidgets('your own drawer shows no such notice', (tester) async {
@@ -522,6 +609,21 @@ void main() {
 
       expect(find.text(l10n.closeShiftUncertain), findsOneWidget);
       expect(find.byType(CloseShiftScreen), findsOneWidget);
+    });
+
+    // A till selling on the copy kept for an offline start reaches this screen with no
+    // connection: it says closing needs one, rather than trying behind the cashier's back.
+    testWidgets('without a connection, says closing a shift needs one', (
+      tester,
+    ) async {
+      final http = RoutedHttp()..fail(summaryPath);
+      await pumpClose(tester, http);
+
+      expect(
+        find.textContaining('Menutup shift butuh koneksi ke server'),
+        findsOneWidget,
+      );
+      expect(http.count(closePath), 0);
     });
 
     testWidgets('a server error is told the same way: it may have committed '

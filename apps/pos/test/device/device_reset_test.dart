@@ -8,6 +8,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache_fake.dart';
+import 'package:pn_pos/src/pos_payment_method_cache_fake.dart';
+import 'package:pn_pos/src/pos_tender.dart';
+import 'package:pn_pos/src/pos_serial_cache.dart';
+import 'package:pn_pos/src/pos_serial_cache_fake.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
+import 'package:pn_types/src/master_data.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
@@ -57,6 +67,10 @@ class Rig {
   final holdStore = FakeHoldOrderStore();
   final pendingSaleStore = FakePendingSaleStore();
   final pricingCache = FakePricingCacheStore();
+  final paymentMethodCache = FakePaymentMethodCacheStore();
+  final serialCache = FakeSerialCacheStore();
+  final serialWarnings = FakeSerialWarningStore();
+  final tillCache = FakeTillCacheStore();
   final analytics = FakeAnalytics();
 
   DeviceResetDeps get deps => (
@@ -65,6 +79,10 @@ class Rig {
     holdStore: holdStore,
     pendingSaleStore: pendingSaleStore,
     pricingCache: pricingCache,
+    paymentMethodCache: paymentMethodCache,
+    serialCache: serialCache,
+    serialWarnings: serialWarnings,
+    tillCache: tillCache,
     analytics: analytics,
   );
 
@@ -102,7 +120,7 @@ const _draft = POSCheckoutDTO(
       price: 15000,
     ),
   ],
-  payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+  payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
 );
 
 PendingSale _queued({
@@ -187,6 +205,54 @@ void main() {
       expect(rig.pricingCache.clears, 1);
     });
 
+    // The company's payment methods are the tenant's, like its prices.
+    test('the stored payment methods go with them', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.paymentMethodCache.write('comp_1', const [
+        TenderMethodOption(code: '01JPM', name: 'Dompet Toko'),
+      ]);
+
+      await resetDevice(rig.deps);
+
+      expect(await rig.paymentMethodCache.read('comp_1'), isNull);
+      expect(rig.paymentMethodCache.clears, 1);
+    });
+
+    test(
+      'the stock numbers and the notes of dropped numbers go with them',
+      () async {
+        final rig = Rig()..answer();
+        await rig.pair();
+        await rig.serialCache.write(
+          'comp_1',
+          'out_1',
+          const SerialCache(numbers: [], syncedAt: '2026-12-12T03:00:00.000Z'),
+        );
+        await rig.serialWarnings.put(
+          const SerialWarningEntry(
+            companyId: 'comp_1',
+            clientRef: 'ref_1',
+            paidAt: '2026-12-12T03:00:00.000Z',
+            warnings: [
+              POSSerialWarning(
+                lineNo: 1,
+                number: '356938035643809',
+                code: 'serial_not_available',
+              ),
+            ],
+          ),
+        );
+
+        await resetDevice(rig.deps);
+
+        expect(await rig.serialCache.read('comp_1', 'out_1'), isNull);
+        expect(await rig.serialWarnings.readAll('comp_1'), isEmpty);
+        expect(rig.serialCache.clears, 1);
+        expect(rig.serialWarnings.clears, 1);
+      },
+    );
+
     test('and they go from a tablet that was never paired', () async {
       final rig = Rig();
       await rig.holdStore.writeAll([_basket('a', 'out_old')]);
@@ -194,6 +260,66 @@ void main() {
       await resetDevice(rig.deps);
 
       expect(await rig.holdStore.readAll(), isEmpty);
+    });
+
+    // The copy of the till's first screen holds the tenant's products, stock and customers.
+    test('the copy of the till goes with them, every company of it', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      final at = DateTime.utc(2026, 12, 13);
+      for (final (company, outlet) in [('comp_1', 'out_1'), ('comp_9', 'x')]) {
+        await rig.tillCache.write(
+          company,
+          outlet,
+          TillCache(
+            customers: TillCachePart(
+              value: const [Contact(id: 'c1', name: 'Budi')],
+              savedAt: at,
+            ),
+          ),
+        );
+      }
+
+      await resetDevice(rig.deps);
+
+      expect(await rig.tillCache.read('comp_1', 'out_1'), const TillCache());
+      expect(await rig.tillCache.read('comp_9', 'x'), const TillCache());
+      expect(rig.tillCache.clears, 1);
+    });
+
+    // The shift gate's last answer names a cashier's open drawer: a reset must not leave it for
+    // whoever pairs the tablet next.
+    test('the kept shift context goes with them', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.tillCache.writeShiftContext(
+        'comp_1',
+        'out_1',
+        'user_1',
+        KeptShiftContext(
+          preferences: const POSPreferences(requireShift: false),
+          savedAt: DateTime.utc(2026, 12, 13),
+        ),
+      );
+
+      await resetDevice(rig.deps);
+
+      expect(
+        await rig.tillCache.readShiftContext('comp_1', 'out_1', 'user_1'),
+        isNull,
+      );
+    });
+
+    // Nothing is touched while a sale is still queued, the copy included.
+    test('the copy stays while the queue blocks the reset', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.pendingSaleStore.enqueue(_queued());
+
+      final outcome = await resetDevice(rig.deps);
+
+      expect(outcome, DeviceResetOutcome.queueNotEmpty);
+      expect(rig.tillCache.clears, 0);
     });
   });
 

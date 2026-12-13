@@ -41,12 +41,8 @@ const payload = POSCheckoutDTO(
     ),
   ],
   payments: [
-    POSTenderDTO(method: POSTenderMethod.cash, amount: 50000),
-    POSTenderDTO(
-      method: POSTenderMethod.qris,
-      amount: 49000,
-      reference: 'private-reference',
-    ),
+    POSTenderDTO(method: 'CASH', amount: 50000),
+    POSTenderDTO(method: 'QRIS', amount: 49000, reference: 'private-reference'),
   ],
 );
 

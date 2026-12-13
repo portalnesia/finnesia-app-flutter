@@ -6,6 +6,7 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
 
 /// Asks what to call a basket about to be held. Resolves to the name (possibly empty, which means
@@ -42,6 +43,7 @@ class _HoldNameDialogState extends State<_HoldNameDialog> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return AlertDialog(
+      constraints: PnDialog.form,
       title: Text(l10n.tillHoldTitle),
       content: TextField(
         key: const Key('hold-name'),

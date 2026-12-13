@@ -7,9 +7,11 @@
 
 import 'dart:convert';
 
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/price_resolver.dart';
 import 'package:pn_types/src/pos_promotion.dart'
     show POSDiscountOverrideKind, POSInitialDiscountSource;
@@ -129,6 +131,17 @@ Map<String, Object?> _toRow(HeldOrder o) => {
           'initial_discount_overridden': l.initialDiscountOverridden,
           'promotions': l.promotions?.map((p) => p.toJson()).toList(),
           'excludes_header_discount': l.excludesHeaderDiscount,
+          // The numbers of the line (`plan/nomor-seri`): the ones typed or scanned, the numbered
+          // parts of a bundle, and the numbers of each part. Absent on a basket held before them,
+          // and on a line of goods that carry none.
+          'serials': l.serials?.map((s) => s.toJson()).toList(),
+          'bundle_components': l.bundleComponents
+              ?.map((c) => c.toJson())
+              .toList(),
+          'component_serials': l.componentSerials?.map(
+            (productId, list) =>
+                MapEntry(productId, [for (final s in list) s.toJson()]),
+          ),
         },
     ],
     'header_discount_percent': o.headerDiscountPercent,
@@ -142,6 +155,9 @@ Map<String, Object?> _toRow(HeldOrder o) => {
     // The customer's name, for the basket's bill and for the resumed basket offline; in the JSON
     // for the reason the pricing is. Absent on a basket held before it, which reads as none.
     'customer_name': o.customerName,
+    // The channel the cashier picked (`plan/saluran-penjualan`), in the JSON for the reason the
+    // percent is. Absent (null, or a basket held before channels) is the outlet's default.
+    'sales_channel_id': o.salesChannelId,
     // In the same JSON for the reason the percent is: a column would need a schema step, and it
     // is only ever read together with the lines.
     'promotion_header': {
@@ -180,6 +196,9 @@ CartLine _readLine(Map<String, Object?> l) {
   final source = l['price_source'] as String?;
   final initial = l['initial_discount'] as Map<String, dynamic>?;
   final promotions = l['promotions'] as List<Object?>?;
+  final serials = l['serials'] as List<Object?>?;
+  final components = l['bundle_components'] as List<Object?>?;
+  final componentSerials = l['component_serials'] as Map<String, Object?>?;
   return CartLine(
     id: l['id']! as String,
     product: Product.fromJson(l['product']! as Map<String, dynamic>),
@@ -201,8 +220,25 @@ CartLine _readLine(Map<String, Object?> l) {
               AppliedLinePromo.fromJson(p! as Map<String, dynamic>),
           ],
     excludesHeaderDiscount: l['excludes_header_discount'] as bool?,
+    serials: serials == null ? null : _readSerials(serials),
+    bundleComponents: components == null
+        ? null
+        : [
+            for (final c in components)
+              BundleSerialComponent.fromJson(c! as Map<String, dynamic>),
+          ],
+    componentSerials: componentSerials == null
+        ? null
+        : {
+            for (final e in componentSerials.entries)
+              e.key: _readSerials(e.value! as List<Object?>),
+          },
   );
 }
+
+List<CartSerial> _readSerials(List<Object?> stored) => [
+  for (final s in stored) CartSerial.fromJson(s! as Map<String, dynamic>),
+];
 
 LineInitialDiscount? _readInitialDiscount(Map<String, dynamic>? stored) {
   if (stored == null) return null;
@@ -238,6 +274,9 @@ HeldOrder _fromRow(Map<String, Object?> row) {
     customerMemo: row['customer_memo'] as String?,
     tableNumber: row['table_number'] as String?,
     queueNumber: row['queue_number'] as String?,
+    salesChannelId: stored is Map<String, Object?>
+        ? stored['sales_channel_id'] as String?
+        : null,
     headerDiscount: row['header_discount']! as num,
     headerDiscountPercent: percent,
     heldAt: row['held_at']! as String,

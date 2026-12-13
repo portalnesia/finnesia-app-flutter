@@ -13,7 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/amount_entry.dart';
 import 'package:pos/screens/shift/cash_movement_sheet.dart';
 
 import '../../support/boot_rig.dart';
@@ -220,47 +222,169 @@ void filling() {
       expect(find.text(l10n.cashMovementReasonRequired), findsOneWidget);
     });
 
-    testWidgets(
-      'draws the save button differently while it cannot be pressed',
-      (tester) async {
-        final http = RoutedHttp();
-        backend(http);
-        await openSheet(tester, http);
-        Color? fill() => tester
-            .widget<Material>(
-              find.descendant(of: saveButton, matching: find.byType(Material)),
-            )
-            .color;
-        final waiting = fill();
+    testWidgets('says the amount is required too', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      await openSheet(tester, http);
 
-        await fillAmountAndReason(tester);
-        await tester.pumpAndSettle();
+      expect(find.text(l10n.cashMovementAmountRequired), findsOneWidget);
+      expect(find.text(l10n.cashMovementAmount), findsNothing);
+    });
 
-        expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
-        expect(fill(), isNot(waiting));
-      },
-    );
+    testWidgets('opens without a word of what is missing: the cashier has '
+        'not reached those fields yet', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      await openSheet(tester, http);
 
-    testWidgets('cannot be saved without an amount and a reason', (
+      expect(find.text(l10n.cashMovementAmountMissing), findsNothing);
+      expect(find.text(l10n.cashMovementReasonMissing), findsNothing);
+    });
+
+    testWidgets('saving with nothing entered says under each field what it '
+        'needs, and sends nothing', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      await openSheet(tester, http);
+      expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
+
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AmountEntry),
+          matching: find.text(l10n.cashMovementAmountMissing),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('movement-reason')),
+          matching: find.text(l10n.cashMovementReasonMissing),
+        ),
+        findsOneWidget,
+      );
+      expect(asked(http, movementPath), 0);
+      expect(find.byType(CashMovementSheet), findsOneWidget);
+    });
+
+    testWidgets('a field filled in after that stops saying what it needs', (
       tester,
     ) async {
       final http = RoutedHttp();
       backend(http);
       await openSheet(tester, http);
-      expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
-
-      await typeAmount(tester, ['5', '00', '0']);
-      expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byKey(const Key('movement-reason')),
         'Beli galon',
       );
       await tester.pump();
-      expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
+
+      expect(find.text(l10n.cashMovementReasonMissing), findsNothing);
+      expect(find.text(l10n.cashMovementAmountMissing), findsOneWidget);
+    });
+  });
+
+  group('what the server says about a field', () {
+    testWidgets('shows under that field, and not again at the bottom', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      backend(http);
+      http.respond(
+        movementPath,
+        refusedOn([
+          {'field': 'reason', 'message': 'Alasan terlalu panjang'},
+        ]),
+      );
+      await openSheet(tester, http);
+      await fillAmountAndReason(tester);
+
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('movement-reason')),
+          matching: find.text('Alasan terlalu panjang'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Alasan terlalu panjang'), findsOneWidget);
+      expect(find.text('Ditolak'), findsNothing);
+      expect(find.text(l10n.cashMovementRefused), findsNothing);
+    });
+
+    testWidgets('the amount and the account get theirs too', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      http.respond(
+        movementPath,
+        refusedOn([
+          {'field': 'amount', 'message': 'Jumlah terlalu besar'},
+          {'field': 'account_id', 'message': 'Akun tidak valid'},
+        ]),
+      );
+      await openSheet(tester, http);
+      await fillAmountAndReason(tester);
+
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AmountEntry),
+          matching: find.text('Jumlah terlalu besar'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('movement-account')),
+          matching: find.text('Akun tidak valid'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Ditolak'), findsNothing);
+    });
+
+    testWidgets('a detail with no field stays at the bottom', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      http.respond(
+        movementPath,
+        refusedOn([
+          {'message': 'Shift sudah ditutup'},
+        ]),
+      );
+      await openSheet(tester, http);
+      await fillAmountAndReason(tester);
+
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ditolak'), findsOneWidget);
     });
   });
 }
+
+/// A 422 whose details name the fields they are about, as the server's validator sends it.
+TransportResponse refusedOn(List<Map<String, Object?>> details) =>
+    TransportResponse(
+      status: 422,
+      headers: const {'content-type': 'application/json'},
+      body: jsonEncode({
+        'error': {
+          'message': 'Ditolak',
+          'description': 'Ditolak',
+          'details': details,
+        },
+      }),
+    );
 
 Future<void> fillAmountAndReason(WidgetTester tester) async {
   await typeAmount(tester, ['5', '00', '0']);
@@ -288,15 +412,25 @@ void choosingAnAccount() {
     });
 
     testWidgets('is required once the company has a drawer account, and '
-        'saving waits for it', (tester) async {
+        'saving without it says so under the account', (tester) async {
       final http = RoutedHttp();
       backend(http, cashAccountId: 'drawer');
       await openSheet(tester, http);
 
       await fillAmountAndReason(tester);
-
       expect(find.text(l10n.cashMovementAccountRequired), findsOneWidget);
-      expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
+
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('movement-account')),
+          matching: find.text(l10n.cashMovementAccountMissing),
+        ),
+        findsOneWidget,
+      );
+      expect(asked(http, movementPath), 0);
     });
 
     testWidgets('is picked from a list of its own, and shown once picked', (

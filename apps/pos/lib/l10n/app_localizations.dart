@@ -106,7 +106,7 @@ abstract class L10n {
   /// No description provided for @shiftLoadFailed.
   ///
   /// In id, this message translates to:
-  /// **'Belum bisa membaca data shift. Periksa koneksi lalu coba lagi.'**
+  /// **'Tablet belum terhubung ke server. Sambungkan ke internet, lalu coba lagi. Tanpa internet, kasir hanya bisa dibuka dari data shift yang dibaca di tablet ini dalam 12 jam terakhir.'**
   String get shiftLoadFailed;
 
   /// No description provided for @shiftRequiredTitle.
@@ -142,7 +142,7 @@ abstract class L10n {
   /// No description provided for @shiftOpenUnavailable.
   ///
   /// In id, this message translates to:
-  /// **'Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.'**
+  /// **'Membuka shift butuh koneksi ke server. Periksa internet, lalu coba lagi.'**
   String get shiftOpenUnavailable;
 
   /// No description provided for @shiftOpening.
@@ -514,7 +514,7 @@ abstract class L10n {
   /// No description provided for @pairingCodeHint.
   ///
   /// In id, this message translates to:
-  /// **'Kode ada di dashboard Finnesia, menu Outlet.'**
+  /// **'Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.'**
   String get pairingCodeHint;
 
   /// No description provided for @pairingSubmit.
@@ -2323,6 +2323,12 @@ abstract class L10n {
   /// **'Komplimen'**
   String get posTenderMethodKOMPLIMEN;
 
+  /// No description provided for @posTenderMethodGIRO.
+  ///
+  /// In id, this message translates to:
+  /// **'Giro'**
+  String get posTenderMethodGIRO;
+
   /// No description provided for @posTenderAmount.
   ///
   /// In id, this message translates to:
@@ -2386,7 +2392,7 @@ abstract class L10n {
   /// No description provided for @posInsufficientCash.
   ///
   /// In id, this message translates to:
-  /// **'Uang kurang'**
+  /// **'Pembayaran belum menutup tagihan. Tambahkan kekurangannya.'**
   String get posInsufficientCash;
 
   /// No description provided for @posPaymentSuccess.
@@ -2902,7 +2908,7 @@ abstract class L10n {
   /// No description provided for @closeShiftLoadFailed.
   ///
   /// In id, this message translates to:
-  /// **'Angka shift belum bisa dibaca. Periksa koneksi, lalu coba lagi.'**
+  /// **'Menutup shift butuh koneksi ke server. Periksa internet, lalu coba lagi.'**
   String get closeShiftLoadFailed;
 
   /// No description provided for @closeShiftOverrideNotice.
@@ -3748,8 +3754,20 @@ abstract class L10n {
   /// No description provided for @tillBillDiscountAllExclusive.
   ///
   /// In id, this message translates to:
-  /// **'Semua barang memakai promo yang tidak bisa digabung dengan diskon lain, jadi nota ini tidak bisa diberi diskon.'**
+  /// **'Semua barang sudah kena promo yang tidak bisa digabung, jadi nota ini tidak bisa diberi diskon tambahan.'**
   String get tillBillDiscountAllExclusive;
+
+  /// No description provided for @tillBillDiscountPromoLocked.
+  ///
+  /// In id, this message translates to:
+  /// **'Sudah kena promo {name}, jadi nota ini tidak bisa diberi diskon tambahan.'**
+  String tillBillDiscountPromoLocked(String name);
+
+  /// No description provided for @tillBillDiscountCapped.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon nota paling besar {amount}, karena barang lain sudah kena promo yang tidak bisa digabung.'**
+  String tillBillDiscountCapped(String amount);
 
   /// No description provided for @tillPromoShort.
   ///
@@ -3790,8 +3808,98 @@ abstract class L10n {
   /// No description provided for @tillPromoExclusiveLocked.
   ///
   /// In id, this message translates to:
-  /// **'{name} tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.'**
+  /// **'Sudah kena promo {name}, jadi barang ini tidak bisa diberi diskon tambahan.'**
   String tillPromoExclusiveLocked(String name);
+
+  /// No description provided for @tillPromoTransactionAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo Transaksi, ada promo yang bisa dipakai'**
+  String get tillPromoTransactionAvailable;
+
+  /// No description provided for @tillPromoTransactionInUse.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo Transaksi, ada promo terpasang'**
+  String get tillPromoTransactionInUse;
+
+  /// No description provided for @tillPromoTransactionInUseAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo Transaksi, ada promo terpasang dan ada promo lain yang bisa dipakai'**
+  String get tillPromoTransactionInUseAvailable;
+
+  /// No description provided for @tillLineDiscountPromoAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon Baris, ada promo untuk barang ini'**
+  String get tillLineDiscountPromoAvailable;
+
+  /// No description provided for @tillLineDiscountInUse.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon Baris, sudah ada diskon'**
+  String get tillLineDiscountInUse;
+
+  /// No description provided for @tillLineDiscountInUsePromoAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskon Baris, sudah ada diskon dan ada promo lain untuk barang ini'**
+  String get tillLineDiscountInUsePromoAvailable;
+
+  /// No description provided for @tillLineNoteFilled.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan baris, sudah diisi'**
+  String get tillLineNoteFilled;
+
+  /// No description provided for @tillPromoReasonMinQty.
+  ///
+  /// In id, this message translates to:
+  /// **'Beli minimal {need} {item} (baru {have})'**
+  String tillPromoReasonMinQty(String need, String item, String have);
+
+  /// No description provided for @tillPromoReasonItems.
+  ///
+  /// In id, this message translates to:
+  /// **'barang promo ini'**
+  String get tillPromoReasonItems;
+
+  /// No description provided for @tillPromoReasonMinAmount.
+  ///
+  /// In id, this message translates to:
+  /// **'Belanja minimal {need} (baru {have})'**
+  String tillPromoReasonMinAmount(String need, String have);
+
+  /// No description provided for @tillPromoReasonNotCombinable.
+  ///
+  /// In id, this message translates to:
+  /// **'Barang ini sudah kena promo {name}, jadi promo ini tidak bisa ditambahkan'**
+  String tillPromoReasonNotCombinable(String name);
+
+  /// No description provided for @tillPromoReasonNotCombinableBill.
+  ///
+  /// In id, this message translates to:
+  /// **'Nota ini sudah kena promo {name}, jadi promo ini tidak bisa ditambahkan'**
+  String tillPromoReasonNotCombinableBill(String name);
+
+  /// No description provided for @tillPromoReasonAllNotCombinable.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini tidak bisa ditambahkan'**
+  String get tillPromoReasonAllNotCombinable;
+
+  /// No description provided for @tillPromoReasonOtherLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Diskonnya diberikan ke barang lain yang lebih murah di keranjang'**
+  String get tillPromoReasonOtherLine;
+
+  /// No description provided for @tillPromoReasonNotApplied.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum bisa dipakai di keranjang ini'**
+  String get tillPromoReasonNotApplied;
 
   /// No description provided for @tillInitialDiscountChange.
   ///
@@ -3810,6 +3918,532 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Diskon awal baru untuk {name}. Perubahan dicatat di riwayat penjualan.'**
   String tillInitialDiscountChangeDesc(String name);
+
+  /// No description provided for @serialKindUnique.
+  ///
+  /// In id, this message translates to:
+  /// **'IMEI'**
+  String get serialKindUnique;
+
+  /// No description provided for @serialKindBatch.
+  ///
+  /// In id, this message translates to:
+  /// **'nomor produksi'**
+  String get serialKindBatch;
+
+  /// No description provided for @serialLineUnique.
+  ///
+  /// In id, this message translates to:
+  /// **'IMEI: {numbers}'**
+  String serialLineUnique(String numbers);
+
+  /// No description provided for @serialLineBatch.
+  ///
+  /// In id, this message translates to:
+  /// **'No. Produksi: {numbers}'**
+  String serialLineBatch(String numbers);
+
+  /// No description provided for @serialLineMore.
+  ///
+  /// In id, this message translates to:
+  /// **'+{count} lainnya'**
+  String serialLineMore(String count);
+
+  /// No description provided for @serialLineEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi {kind}'**
+  String serialLineEmpty(String kind);
+
+  /// No description provided for @serialLineMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'kurang {count}'**
+  String serialLineMissing(String count);
+
+  /// No description provided for @serialLineOpen.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi {kind} {product}, terisi {filled} dari {quantity}'**
+  String serialLineOpen(
+    String kind,
+    String product,
+    String filled,
+    String quantity,
+  );
+
+  /// No description provided for @serialStepperLocked.
+  ///
+  /// In id, this message translates to:
+  /// **'Jumlah {product} mengikuti IMEI-nya. Tambah dengan memindai IMEI atau mengetuk barangnya, kurangi dengan menghapus IMEI-nya.'**
+  String serialStepperLocked(String product);
+
+  /// No description provided for @serialPayMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Lengkapi {kind} {product} ({filled} dari {quantity}).'**
+  String serialPayMissing(
+    String kind,
+    String product,
+    String filled,
+    String quantity,
+  );
+
+  /// No description provided for @serialPayExceeds.
+  ///
+  /// In id, this message translates to:
+  /// **'{product} punya {filled} nomor untuk {quantity} barang. Hapus nomor yang berlebih.'**
+  String serialPayExceeds(String product, String filled, String quantity);
+
+  /// No description provided for @serialNotAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Nomor {number} tidak ada di stok outlet ini, atau sudah dipakai di keranjang atau transaksi ditahan. Pilih nomor lain.'**
+  String serialNotAvailable(String number);
+
+  /// No description provided for @serialUnseen.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum terlihat di stok perangkat'**
+  String get serialUnseen;
+
+  /// No description provided for @serialDuplicateCart.
+  ///
+  /// In id, this message translates to:
+  /// **'Nomor {number} sudah ada di keranjang ini.'**
+  String serialDuplicateCart(String number);
+
+  /// No description provided for @serialDuplicateHeld.
+  ///
+  /// In id, this message translates to:
+  /// **'Nomor {number} sudah dipakai di transaksi yang ditahan. Lanjutkan transaksi itu, atau hapus nomornya dari sana dulu.'**
+  String serialDuplicateHeld(String number);
+
+  /// No description provided for @serialCountExceeds.
+  ///
+  /// In id, this message translates to:
+  /// **'Nomor {number} melebihi jumlah barang di baris ini.'**
+  String serialCountExceeds(String number);
+
+  /// No description provided for @serialScanNoProduct.
+  ///
+  /// In id, this message translates to:
+  /// **'Nomor {number} milik barang yang belum dimuat di perangkat ini. Cari barangnya dulu di katalog, lalu pindai lagi.'**
+  String serialScanNoProduct(String number);
+
+  /// No description provided for @serialAutofillShort.
+  ///
+  /// In id, this message translates to:
+  /// **'Stok nomor produksi {product} di perangkat hanya cukup untuk {filled} dari {quantity}. Isi sisanya di dialog nomor.'**
+  String serialAutofillShort(String product, String filled, String quantity);
+
+  /// No description provided for @mergeSerialConflict.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak bisa digabung: IMEI {numbers} ada di kedua transaksi. Hapus IMEI itu dari salah satunya dulu.'**
+  String mergeSerialConflict(String numbers);
+
+  /// No description provided for @moveSerialConflict.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak bisa dipindah: IMEI {numbers} sudah ada di {name}.'**
+  String moveSerialConflict(String numbers, String name);
+
+  /// No description provided for @splitSerialPick.
+  ///
+  /// In id, this message translates to:
+  /// **'IMEI yang ikut dibayar'**
+  String get splitSerialPick;
+
+  /// No description provided for @moveSerialPick.
+  ///
+  /// In id, this message translates to:
+  /// **'IMEI yang ikut dipindah'**
+  String get moveSerialPick;
+
+  /// No description provided for @receiptSerial.
+  ///
+  /// In id, this message translates to:
+  /// **'SN'**
+  String get receiptSerial;
+
+  /// No description provided for @receiptBatch.
+  ///
+  /// In id, this message translates to:
+  /// **'No. Produksi'**
+  String get receiptBatch;
+
+  /// No description provided for @receiptExpiry.
+  ///
+  /// In id, this message translates to:
+  /// **'ED'**
+  String get receiptExpiry;
+
+  /// No description provided for @receiptComponent.
+  ///
+  /// In id, this message translates to:
+  /// **'Komponen'**
+  String get receiptComponent;
+
+  /// No description provided for @serialComponentTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Komponen: {component} ({bundle})'**
+  String serialComponentTitle(String component, String bundle);
+
+  /// No description provided for @serialComponentLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{component}: {text}'**
+  String serialComponentLine(String component, String text);
+
+  /// No description provided for @serialBundleRecipeUnknown.
+  ///
+  /// In id, this message translates to:
+  /// **'Komponen {bundle} belum bisa dibaca. Nomornya diisi nanti lewat Pengisian Nomor Seri di backoffice.'**
+  String serialBundleRecipeUnknown(String bundle);
+
+  /// No description provided for @serialWarnedStatus.
+  ///
+  /// In id, this message translates to:
+  /// **'Terkirim, ada nomor yang dilepas'**
+  String get serialWarnedStatus;
+
+  /// No description provided for @serialWarnedSale.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan {number}'**
+  String serialWarnedSale(String number);
+
+  /// No description provided for @serialWarningRow.
+  ///
+  /// In id, this message translates to:
+  /// **'{product}: nomor {number} dilepas, {reason}.'**
+  String serialWarningRow(String product, String number, String reason);
+
+  /// No description provided for @serialWarningLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Baris {line}'**
+  String serialWarningLine(String line);
+
+  /// No description provided for @serialReasonNotAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'tidak ada di stok gudang outlet'**
+  String get serialReasonNotAvailable;
+
+  /// No description provided for @serialReasonFeatureOff.
+  ///
+  /// In id, this message translates to:
+  /// **'add-on Nomor Seri/Produksi tidak aktif'**
+  String get serialReasonFeatureOff;
+
+  /// No description provided for @serialReasonDuplicate.
+  ///
+  /// In id, this message translates to:
+  /// **'tertulis dua kali di penjualan ini'**
+  String get serialReasonDuplicate;
+
+  /// No description provided for @serialReasonOther.
+  ///
+  /// In id, this message translates to:
+  /// **'tidak bisa dicatat'**
+  String get serialReasonOther;
+
+  /// No description provided for @serialWarnedHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan sudah tercatat tanpa nomor ini. Lengkapi nomornya lewat Pengisian Nomor Seri di backoffice.'**
+  String get serialWarnedHint;
+
+  /// No description provided for @serialWarnedDismiss.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup catatan penjualan {number}'**
+  String serialWarnedDismiss(String number);
+
+  /// No description provided for @serialWarnedBadge.
+  ///
+  /// In id, this message translates to:
+  /// **'Nomor belum lengkap'**
+  String get serialWarnedBadge;
+
+  /// No description provided for @serialWarnedTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Nomor yang dilepas saat penjualan dikirim'**
+  String get serialWarnedTitle;
+
+  /// No description provided for @serialDialogTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'No. Seri/Produksi: {product}'**
+  String serialDialogTitle(String product);
+
+  /// No description provided for @serialCounter.
+  ///
+  /// In id, this message translates to:
+  /// **'Terisi {filled} dari {quantity}'**
+  String serialCounter(String filled, String quantity);
+
+  /// No description provided for @serialNumberHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Ketik atau pindai nomor, lalu tekan Enter'**
+  String get serialNumberHint;
+
+  /// No description provided for @serialAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah'**
+  String get serialAdd;
+
+  /// No description provided for @serialQuantity.
+  ///
+  /// In id, this message translates to:
+  /// **'Kuantitas'**
+  String get serialQuantity;
+
+  /// No description provided for @serialRemove.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus nomor {number}'**
+  String serialRemove(String number);
+
+  /// No description provided for @serialEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada nomor di baris ini.'**
+  String get serialEmpty;
+
+  /// No description provided for @serialSave.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan'**
+  String get serialSave;
+
+  /// No description provided for @serialCancel.
+  ///
+  /// In id, this message translates to:
+  /// **'Batal'**
+  String get serialCancel;
+
+  /// No description provided for @serialAutofill.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi otomatis'**
+  String get serialAutofill;
+
+  /// No description provided for @serialPick.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih nomor dari gudang'**
+  String get serialPick;
+
+  /// No description provided for @serialSearchPlaceholder.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari nomor...'**
+  String get serialSearchPlaceholder;
+
+  /// No description provided for @serialSearchEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada nomor yang cocok di gudang ini.'**
+  String get serialSearchEmpty;
+
+  /// No description provided for @serialAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Sisa {quantity}'**
+  String serialAvailable(String quantity);
+
+  /// No description provided for @serialExpired.
+  ///
+  /// In id, this message translates to:
+  /// **'Kedaluwarsa'**
+  String get serialExpired;
+
+  /// No description provided for @serialZeroQuantity.
+  ///
+  /// In id, this message translates to:
+  /// **'Kuantitas nomor {number} masih 0. Isi jumlahnya, atau hapus nomornya.'**
+  String serialZeroQuantity(String number);
+
+  /// No description provided for @tillRefresh.
+  ///
+  /// In id, this message translates to:
+  /// **'Perbarui data'**
+  String get tillRefresh;
+
+  /// No description provided for @tillRefreshFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum bisa memperbarui {parts}. Kasir tetap memakai data terakhir; coba lagi saat koneksi kembali.'**
+  String tillRefreshFailed(String parts);
+
+  /// No description provided for @tillRefreshPartProducts.
+  ///
+  /// In id, this message translates to:
+  /// **'produk'**
+  String get tillRefreshPartProducts;
+
+  /// No description provided for @tillRefreshPartStock.
+  ///
+  /// In id, this message translates to:
+  /// **'stok'**
+  String get tillRefreshPartStock;
+
+  /// No description provided for @tillRefreshPartPricing.
+  ///
+  /// In id, this message translates to:
+  /// **'promo dan harga khusus'**
+  String get tillRefreshPartPricing;
+
+  /// No description provided for @tillRefreshPartCustomers.
+  ///
+  /// In id, this message translates to:
+  /// **'pelanggan'**
+  String get tillRefreshPartCustomers;
+
+  /// No description provided for @tillRefreshPartSettings.
+  ///
+  /// In id, this message translates to:
+  /// **'pengaturan kasir'**
+  String get tillRefreshPartSettings;
+
+  /// No description provided for @tillRefreshPartSerials.
+  ///
+  /// In id, this message translates to:
+  /// **'nomor seri'**
+  String get tillRefreshPartSerials;
+
+  /// No description provided for @tillRefreshPartPermissions.
+  ///
+  /// In id, this message translates to:
+  /// **'izin kasir'**
+  String get tillRefreshPartPermissions;
+
+  /// No description provided for @tillRefreshPartPaymentMethods.
+  ///
+  /// In id, this message translates to:
+  /// **'metode pembayaran'**
+  String get tillRefreshPartPaymentMethods;
+
+  /// No description provided for @tillRefreshPartProfile.
+  ///
+  /// In id, this message translates to:
+  /// **'profil'**
+  String get tillRefreshPartProfile;
+
+  /// No description provided for @tillPricingStale.
+  ///
+  /// In id, this message translates to:
+  /// **'Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.'**
+  String get tillPricingStale;
+
+  /// No description provided for @tillStatusCopy.
+  ///
+  /// In id, this message translates to:
+  /// **'Data terakhir diperbarui {time}'**
+  String tillStatusCopy(String time);
+
+  /// No description provided for @tillStatusOfflineShift.
+  ///
+  /// In id, this message translates to:
+  /// **'Offline, memakai shift terakhir ({time})'**
+  String tillStatusOfflineShift(String time);
+
+  /// No description provided for @shiftEndedElsewhere.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift yang Anda pakai sudah ditutup di perangkat lain. Penjualan yang tersimpan di tablet ini tetap akan dikirim.'**
+  String get shiftEndedElsewhere;
+
+  /// No description provided for @shiftEndedElsewhereCartHeld.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar disimpan sebagai pesanan tertahan: buka lagi lewat tombol Ditahan setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.'**
+  String get shiftEndedElsewhereCartHeld;
+
+  /// No description provided for @shiftEndedElsewhereCartNotStored.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.'**
+  String get shiftEndedElsewhereCartNotStored;
+
+  /// No description provided for @tillDetailSalesChannel.
+  ///
+  /// In id, this message translates to:
+  /// **'Saluran Penjualan'**
+  String get tillDetailSalesChannel;
+
+  /// No description provided for @tillDetailSalesChannelLocked.
+  ///
+  /// In id, this message translates to:
+  /// **'Mengganti saluran butuh izin Ganti Saluran Penjualan di Kasir. Minta pemilik toko memberikan izin itu.'**
+  String get tillDetailSalesChannelLocked;
+
+  /// No description provided for @tillSalesChannelMark.
+  ///
+  /// In id, this message translates to:
+  /// **'Saluran penjualan: {name}'**
+  String tillSalesChannelMark(String name);
+
+  /// No description provided for @tillGridBasePrice.
+  ///
+  /// In id, this message translates to:
+  /// **'Harga jual'**
+  String get tillGridBasePrice;
+
+  /// No description provided for @quickProductNameRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama produk (wajib)'**
+  String get quickProductNameRequired;
+
+  /// No description provided for @quickCustomerNameRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama pelanggan (wajib)'**
+  String get quickCustomerNameRequired;
+
+  /// No description provided for @cashMovementAmountRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Jumlah (wajib)'**
+  String get cashMovementAmountRequired;
+
+  /// No description provided for @cashMovementAmountMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi jumlah yang lebih dari nol.'**
+  String get cashMovementAmountMissing;
+
+  /// No description provided for @cashMovementReasonMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Tulis untuk apa uang ini.'**
+  String get cashMovementReasonMissing;
+
+  /// No description provided for @cashMovementAccountMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih akun di sisi lain mutasi ini.'**
+  String get cashMovementAccountMissing;
+
+  /// No description provided for @closeShiftNotesLabelRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan (wajib)'**
+  String get closeShiftNotesLabelRequired;
+
+  /// No description provided for @pairingCodeLabelRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Kode pairing (wajib)'**
+  String get pairingCodeLabelRequired;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

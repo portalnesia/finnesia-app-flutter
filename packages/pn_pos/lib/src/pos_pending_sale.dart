@@ -25,8 +25,7 @@ part 'pos_pending_sale.g.dart';
 /// Ported from `PendingSaleStatus` in
 /// `finnesia-monorepo/apps/web/src/lib/pos-offline-queue.ts`.
 ///
-/// An enum with a wire value rather than a plain string, for the reason `POSTenderMethod`
-/// gives: the value is stored in a `TEXT` column and filtered on by a query, so a rename of
+/// An enum with a wire value rather than a plain string: the value is stored in a `TEXT` column and filtered on by a query, so a rename of
 /// the Dart case must not silently change what the database holds. [tryParse] answers `null`
 /// for a value it does not know — deliberately **not** a default, because a row whose status
 /// is unreadable is a row this app cannot act on, and the queue's contract is to throw rather
@@ -205,9 +204,18 @@ abstract class PendingSale with _$PendingSale {
 ///
 /// `discount_amount` is **not** passed through it: the source checks `!== undefined`, so a
 /// zero discount is a stated discount and is sent. The two checks differ on purpose.
+///
+/// ## `from_queue`
+///
+/// Only this sender says so, and only for a sale that carries serial numbers (a line with the
+/// `serial_numbers` key, an empty list included): the server then drops a number it cannot take
+/// instead of refusing a sale whose goods already left the shop, and reports it in
+/// `serial_warnings`. Any other sale posts exactly as before, without the key (null, never
+/// false).
 POSCheckoutDTO toCheckoutPayload(PendingSale sale, {String? openShiftId}) {
   final payload = sale.payload;
   final shiftId = sale.shiftId;
+  final numbered = payload.items.any((i) => i.serialNumbers != null);
   return payload.copyWith(
     clientRef: sale.clientRef,
     paidAt: sale.paidAt,
@@ -216,6 +224,7 @@ POSCheckoutDTO toCheckoutPayload(PendingSale sale, {String? openShiftId}) {
     tableNumber: orAbsent(payload.tableNumber),
     queueNumber: orAbsent(payload.queueNumber),
     notes: orAbsent(payload.notes),
+    fromQueue: numbered ? true : null,
   );
 }
 
@@ -291,6 +300,14 @@ PendingSale buildPendingSale({
   /// Promotions taken off and starting discounts changed at the till; queued for the same
   /// reason.
   List<CartDiscountOverride> discountOverrides = const [],
+
+  /// Whether the serial number add-on is on at this till; see `buildCheckoutPayload`. The numbers
+  /// are queued inside the payload's lines, so the replay posts them.
+  bool serials = true,
+
+  /// The cart's sales channel; see `buildCheckoutPayload`. Queued inside the payload, so the
+  /// replay posts the channel the sale was rung up on.
+  String salesChannelId = '',
 }) {
   final at = (now ?? DateTime.now()).toUtc().toIso8601String();
   final tendered = _tendered(payments);
@@ -315,6 +332,7 @@ PendingSale buildPendingSale({
     transactionPromotions: transactionPromotions,
     summary: summary,
     preferences: preferences,
+    serials: serials,
   );
 
   return PendingSale(
@@ -346,6 +364,8 @@ PendingSale buildPendingSale({
       preferences: preferences,
       transactionPromotions: transactionPromotions,
       discountOverrides: discountOverrides,
+      serials: serials,
+      salesChannelId: salesChannelId,
     ),
     receipt: PendingSaleReceipt(
       outletName: outletName,

@@ -113,6 +113,93 @@ void main() {
     expect(await store.read('co_1', 'out_1'), const PricingSnapshot());
   });
 
+  // `plan/saluran-penjualan` SPEC §A.9: the till prices offline from this copy, so the channels,
+  // the outlet's default, a row's channel and a promotion's channel list must survive it.
+  test('a snapshot with sales channels comes back whole', () async {
+    final db = await memoryDb();
+    final store = SqlitePricingCacheStore(() async => db);
+    const withChannels = PricingSnapshot(
+      promotions: POSPromotionSyncResponse(
+        enabled: true,
+        outletId: 'out_1',
+        promotions: [
+          POSPromotionRule(
+            id: 'prm_go',
+            name: 'GoFood hemat',
+            formula: '10',
+            schedule: POSPromotionSchedule(
+              channelPos: true,
+              salesChannelIds: ['ch_gofood', 'ch_grab'],
+            ),
+          ),
+        ],
+      ),
+      priceAdjustments: POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+        salesChannels: [
+          POSSalesChannelItem(
+            id: 'ch_direct',
+            name: 'Langsung',
+            isSystem: true,
+          ),
+          POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+        ],
+        defaultSalesChannelId: 'ch_gofood',
+        priceRows: [
+          POSPriceCandidate(
+            productId: 'p1',
+            price: 12000,
+            salesChannelId: 'ch_gofood',
+          ),
+          POSPriceCandidate(productId: 'p1', price: 9000),
+        ],
+      ),
+    );
+
+    await store.write('co_1', 'out_1', withChannels);
+
+    final back = await store.read('co_1', 'out_1');
+    expect(back, withChannels);
+    final adjustments = back.priceAdjustments!;
+    expect(adjustments.defaultSalesChannelId, 'ch_gofood');
+    expect(adjustments.salesChannels.map((c) => c.isSystem), [true, false]);
+    expect(adjustments.priceRows.map((r) => r.salesChannelId), [
+      'ch_gofood',
+      null,
+    ]);
+    expect(back.promotions!.promotions.single.schedule.salesChannelIds, [
+      'ch_gofood',
+      'ch_grab',
+    ]);
+  });
+
+  test('a copy kept before sales channels reads without any', () async {
+    final db = await memoryDb();
+    await db.insert('pricing_cache', {
+      'company_id': 'co_1',
+      'outlet_id': 'out_1',
+      'promotions':
+          '{"enabled":true,"promotions":[{"id":"prm_1","name":"Hemat","formula":"10",'
+          '"schedule":{"channel_pos":true}}]}',
+      'price_adjustments':
+          '{"enabled":true,"general_category_id":"umum",'
+          '"price_rows":[{"product_id":"p1","price":9000}]}',
+    });
+    final store = SqlitePricingCacheStore(() async => db);
+
+    final back = await store.read('co_1', 'out_1');
+
+    final adjustments = back.priceAdjustments!;
+    expect(adjustments.salesChannels, isEmpty);
+    expect(adjustments.defaultSalesChannelId, '');
+    expect(adjustments.priceRows.single.salesChannelId, isNull);
+    expect(
+      back.promotions!.promotions.single.schedule.salesChannelIds,
+      isEmpty,
+    );
+  });
+
   test('a version 1 file is upgraded: its baskets stay and the cache table is added', () async {
     final dir = await Directory.systemTemp.createTemp('pricing_upgrade');
     addTearDown(() => dir.delete(recursive: true));
@@ -140,7 +227,7 @@ void main() {
     );
     addTearDown(after.close);
 
-    expect(await after.getVersion(), 2);
+    expect(await after.getVersion(), 6);
     expect(await after.query('held_orders'), hasLength(1));
     final store = SqlitePricingCacheStore(() async => after);
     await store.write('co_1', 'out_1', snap);

@@ -25,6 +25,10 @@ mixin _$PriceQuoteInput {
   String get discountCategoryId;
   String get generalCategoryId;
 
+  /// The transaction's sales channel, already the id of Langsung when none was picked. ''
+  /// only takes the adjustments made for every channel.
+  String get salesChannelId;
+
   /// Create a copy of PriceQuoteInput
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -59,7 +63,9 @@ mixin _$PriceQuoteInput {
             (identical(other.discountCategoryId, _this.discountCategoryId) ||
                 other.discountCategoryId == _this.discountCategoryId) &&
             (identical(other.generalCategoryId, _this.generalCategoryId) ||
-                other.generalCategoryId == _this.generalCategoryId));
+                other.generalCategoryId == _this.generalCategoryId) &&
+            (identical(other.salesChannelId, _this.salesChannelId) ||
+                other.salesChannelId == _this.salesChannelId));
   }
 
   @override
@@ -75,13 +81,14 @@ mixin _$PriceQuoteInput {
         _this.customerDiscountFormula,
         _this.priceCategoryId,
         _this.discountCategoryId,
-        _this.generalCategoryId);
+        _this.generalCategoryId,
+        _this.salesChannelId);
   }
 
   @override
   String toString() {
     final _this = this as PriceQuoteInput;
-    return 'PriceQuoteInput(productId: ${_this.productId}, quantity: ${_this.quantity}, sellPrice: ${_this.sellPrice}, wholesaleEnabled: ${_this.wholesaleEnabled}, productDiscountFormula: ${_this.productDiscountFormula}, customerDiscountFormula: ${_this.customerDiscountFormula}, priceCategoryId: ${_this.priceCategoryId}, discountCategoryId: ${_this.discountCategoryId}, generalCategoryId: ${_this.generalCategoryId})';
+    return 'PriceQuoteInput(productId: ${_this.productId}, quantity: ${_this.quantity}, sellPrice: ${_this.sellPrice}, wholesaleEnabled: ${_this.wholesaleEnabled}, productDiscountFormula: ${_this.productDiscountFormula}, customerDiscountFormula: ${_this.customerDiscountFormula}, priceCategoryId: ${_this.priceCategoryId}, discountCategoryId: ${_this.discountCategoryId}, generalCategoryId: ${_this.generalCategoryId}, salesChannelId: ${_this.salesChannelId})';
   }
 }
 
@@ -100,7 +107,8 @@ abstract mixin class $PriceQuoteInputCopyWith<$Res> {
       String? customerDiscountFormula,
       String priceCategoryId,
       String discountCategoryId,
-      String generalCategoryId});
+      String generalCategoryId,
+      String salesChannelId});
 }
 
 /// @nodoc
@@ -125,6 +133,7 @@ class _$PriceQuoteInputCopyWithImpl<$Res>
     Object? priceCategoryId = null,
     Object? discountCategoryId = null,
     Object? generalCategoryId = null,
+    Object? salesChannelId = null,
   }) {
     return _then(PriceQuoteInput(
       productId: null == productId
@@ -162,6 +171,10 @@ class _$PriceQuoteInputCopyWithImpl<$Res>
       generalCategoryId: null == generalCategoryId
           ? _self.generalCategoryId
           : generalCategoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      salesChannelId: null == salesChannelId
+          ? _self.salesChannelId
+          : salesChannelId // ignore: cast_nullable_to_non_nullable
               as String,
     ));
   }
@@ -269,7 +282,8 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             String? customerDiscountFormula,
             String priceCategoryId,
             String discountCategoryId,
-            String generalCategoryId)?
+            String generalCategoryId,
+            String salesChannelId)?
         $default, {
     required TResult orElse(),
   }) {
@@ -285,7 +299,8 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             _that.customerDiscountFormula,
             _that.priceCategoryId,
             _that.discountCategoryId,
-            _that.generalCategoryId);
+            _that.generalCategoryId,
+            _that.salesChannelId);
       case _:
         return orElse();
     }
@@ -315,7 +330,8 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             String? customerDiscountFormula,
             String priceCategoryId,
             String discountCategoryId,
-            String generalCategoryId)
+            String generalCategoryId,
+            String salesChannelId)
         $default,
   ) {
     final _that = this;
@@ -330,7 +346,8 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             _that.customerDiscountFormula,
             _that.priceCategoryId,
             _that.discountCategoryId,
-            _that.generalCategoryId);
+            _that.generalCategoryId,
+            _that.salesChannelId);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -359,7 +376,8 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             String? customerDiscountFormula,
             String priceCategoryId,
             String discountCategoryId,
-            String generalCategoryId)?
+            String generalCategoryId,
+            String salesChannelId)?
         $default,
   ) {
     final _that = this;
@@ -374,7 +392,8 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             _that.customerDiscountFormula,
             _that.priceCategoryId,
             _that.discountCategoryId,
-            _that.generalCategoryId);
+            _that.generalCategoryId,
+            _that.salesChannelId);
       case _:
         return null;
     }
@@ -393,7 +412,8 @@ class _PriceQuoteInput implements PriceQuoteInput {
       this.customerDiscountFormula,
       required this.priceCategoryId,
       required this.discountCategoryId,
-      required this.generalCategoryId});
+      required this.generalCategoryId,
+      required this.salesChannelId});
 
   @override
   final String productId;
@@ -413,6 +433,11 @@ class _PriceQuoteInput implements PriceQuoteInput {
   final String discountCategoryId;
   @override
   final String generalCategoryId;
+
+  /// The transaction's sales channel, already the id of Langsung when none was picked. ''
+  /// only takes the adjustments made for every channel.
+  @override
+  final String salesChannelId;
 
   /// Create a copy of PriceQuoteInput
   /// with the given fields replaced by the non-null parameter values.
@@ -445,7 +470,9 @@ class _PriceQuoteInput implements PriceQuoteInput {
             (identical(other.discountCategoryId, discountCategoryId) ||
                 other.discountCategoryId == discountCategoryId) &&
             (identical(other.generalCategoryId, generalCategoryId) ||
-                other.generalCategoryId == generalCategoryId));
+                other.generalCategoryId == generalCategoryId) &&
+            (identical(other.salesChannelId, salesChannelId) ||
+                other.salesChannelId == salesChannelId));
   }
 
   @override
@@ -460,12 +487,13 @@ class _PriceQuoteInput implements PriceQuoteInput {
         customerDiscountFormula,
         priceCategoryId,
         discountCategoryId,
-        generalCategoryId);
+        generalCategoryId,
+        salesChannelId);
   }
 
   @override
   String toString() {
-    return 'PriceQuoteInput(productId: $productId, quantity: $quantity, sellPrice: $sellPrice, wholesaleEnabled: $wholesaleEnabled, productDiscountFormula: $productDiscountFormula, customerDiscountFormula: $customerDiscountFormula, priceCategoryId: $priceCategoryId, discountCategoryId: $discountCategoryId, generalCategoryId: $generalCategoryId)';
+    return 'PriceQuoteInput(productId: $productId, quantity: $quantity, sellPrice: $sellPrice, wholesaleEnabled: $wholesaleEnabled, productDiscountFormula: $productDiscountFormula, customerDiscountFormula: $customerDiscountFormula, priceCategoryId: $priceCategoryId, discountCategoryId: $discountCategoryId, generalCategoryId: $generalCategoryId, salesChannelId: $salesChannelId)';
   }
 }
 
@@ -486,7 +514,8 @@ abstract mixin class _$PriceQuoteInputCopyWith<$Res>
       String? customerDiscountFormula,
       String priceCategoryId,
       String discountCategoryId,
-      String generalCategoryId});
+      String generalCategoryId,
+      String salesChannelId});
 }
 
 /// @nodoc
@@ -511,6 +540,7 @@ class __$PriceQuoteInputCopyWithImpl<$Res>
     Object? priceCategoryId = null,
     Object? discountCategoryId = null,
     Object? generalCategoryId = null,
+    Object? salesChannelId = null,
   }) {
     return _then(_PriceQuoteInput(
       productId: null == productId
@@ -549,6 +579,10 @@ class __$PriceQuoteInputCopyWithImpl<$Res>
           ? _self.generalCategoryId
           : generalCategoryId // ignore: cast_nullable_to_non_nullable
               as String,
+      salesChannelId: null == salesChannelId
+          ? _self.salesChannelId
+          : salesChannelId // ignore: cast_nullable_to_non_nullable
+              as String,
     ));
   }
 }
@@ -562,6 +596,12 @@ mixin _$PriceQuote {
   num? get minPrice;
   String? get discountFormula;
   POSInitialDiscountSource? get discountSource;
+
+  /// Of the starting-discount row, not of the price row.
+  String get categoryId;
+
+  /// Of the starting-discount row, not of the price row; '' = every channel.
+  String get salesChannelId;
 
   /// Create a copy of PriceQuote
   /// with the given fields replaced by the non-null parameter values.
@@ -589,7 +629,11 @@ mixin _$PriceQuote {
             (identical(other.discountFormula, _this.discountFormula) ||
                 other.discountFormula == _this.discountFormula) &&
             (identical(other.discountSource, _this.discountSource) ||
-                other.discountSource == _this.discountSource));
+                other.discountSource == _this.discountSource) &&
+            (identical(other.categoryId, _this.categoryId) ||
+                other.categoryId == _this.categoryId) &&
+            (identical(other.salesChannelId, _this.salesChannelId) ||
+                other.salesChannelId == _this.salesChannelId));
   }
 
   @override
@@ -603,13 +647,15 @@ mixin _$PriceQuote {
         _this.adjustmentNumber,
         _this.minPrice,
         _this.discountFormula,
-        _this.discountSource);
+        _this.discountSource,
+        _this.categoryId,
+        _this.salesChannelId);
   }
 
   @override
   String toString() {
     final _this = this as PriceQuote;
-    return 'PriceQuote(price: ${_this.price}, priceSource: ${_this.priceSource}, adjustmentId: ${_this.adjustmentId}, adjustmentNumber: ${_this.adjustmentNumber}, minPrice: ${_this.minPrice}, discountFormula: ${_this.discountFormula}, discountSource: ${_this.discountSource})';
+    return 'PriceQuote(price: ${_this.price}, priceSource: ${_this.priceSource}, adjustmentId: ${_this.adjustmentId}, adjustmentNumber: ${_this.adjustmentNumber}, minPrice: ${_this.minPrice}, discountFormula: ${_this.discountFormula}, discountSource: ${_this.discountSource}, categoryId: ${_this.categoryId}, salesChannelId: ${_this.salesChannelId})';
   }
 }
 
@@ -626,7 +672,9 @@ abstract mixin class $PriceQuoteCopyWith<$Res> {
       String? adjustmentNumber,
       num? minPrice,
       String? discountFormula,
-      POSInitialDiscountSource? discountSource});
+      POSInitialDiscountSource? discountSource,
+      String categoryId,
+      String salesChannelId});
 }
 
 /// @nodoc
@@ -648,6 +696,8 @@ class _$PriceQuoteCopyWithImpl<$Res> implements $PriceQuoteCopyWith<$Res> {
     Object? minPrice = freezed,
     Object? discountFormula = freezed,
     Object? discountSource = freezed,
+    Object? categoryId = null,
+    Object? salesChannelId = null,
   }) {
     return _then(PriceQuote(
       price: null == price
@@ -678,6 +728,14 @@ class _$PriceQuoteCopyWithImpl<$Res> implements $PriceQuoteCopyWith<$Res> {
           ? _self.discountSource
           : discountSource // ignore: cast_nullable_to_non_nullable
               as POSInitialDiscountSource?,
+      categoryId: null == categoryId
+          ? _self.categoryId
+          : categoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      salesChannelId: null == salesChannelId
+          ? _self.salesChannelId
+          : salesChannelId // ignore: cast_nullable_to_non_nullable
+              as String,
     ));
   }
 }
@@ -782,7 +840,9 @@ extension PriceQuotePatterns on PriceQuote {
             String? adjustmentNumber,
             num? minPrice,
             String? discountFormula,
-            POSInitialDiscountSource? discountSource)?
+            POSInitialDiscountSource? discountSource,
+            String categoryId,
+            String salesChannelId)?
         $default, {
     required TResult orElse(),
   }) {
@@ -796,7 +856,9 @@ extension PriceQuotePatterns on PriceQuote {
             _that.adjustmentNumber,
             _that.minPrice,
             _that.discountFormula,
-            _that.discountSource);
+            _that.discountSource,
+            _that.categoryId,
+            _that.salesChannelId);
       case _:
         return orElse();
     }
@@ -824,7 +886,9 @@ extension PriceQuotePatterns on PriceQuote {
             String? adjustmentNumber,
             num? minPrice,
             String? discountFormula,
-            POSInitialDiscountSource? discountSource)
+            POSInitialDiscountSource? discountSource,
+            String categoryId,
+            String salesChannelId)
         $default,
   ) {
     final _that = this;
@@ -837,7 +901,9 @@ extension PriceQuotePatterns on PriceQuote {
             _that.adjustmentNumber,
             _that.minPrice,
             _that.discountFormula,
-            _that.discountSource);
+            _that.discountSource,
+            _that.categoryId,
+            _that.salesChannelId);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -864,7 +930,9 @@ extension PriceQuotePatterns on PriceQuote {
             String? adjustmentNumber,
             num? minPrice,
             String? discountFormula,
-            POSInitialDiscountSource? discountSource)?
+            POSInitialDiscountSource? discountSource,
+            String categoryId,
+            String salesChannelId)?
         $default,
   ) {
     final _that = this;
@@ -877,7 +945,9 @@ extension PriceQuotePatterns on PriceQuote {
             _that.adjustmentNumber,
             _that.minPrice,
             _that.discountFormula,
-            _that.discountSource);
+            _that.discountSource,
+            _that.categoryId,
+            _that.salesChannelId);
       case _:
         return null;
     }
@@ -894,7 +964,9 @@ class _PriceQuote implements PriceQuote {
       this.adjustmentNumber,
       this.minPrice,
       this.discountFormula,
-      this.discountSource});
+      this.discountSource,
+      this.categoryId = '',
+      this.salesChannelId = ''});
 
   @override
   final num price;
@@ -910,6 +982,16 @@ class _PriceQuote implements PriceQuote {
   final String? discountFormula;
   @override
   final POSInitialDiscountSource? discountSource;
+
+  /// Of the starting-discount row, not of the price row.
+  @override
+  @JsonKey()
+  final String categoryId;
+
+  /// Of the starting-discount row, not of the price row; '' = every channel.
+  @override
+  @JsonKey()
+  final String salesChannelId;
 
   /// Create a copy of PriceQuote
   /// with the given fields replaced by the non-null parameter values.
@@ -936,18 +1018,31 @@ class _PriceQuote implements PriceQuote {
             (identical(other.discountFormula, discountFormula) ||
                 other.discountFormula == discountFormula) &&
             (identical(other.discountSource, discountSource) ||
-                other.discountSource == discountSource));
+                other.discountSource == discountSource) &&
+            (identical(other.categoryId, categoryId) ||
+                other.categoryId == categoryId) &&
+            (identical(other.salesChannelId, salesChannelId) ||
+                other.salesChannelId == salesChannelId));
   }
 
   @override
   int get hashCode {
-    return Object.hash(runtimeType, price, priceSource, adjustmentId,
-        adjustmentNumber, minPrice, discountFormula, discountSource);
+    return Object.hash(
+        runtimeType,
+        price,
+        priceSource,
+        adjustmentId,
+        adjustmentNumber,
+        minPrice,
+        discountFormula,
+        discountSource,
+        categoryId,
+        salesChannelId);
   }
 
   @override
   String toString() {
-    return 'PriceQuote(price: $price, priceSource: $priceSource, adjustmentId: $adjustmentId, adjustmentNumber: $adjustmentNumber, minPrice: $minPrice, discountFormula: $discountFormula, discountSource: $discountSource)';
+    return 'PriceQuote(price: $price, priceSource: $priceSource, adjustmentId: $adjustmentId, adjustmentNumber: $adjustmentNumber, minPrice: $minPrice, discountFormula: $discountFormula, discountSource: $discountSource, categoryId: $categoryId, salesChannelId: $salesChannelId)';
   }
 }
 
@@ -966,7 +1061,9 @@ abstract mixin class _$PriceQuoteCopyWith<$Res>
       String? adjustmentNumber,
       num? minPrice,
       String? discountFormula,
-      POSInitialDiscountSource? discountSource});
+      POSInitialDiscountSource? discountSource,
+      String categoryId,
+      String salesChannelId});
 }
 
 /// @nodoc
@@ -988,6 +1085,8 @@ class __$PriceQuoteCopyWithImpl<$Res> implements _$PriceQuoteCopyWith<$Res> {
     Object? minPrice = freezed,
     Object? discountFormula = freezed,
     Object? discountSource = freezed,
+    Object? categoryId = null,
+    Object? salesChannelId = null,
   }) {
     return _then(_PriceQuote(
       price: null == price
@@ -1018,6 +1117,14 @@ class __$PriceQuoteCopyWithImpl<$Res> implements _$PriceQuoteCopyWith<$Res> {
           ? _self.discountSource
           : discountSource // ignore: cast_nullable_to_non_nullable
               as POSInitialDiscountSource?,
+      categoryId: null == categoryId
+          ? _self.categoryId
+          : categoryId // ignore: cast_nullable_to_non_nullable
+              as String,
+      salesChannelId: null == salesChannelId
+          ? _self.salesChannelId
+          : salesChannelId // ignore: cast_nullable_to_non_nullable
+              as String,
     ));
   }
 }

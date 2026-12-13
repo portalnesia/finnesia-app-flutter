@@ -76,6 +76,9 @@ void main() {
             channel: c['channel']! as String,
             branchId: c['branch_id']! as String,
             outletId: c['outlet_id']! as String,
+            // The transaction's sales channel, already resolved; absent in the cases written
+            // before channels.
+            salesChannelId: c['sales_channel_id'] as String? ?? '',
           ),
           c['match'],
         );
@@ -239,7 +242,131 @@ void main() {
       expect(s.monthDayRanges, isEmpty);
       expect(s.channelPos, isTrue);
       expect(s.channelSales, isTrue);
+      expect(s.salesChannelIds, isEmpty);
     });
+
+    test(
+        'reads an absent channel list, as an older server sends it, as every channel',
+        () {
+      expect(promoScheduleFromSync(openSchedule).salesChannelIds, isEmpty);
+      final s = promoScheduleFromSync(
+        openSchedule.copyWith(salesChannelIds: const ['ch2', 'ch1']),
+      );
+      expect(s.salesChannelIds, ['ch2', 'ch1']);
+    });
+  });
+
+  // The same table as TestPromoScheduleMatches_SalesChannel in promotion_engine_test.go and
+  // SALES_CHANNEL_CASES in promotion-engine.test.ts. "direct" stands for the company's Langsung:
+  // the caller resolves an empty or switched-off channel to it, so the engine only compares ids
+  // and an empty transaction channel never matches a list.
+  group('promoScheduleMatches: sales channel', () {
+    const salesChannelCases = <({
+      String name,
+      String channel,
+      List<String> channelIds,
+      String salesChannelId,
+      bool match,
+      bool salesOff,
+    })>[
+      (
+        name: 'no channel list applies on every channel',
+        channel: 'POS',
+        channelIds: [],
+        salesChannelId: 'online',
+        match: true,
+        salesOff: false,
+      ),
+      (
+        name: 'no channel list applies on Langsung',
+        channel: 'SALES',
+        channelIds: [],
+        salesChannelId: 'direct',
+        match: true,
+        salesOff: false,
+      ),
+      (
+        name: 'no channel list applies to a caller that sends no channel',
+        channel: 'POS',
+        channelIds: [],
+        salesChannelId: '',
+        match: true,
+        salesOff: false,
+      ),
+      (
+        name: 'a listed channel at the cashier',
+        channel: 'POS',
+        channelIds: ['online', 'grab'],
+        salesChannelId: 'grab',
+        match: true,
+        salesOff: false,
+      ),
+      (
+        name: 'a listed channel on a sales document',
+        channel: 'SALES',
+        channelIds: ['online'],
+        salesChannelId: 'online',
+        match: true,
+        salesOff: false,
+      ),
+      (
+        name: 'a channel outside the list',
+        channel: 'POS',
+        channelIds: ['online'],
+        salesChannelId: 'direct',
+        match: false,
+        salesOff: false,
+      ),
+      (
+        name: 'Langsung in the list',
+        channel: 'SALES',
+        channelIds: ['direct', 'online'],
+        salesChannelId: 'direct',
+        match: true,
+        salesOff: false,
+      ),
+      (
+        name: 'an empty transaction channel never matches a list',
+        channel: 'POS',
+        channelIds: ['online'],
+        salesChannelId: '',
+        match: false,
+        salesOff: false,
+      ),
+      (
+        name: 'the old channel still has to hold',
+        channel: 'SALES',
+        channelIds: ['online'],
+        salesChannelId: 'online',
+        match: false,
+        salesOff: true,
+      ),
+    ];
+    test('has the 9 cases of the source table', () {
+      expect(salesChannelCases, hasLength(9));
+    });
+    for (final c in salesChannelCases) {
+      test(c.name, () {
+        final s = promoScheduleFromSync(
+          openSchedule.copyWith(
+            channelSales: !c.salesOff,
+            salesChannelIds: c.channelIds,
+          ),
+        );
+        expect(
+          promoScheduleMatches(
+            s,
+            date: '2026-12-13',
+            clock: '',
+            channel: c.channel,
+            branchId: 'b1',
+            outletId: '',
+            salesChannelId: c.salesChannelId,
+          ),
+          c.match,
+        );
+      });
+    }
   });
 
   group('promoScheduleMatches', () {
@@ -257,6 +384,7 @@ void main() {
           channel: channel,
           branchId: 'b1',
           outletId: '',
+          salesChannelId: '',
         );
 
     test('refuses a date that is not a real day', () {

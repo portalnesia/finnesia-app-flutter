@@ -5,6 +5,8 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pn_ui/src/widgets/till_bar.dart';
 import 'package:pos/app/app_scope.dart';
@@ -40,10 +42,20 @@ class TillShell extends StatelessWidget {
         child: Column(
           children: [
             ListenableBuilder(
-              listenable: services.activeShift,
+              listenable: Listenable.merge([
+                services.activeShift,
+                services.tillRefresh,
+              ]),
               builder: (context, _) {
                 final shift = services.activeShift.value;
+                final refresh = services.tillRefresh;
                 return TillBar(
+                  // Only while a till is open to read its data again; the gate's panels have
+                  // nothing behind them to refresh. Never held back by the half-hour pause:
+                  // that pause is for the refresh on coming back to the app.
+                  refreshLabel: refresh.isAvailable ? l10n.tillRefresh : null,
+                  onRefresh: () => unawaited(refresh.refresh()),
+                  isRefreshing: refresh.isRefreshing,
                   label: l10n.menuOpen,
                   onOpen: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const MenuScreen()),

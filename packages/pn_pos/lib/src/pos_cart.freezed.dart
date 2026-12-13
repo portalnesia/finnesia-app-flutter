@@ -1645,6 +1645,14 @@ mixin _$AppliedTransactionPromo {
   @JsonKey(name: 'discount_amount')
   num get discountAmount;
 
+  /// false: the promotion allows no other discount, so the cashier's bill discount is not
+  /// given beside it (`summarizeCart`). Null when it allows them, so such a promotion is equal
+  /// to one built before this field. Never sent: the checkout sends a promotion by id and
+  /// formula only (`posCheckoutHeader`). JSON writes a null rather than leaving the key out
+  /// (`includeIfNull: false` needs a newer language version than this package's).
+  @JsonKey(name: 'allow_other_discounts')
+  bool? get allowOtherDiscounts;
+
   /// Create a copy of AppliedTransactionPromo
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1670,21 +1678,29 @@ mixin _$AppliedTransactionPromo {
             (identical(other.sequence, _this.sequence) ||
                 other.sequence == _this.sequence) &&
             (identical(other.discountAmount, _this.discountAmount) ||
-                other.discountAmount == _this.discountAmount));
+                other.discountAmount == _this.discountAmount) &&
+            (identical(other.allowOtherDiscounts, _this.allowOtherDiscounts) ||
+                other.allowOtherDiscounts == _this.allowOtherDiscounts));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   int get hashCode {
     final _this = this as AppliedTransactionPromo;
-    return Object.hash(runtimeType, _this.promotionId, _this.name,
-        _this.formula, _this.sequence, _this.discountAmount);
+    return Object.hash(
+        runtimeType,
+        _this.promotionId,
+        _this.name,
+        _this.formula,
+        _this.sequence,
+        _this.discountAmount,
+        _this.allowOtherDiscounts);
   }
 
   @override
   String toString() {
     final _this = this as AppliedTransactionPromo;
-    return 'AppliedTransactionPromo(promotionId: ${_this.promotionId}, name: ${_this.name}, formula: ${_this.formula}, sequence: ${_this.sequence}, discountAmount: ${_this.discountAmount})';
+    return 'AppliedTransactionPromo(promotionId: ${_this.promotionId}, name: ${_this.name}, formula: ${_this.formula}, sequence: ${_this.sequence}, discountAmount: ${_this.discountAmount}, allowOtherDiscounts: ${_this.allowOtherDiscounts})';
   }
 }
 
@@ -1699,7 +1715,8 @@ abstract mixin class $AppliedTransactionPromoCopyWith<$Res> {
       String name,
       String formula,
       int sequence,
-      @JsonKey(name: 'discount_amount') num discountAmount});
+      @JsonKey(name: 'discount_amount') num discountAmount,
+      @JsonKey(name: 'allow_other_discounts') bool? allowOtherDiscounts});
 }
 
 /// @nodoc
@@ -1720,6 +1737,7 @@ class _$AppliedTransactionPromoCopyWithImpl<$Res>
     Object? formula = null,
     Object? sequence = null,
     Object? discountAmount = null,
+    Object? allowOtherDiscounts = freezed,
   }) {
     return _then(AppliedTransactionPromo(
       promotionId: null == promotionId
@@ -1742,6 +1760,10 @@ class _$AppliedTransactionPromoCopyWithImpl<$Res>
           ? _self.discountAmount
           : discountAmount // ignore: cast_nullable_to_non_nullable
               as num,
+      allowOtherDiscounts: freezed == allowOtherDiscounts
+          ? _self.allowOtherDiscounts
+          : allowOtherDiscounts // ignore: cast_nullable_to_non_nullable
+              as bool?,
     ));
   }
 }
@@ -1844,7 +1866,8 @@ extension AppliedTransactionPromoPatterns on AppliedTransactionPromo {
             String name,
             String formula,
             int sequence,
-            @JsonKey(name: 'discount_amount') num discountAmount)?
+            @JsonKey(name: 'discount_amount') num discountAmount,
+            @JsonKey(name: 'allow_other_discounts') bool? allowOtherDiscounts)?
         $default, {
     required TResult orElse(),
   }) {
@@ -1852,7 +1875,7 @@ extension AppliedTransactionPromoPatterns on AppliedTransactionPromo {
     switch (_that) {
       case _AppliedTransactionPromo() when $default != null:
         return $default(_that.promotionId, _that.name, _that.formula,
-            _that.sequence, _that.discountAmount);
+            _that.sequence, _that.discountAmount, _that.allowOtherDiscounts);
       case _:
         return orElse();
     }
@@ -1878,14 +1901,15 @@ extension AppliedTransactionPromoPatterns on AppliedTransactionPromo {
             String name,
             String formula,
             int sequence,
-            @JsonKey(name: 'discount_amount') num discountAmount)
+            @JsonKey(name: 'discount_amount') num discountAmount,
+            @JsonKey(name: 'allow_other_discounts') bool? allowOtherDiscounts)
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _AppliedTransactionPromo():
         return $default(_that.promotionId, _that.name, _that.formula,
-            _that.sequence, _that.discountAmount);
+            _that.sequence, _that.discountAmount, _that.allowOtherDiscounts);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -1910,14 +1934,15 @@ extension AppliedTransactionPromoPatterns on AppliedTransactionPromo {
             String name,
             String formula,
             int sequence,
-            @JsonKey(name: 'discount_amount') num discountAmount)?
+            @JsonKey(name: 'discount_amount') num discountAmount,
+            @JsonKey(name: 'allow_other_discounts') bool? allowOtherDiscounts)?
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _AppliedTransactionPromo() when $default != null:
         return $default(_that.promotionId, _that.name, _that.formula,
-            _that.sequence, _that.discountAmount);
+            _that.sequence, _that.discountAmount, _that.allowOtherDiscounts);
       case _:
         return null;
     }
@@ -1932,7 +1957,8 @@ class _AppliedTransactionPromo implements AppliedTransactionPromo {
       required this.name,
       required this.formula,
       required this.sequence,
-      @JsonKey(name: 'discount_amount') required this.discountAmount});
+      @JsonKey(name: 'discount_amount') required this.discountAmount,
+      @JsonKey(name: 'allow_other_discounts') this.allowOtherDiscounts});
   factory _AppliedTransactionPromo.fromJson(Map<String, dynamic> json) =>
       _$AppliedTransactionPromoFromJson(json);
 
@@ -1948,6 +1974,15 @@ class _AppliedTransactionPromo implements AppliedTransactionPromo {
   @override
   @JsonKey(name: 'discount_amount')
   final num discountAmount;
+
+  /// false: the promotion allows no other discount, so the cashier's bill discount is not
+  /// given beside it (`summarizeCart`). Null when it allows them, so such a promotion is equal
+  /// to one built before this field. Never sent: the checkout sends a promotion by id and
+  /// formula only (`posCheckoutHeader`). JSON writes a null rather than leaving the key out
+  /// (`includeIfNull: false` needs a newer language version than this package's).
+  @override
+  @JsonKey(name: 'allow_other_discounts')
+  final bool? allowOtherDiscounts;
 
   /// Create a copy of AppliedTransactionPromo
   /// with the given fields replaced by the non-null parameter values.
@@ -1977,19 +2012,21 @@ class _AppliedTransactionPromo implements AppliedTransactionPromo {
             (identical(other.sequence, sequence) ||
                 other.sequence == sequence) &&
             (identical(other.discountAmount, discountAmount) ||
-                other.discountAmount == discountAmount));
+                other.discountAmount == discountAmount) &&
+            (identical(other.allowOtherDiscounts, allowOtherDiscounts) ||
+                other.allowOtherDiscounts == allowOtherDiscounts));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   int get hashCode {
-    return Object.hash(
-        runtimeType, promotionId, name, formula, sequence, discountAmount);
+    return Object.hash(runtimeType, promotionId, name, formula, sequence,
+        discountAmount, allowOtherDiscounts);
   }
 
   @override
   String toString() {
-    return 'AppliedTransactionPromo(promotionId: $promotionId, name: $name, formula: $formula, sequence: $sequence, discountAmount: $discountAmount)';
+    return 'AppliedTransactionPromo(promotionId: $promotionId, name: $name, formula: $formula, sequence: $sequence, discountAmount: $discountAmount, allowOtherDiscounts: $allowOtherDiscounts)';
   }
 }
 
@@ -2006,7 +2043,8 @@ abstract mixin class _$AppliedTransactionPromoCopyWith<$Res>
       String name,
       String formula,
       int sequence,
-      @JsonKey(name: 'discount_amount') num discountAmount});
+      @JsonKey(name: 'discount_amount') num discountAmount,
+      @JsonKey(name: 'allow_other_discounts') bool? allowOtherDiscounts});
 }
 
 /// @nodoc
@@ -2027,6 +2065,7 @@ class __$AppliedTransactionPromoCopyWithImpl<$Res>
     Object? formula = null,
     Object? sequence = null,
     Object? discountAmount = null,
+    Object? allowOtherDiscounts = freezed,
   }) {
     return _then(_AppliedTransactionPromo(
       promotionId: null == promotionId
@@ -2049,6 +2088,10 @@ class __$AppliedTransactionPromoCopyWithImpl<$Res>
           ? _self.discountAmount
           : discountAmount // ignore: cast_nullable_to_non_nullable
               as num,
+      allowOtherDiscounts: freezed == allowOtherDiscounts
+          ? _self.allowOtherDiscounts
+          : allowOtherDiscounts // ignore: cast_nullable_to_non_nullable
+              as bool?,
     ));
   }
 }
@@ -2084,6 +2127,18 @@ mixin _$CartLine {
 
   /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
   String? get note;
+
+  /// The serial (IMEI) or production numbers of a numbered product, at most one per unit.
+  /// Null on a product without numbers and on lines stored before numbers existed.
+  List<CartSerial>? get serials;
+
+  /// The numbered components of a bundle, read from its recipe when it was rung up, so the till
+  /// can count them offline. Null on any other line and on a bundle without numbered
+  /// components.
+  List<BundleSerialComponent>? get bundleComponents;
+
+  /// The numbers of a bundle's components, per component product id.
+  Map<String, List<CartSerial>>? get componentSerials;
 
   /// Create a copy of CartLine
   /// with the given fields replaced by the non-null parameter values.
@@ -2123,7 +2178,13 @@ mixin _$CartLine {
             (identical(other.excludesHeaderDiscount,
                     _this.excludesHeaderDiscount) ||
                 other.excludesHeaderDiscount == _this.excludesHeaderDiscount) &&
-            (identical(other.note, _this.note) || other.note == _this.note));
+            (identical(other.note, _this.note) || other.note == _this.note) &&
+            const DeepCollectionEquality()
+                .equals(other.serials, _this.serials) &&
+            const DeepCollectionEquality()
+                .equals(other.bundleComponents, _this.bundleComponents) &&
+            const DeepCollectionEquality()
+                .equals(other.componentSerials, _this.componentSerials));
   }
 
   @override
@@ -2143,13 +2204,16 @@ mixin _$CartLine {
         _this.initialDiscountOverridden,
         const DeepCollectionEquality().hash(_this.promotions),
         _this.excludesHeaderDiscount,
-        _this.note);
+        _this.note,
+        const DeepCollectionEquality().hash(_this.serials),
+        const DeepCollectionEquality().hash(_this.bundleComponents),
+        const DeepCollectionEquality().hash(_this.componentSerials));
   }
 
   @override
   String toString() {
     final _this = this as CartLine;
-    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note})';
+    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note}, serials: ${_this.serials}, bundleComponents: ${_this.bundleComponents}, componentSerials: ${_this.componentSerials})';
   }
 }
 
@@ -2171,7 +2235,10 @@ abstract mixin class $CartLineCopyWith<$Res> {
       bool? initialDiscountOverridden,
       List<AppliedLinePromo>? promotions,
       bool? excludesHeaderDiscount,
-      String? note});
+      String? note,
+      List<CartSerial>? serials,
+      List<BundleSerialComponent>? bundleComponents,
+      Map<String, List<CartSerial>>? componentSerials});
 
   $ProductCopyWith<$Res> get product;
   $LineInitialDiscountCopyWith<$Res>? get initialDiscount;
@@ -2202,6 +2269,9 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
     Object? promotions = freezed,
     Object? excludesHeaderDiscount = freezed,
     Object? note = freezed,
+    Object? serials = freezed,
+    Object? bundleComponents = freezed,
+    Object? componentSerials = freezed,
   }) {
     return _then(CartLine(
       id: null == id
@@ -2256,6 +2326,18 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
           ? _self.note
           : note // ignore: cast_nullable_to_non_nullable
               as String?,
+      serials: freezed == serials
+          ? _self.serials
+          : serials // ignore: cast_nullable_to_non_nullable
+              as List<CartSerial>?,
+      bundleComponents: freezed == bundleComponents
+          ? _self.bundleComponents
+          : bundleComponents // ignore: cast_nullable_to_non_nullable
+              as List<BundleSerialComponent>?,
+      componentSerials: freezed == componentSerials
+          ? _self.componentSerials
+          : componentSerials // ignore: cast_nullable_to_non_nullable
+              as Map<String, List<CartSerial>>?,
     ));
   }
 
@@ -2390,7 +2472,10 @@ extension CartLinePatterns on CartLine {
             bool? initialDiscountOverridden,
             List<AppliedLinePromo>? promotions,
             bool? excludesHeaderDiscount,
-            String? note)?
+            String? note,
+            List<CartSerial>? serials,
+            List<BundleSerialComponent>? bundleComponents,
+            Map<String, List<CartSerial>>? componentSerials)?
         $default, {
     required TResult orElse(),
   }) {
@@ -2410,7 +2495,10 @@ extension CartLinePatterns on CartLine {
             _that.initialDiscountOverridden,
             _that.promotions,
             _that.excludesHeaderDiscount,
-            _that.note);
+            _that.note,
+            _that.serials,
+            _that.bundleComponents,
+            _that.componentSerials);
       case _:
         return orElse();
     }
@@ -2444,7 +2532,10 @@ extension CartLinePatterns on CartLine {
             bool? initialDiscountOverridden,
             List<AppliedLinePromo>? promotions,
             bool? excludesHeaderDiscount,
-            String? note)
+            String? note,
+            List<CartSerial>? serials,
+            List<BundleSerialComponent>? bundleComponents,
+            Map<String, List<CartSerial>>? componentSerials)
         $default,
   ) {
     final _that = this;
@@ -2463,7 +2554,10 @@ extension CartLinePatterns on CartLine {
             _that.initialDiscountOverridden,
             _that.promotions,
             _that.excludesHeaderDiscount,
-            _that.note);
+            _that.note,
+            _that.serials,
+            _that.bundleComponents,
+            _that.componentSerials);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -2496,7 +2590,10 @@ extension CartLinePatterns on CartLine {
             bool? initialDiscountOverridden,
             List<AppliedLinePromo>? promotions,
             bool? excludesHeaderDiscount,
-            String? note)?
+            String? note,
+            List<CartSerial>? serials,
+            List<BundleSerialComponent>? bundleComponents,
+            Map<String, List<CartSerial>>? componentSerials)?
         $default,
   ) {
     final _that = this;
@@ -2515,7 +2612,10 @@ extension CartLinePatterns on CartLine {
             _that.initialDiscountOverridden,
             _that.promotions,
             _that.excludesHeaderDiscount,
-            _that.note);
+            _that.note,
+            _that.serials,
+            _that.bundleComponents,
+            _that.componentSerials);
       case _:
         return null;
     }
@@ -2538,8 +2638,14 @@ class _CartLine implements CartLine {
       this.initialDiscountOverridden,
       List<AppliedLinePromo>? promotions,
       this.excludesHeaderDiscount,
-      this.note})
-      : _promotions = promotions;
+      this.note,
+      List<CartSerial>? serials,
+      List<BundleSerialComponent>? bundleComponents,
+      Map<String, List<CartSerial>>? componentSerials})
+      : _promotions = promotions,
+        _serials = serials,
+        _bundleComponents = bundleComponents,
+        _componentSerials = componentSerials;
 
   @override
   final String id;
@@ -2591,6 +2697,52 @@ class _CartLine implements CartLine {
   @override
   final String? note;
 
+  /// The serial (IMEI) or production numbers of a numbered product, at most one per unit.
+  /// Null on a product without numbers and on lines stored before numbers existed.
+  final List<CartSerial>? _serials;
+
+  /// The serial (IMEI) or production numbers of a numbered product, at most one per unit.
+  /// Null on a product without numbers and on lines stored before numbers existed.
+  @override
+  List<CartSerial>? get serials {
+    final value = _serials;
+    if (value == null) return null;
+    if (_serials is EqualUnmodifiableListView) return _serials;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
+  /// The numbered components of a bundle, read from its recipe when it was rung up, so the till
+  /// can count them offline. Null on any other line and on a bundle without numbered
+  /// components.
+  final List<BundleSerialComponent>? _bundleComponents;
+
+  /// The numbered components of a bundle, read from its recipe when it was rung up, so the till
+  /// can count them offline. Null on any other line and on a bundle without numbered
+  /// components.
+  @override
+  List<BundleSerialComponent>? get bundleComponents {
+    final value = _bundleComponents;
+    if (value == null) return null;
+    if (_bundleComponents is EqualUnmodifiableListView)
+      return _bundleComponents;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
+  /// The numbers of a bundle's components, per component product id.
+  final Map<String, List<CartSerial>>? _componentSerials;
+
+  /// The numbers of a bundle's components, per component product id.
+  @override
+  Map<String, List<CartSerial>>? get componentSerials {
+    final value = _componentSerials;
+    if (value == null) return null;
+    if (_componentSerials is EqualUnmodifiableMapView) return _componentSerials;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(value);
+  }
+
   /// Create a copy of CartLine
   /// with the given fields replaced by the non-null parameter values.
   @override
@@ -2626,7 +2778,12 @@ class _CartLine implements CartLine {
                 .equals(other.promotions, _promotions) &&
             (identical(other.excludesHeaderDiscount, excludesHeaderDiscount) ||
                 other.excludesHeaderDiscount == excludesHeaderDiscount) &&
-            (identical(other.note, note) || other.note == note));
+            (identical(other.note, note) || other.note == note) &&
+            const DeepCollectionEquality().equals(other.serials, _serials) &&
+            const DeepCollectionEquality()
+                .equals(other.bundleComponents, _bundleComponents) &&
+            const DeepCollectionEquality()
+                .equals(other.componentSerials, _componentSerials));
   }
 
   @override
@@ -2645,12 +2802,15 @@ class _CartLine implements CartLine {
         initialDiscountOverridden,
         const DeepCollectionEquality().hash(_promotions),
         excludesHeaderDiscount,
-        note);
+        note,
+        const DeepCollectionEquality().hash(_serials),
+        const DeepCollectionEquality().hash(_bundleComponents),
+        const DeepCollectionEquality().hash(_componentSerials));
   }
 
   @override
   String toString() {
-    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note)';
+    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note, serials: $serials, bundleComponents: $bundleComponents, componentSerials: $componentSerials)';
   }
 }
 
@@ -2674,7 +2834,10 @@ abstract mixin class _$CartLineCopyWith<$Res>
       bool? initialDiscountOverridden,
       List<AppliedLinePromo>? promotions,
       bool? excludesHeaderDiscount,
-      String? note});
+      String? note,
+      List<CartSerial>? serials,
+      List<BundleSerialComponent>? bundleComponents,
+      Map<String, List<CartSerial>>? componentSerials});
 
   @override
   $ProductCopyWith<$Res> get product;
@@ -2707,6 +2870,9 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
     Object? promotions = freezed,
     Object? excludesHeaderDiscount = freezed,
     Object? note = freezed,
+    Object? serials = freezed,
+    Object? bundleComponents = freezed,
+    Object? componentSerials = freezed,
   }) {
     return _then(_CartLine(
       id: null == id
@@ -2761,6 +2927,18 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
           ? _self.note
           : note // ignore: cast_nullable_to_non_nullable
               as String?,
+      serials: freezed == serials
+          ? _self._serials
+          : serials // ignore: cast_nullable_to_non_nullable
+              as List<CartSerial>?,
+      bundleComponents: freezed == bundleComponents
+          ? _self._bundleComponents
+          : bundleComponents // ignore: cast_nullable_to_non_nullable
+              as List<BundleSerialComponent>?,
+      componentSerials: freezed == componentSerials
+          ? _self._componentSerials
+          : componentSerials // ignore: cast_nullable_to_non_nullable
+              as Map<String, List<CartSerial>>?,
     ));
   }
 

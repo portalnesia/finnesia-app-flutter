@@ -15,8 +15,20 @@ import 'package:pos/checkout/payment_controller.dart';
 // the basket afterwards. There is no test to port: the state and the confirm handler are one
 // page's concern.
 
-PaymentController open({num total = 15000}) =>
-    PaymentController(grandTotal: total);
+/// The till's list as the company's methods would give it: the built-in five, in the order
+/// the till showed them before the list became the company's.
+const builtinList = [
+  TenderMethodOption(code: 'CASH', name: 'Tunai'),
+  TenderMethodOption(code: 'TRANSFER', name: 'Transfer'),
+  TenderMethodOption(code: 'EDC', name: 'EDC'),
+  TenderMethodOption(code: 'QRIS', name: 'QRIS'),
+  TenderMethodOption(code: 'KOMPLIMEN', name: 'Komplimen'),
+];
+
+PaymentController open({
+  num total = 15000,
+  List<TenderMethodOption> methods = builtinList,
+}) => PaymentController(grandTotal: total, methods: methods);
 
 /// Unwraps a successful build, failing loudly on the other branch. `TenderBuildResult` is
 /// sealed, so this is the pattern `pos_tender_test.dart` uses instead of a `!` on the money
@@ -42,7 +54,7 @@ void main() {
       final c = open();
 
       expect(c.tenders, hasLength(1));
-      expect(c.tenders.single.method, POSTenderMethod.cash);
+      expect(c.tenders.single.method, 'CASH');
       // Most sales are one method, paid exactly, and typing the total again is the
       // commonest thing a cashier would otherwise have to do.
       expect(c.tenders.single.amount, 15000);
@@ -86,7 +98,7 @@ void main() {
       () {
         final c = open();
         c.setAmount(c.tenders.single.id, 20000);
-        c.setMethod(c.tenders.single.id, POSTenderMethod.transfer);
+        c.setMethod(c.tenders.single.id, 'TRANSFER');
 
         // Only the drawer gives change, so an amount above the bill on a transfer is an
         // unallocated receipt this flow does not create (`pos_tender.dart`).
@@ -98,7 +110,7 @@ void main() {
 
     test('a non-cash row above the total is refused', () {
       final c = open();
-      c.setMethod(c.tenders.single.id, POSTenderMethod.transfer);
+      c.setMethod(c.tenders.single.id, 'TRANSFER');
       c.setAmount(c.tenders.single.id, 20000);
 
       expect(c.problem, TenderProblem.overpaidNonCash);
@@ -109,11 +121,11 @@ void main() {
       final c = open();
       final id = c.tenders.single.id;
 
-      c.setMethod(id, POSTenderMethod.transfer);
+      c.setMethod(id, 'TRANSFER');
       c.setReference(id, 'TRX-99');
       expect(c.tenders.single.reference, 'TRX-99');
 
-      c.setMethod(id, POSTenderMethod.cash);
+      c.setMethod(id, 'CASH');
       // A cash row has no reference field, so a stale one must not be sent.
       expect(c.tenders.single.reference, isNull);
     });
@@ -143,7 +155,7 @@ void main() {
       c.addRow();
 
       expect(c.tenders, hasLength(2));
-      expect(c.tenders.last.method, POSTenderMethod.transfer);
+      expect(c.tenders.last.method, 'TRANSFER');
       expect(c.tenders.last.amount, 10000);
       expect(c.canConfirm, isTrue);
     });
@@ -214,11 +226,64 @@ void main() {
       final tenders = tendersOf(c.buildTenders());
 
       expect(tenders, hasLength(2));
-      expect(tenders.first.method, POSTenderMethod.cash);
+      expect(tenders.first.method, 'CASH');
       expect(tenders.first.amount, 5000);
       // Trimmed, and a whitespace-only reference is absent rather than empty: the
       // server reads an empty string as a value, not as "no reference".
       expect(tenders.last.reference, 'TRX-99');
+    });
+  });
+
+  // The buttons are the company's methods (`firstTenderMethod`, `nextTenderMethod`).
+  group('the company list', () {
+    const wallet = TenderMethodOption(code: '01JPM', name: 'Dompet Toko');
+    const qris = TenderMethodOption(code: 'QRIS', name: 'QRIS');
+    const cash = TenderMethodOption(code: 'CASH', name: 'Tunai');
+
+    test('starts on cash wherever cash sits in the list', () {
+      final c = open(methods: const [qris, wallet, cash]);
+
+      expect(c.tenders.single.method, 'CASH');
+    });
+
+    test('starts on the first method when the till does not offer cash', () {
+      final c = open(methods: const [wallet, qris]);
+
+      expect(c.tenders.single.method, '01JPM');
+      // Not cash, so the exact bill and nothing above it.
+      expect(c.tenders.single.amount, 15000);
+    });
+
+    test('an added row starts on the first non-cash method of the list', () {
+      final c = open(methods: const [cash, wallet, qris]);
+      c.setAmount(c.tenders.single.id, 5000);
+      c.addRow();
+
+      expect(c.tenders.last.method, '01JPM');
+      expect(c.tenders.last.amount, 10000);
+    });
+
+    test(
+      'a method the company added is non-cash: clamped, with a reference',
+      () {
+        final c = open(methods: const [cash, wallet]);
+        final id = c.tenders.single.id;
+        c.setAmount(id, 20000);
+        c.setMethod(id, '01JPM');
+        c.setReference(id, 'DT-7');
+
+        expect(c.tenders.single.amount, 15000);
+        expect(c.tenders.single.reference, 'DT-7');
+        expect(tendersOf(c.buildTenders()).single.method, '01JPM');
+      },
+    );
+
+    test('an empty list still opens on cash', () {
+      final c = open(methods: const []);
+
+      expect(c.tenders.single.method, 'CASH');
+      c.addRow();
+      expect(c.tenders.last.method, 'CASH');
     });
   });
 }

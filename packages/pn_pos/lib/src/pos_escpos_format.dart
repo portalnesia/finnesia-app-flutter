@@ -26,15 +26,13 @@
 /// (`.claude/rules/patterns.md` §2.1). It also means the API layer can declare the real
 /// wire types once, in one place, without this module owning a thinner second copy of them.
 ///
-/// ## Payment methods are raw wire strings, not the enum
+/// ## Payment methods are codes, named by the caller
 ///
-/// The source types `payments[].method` as `POSTenderMethod`, but the shift report's
-/// `sales_by_method` is `Record<string, number>` and `NonCashTenderLine.method` is a plain
-/// `string` — deliberately, because a shift closed before 2026-09-09 can still carry a
-/// `GIRO` tender that the enum no longer offers (`pos.dart`). Making the receipt side
-/// stricter than the report side would put the two halves of the same feature on different
-/// rules, so both take strings here. `labels.tenderMethod` already receives a plain string
-/// in the web app (`t('pos', \`tenderMethod${method}\`)`), so nothing is lost.
+/// A method is the code as recorded: a built-in code, the id of a method the company added,
+/// or a `GIRO` from before 2026-09-09. `labels.tenderMethod` and `labels.paidByMethod` get
+/// the code and, when the server resolved one, its name (`method_name`, `method_names`);
+/// the caller decides the label (`posMethodLabel`), so this module stays free of any
+/// language context.
 library;
 
 import 'dart:typed_data';
@@ -79,7 +77,10 @@ List<Uint8List> _ticketEnd(bool autoCutter, int tearFeedLines) =>
 ///
 /// A record rather than a class: two fields, compared by value, never serialized.
 /// `.claude/rules/patterns.md` §2a.2.
-typedef PaymentLine = ({String method, num amount});
+///
+/// [methodName] is the name the server resolved for the payment; null for an older server and
+/// for a sale not sent yet.
+typedef PaymentLine = ({String method, String? methodName, num amount});
 
 /// The sale fields the customer receipt prints.
 ///
@@ -159,6 +160,7 @@ class ReceiptEscPosLabels {
     required this.discountDetail,
     required this.initialDiscount,
     required this.finnesiaBranding,
+    this.serial,
   });
 
   final String title;
@@ -174,8 +176,10 @@ class ReceiptEscPosLabels {
   final String change;
   final String voided;
   final String noItems;
-  final String Function(String method) tenderMethod;
-  final String Function(String method) paidByMethod;
+
+  /// The method's label from its code and the name the server resolved, if any.
+  final String Function(String method, String? name) tenderMethod;
+  final String Function(String method, String? name) paidByMethod;
 
   /// The row for the tax already inside tax-inclusive prices ("Termasuk PPN"), printed with
   /// its amount instead of a "Pajak" row that would read as charged on top.
@@ -200,6 +204,11 @@ class ReceiptEscPosLabels {
     String value,
   ) initialDiscount;
   final String finnesiaBranding;
+
+  /// Prefixes of the serial and production number rows under a line ("SN", "No. Produksi",
+  /// "ED", and "Komponen" over a bundle component's numbers). Without them the numbers are not
+  /// printed.
+  final ReceiptSerialLabels? serial;
 }
 
 /// The words for one discount under a receipt line; shared by the paper and the screen receipt.
@@ -277,6 +286,15 @@ List<Uint8List> _saleLineRows(
     final note = line.note;
     if (note != null) {
       ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
+    }
+    // One row per number, after the note: the web receipt prints the same rows in the same
+    // place, so both tills put out the same bytes.
+    final serials = line.serials;
+    final serialLabels = labels.serial;
+    if (serials != null && serialLabels != null) {
+      for (final row in receiptSerialRows(serials, serialLabels, columns)) {
+        ops.add(cmdText(row));
+      }
     }
     // Quantity x price, not the line total: the discounts under it would otherwise come off a
     // figure they were already taken from, and its tax would show again in the totals.
@@ -411,9 +429,10 @@ Uint8List formatReceiptEscPos(
   ops.addAll(_namedRow(labels.tableNumber, sale.tableNumber));
   ops.addAll(_namedRow(labels.queueNumber, sale.queueNumber));
   if (singleMethod) {
-    final method = payments.first.method;
+    final first = payments.first;
     ops.add(cmdText(
-      '${labels.paymentMethodLabel}: ${labels.tenderMethod(method)}',
+      '${labels.paymentMethodLabel}: '
+      '${labels.tenderMethod(first.method, first.methodName)}',
     ));
   }
   ops.add(cmdDivider(columns));
@@ -454,8 +473,10 @@ Uint8List formatReceiptEscPos(
     }
   } else {
     for (final payment in payments) {
-      ops.add(cmdLineColumns(labels.paidByMethod(payment.method),
-          formatCurrency(payment.amount), columns));
+      ops.add(cmdLineColumns(
+          labels.paidByMethod(payment.method, payment.methodName),
+          formatCurrency(payment.amount),
+          columns));
     }
     if (hasCash) {
       ops.add(cmdBold(true));
@@ -699,11 +720,11 @@ typedef ProductSalesLine = ({
 
 /// One itemized non-cash tender in the shift report.
 ///
-/// [method] is a plain string for the reason in the library doc: a shift closed before
-/// 2026-09-09 can carry a `GIRO` tender the enum no longer offers, and the report must
-/// still be able to print it.
+/// [method] is the code for the reason in the library doc; [methodName] the name the server
+/// resolved, null from an older server.
 typedef NonCashTenderLine = ({
   String method,
+  String? methodName,
   String? reference,
   num amount,
   String saleNumber,
@@ -717,6 +738,9 @@ typedef ShiftReportSummary = ({
   num totalSales,
   num openingCash,
   Map<String, num> salesByMethod,
+
+  /// Code to name for the keys of [salesByMethod]; null from an older server.
+  Map<String, String>? methodNames,
   num cashOut,
   num cashDrop,
   List<NonCashTenderLine> nonCashTenders,
@@ -759,7 +783,9 @@ class ShiftReportEscPosLabels {
   final String cashOut;
   final String totalDeposit;
   final String nonCashPayments;
-  final String Function(String method) tenderMethod;
+
+  /// The method's label from its code and the name the server resolved, if any.
+  final String Function(String method, String? name) tenderMethod;
   final String noTenders;
   final String productsSoldTitle;
   final String productsSoldTotal;
@@ -827,7 +853,9 @@ Uint8List formatShiftReportEscPos(
   // QRIS and look entirely plausible.
   for (final entry in summary.salesByMethod.entries) {
     ops.add(cmdLineColumns(
-        labels.tenderMethod(entry.key), formatCurrency(entry.value), columns));
+        labels.tenderMethod(entry.key, summary.methodNames?[entry.key]),
+        formatCurrency(entry.value),
+        columns));
   }
   ops.add(cmdLineColumns(
       labels.total, formatCurrency(summary.totalSales), columns));
@@ -887,7 +915,8 @@ Uint8List formatShiftReportEscPos(
     // truncated away.
     for (final tender in summary.nonCashTenders) {
       ops.add(cmdText(
-        '${tender.saleNumber} ${labels.tenderMethod(tender.method)}',
+        '${tender.saleNumber} '
+        '${labels.tenderMethod(tender.method, tender.methodName)}',
       ));
       ops.add(cmdLineColumns(
           tender.reference ?? '', formatCurrency(tender.amount), columns));

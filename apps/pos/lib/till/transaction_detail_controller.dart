@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
@@ -19,6 +20,7 @@ import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/till/quick_create.dart';
+import 'package:pos/till/till_copy.dart';
 
 /// One page of the customer picker. The server does the searching, so a shop with more customers
 /// than fit on a screen can still find the one standing at the till.
@@ -42,12 +44,12 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     required this.outletId,
 
     /// From `POSPreferences`: a dine-in outlet shows a table number, a queue one does not.
-    this.showTableNumber = false,
-    this.showQueueNumber = false,
+    this._showTableNumber = false,
+    this._showQueueNumber = false,
 
     /// Whether the company auto-numbers the queue. The field is drawn from [showQueueNumber];
     /// this is what asks the server for a number to put in it.
-    this.queueNumberAuto = false,
+    this._queueNumberAuto = false,
 
     /// Whether the cashier may create a customer at all.
     ///
@@ -62,7 +64,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     /// Attached at once, before any read, because the till's summary row is drawn whether or not
     /// this sheet is ever opened. The **name** comes from the picker's list once it arrives: a
     /// name is worth having for the row, and is not worth a request of its own.
-    this.defaultCustomerId,
+    this._defaultCustomerId,
 
     /// How long the search text has to sit still before the server is asked. The tablet's
     /// keyboard types a letter at a time, and a request per letter is what N+1 looks like from
@@ -74,6 +76,10 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     /// The server counts only paid sales and never sees a held basket, so without these the next
     /// sale would be offered the number a parked basket is still waiting under.
     this.heldQueueNumbers,
+
+    /// The copy kept on the tablet: the picker's first page and the default customer, offered
+    /// when the server cannot be reached. Null: no copy, as before.
+    this.copy,
   }) {
     _detail = _freshDetail();
   }
@@ -84,12 +90,61 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// but the queue number is per outlet.
   final String outletId;
 
-  final bool showTableNumber;
-  final bool showQueueNumber;
-  final bool queueNumberAuto;
   final Duration debounce;
-  final String? defaultCustomerId;
   final Future<List<String?>> Function()? heldQueueNumbers;
+  final TillCopy? copy;
+
+  bool _showTableNumber;
+  bool _showQueueNumber;
+  bool _queueNumberAuto;
+  String? _defaultCustomerId;
+
+  bool get showTableNumber => _showTableNumber;
+  bool get showQueueNumber => _showQueueNumber;
+  bool get queueNumberAuto => _queueNumberAuto;
+  String? get defaultCustomerId => _defaultCustomerId;
+
+  /// Puts the company's POS settings, read again, on the detail: the table and queue fields, the
+  /// queue numbering, and the default customer.
+  ///
+  /// A new default customer takes the place of the old one only on a sale that still carries the
+  /// old one (or none): a customer the cashier picked stays. The next sale starts from the new
+  /// default either way. Nothing changes, and nobody is told, when the settings are the same.
+  void applyPreferences(POSPreferences? preferences) {
+    final table = preferences?.showTableNumber ?? false;
+    final queue = preferences?.showQueueNumber ?? false;
+    final queueAuto = preferences?.queueNumberAuto ?? false;
+    final defaultId = _idOrNull(preferences?.defaultCustomerId);
+    final defaultChanged = defaultId != _idOrNull(_defaultCustomerId);
+    if (table == _showTableNumber &&
+        queue == _showQueueNumber &&
+        queueAuto == _queueNumberAuto &&
+        !defaultChanged) {
+      return;
+    }
+    final numberingStarted = queueAuto && !_queueNumberAuto;
+    _showTableNumber = table;
+    _showQueueNumber = queue;
+    _queueNumberAuto = queueAuto;
+    if (defaultChanged) _replaceDefault(defaultId);
+    notifyListeners();
+    if (defaultChanged) unawaited(loadDefault());
+    if (numberingStarted) unawaited(loadQueueNumber());
+  }
+
+  void _replaceDefault(String? next) {
+    final onOldDefault =
+        _detail.customerId == (_idOrNull(_defaultCustomerId) ?? '');
+    _defaultCustomerId = next;
+    _default = null;
+    _defaultUnread = false;
+    if (!onOldDefault) return;
+    _detail = _detail.withCustomerOf(
+      next == null
+          ? TransactionDetail.empty
+          : TransactionDetail(customerId: next),
+    );
+  }
 
   bool _canCreateContact;
   TransactionDetail _detail = TransactionDetail.empty;
@@ -150,15 +205,37 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   ///
   /// A failure leaves the customer attached and unnamed: the id is what the sale carries, the
   /// name is only for the row.
-  Future<void> loadDefault() async {
+  ///
+  /// Offline the copy kept on the tablet names it, when it is the copy of this customer. Answers
+  /// why the read failed, or null.
+  Future<Object?> loadDefault() async {
     final id = defaultCustomerId;
-    if (id == null || id.isEmpty) return;
+    if (id == null || id.isEmpty) return null;
     final read = await _readContact(id);
+    if (id != defaultCustomerId) return null;
     _defaultUnread = read.retry;
-    final contact = read.contact;
-    if (contact == null) return;
+    var contact = read.contact;
+    if (contact != null) {
+      unawaited(copy?.keep(defaultCustomer: contact));
+    } else if (read.error is TransportException) {
+      final kept = (await copy?.read())?.defaultCustomer?.value;
+      if (kept?.id == id) contact = kept;
+    }
+    if (contact == null || id != defaultCustomerId) return read.error;
     _default = TransactionDetail.fromContact(contact);
     _applyContact(contact);
+    return read.error;
+  }
+
+  /// Reads again what the till's refresh covers here: the default customer (its name and
+  /// pricing) and the picker's page for the search in use, keeping the rows on screen
+  /// meanwhile. Answers why a read failed, or null when both worked.
+  Future<Object?> refresh() async {
+    final (defaultFailed, listFailed) = await (
+      loadDefault(),
+      _refreshContacts(),
+    ).wait;
+    return defaultFailed ?? listFailed;
   }
 
   /// The default customer could not be read for want of a connection: [retryUnreadContacts] reads
@@ -205,18 +282,21 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// error here: the id is what the sale carries; the name and the categories only name the row
   /// and price the cart). [retry] says the read never got an answer (no connection, or a server
   /// error) and is worth asking again.
-  Future<({Contact? contact, bool retry})> _readContact(String id) async {
+  Future<({Contact? contact, bool retry, Object? error})> _readContact(
+    String id,
+  ) async {
     try {
       return (
         contact: await MasterApi.contactsGet(client, (id: id)),
         retry: false,
+        error: null,
       );
     } on Object catch (error) {
       if (!isServerOrNetworkFailure(error)) rethrow;
       final unanswered =
           error is TransportException ||
           (error is ApiError && error.status >= 500);
-      return (contact: null, retry: unanswered);
+      return (contact: null, retry: unanswered, error: error);
     }
   }
 
@@ -319,6 +399,13 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
+  /// The sales channel the cashier picked; `''` goes back to the outlet's default. The next sale
+  /// starts on the default again ([reset]).
+  void setSalesChannel(String id) {
+    _detail = _detail.copyWith(salesChannelId: id);
+    notifyListeners();
+  }
+
   /// Puts back what a held basket carried, and names the customer.
   ///
   /// The customer is attached at once with the name the basket was held with, so it shows offline
@@ -381,6 +468,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
           email: orAbsent(email),
         ),
       ),
+      fields: const ['name', 'phone', 'email'],
     );
     if (outcome case QuickCreateOk(:final created)) {
       _offer(TransactionDetail.fromContact(created));
@@ -399,26 +487,80 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
       notifyListeners();
     }
     try {
-      final contacts = await MasterApi.contactsList(
-        client,
-        query: {
-          'type': ContactType.customer.wire,
-          'page_size': _pageSize,
-          // An empty `q` would be a LIKE on nothing.
-          if (_applied.isNotEmpty) 'q': _applied,
-        },
-      );
+      final contacts = await _fetchContacts(_applied);
       if (!isCurrent(request)) return;
-      _state = Ready([
-        for (final contact in contacts) TransactionDetail.fromContact(contact),
-      ]);
-      _fillCustomerName();
+      _showContacts(contacts);
     } on Object catch (error) {
       if (isCurrent(request)) _state = Failed(error);
       if (!isServerOrNetworkFailure(error)) rethrow;
     }
     if (_disposed) return;
     notifyListeners();
+  }
+
+  /// Reads the picker's page again for the search in use (the till's refresh), keeping the rows
+  /// on screen meanwhile and when it fails. Answers why it failed, or null; a page replaced by
+  /// the copy for want of a connection is a failure too.
+  Future<Object?> _refreshContacts() async {
+    final request = startRequest();
+    final shown = _state;
+    final rows = shown is Ready<List<TransactionDetail>> ? shown.data : null;
+    if (rows != null) {
+      _state = Ready(rows, refreshing: true);
+      notifyListeners();
+    }
+    _contactsFellBack = null;
+    Object? failed;
+    try {
+      final contacts = await _fetchContacts(_applied);
+      if (isCurrent(request)) {
+        _showContacts(contacts);
+        _opened = true;
+      }
+      failed = _contactsFellBack;
+    } on Object catch (error) {
+      if (!isServerOrNetworkFailure(error)) rethrow;
+      failed = error;
+      if (isCurrent(request)) {
+        _state = rows == null ? Failed(error) : Ready(rows);
+      }
+    }
+    if (!_disposed) notifyListeners();
+    return failed;
+  }
+
+  /// Why the last page fell back to the copy, for [_refreshContacts] to report.
+  Object? _contactsFellBack;
+
+  /// The picker's page for [search]: the server's, kept as the copy when it is the first page;
+  /// or, when the server cannot be reached, the copy searched here. A server error is thrown as
+  /// before: it is an answer, and the picker shows it.
+  Future<List<Contact>> _fetchContacts(String search) async {
+    try {
+      final contacts = await MasterApi.contactsList(
+        client,
+        query: {
+          'type': ContactType.customer.wire,
+          'page_size': _pageSize,
+          // An empty `q` would be a LIKE on nothing.
+          if (search.isNotEmpty) 'q': search,
+        },
+      );
+      if (search.isEmpty) unawaited(copy?.keep(customers: contacts));
+      return contacts;
+    } on TransportException catch (error) {
+      final kept = (await copy?.read())?.customers?.value;
+      if (kept == null) rethrow;
+      _contactsFellBack = error;
+      return filterCachedContacts(kept, search);
+    }
+  }
+
+  void _showContacts(List<Contact> contacts) {
+    _state = Ready([
+      for (final contact in contacts) TransactionDetail.fromContact(contact),
+    ]);
+    _fillCustomerName();
   }
 
   /// Puts [created] at the top of the picker's list, once.
@@ -484,3 +626,6 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     super.dispose();
   }
 }
+
+/// An id, or null when there is none worth naming.
+String? _idOrNull(String? id) => (id == null || id.isEmpty) ? null : id;

@@ -58,6 +58,7 @@ String _paper(
   String locale = 'id',
   bool showProductSales = false,
   String? footerText,
+  Map<String, String> methodNames = const {},
 }) => String.fromCharCodes(
   shiftReportBytes(
     summary,
@@ -65,6 +66,7 @@ String _paper(
     printedAt: DateTime.utc(2026, 9, 20, 9),
     showProductSales: showProductSales,
     footerText: footerText,
+    methodNames: methodNames,
   ),
 );
 
@@ -114,6 +116,57 @@ void main() {
       );
 
       expect(paper, contains('Tidak ada pembayaran non tunai'));
+    });
+  });
+
+  group('the names of the methods', () {
+    final withAdded = _summary.copyWith(
+      salesByMethod: {'CASH': 120000, '01JPM': 80000},
+      nonCashTenders: const [
+        NonCashTenderLine(
+          method: '01JPM',
+          methodName: 'Dompet Toko',
+          reference: 'DT-1',
+          amount: 80000,
+          saleNumber: 'POS-1',
+        ),
+      ],
+    );
+
+    test(
+      'every total and every itemized tender is named as the server named it',
+      () {
+        final paper = _paper(
+          withAdded.copyWith(
+            methodNames: {'CASH': 'Tunai', '01JPM': 'Dompet Toko'},
+          ),
+        );
+
+        expect(paper, contains('POS-1 Dompet Toko'));
+        expect(paper, isNot(contains('01JPM')));
+      },
+    );
+
+    // An older server sends no names: the built-in code is in the cashier's words, an added
+    // method is named from the stored list, and nothing named is printed as its code.
+    test('without names, the till words and the stored list name them', () {
+      final older = withAdded.copyWith(
+        nonCashTenders: const [
+          NonCashTenderLine(
+            method: '01JPM',
+            reference: 'DT-1',
+            amount: 80000,
+            saleNumber: 'POS-1',
+          ),
+        ],
+      );
+
+      final named = _paper(older, methodNames: const {'01JPM': 'Dompet Toko'});
+      expect(named, contains('Tunai'));
+      expect(named, contains('POS-1 Dompet Toko'));
+      expect(named, isNot(contains('01JPM')));
+
+      expect(_paper(older), contains('POS-1 01JPM'));
     });
   });
 

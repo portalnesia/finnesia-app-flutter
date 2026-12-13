@@ -8,13 +8,20 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
+import 'package:pn_types/src/native/analytics_fake.dart';
+import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
+import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 import '../../support/app_harness.dart';
@@ -27,6 +34,8 @@ import '../../support/app_harness.dart';
 // what the cashier sees and taps.
 
 const _json = {'content-type': 'application/json'};
+
+final l10n = lookupL10n(const Locale('id'));
 
 TransportResponse ok(Object? data) => TransportResponse(
   status: 200,
@@ -75,30 +84,82 @@ void opening(
   return (controller: controller, transport: transport);
 }
 
-/// The till's summary row, rebuilt from the controller the way the cart pane does it.
-Widget rowOn(TransactionDetailController controller) => harness(
-  Scaffold(
-    body: ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => TransactionDetailRow(
-        detail: controller.detail,
-        isDefaultCustomer:
-            controller.defaultCustomerId != null &&
-            controller.detail.customerId == controller.defaultCustomerId,
-        showTableNumber: controller.showTableNumber,
-        showQueueNumber: controller.showQueueNumber,
-        onOpen: () =>
-            showTransactionDetailSheet(context, controller: controller),
-      ),
-    ),
+/// A cart for the sheet's channel picker, disposed with the test.
+CartController cartFor() {
+  final cart = CartController(analytics: FakeAnalytics());
+  addTearDown(cart.dispose);
+  return cart;
+}
+
+const langsung = POSSalesChannelItem(
+  id: 'ch_direct',
+  name: 'Langsung',
+  isSystem: true,
+);
+const goFood = POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood Kuta Utara');
+
+/// Customer pricing on, with [channels] synced and Langsung the outlet's default.
+PricingSnapshot channelPricing({
+  List<POSSalesChannelItem> channels = const [langsung, goFood],
+}) => PricingSnapshot(
+  priceAdjustments: POSPriceAdjustmentSyncResponse(
+    enabled: true,
+    generalCategoryId: 'umum',
+    salesChannels: channels,
+    defaultSalesChannelId: 'ch_direct',
   ),
 );
 
+/// The till's summary row, rebuilt from the controller the way the cart pane does it, and the
+/// till's own wiring from the detail to the cart (`till_screen._applyDetail`).
+Widget rowOn(
+  TransactionDetailController controller, {
+  CartController? cart,
+  PromotionPermissions permissions = PromotionPermissions.none,
+  double? width,
+  double textScale = 1,
+}) {
+  final till = cart ?? cartFor();
+  controller.addListener(
+    () => till.setSalesChannel(controller.detail.salesChannelId),
+  );
+  final row = ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => TransactionDetailRow(
+      detail: controller.detail,
+      isDefaultCustomer:
+          controller.defaultCustomerId != null &&
+          controller.detail.customerId == controller.defaultCustomerId,
+      showTableNumber: controller.showTableNumber,
+      showQueueNumber: controller.showQueueNumber,
+      onOpen: () => showTransactionDetailSheet(
+        context,
+        controller: controller,
+        cart: till,
+        permissions: permissions,
+      ),
+    ),
+  );
+  return harness(
+    Scaffold(
+      body: width == null
+          ? row
+          : Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: width, child: row),
+            ),
+    ),
+    textScale: textScale,
+  );
+}
+
 Future<void> openSheet(
   WidgetTester tester,
-  TransactionDetailController c,
-) async {
-  await tester.pumpWidget(rowOn(c));
+  TransactionDetailController c, {
+  CartController? cart,
+  PromotionPermissions permissions = PromotionPermissions.none,
+}) async {
+  await tester.pumpWidget(rowOn(c, cart: cart, permissions: permissions));
   await tester.tap(find.byKey(const Key('transaction-detail-row')));
   await tester.pumpAndSettle();
 }
@@ -617,7 +678,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Tambah Pelanggan'), findsOneWidget);
-      expect(find.text('Nama pelanggan'), findsOneWidget);
+      // The required mark of the form pattern (SPEC §C, K9).
+      expect(find.text('Nama pelanggan (wajib)'), findsOneWidget);
       expect(find.text('Telepon/HP'), findsOneWidget);
       expect(find.text('Email'), findsOneWidget);
       expect(find.text('Simpan & Pilih Pelanggan'), findsOneWidget);
@@ -675,6 +737,289 @@ void main() {
       await tapVisible(tester, find.byKey(const Key('save-customer')));
 
       expect(find.text('Nama sudah dipakai'), findsOneWidget);
+    });
+  });
+
+  // SPEC §A.10: the channel is picked from the synced list, so it works offline; the cashier
+  // needs `sales.sales_channel.override` to change it.
+  group('the sales channel picker', () {
+    final field = find.byKey(const Key('sales-channel-field'));
+
+    DropdownButton<String> dropdownOf(WidgetTester tester) =>
+        tester.widget<DropdownButton<String>>(
+          find.descendant(
+            of: field,
+            matching: find.byType(DropdownButton<String>),
+          ),
+        );
+
+    const mayChange = PromotionPermissions.fixed(canOverrideSalesChannel: true);
+
+    testWidgets('is not drawn while customer pricing is off', (tester) async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+
+      await openSheet(tester, controller, permissions: mayChange);
+
+      expect(field, findsNothing);
+    });
+
+    testWidgets('is not drawn for an outlet with one channel', (tester) async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final cart = cartFor()
+        ..setPricing(channelPricing(channels: const [langsung]));
+
+      await openSheet(tester, controller, cart: cart, permissions: mayChange);
+
+      expect(field, findsNothing);
+    });
+
+    testWidgets('sits under the customer, on the outlet default', (
+      tester,
+    ) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final cart = cartFor()..setPricing(channelPricing());
+
+      await openSheet(tester, controller, cart: cart, permissions: mayChange);
+
+      expect(field, findsOneWidget);
+      expect(dropdownOf(tester).value, 'ch_direct');
+      expect(
+        tester.getTopLeft(field).dy,
+        greaterThan(
+          tester.getBottomLeft(find.byKey(const Key('customer-field'))).dy,
+        ),
+      );
+      expect(find.text(l10n.tillDetailSalesChannel), findsOneWidget);
+      expect(find.text(l10n.tillDetailSalesChannelLocked), findsNothing);
+    });
+
+    testWidgets('a channel picked reaches the detail and the cart', (
+      tester,
+    ) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final cart = cartFor()..setPricing(channelPricing());
+      await openSheet(tester, controller, cart: cart, permissions: mayChange);
+
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('GoFood Kuta Utara').last);
+      await tester.pumpAndSettle();
+
+      expect(controller.detail.salesChannelId, 'ch_gofood');
+      expect(cart.salesChannelId, 'ch_gofood');
+      expect(dropdownOf(tester).value, 'ch_gofood');
+    });
+
+    testWidgets('is locked without the permission, and says why', (
+      tester,
+    ) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final cart = cartFor()..setPricing(channelPricing());
+
+      await openSheet(tester, controller, cart: cart);
+
+      expect(field, findsOneWidget);
+      expect(dropdownOf(tester).onChanged, isNull);
+      expect(find.text(l10n.tillDetailSalesChannelLocked), findsOneWidget);
+    });
+
+    testWidgets('a channel deleted since it was picked shows no value', (
+      tester,
+    ) async {
+      // A held basket can come back on a channel the owner has since deleted. A value that is
+      // not among the items trips the dropdown's assert; the field shows nothing instead.
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final cart = cartFor()..setPricing(channelPricing());
+      controller.setSalesChannel('ch_gone');
+      cart.setSalesChannel('ch_gone');
+
+      await openSheet(tester, controller, cart: cart, permissions: mayChange);
+
+      expect(tester.takeException(), isNull);
+      expect(dropdownOf(tester).value, isNull);
+    });
+  });
+
+  // SPEC §B.3: one line. The customer gives way first after the note; Meja and Antrian stay whole.
+  group('summaryRowWidths', () {
+    test('both stay whole when they fit', () {
+      final w = summaryRowWidths(available: 200, customer: 80, memo: 60);
+      expect((w.customer, w.memo), (80.0, 60.0));
+    });
+
+    test('the note gives way first', () {
+      final w = summaryRowWidths(available: 200, customer: 150, memo: 100);
+      expect((w.customer, w.memo), (150.0, 50.0));
+    });
+
+    test('the customer is cut once the note is gone', () {
+      final w = summaryRowWidths(available: 100, customer: 150, memo: 40);
+      expect((w.customer, w.memo), (100.0, 0.0));
+    });
+
+    test('no room at all gives nothing, never a negative width', () {
+      final w = summaryRowWidths(available: -12, customer: 50, memo: 20);
+      expect((w.customer, w.memo), (0.0, 0.0));
+    });
+  });
+
+  group('the summary row on one line', () {
+    const longName = 'Putu Aditya Pratama';
+
+    TransactionDetailController filled({String memo = ''}) {
+      final (:controller, :transport) = rig(
+        showTableNumber: true,
+        showQueueNumber: true,
+      );
+      controller.pickCustomer(
+        const TransactionDetail(customerId: 'c9', customerName: longName),
+      );
+      controller.setTableNumber('12');
+      controller.setQueueNumber('7');
+      if (memo.isNotEmpty) controller.setMemo(memo);
+      return controller;
+    }
+
+    RenderParagraph paragraph(WidgetTester tester, Finder text) =>
+        tester.renderObject<RenderParagraph>(text);
+
+    final row = find.byKey(const Key('transaction-detail-row'));
+
+    // The web's 295 dp panel, in the test font. That font draws every glyph a full em wide, about
+    // twice Roboto's average, so 295 of real text is about 590 here: "Pelanggan: Putu Aditya
+    // Pratama" measures 427.5 in it at 14 sp (measured with `TextPainter`).
+    const panel = 590.0;
+
+    for (final scale in const [1.0, 1.3]) {
+      testWidgets('cuts the customer and keeps Meja and Antrian whole in a '
+          '295 panel (text ${scale}x)', (tester) async {
+        final controller = filled();
+
+        await tester.pumpWidget(
+          rowOn(controller, width: panel * scale, textScale: scale),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final customer = find.textContaining('Pelanggan: Putu');
+        expect(paragraph(tester, customer).didExceedMaxLines, isTrue);
+        for (final whole in ['Meja: 12', 'Antrian: 7']) {
+          expect(find.text(whole), findsOneWidget);
+          expect(
+            paragraph(tester, find.text(whole)).didExceedMaxLines,
+            isFalse,
+          );
+          expect(
+            tester.getTopRight(find.text(whole)).dx,
+            lessThanOrEqualTo(tester.getTopRight(row).dx),
+          );
+        }
+        // Customer, then Meja, then Antrian.
+        expect(
+          tester.getTopLeft(customer).dx,
+          lessThan(tester.getTopLeft(find.text('Meja: 12')).dx),
+        );
+        expect(
+          tester.getTopLeft(find.text('Meja: 12')).dx,
+          lessThan(tester.getTopLeft(find.text('Antrian: 7')).dx),
+        );
+      });
+    }
+
+    testWidgets('stays one line high', (tester) async {
+      final short = rig().controller..setTableNumber('12');
+      await tester.pumpWidget(rowOn(short, width: panel));
+      await tester.pumpAndSettle();
+      final oneLine = tester.getSize(row).height;
+
+      await tester.pumpWidget(rowOn(filled(memo: 'tanpa es'), width: panel));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(row).height, oneLine);
+    });
+
+    // Narrower than Meja and Antrian themselves: they share the row, cut, rather than overflow.
+    for (final width in const [295.0, 200.0]) {
+      testWidgets('never overflows, even at $width in the test font', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          rowOn(filled(memo: 'tanpa es'), width: width, textScale: 1.3),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Meja: 12'), findsOneWidget);
+      });
+    }
+
+    testWidgets('drops the note before it cuts the customer', (tester) async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c1');
+      controller.pickCustomer(
+        const TransactionDetail(customerId: 'c2', customerName: 'Siti'),
+      );
+      controller.setTableNumber('12');
+      controller.setMemo('tolong dibungkus terpisah dan tanpa sendok plastik');
+
+      await tester.pumpWidget(rowOn(controller, width: panel));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        paragraph(tester, find.text('Pelanggan: Siti')).didExceedMaxLines,
+        isFalse,
+      );
+      expect(find.text('Meja: 12'), findsOneWidget);
+    });
+
+    testWidgets('an empty slot keeps the place of the field it stands for', (
+      tester,
+    ) async {
+      final (:controller, :transport) = rig(
+        showTableNumber: true,
+        showQueueNumber: true,
+      );
+      controller.setQueueNumber('7');
+
+      await tester.pumpWidget(rowOn(controller, width: panel));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getTopLeft(find.text('Meja: -')).dx,
+        lessThan(tester.getTopLeft(find.text('Antrian: 7')).dx),
+      );
+    });
+
+    testWidgets('gives the whole text to a screen reader and a tooltip', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final controller = filled();
+
+      await tester.pumpWidget(rowOn(controller, width: panel));
+      await tester.pumpAndSettle();
+
+      const full = 'Pelanggan: $longName  ·  Meja: 12  ·  Antrian: 7';
+      expect(find.bySemanticsLabel(full), findsOneWidget);
+      expect(
+        tester
+            .widget<Tooltip>(
+              find.descendant(of: row, matching: find.byType(Tooltip)),
+            )
+            .message,
+        full,
+      );
+      handle.dispose();
     });
   });
 

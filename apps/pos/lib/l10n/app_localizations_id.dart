@@ -14,7 +14,7 @@ class L10nId extends L10n {
 
   @override
   String get shiftLoadFailed =>
-      'Belum bisa membaca data shift. Periksa koneksi lalu coba lagi.';
+      'Tablet belum terhubung ke server. Sambungkan ke internet, lalu coba lagi. Tanpa internet, kasir hanya bisa dibuka dari data shift yang dibaca di tablet ini dalam 12 jam terakhir.';
 
   @override
   String get shiftRequiredTitle => 'Buka shift dulu';
@@ -34,7 +34,7 @@ class L10nId extends L10n {
 
   @override
   String get shiftOpenUnavailable =>
-      'Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.';
+      'Membuka shift butuh koneksi ke server. Periksa internet, lalu coba lagi.';
 
   @override
   String get shiftOpening => 'Membuka shift…';
@@ -268,7 +268,8 @@ class L10nId extends L10n {
   String get pairingCodeLabel => 'Kode pairing';
 
   @override
-  String get pairingCodeHint => 'Kode ada di dashboard Finnesia, menu Outlet.';
+  String get pairingCodeHint =>
+      'Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.';
 
   @override
   String get pairingSubmit => 'Pasangkan';
@@ -1286,6 +1287,9 @@ class L10nId extends L10n {
   String get posTenderMethodKOMPLIMEN => 'Komplimen';
 
   @override
+  String get posTenderMethodGIRO => 'Giro';
+
+  @override
   String get posTenderAmount => 'Jumlah Pembayaran';
 
   @override
@@ -1317,7 +1321,8 @@ class L10nId extends L10n {
   String get posTenderEmptyCart => 'Keranjang masih kosong';
 
   @override
-  String get posInsufficientCash => 'Uang kurang';
+  String get posInsufficientCash =>
+      'Pembayaran belum menutup tagihan. Tambahkan kekurangannya.';
 
   @override
   String get posPaymentSuccess => 'Pembayaran berhasil';
@@ -1611,7 +1616,7 @@ class L10nId extends L10n {
 
   @override
   String get closeShiftLoadFailed =>
-      'Angka shift belum bisa dibaca. Periksa koneksi, lalu coba lagi.';
+      'Menutup shift butuh koneksi ke server. Periksa internet, lalu coba lagi.';
 
   @override
   String closeShiftOverrideNotice(String cashier) {
@@ -2119,7 +2124,17 @@ class L10nId extends L10n {
 
   @override
   String get tillBillDiscountAllExclusive =>
-      'Semua barang memakai promo yang tidak bisa digabung dengan diskon lain, jadi nota ini tidak bisa diberi diskon.';
+      'Semua barang sudah kena promo yang tidak bisa digabung, jadi nota ini tidak bisa diberi diskon tambahan.';
+
+  @override
+  String tillBillDiscountPromoLocked(String name) {
+    return 'Sudah kena promo $name, jadi nota ini tidak bisa diberi diskon tambahan.';
+  }
+
+  @override
+  String tillBillDiscountCapped(String amount) {
+    return 'Diskon nota paling besar $amount, karena barang lain sudah kena promo yang tidak bisa digabung.';
+  }
 
   @override
   String get tillPromoShort => 'Promo';
@@ -2144,8 +2159,68 @@ class L10nId extends L10n {
 
   @override
   String tillPromoExclusiveLocked(String name) {
-    return '$name tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.';
+    return 'Sudah kena promo $name, jadi barang ini tidak bisa diberi diskon tambahan.';
   }
+
+  @override
+  String get tillPromoTransactionAvailable =>
+      'Promo Transaksi, ada promo yang bisa dipakai';
+
+  @override
+  String get tillPromoTransactionInUse =>
+      'Promo Transaksi, ada promo terpasang';
+
+  @override
+  String get tillPromoTransactionInUseAvailable =>
+      'Promo Transaksi, ada promo terpasang dan ada promo lain yang bisa dipakai';
+
+  @override
+  String get tillLineDiscountPromoAvailable =>
+      'Diskon Baris, ada promo untuk barang ini';
+
+  @override
+  String get tillLineDiscountInUse => 'Diskon Baris, sudah ada diskon';
+
+  @override
+  String get tillLineDiscountInUsePromoAvailable =>
+      'Diskon Baris, sudah ada diskon dan ada promo lain untuk barang ini';
+
+  @override
+  String get tillLineNoteFilled => 'Catatan baris, sudah diisi';
+
+  @override
+  String tillPromoReasonMinQty(String need, String item, String have) {
+    return 'Beli minimal $need $item (baru $have)';
+  }
+
+  @override
+  String get tillPromoReasonItems => 'barang promo ini';
+
+  @override
+  String tillPromoReasonMinAmount(String need, String have) {
+    return 'Belanja minimal $need (baru $have)';
+  }
+
+  @override
+  String tillPromoReasonNotCombinable(String name) {
+    return 'Barang ini sudah kena promo $name, jadi promo ini tidak bisa ditambahkan';
+  }
+
+  @override
+  String tillPromoReasonNotCombinableBill(String name) {
+    return 'Nota ini sudah kena promo $name, jadi promo ini tidak bisa ditambahkan';
+  }
+
+  @override
+  String get tillPromoReasonAllNotCombinable =>
+      'Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini tidak bisa ditambahkan';
+
+  @override
+  String get tillPromoReasonOtherLine =>
+      'Diskonnya diberikan ke barang lain yang lebih murah di keranjang';
+
+  @override
+  String get tillPromoReasonNotApplied => 'Belum bisa dipakai di keranjang ini';
 
   @override
   String get tillInitialDiscountChange => 'Ubah';
@@ -2157,4 +2232,345 @@ class L10nId extends L10n {
   String tillInitialDiscountChangeDesc(String name) {
     return 'Diskon awal baru untuk $name. Perubahan dicatat di riwayat penjualan.';
   }
+
+  @override
+  String get serialKindUnique => 'IMEI';
+
+  @override
+  String get serialKindBatch => 'nomor produksi';
+
+  @override
+  String serialLineUnique(String numbers) {
+    return 'IMEI: $numbers';
+  }
+
+  @override
+  String serialLineBatch(String numbers) {
+    return 'No. Produksi: $numbers';
+  }
+
+  @override
+  String serialLineMore(String count) {
+    return '+$count lainnya';
+  }
+
+  @override
+  String serialLineEmpty(String kind) {
+    return 'Isi $kind';
+  }
+
+  @override
+  String serialLineMissing(String count) {
+    return 'kurang $count';
+  }
+
+  @override
+  String serialLineOpen(
+    String kind,
+    String product,
+    String filled,
+    String quantity,
+  ) {
+    return 'Isi $kind $product, terisi $filled dari $quantity';
+  }
+
+  @override
+  String serialStepperLocked(String product) {
+    return 'Jumlah $product mengikuti IMEI-nya. Tambah dengan memindai IMEI atau mengetuk barangnya, kurangi dengan menghapus IMEI-nya.';
+  }
+
+  @override
+  String serialPayMissing(
+    String kind,
+    String product,
+    String filled,
+    String quantity,
+  ) {
+    return 'Lengkapi $kind $product ($filled dari $quantity).';
+  }
+
+  @override
+  String serialPayExceeds(String product, String filled, String quantity) {
+    return '$product punya $filled nomor untuk $quantity barang. Hapus nomor yang berlebih.';
+  }
+
+  @override
+  String serialNotAvailable(String number) {
+    return 'Nomor $number tidak ada di stok outlet ini, atau sudah dipakai di keranjang atau transaksi ditahan. Pilih nomor lain.';
+  }
+
+  @override
+  String get serialUnseen => 'Belum terlihat di stok perangkat';
+
+  @override
+  String serialDuplicateCart(String number) {
+    return 'Nomor $number sudah ada di keranjang ini.';
+  }
+
+  @override
+  String serialDuplicateHeld(String number) {
+    return 'Nomor $number sudah dipakai di transaksi yang ditahan. Lanjutkan transaksi itu, atau hapus nomornya dari sana dulu.';
+  }
+
+  @override
+  String serialCountExceeds(String number) {
+    return 'Nomor $number melebihi jumlah barang di baris ini.';
+  }
+
+  @override
+  String serialScanNoProduct(String number) {
+    return 'Nomor $number milik barang yang belum dimuat di perangkat ini. Cari barangnya dulu di katalog, lalu pindai lagi.';
+  }
+
+  @override
+  String serialAutofillShort(String product, String filled, String quantity) {
+    return 'Stok nomor produksi $product di perangkat hanya cukup untuk $filled dari $quantity. Isi sisanya di dialog nomor.';
+  }
+
+  @override
+  String mergeSerialConflict(String numbers) {
+    return 'Tidak bisa digabung: IMEI $numbers ada di kedua transaksi. Hapus IMEI itu dari salah satunya dulu.';
+  }
+
+  @override
+  String moveSerialConflict(String numbers, String name) {
+    return 'Tidak bisa dipindah: IMEI $numbers sudah ada di $name.';
+  }
+
+  @override
+  String get splitSerialPick => 'IMEI yang ikut dibayar';
+
+  @override
+  String get moveSerialPick => 'IMEI yang ikut dipindah';
+
+  @override
+  String get receiptSerial => 'SN';
+
+  @override
+  String get receiptBatch => 'No. Produksi';
+
+  @override
+  String get receiptExpiry => 'ED';
+
+  @override
+  String get receiptComponent => 'Komponen';
+
+  @override
+  String serialComponentTitle(String component, String bundle) {
+    return 'Komponen: $component ($bundle)';
+  }
+
+  @override
+  String serialComponentLine(String component, String text) {
+    return '$component: $text';
+  }
+
+  @override
+  String serialBundleRecipeUnknown(String bundle) {
+    return 'Komponen $bundle belum bisa dibaca. Nomornya diisi nanti lewat Pengisian Nomor Seri di backoffice.';
+  }
+
+  @override
+  String get serialWarnedStatus => 'Terkirim, ada nomor yang dilepas';
+
+  @override
+  String serialWarnedSale(String number) {
+    return 'Penjualan $number';
+  }
+
+  @override
+  String serialWarningRow(String product, String number, String reason) {
+    return '$product: nomor $number dilepas, $reason.';
+  }
+
+  @override
+  String serialWarningLine(String line) {
+    return 'Baris $line';
+  }
+
+  @override
+  String get serialReasonNotAvailable => 'tidak ada di stok gudang outlet';
+
+  @override
+  String get serialReasonFeatureOff => 'add-on Nomor Seri/Produksi tidak aktif';
+
+  @override
+  String get serialReasonDuplicate => 'tertulis dua kali di penjualan ini';
+
+  @override
+  String get serialReasonOther => 'tidak bisa dicatat';
+
+  @override
+  String get serialWarnedHint =>
+      'Penjualan sudah tercatat tanpa nomor ini. Lengkapi nomornya lewat Pengisian Nomor Seri di backoffice.';
+
+  @override
+  String serialWarnedDismiss(String number) {
+    return 'Tutup catatan penjualan $number';
+  }
+
+  @override
+  String get serialWarnedBadge => 'Nomor belum lengkap';
+
+  @override
+  String get serialWarnedTitle => 'Nomor yang dilepas saat penjualan dikirim';
+
+  @override
+  String serialDialogTitle(String product) {
+    return 'No. Seri/Produksi: $product';
+  }
+
+  @override
+  String serialCounter(String filled, String quantity) {
+    return 'Terisi $filled dari $quantity';
+  }
+
+  @override
+  String get serialNumberHint => 'Ketik atau pindai nomor, lalu tekan Enter';
+
+  @override
+  String get serialAdd => 'Tambah';
+
+  @override
+  String get serialQuantity => 'Kuantitas';
+
+  @override
+  String serialRemove(String number) {
+    return 'Hapus nomor $number';
+  }
+
+  @override
+  String get serialEmpty => 'Belum ada nomor di baris ini.';
+
+  @override
+  String get serialSave => 'Simpan';
+
+  @override
+  String get serialCancel => 'Batal';
+
+  @override
+  String get serialAutofill => 'Isi otomatis';
+
+  @override
+  String get serialPick => 'Pilih nomor dari gudang';
+
+  @override
+  String get serialSearchPlaceholder => 'Cari nomor...';
+
+  @override
+  String get serialSearchEmpty => 'Tidak ada nomor yang cocok di gudang ini.';
+
+  @override
+  String serialAvailable(String quantity) {
+    return 'Sisa $quantity';
+  }
+
+  @override
+  String get serialExpired => 'Kedaluwarsa';
+
+  @override
+  String serialZeroQuantity(String number) {
+    return 'Kuantitas nomor $number masih 0. Isi jumlahnya, atau hapus nomornya.';
+  }
+
+  @override
+  String get tillRefresh => 'Perbarui data';
+
+  @override
+  String tillRefreshFailed(String parts) {
+    return 'Belum bisa memperbarui $parts. Kasir tetap memakai data terakhir; coba lagi saat koneksi kembali.';
+  }
+
+  @override
+  String get tillRefreshPartProducts => 'produk';
+
+  @override
+  String get tillRefreshPartStock => 'stok';
+
+  @override
+  String get tillRefreshPartPricing => 'promo dan harga khusus';
+
+  @override
+  String get tillRefreshPartCustomers => 'pelanggan';
+
+  @override
+  String get tillRefreshPartSettings => 'pengaturan kasir';
+
+  @override
+  String get tillRefreshPartSerials => 'nomor seri';
+
+  @override
+  String get tillRefreshPartPermissions => 'izin kasir';
+
+  @override
+  String get tillRefreshPartPaymentMethods => 'metode pembayaran';
+
+  @override
+  String get tillRefreshPartProfile => 'profil';
+
+  @override
+  String get tillPricingStale =>
+      'Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.';
+
+  @override
+  String tillStatusCopy(String time) {
+    return 'Data terakhir diperbarui $time';
+  }
+
+  @override
+  String tillStatusOfflineShift(String time) {
+    return 'Offline, memakai shift terakhir ($time)';
+  }
+
+  @override
+  String get shiftEndedElsewhere =>
+      'Shift yang Anda pakai sudah ditutup di perangkat lain. Penjualan yang tersimpan di tablet ini tetap akan dikirim.';
+
+  @override
+  String get shiftEndedElsewhereCartHeld =>
+      'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar disimpan sebagai pesanan tertahan: buka lagi lewat tombol Ditahan setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.';
+
+  @override
+  String get shiftEndedElsewhereCartNotStored =>
+      'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.';
+
+  @override
+  String get tillDetailSalesChannel => 'Saluran Penjualan';
+
+  @override
+  String get tillDetailSalesChannelLocked =>
+      'Mengganti saluran butuh izin Ganti Saluran Penjualan di Kasir. Minta pemilik toko memberikan izin itu.';
+
+  @override
+  String tillSalesChannelMark(String name) {
+    return 'Saluran penjualan: $name';
+  }
+
+  @override
+  String get tillGridBasePrice => 'Harga jual';
+
+  @override
+  String get quickProductNameRequired => 'Nama produk (wajib)';
+
+  @override
+  String get quickCustomerNameRequired => 'Nama pelanggan (wajib)';
+
+  @override
+  String get cashMovementAmountRequired => 'Jumlah (wajib)';
+
+  @override
+  String get cashMovementAmountMissing => 'Isi jumlah yang lebih dari nol.';
+
+  @override
+  String get cashMovementReasonMissing => 'Tulis untuk apa uang ini.';
+
+  @override
+  String get cashMovementAccountMissing =>
+      'Pilih akun di sisi lain mutasi ini.';
+
+  @override
+  String get closeShiftNotesLabelRequired => 'Catatan (wajib)';
+
+  @override
+  String get pairingCodeLabelRequired => 'Kode pairing (wajib)';
 }

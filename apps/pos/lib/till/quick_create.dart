@@ -7,6 +7,7 @@
 
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/transport.dart';
+import 'package:pos/shift/submit_problem.dart';
 
 /// What came of adding a customer or a product from the till.
 ///
@@ -30,10 +31,19 @@ final class QuickCreateInvalid<T> extends QuickCreateOutcome<T> {
 }
 
 /// The server refused it, and [message] is its own sentence about why.
+///
+/// [fieldErrors] and [placedOnFields] mean what they mean on [SubmitProblem]: the server's message
+/// per form field, and whether all of the refusal stands under the form's fields.
 final class QuickCreateRejected<T> extends QuickCreateOutcome<T> {
-  const QuickCreateRejected(this.message);
+  const QuickCreateRejected(
+    this.message, {
+    this.fieldErrors = const {},
+    this.placedOnFields = false,
+  });
 
   final String message;
+  final Map<String, String> fieldErrors;
+  final bool placedOnFields;
 }
 
 /// No answer at all. A different situation from a refusal, and the screen words it differently.
@@ -50,27 +60,60 @@ final class QuickCreateUnavailable<T> extends QuickCreateOutcome<T> {
 final class QuickCreateRunner<T> {
   Future<QuickCreateOutcome<T>>? _inFlight;
 
-  Future<QuickCreateOutcome<T>> run(Future<T> Function() send) {
+  ///
+  /// [fields] are the server field names the form shows a message under.
+  Future<QuickCreateOutcome<T>> run(
+    Future<T> Function() send, {
+    Iterable<String> fields = const [],
+  }) {
     final running = _inFlight;
     if (running != null) return running;
-    return _inFlight = _send(send).whenComplete(() => _inFlight = null);
+    return _inFlight = _send(send, fields).whenComplete(() => _inFlight = null);
   }
 
-  Future<QuickCreateOutcome<T>> _send(Future<T> Function() send) async {
+  Future<QuickCreateOutcome<T>> _send(
+    Future<T> Function() send,
+    Iterable<String> fields,
+  ) async {
     try {
       return QuickCreateOk(await send());
     } on ApiError catch (failure) {
-      // Only a 4xx is a refusal. A 5xx may have committed, and a 2xx that could not be read means
-      // it exists: neither is a sentence to show as the server's.
-      if (failure.status >= 400 && failure.status < 500) {
-        return QuickCreateRejected(failure.message);
-      }
-      return const QuickCreateUnavailable();
+      // Read the way every form reads a failure: only a 4xx is a refusal. A 5xx may have
+      // committed, and a 2xx that could not be read means it exists: neither is a sentence to
+      // show as the server's.
+      final problem = SubmitProblem.answered(failure, fields: fields);
+      if (problem.mayHaveSucceeded) return const QuickCreateUnavailable();
+      return QuickCreateRejected(
+        failure.message,
+        fieldErrors: problem.fieldErrors,
+        placedOnFields: problem.placedOnFields,
+      );
     } on TransportException {
       return const QuickCreateUnavailable();
     }
   }
 }
+
+/// What a quick-create form shows for [outcome], in the shape every form shows a failed save.
+///
+/// Null when there is nothing to show: it was created, or nothing was sent ([QuickCreateInvalid]
+/// is the form's own fields to say).
+SubmitProblem? submitProblemOf<T>(QuickCreateOutcome<T> outcome) =>
+    switch (outcome) {
+      QuickCreateRejected(
+        :final message,
+        :final fieldErrors,
+        :final placedOnFields,
+      ) =>
+        SubmitProblem(
+          message: message,
+          mayHaveSucceeded: false,
+          fieldErrors: fieldErrors,
+          placedOnFields: placedOnFields,
+        ),
+      QuickCreateUnavailable() => const SubmitProblem.noAnswer(),
+      QuickCreateOk() || QuickCreateInvalid() => null,
+    };
 
 /// `x || undefined` for an optional field the cashier left alone: empty means absent, and the
 /// server validates these `omitempty`.

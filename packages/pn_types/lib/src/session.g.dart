@@ -27,6 +27,7 @@ _SessionUser _$SessionUserFromJson(Map<String, dynamic> json) => _SessionUser(
   id: json['id'] as String,
   name: json['name'] as String?,
   email: json['email'] as String?,
+  picture: json['picture'] as String?,
 );
 
 Map<String, dynamic> _$SessionUserToJson(_SessionUser instance) =>
@@ -34,6 +35,7 @@ Map<String, dynamic> _$SessionUserToJson(_SessionUser instance) =>
       'id': instance.id,
       'name': instance.name,
       'email': instance.email,
+      'picture': instance.picture,
     };
 
 _PosSession _$PosSessionFromJson(Map<String, dynamic> json) => _PosSession(

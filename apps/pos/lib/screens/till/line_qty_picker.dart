@@ -8,6 +8,10 @@
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_serial_cart.dart';
+import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_types/src/pos_serial.dart' show SerialTracking;
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
@@ -20,6 +24,9 @@ import 'package:pos/l10n/app_localizations.dart';
 ///
 /// [keyPrefix] names the keys (`<prefix>-minus-<id>`, `-qty-`, `-plus-`, `-all-`): the two sheets
 /// are tested separately and a test must be able to tell them apart.
+///
+/// A line with IMEIs lists them under the stepper when [onSerialToggle] is given, so the cashier
+/// says which phones go ([pickedSerials] are the ticked ones, [serialPickLabel] heads the list).
 class LineQtyPicker extends StatelessWidget {
   const LineQtyPicker({
     super.key,
@@ -27,12 +34,18 @@ class LineQtyPicker extends StatelessWidget {
     required this.qty,
     required this.onChanged,
     required this.keyPrefix,
+    this.pickedSerials = const [],
+    this.onSerialToggle,
+    this.serialPickLabel,
   });
 
   final CartLine line;
   final num qty;
   final ValueChanged<num> onChanged;
   final String keyPrefix;
+  final List<String> pickedSerials;
+  final ValueChanged<String>? onSerialToggle;
+  final String? serialPickLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -103,9 +116,152 @@ class LineQtyPicker extends StatelessWidget {
                 ),
               ],
             ),
+            if (onSerialToggle != null && lineHasImeis(line))
+              _ImeiPicks(
+                keyPrefix: keyPrefix,
+                line: line,
+                picked: pickedSerials,
+                label: serialPickLabel,
+                onToggle: onSerialToggle!,
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Whether [line] holds IMEIs the cashier can tick.
+bool lineHasImeis(CartLine line) =>
+    productTracking(line.product) == SerialTracking.unique &&
+    (line.serials?.isNotEmpty ?? false);
+
+/// The IMEIs of one line as toggles. A ticked one is told by a check mark, in words for a screen
+/// reader too, not by turning the button into a coloured one.
+class _ImeiPicks extends StatelessWidget {
+  const _ImeiPicks({
+    required this.keyPrefix,
+    required this.line,
+    required this.picked,
+    required this.onToggle,
+    this.label,
+  });
+
+  final String keyPrefix;
+  final CartLine line;
+  final List<String> picked;
+  final String? label;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (label case final label?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                label,
+                style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+              ),
+            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in line.serials!)
+                _ImeiToggle(
+                  buttonKey: Key('$keyPrefix-serial-${line.id}-${s.number}'),
+                  number: s.number,
+                  on: picked.any((p) => serialKey(p) == serialKey(s.number)),
+                  onTap: () => onToggle(s.number),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ImeiToggle extends StatelessWidget {
+  const _ImeiToggle({
+    required this.buttonKey,
+    required this.number,
+    required this.on,
+    required this.onTap,
+  });
+
+  final Key buttonKey;
+  final String number;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: on,
+    toggled: on,
+    child: OutlinedButton.icon(
+      key: buttonKey,
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, PnTouch.min)),
+      onPressed: onTap,
+      icon: Icon(on ? Icons.check_box_outlined : Icons.check_box_outline_blank),
+      label: Text(number),
+    ),
+  );
+}
+
+/// The units picked per line, and on a line with IMEIs which IMEIs go with them (Pecah Nota,
+/// Pindah barang; `use-unique-picks.ts`). The stepper and the ticks stay in step: fewer units
+/// drops the last ticked IMEI, a ticked IMEI adds its unit. A sheet keeps one and starts it empty
+/// each time it opens.
+class UniquePicks {
+  const UniquePicks({this.selection = const {}, this.picks = const {}});
+
+  final SplitSelection selection;
+
+  /// The IMEIs ticked per line id.
+  final Map<String, List<String>> picks;
+
+  /// The stepper of [line] moved to [qty].
+  UniquePicks withQty(List<CartLine> lines, CartLine line, num qty) {
+    final next = normalizeSelection(lines, {...selection, line.id: qty});
+    return UniquePicks(
+      selection: next,
+      picks: lineHasImeis(line)
+          ? {
+              ...picks,
+              line.id: fitUniquePick(
+                line,
+                next[line.id] ?? 0,
+                picks[line.id] ?? const [],
+              ),
+            }
+          : picks,
+    );
+  }
+
+  /// [number] of [line] ticked or unticked.
+  UniquePicks toggled(List<CartLine> lines, CartLine line, String number) {
+    final result = toggleUniquePick(
+      line,
+      selection[line.id] ?? 0,
+      picks[line.id] ?? const [],
+      number,
+    );
+    return UniquePicks(
+      selection: normalizeSelection(lines, {...selection, line.id: result.qty}),
+      picks: {...picks, line.id: result.numbers},
+    );
+  }
+
+  /// What `splitLines` / `planSplit` take.
+  SerialPicks get serialPicks => {
+    for (final e in picks.entries) e.key: SerialPick(numbers: e.value),
+  };
 }

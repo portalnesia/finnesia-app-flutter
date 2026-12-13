@@ -91,6 +91,11 @@ _POSPromotionSchedule _$POSPromotionScheduleFromJson(
           ?.map((e) => e as String)
           .toList() ??
       const <String>[],
+  salesChannelIds:
+      (json['sales_channel_ids'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
 );
 
 Map<String, dynamic> _$POSPromotionScheduleToJson(
@@ -106,6 +111,7 @@ Map<String, dynamic> _$POSPromotionScheduleToJson(
   'channel_sales': instance.channelSales,
   'branch_ids': instance.branchIds,
   'outlet_ids': instance.outletIds,
+  'sales_channel_ids': instance.salesChannelIds,
 };
 
 _POSPromotionRule _$POSPromotionRuleFromJson(
@@ -195,6 +201,7 @@ _POSPriceCandidate _$POSPriceCandidateFromJson(Map<String, dynamic> json) =>
       price: json['price'] as num?,
       minPrice: json['min_price'] as num?,
       discountFormula: json['discount_formula'] as String?,
+      salesChannelId: json['sales_channel_id'] as String?,
     );
 
 Map<String, dynamic> _$POSPriceCandidateToJson(_POSPriceCandidate instance) =>
@@ -209,6 +216,7 @@ Map<String, dynamic> _$POSPriceCandidateToJson(_POSPriceCandidate instance) =>
       'price': instance.price,
       'min_price': instance.minPrice,
       'discount_formula': instance.discountFormula,
+      'sales_channel_id': instance.salesChannelId,
     };
 
 _POSSalesCategoryItem _$POSSalesCategoryItemFromJson(
@@ -221,6 +229,21 @@ _POSSalesCategoryItem _$POSSalesCategoryItemFromJson(
 Map<String, dynamic> _$POSSalesCategoryItemToJson(
   _POSSalesCategoryItem instance,
 ) => <String, dynamic>{'id': instance.id, 'name': instance.name};
+
+_POSSalesChannelItem _$POSSalesChannelItemFromJson(Map<String, dynamic> json) =>
+    _POSSalesChannelItem(
+      id: json['id'] as String,
+      name: json['name'] as String? ?? '',
+      isSystem: json['is_system'] as bool? ?? false,
+    );
+
+Map<String, dynamic> _$POSSalesChannelItemToJson(
+  _POSSalesChannelItem instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'is_system': instance.isSystem,
+};
 
 _POSPriceAdjustmentSyncResponse _$POSPriceAdjustmentSyncResponseFromJson(
   Map<String, dynamic> json,
@@ -244,6 +267,12 @@ _POSPriceAdjustmentSyncResponse _$POSPriceAdjustmentSyncResponseFromJson(
           ?.map((e) => POSPriceCandidate.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <POSPriceCandidate>[],
+  salesChannels:
+      (json['sales_channels'] as List<dynamic>?)
+          ?.map((e) => POSSalesChannelItem.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <POSSalesChannelItem>[],
+  defaultSalesChannelId: json['default_sales_channel_id'] as String? ?? '',
 );
 
 Map<String, dynamic> _$POSPriceAdjustmentSyncResponseToJson(
@@ -256,6 +285,8 @@ Map<String, dynamic> _$POSPriceAdjustmentSyncResponseToJson(
   'sales_categories': instance.salesCategories,
   'price_rows': instance.priceRows,
   'discount_rows': instance.discountRows,
+  'sales_channels': instance.salesChannels,
+  'default_sales_channel_id': instance.defaultSalesChannelId,
 };
 
 _POSDiscountOverride _$POSDiscountOverrideFromJson(Map<String, dynamic> json) =>
@@ -287,6 +318,7 @@ _POSAppliedPromotionInput _$POSAppliedPromotionInputFromJson(
 ) => _POSAppliedPromotionInput(
   promotionId: json['promotion_id'] as String,
   formula: json['formula'] as String,
+  amount: json['amount'] as num?,
 );
 
 Map<String, dynamic> _$POSAppliedPromotionInputToJson(
@@ -294,4 +326,5 @@ Map<String, dynamic> _$POSAppliedPromotionInputToJson(
 ) => <String, dynamic>{
   'promotion_id': instance.promotionId,
   'formula': instance.formula,
+  'amount': ?instance.amount,
 };

@@ -158,4 +158,41 @@ void main() {
     // there is no owner check to skip, so it is still asked.
     expect(access.canAddCustomer, isTrue);
   });
+
+  // The till's refresh reads the permissions again: a role changed on the web reaches the
+  // buttons, and a read that fails keeps the buttons the cashier already had.
+  group('reading again', () {
+    test('takes the new answer', () async {
+      final (:access, :transport) = rig(cashier);
+      transport.respond(granted(['pos.quick_create']));
+      await access.load();
+
+      transport.respond(granted(['pos.cashier.access']));
+      expect(await access.load(), isNull);
+
+      expect(access.canAddProduct, isFalse);
+    });
+
+    test(
+      'keeps what was granted when the read fails, and answers why',
+      () async {
+        final (:access, :transport) = rig(cashier);
+        transport.respond(granted(['pos.quick_create']));
+        await access.load();
+
+        transport.fail(TransportException('offline'));
+        final failure = await access.load();
+
+        expect(failure, isA<TransportException>());
+        expect(access.canAddProduct, isTrue);
+      },
+    );
+
+    test('an owner needs no read and has nothing to report', () async {
+      final (:access, :transport) = rig(owner);
+
+      expect(await access.load(), isNull);
+      expect(transport.requests, isEmpty);
+    });
+  });
 }

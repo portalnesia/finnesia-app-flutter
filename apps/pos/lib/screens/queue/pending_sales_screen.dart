@@ -9,14 +9,16 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/queue/pending_sales_controller.dart';
 import 'package:pos/screens/common/screen_header.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/state/loadable.dart';
 
 /// S17: every sale this tablet has taken money for and not yet had confirmed
@@ -34,6 +36,24 @@ class PendingSalesScreen extends StatefulWidget {
 class _PendingSalesScreenState extends State<PendingSalesScreen> {
   PendingSalesController? _controller;
 
+  /// Sales sent with numbers the server dropped, until the cashier closes the note. Not part of
+  /// the money queue: they are not pending or failed, and the counters do not count them.
+  List<SerialWarningEntry> _warned = const [];
+
+  Future<void> _loadWarned() async {
+    final scope = SerialWarningsScope.maybeOf(context);
+    if (scope == null) return;
+    final entries = await scope.store.readAll(scope.companyId);
+    if (mounted) setState(() => _warned = entries);
+  }
+
+  Future<void> _dismissWarned(String clientRef) async {
+    final scope = SerialWarningsScope.maybeOf(context);
+    if (scope == null) return;
+    await scope.store.remove(scope.companyId, clientRef);
+    await _loadWarned();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -44,10 +64,15 @@ class _PendingSalesScreenState extends State<PendingSalesScreen> {
       sync: services.queueSync,
       analytics: services.analytics,
     )..load();
+    // A pass over the queue (Kirim sekarang) is what makes a note, so the notes are read again
+    // each time the queue is.
+    _controller!.addListener(_loadWarned);
+    _loadWarned();
   }
 
   @override
   void dispose() {
+    _controller?.removeListener(_loadWarned);
     _controller?.dispose();
     super.dispose();
   }
@@ -102,7 +127,7 @@ class _PendingSalesScreenState extends State<PendingSalesScreen> {
                       child: Text(l10n.queueSendNow),
                     ),
                   ),
-                  const CompanyAvatar(),
+                  const UserAvatar(),
                 ],
               ),
             ),
@@ -116,15 +141,24 @@ class _PendingSalesScreenState extends State<PendingSalesScreen> {
                     actionLabel: l10n.commonRetry,
                     onAction: controller.load,
                   ),
-                  Ready(data: []) => StateView(title: l10n.queueEmpty),
-                  Ready(:final data) => ListView.builder(
+                  Ready(data: []) when _warned.isEmpty => StateView(
+                    title: l10n.queueEmpty,
+                  ),
+                  Ready(:final data) => ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: data.length,
-                    itemBuilder: (context, i) => _PendingSaleRow(
-                      entry: data[i],
-                      onRetry: () => controller.retry(data[i].clientRef),
-                      onDiscard: () => _confirmDiscard(data[i].clientRef),
-                    ),
+                    children: [
+                      for (final sale in data)
+                        _PendingSaleRow(
+                          entry: sale,
+                          onRetry: () => controller.retry(sale.clientRef),
+                          onDiscard: () => _confirmDiscard(sale.clientRef),
+                        ),
+                      for (final note in _warned)
+                        _WarnedSaleRow(
+                          entry: note,
+                          onDismiss: () => _dismissWarned(note.clientRef),
+                        ),
+                    ],
                   ),
                 },
               ),
@@ -220,6 +254,62 @@ class _PendingSaleRow extends StatelessWidget {
                       ),
                     ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A sale the server took, without some of its numbers: sent, so neither pending nor failed, but
+/// the cashier is told which numbers went and why until they close the note. Nothing to confirm:
+/// closing it only forgets the note, the sale stays as it was posted.
+class _WarnedSaleRow extends StatelessWidget {
+  const _WarnedSaleRow({required this.entry, required this.onDismiss});
+
+  final SerialWarningEntry entry;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final number = entry.saleNumber ?? formatDateTime(entry.paidAt);
+    return DecoratedBox(
+      key: Key('warned-${entry.clientRef}'),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: pn.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.serialWarnedSale(number), style: theme.bodyLarge),
+            const SizedBox(height: 4),
+            Text(
+              l10n.serialWarnedStatus,
+              style: theme.bodyMedium!.copyWith(color: pn.errorText),
+            ),
+            const SizedBox(height: 4),
+            SerialWarningRows(entry: entry),
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                height: PnTouch.min,
+                child: Semantics(
+                  label: l10n.serialWarnedDismiss(number),
+                  excludeSemantics: true,
+                  button: true,
+                  child: TextButton(
+                    key: Key('warned-dismiss-${entry.clientRef}'),
+                    onPressed: onDismiss,
+                    child: Text(l10n.commonClose),
+                  ),
+                ),
               ),
             ),
           ],

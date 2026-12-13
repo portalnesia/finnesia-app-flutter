@@ -5,13 +5,18 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/customer_picker_dialog.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
+import 'package:pos/screens/till/promotion_permissions.dart';
+import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 /// S8: who the sale is for, and what the floor or the kitchen needs to know about it.
@@ -28,19 +33,37 @@ import 'package:pos/till/transaction_detail_controller.dart';
 /// The customer is one row, and the list it is chosen from is a dialog of its own
 /// (`customer_picker_dialog.dart`): a list drawn here would push every field below it off the
 /// screen, more of them with every customer the shop has.
+///
+/// The sales channel is picked from [cart]'s synced list, so it can be changed offline, and only
+/// with `sales.sales_channel.override` in [permissions].
 Future<void> showTransactionDetailSheet(
   BuildContext context, {
   required TransactionDetailController controller,
+  required CartController cart,
+  required PromotionPermissions permissions,
 }) => showPosSheet<void>(
   context,
   heightFactor: 0.9,
-  builder: (context) => TransactionDetailSheet(controller: controller),
+  builder: (context) => TransactionDetailSheet(
+    controller: controller,
+    cart: cart,
+    permissions: permissions,
+  ),
 );
 
 class TransactionDetailSheet extends StatefulWidget {
-  const TransactionDetailSheet({super.key, required this.controller});
+  const TransactionDetailSheet({
+    super.key,
+    required this.controller,
+    required this.cart,
+    required this.permissions,
+  });
 
   final TransactionDetailController controller;
+
+  /// Where the channels come from, and which one the basket is on.
+  final CartController cart;
+  final PromotionPermissions permissions;
 
   @override
   State<TransactionDetailSheet> createState() => _TransactionDetailSheetState();
@@ -75,11 +98,19 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final l10n = L10n.of(context);
     final pn = context.pn;
     final controller = widget.controller;
+    final cart = widget.cart;
+    final permissions = widget.permissions;
 
     return ListenableBuilder(
-      listenable: controller,
+      // The cart too: a sync that brings the channels, or the till's wiring that moves the cart
+      // to the channel just picked, redraws the picker while the sheet is open.
+      listenable: Listenable.merge([controller, cart, ?permissions.changes]),
       builder: (context, _) {
         final detail = controller.detail;
+        final picker = salesChannelPicker(
+          cart.cartPricing,
+          canOverride: permissions.canOverrideSalesChannel,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -99,6 +130,15 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                     onClear: () =>
                         controller.pickCustomer(TransactionDetail.empty),
                   ),
+                  if (picker.show) ...[
+                    const SizedBox(height: 16),
+                    _SalesChannelField(
+                      channels: cart.salesChannels,
+                      value: cart.salesChannelId,
+                      locked: picker.locked,
+                      onChanged: controller.setSalesChannel,
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   _Field(
                     label: l10n.posCustomerMemo,
@@ -234,6 +274,63 @@ class _CustomerField extends StatelessWidget {
   }
 }
 
+/// The basket's sales channel, as a dropdown over the synced list: the cashier can change it
+/// offline. Locked, it still says which channel the sale is on and why it cannot be changed.
+class _SalesChannelField extends StatelessWidget {
+  const _SalesChannelField({
+    required this.channels,
+    required this.value,
+    required this.locked,
+    required this.onChanged,
+  });
+
+  final List<POSSalesChannelItem> channels;
+
+  /// The effective channel. One no longer in [channels] (deleted since a held basket took it) is
+  /// shown as no value: a value outside the items trips the dropdown's assert.
+  final String value;
+  final bool locked;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final known = channels.any((c) => c.id == value);
+    final shown = known ? value : null;
+    return KeyedSubtree(
+      key: const Key('sales-channel-field'),
+      child: _dropdown(l10n, shown),
+    );
+  }
+
+  Widget _dropdown(L10n l10n, String? shown) {
+    return DropdownButtonFormField<String>(
+      // Keyed by the value: the field keeps its first value otherwise, and a channel set from
+      // outside (a held basket resumed) would not show.
+      key: ValueKey(shown),
+      initialValue: shown,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: l10n.tillDetailSalesChannel,
+        helperText: locked ? l10n.tillDetailSalesChannelLocked : null,
+        helperMaxLines: 3,
+      ),
+      items: [
+        for (final c in channels)
+          DropdownMenuItem(
+            value: c.id,
+            child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: locked
+          ? null
+          : (id) {
+              if (id != null) onChanged(id);
+            },
+    );
+  }
+}
+
 /// One labelled field. The tablet's own keyboard is what opens here: these are names and numbers
 /// a cashier reads off a slip, not an amount they count out, so the keypad-in-the-screen the
 /// payment screen uses would be the wrong tool.
@@ -295,32 +392,33 @@ class TransactionDetailRow extends StatelessWidget {
     final pn = context.pn;
     final shown = detail.summaryTexts(isDefaultCustomer: isDefaultCustomer);
 
-    final parts = <String>[
-      if (shown.customer != null)
-        l10n.tillDetailCustomer(
-          shown.customer!.isEmpty ? l10n.posCustomer : shown.customer!,
-        ),
-      if (detail.shownTableNumber != null)
-        l10n.tillDetailTable(detail.shownTableNumber!),
-      if (detail.shownQueueNumber != null)
-        l10n.tillDetailQueue(detail.shownQueueNumber!),
-      if (shown.memo != null) l10n.tillDetailMemo(shown.memo!),
-    ];
-    // Asked for by the outlet and still empty. Kept apart from [parts] so it can be drawn muted:
-    // it says where something goes, not that something is there.
-    final slots = <String>[
-      if (showTableNumber && detail.shownTableNumber == null)
-        l10n.tillDetailTable('-'),
-      if (showQueueNumber && detail.shownQueueNumber == null)
-        l10n.tillDetailQueue('-'),
-    ];
-
+    final ink = theme.bodyMedium!.copyWith(color: pn.ink);
+    // Asked for by the outlet and still empty: drawn muted in the field's own place, since it says
+    // where something goes, not that something is there.
     final muted = theme.bodyMedium!.copyWith(color: pn.inkMuted);
-    final spans = <InlineSpan>[
-      for (final part in parts) TextSpan(text: part),
-      for (final slot in slots) TextSpan(text: slot, style: muted),
+    final table = detail.shownTableNumber;
+    final queue = detail.shownQueueNumber;
+    final customer = shown.customer;
+    final memo = shown.memo;
+    final pieces = <_SummaryPiece>[
+      if (customer != null)
+        _SummaryPiece.cut(
+          l10n.tillDetailCustomer(
+            customer.isEmpty ? l10n.posCustomer : customer,
+          ),
+          ink,
+        ),
+      if (table != null)
+        _SummaryPiece.whole(l10n.tillDetailTable(table), ink)
+      else if (showTableNumber)
+        _SummaryPiece.whole(l10n.tillDetailTable('-'), muted),
+      if (queue != null)
+        _SummaryPiece.whole(l10n.tillDetailQueue(queue), ink)
+      else if (showQueueNumber)
+        _SummaryPiece.whole(l10n.tillDetailQueue('-'), muted),
+      if (memo != null) _SummaryPiece.cut(l10n.tillDetailMemo(memo), ink),
     ];
-    const separator = '  ·  ';
+    final full = pieces.map((p) => p.text).join(_summarySeparator);
 
     return Material(
       color: pn.surface,
@@ -334,17 +432,23 @@ class TransactionDetailRow extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: spans.isEmpty
+                  child: pieces.isEmpty
                       ? Text(l10n.tillDetailAdd, style: muted)
-                      : Text.rich(
-                          TextSpan(
-                            style: theme.bodyMedium!.copyWith(color: pn.ink),
-                            children: [
-                              for (final (i, span) in spans.indexed) ...[
-                                if (i > 0) const TextSpan(text: separator),
-                                span,
-                              ],
-                            ],
+                      // The whole text for a screen reader and a long press, as the web's
+                      // `title`: what is cut on screen is still there to be read.
+                      : Tooltip(
+                          message: full,
+                          excludeFromSemantics: true,
+                          child: Semantics(
+                            label: full,
+                            excludeSemantics: true,
+                            child: LayoutBuilder(
+                              builder: (context, box) => _SummaryLine(
+                                pieces: pieces,
+                                width: box.maxWidth,
+                                separatorStyle: ink,
+                              ),
+                            ),
                           ),
                         ),
                 ),
@@ -356,4 +460,141 @@ class TransactionDetailRow extends StatelessWidget {
       ),
     );
   }
+}
+
+const _summarySeparator = '  ·  ';
+
+/// How the summary row shares the room left once Meja, Antrian and the separators are placed:
+/// the note gives way first, then the customer. Widths in logical pixels.
+///
+/// The counterpart of the web row, where the note shrinks a hundred times faster than the customer
+/// (`shrink-[100]`) and Meja and Antrian do not shrink at all.
+({double customer, double memo}) summaryRowWidths({
+  required double available,
+  required double customer,
+  required double memo,
+}) {
+  final room = max(0.0, available);
+  if (customer + memo <= room) return (customer: customer, memo: memo);
+  final memoRoom = max(0.0, room - customer);
+  return (
+    customer: memoRoom == 0 ? min(customer, room) : customer,
+    memo: memoRoom,
+  );
+}
+
+enum _SummaryKind { cut, whole }
+
+/// One part of the summary row: the customer and the note may be cut, Meja and Antrian may not.
+final class _SummaryPiece {
+  const _SummaryPiece.cut(this.text, this.style) : kind = _SummaryKind.cut;
+  const _SummaryPiece.whole(this.text, this.style) : kind = _SummaryKind.whole;
+
+  final String text;
+  final TextStyle style;
+  final _SummaryKind kind;
+}
+
+/// The summary row's parts on one line, measured with the text scale in force so the parts that
+/// must stay whole are placed first and the customer and the note share what is left.
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({
+    required this.pieces,
+    required this.width,
+    required this.separatorStyle,
+  });
+
+  /// In order: the customer (if any), Meja and Antrian, the note (if any).
+  final List<_SummaryPiece> pieces;
+  final double width;
+  final TextStyle separatorStyle;
+
+  /// The customer or the note cut shorter than this would read as a lone ellipsis.
+  static const _shortestCut = 24.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    final separator = measure(_summarySeparator, separatorStyle);
+    final natural = [for (final p in pieces) measure(p.text, p.style)];
+    // The customer can only be the first part and the note only the last (`build` above).
+    final hasCustomer = pieces.first.kind == _SummaryKind.cut;
+    final hasMemo = pieces.length > 1 && pieces.last.kind == _SummaryKind.cut;
+    var whole = separator * (pieces.length - 1);
+    for (final (i, p) in pieces.indexed) {
+      if (p.kind == _SummaryKind.whole) whole += natural[i];
+    }
+    // One pixel of slack: a part measured to exactly its room must not wrap on rounding.
+    final shares = summaryRowWidths(
+      available: width - whole - 1,
+      customer: hasCustomer ? natural.first : 0,
+      memo: hasMemo ? natural.last : 0,
+    );
+    // Meja and Antrian alone wider than the row: only on a screen far narrower than any till, or
+    // at a text size far beyond 1.3. They are then one line cut at its end, because a striped
+    // overflow hides more than an ellipsis does.
+    if (width - whole - 1 < 0) return _squeezed();
+
+    final shown = <Widget>[];
+    for (final (i, p) in pieces.indexed) {
+      final isMemo = hasMemo && i == pieces.length - 1;
+      if (p.kind == _SummaryKind.whole) {
+        shown.add(_text(p));
+        continue;
+      }
+      final room = isMemo ? shares.memo : shares.customer;
+      if (room < _shortestCut) continue;
+      shown.add(
+        room >= natural[i] ? _text(p) : SizedBox(width: room, child: _text(p)),
+      );
+    }
+    return Row(
+      children: [
+        for (final (i, part) in shown.indexed) ...[
+          if (i > 0) Text(_summarySeparator, style: separatorStyle),
+          part,
+        ],
+      ],
+    );
+  }
+
+  /// Meja and Antrian only, as one line with an ellipsis at its end.
+  Widget _squeezed() {
+    final whole = pieces.where((p) => p.kind == _SummaryKind.whole);
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (final (i, p) in whole.indexed) ...[
+            if (i > 0) TextSpan(text: _summarySeparator, style: separatorStyle),
+            TextSpan(text: p.text, style: p.style),
+          ],
+        ],
+      ),
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  /// One part on one line, ending in an ellipsis wherever it is given less than its width.
+  Widget _text(_SummaryPiece piece) => Text(
+    piece.text,
+    style: piece.style,
+    maxLines: 1,
+    softWrap: false,
+    overflow: TextOverflow.ellipsis,
+  );
 }

@@ -5,10 +5,13 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+// ignore_for_file: invalid_annotation_target (freezed reads json_serializable's options from the factory constructor, which is the pattern its docs prescribe)
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'category.dart';
 import 'file_ref.dart';
+import 'pos_serial.dart';
 
 part 'product.freezed.dart';
 part 'product.g.dart';
@@ -24,7 +27,7 @@ part 'product.g.dart';
 /// "enum dengan nilai wire" as something codegen does not produce.
 ///
 /// `valueField: 'wire'` makes json_serializable read and write [wire] instead of the
-/// Dart name — see `POSTenderMethod`.
+/// Dart name — see `POSSaleStatus`.
 @JsonEnum(valueField: 'wire')
 enum ProductType {
   /// Stocked and counted. An absent entry in the stock map means zero.
@@ -43,7 +46,7 @@ enum ProductType {
 
   /// Returns `null` for a wire value this enum does not know.
   ///
-  /// Same shape as `POSTenderMethod.tryParse`: a catalogue from a newer API must not
+  /// Same shape as `POSSaleStatus.tryParse`: a catalogue from a newer API must not
   /// crash the till just because it carries a product type this build has not heard of.
   static ProductType? tryParse(String wire) {
     for (final t in ProductType.values) {
@@ -64,6 +67,42 @@ abstract class ProductTax with _$ProductTax {
 
   factory ProductTax.fromJson(Map<String, dynamic> json) =>
       _$ProductTaxFromJson(json);
+}
+
+/// The leaf product of a recipe row, only what the till reads: its identity and its numbering.
+@freezed
+abstract class BundleRecipeProduct with _$BundleRecipeProduct {
+  const factory BundleRecipeProduct({
+    String? id,
+    String? name,
+    @JsonKey(
+      name: 'serial_tracking',
+      unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+    )
+    SerialTracking? serialTracking,
+  }) = _BundleRecipeProduct;
+
+  factory BundleRecipeProduct.fromJson(Map<String, dynamic> json) =>
+      _$BundleRecipeProductFromJson(json);
+}
+
+/// One leaf row of a bundle's recipe (`BundleRecipeRow` in `packages/types/src/product.ts`),
+/// without the costs, the unit and the rest of the leaf product.
+@freezed
+abstract class BundleRecipeRow with _$BundleRecipeRow {
+  @JsonSerializable(explicitToJson: true)
+  const factory BundleRecipeRow({
+    @JsonKey(name: 'product_id') required String productId,
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+    ProductType? type,
+
+    /// Recipe quantity per one bundle, in the leaf's unit; absent for a service leaf.
+    num? quantity,
+    BundleRecipeProduct? product,
+  }) = _BundleRecipeRow;
+
+  factory BundleRecipeRow.fromJson(Map<String, dynamic> json) =>
+      _$BundleRecipeRowFromJson(json);
 }
 
 /// The product fields the POS actually reads.
@@ -155,6 +194,21 @@ abstract class Product with _$Product {
 
     /// The product's unit, for how many base units one sold unit holds.
     ProductUnit? unit,
+
+    /// Whether the product carries numbers (IMEI or production lot) and which kind; null when
+    /// it carries none. A tracking this build does not know reads as null too.
+    @JsonKey(
+      name: 'serial_tracking',
+      unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+    )
+    SerialTracking? serialTracking,
+
+    /// A lot of this product carries an expiry date.
+    @JsonKey(name: 'serial_use_expiry') @Default(false) bool serialUseExpiry,
+
+    /// The recipe of a BUNDLE, flattened to its leaves. Only `GET /products/:id` sends it, and
+    /// only for bundles; the list endpoint never does. Null when absent.
+    @JsonKey(name: 'bundle_components') List<BundleRecipeRow>? bundleComponents,
   }) = _Product;
 
   factory Product.fromJson(Map<String, dynamic> json) =>

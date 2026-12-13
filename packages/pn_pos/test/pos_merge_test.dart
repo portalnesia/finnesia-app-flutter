@@ -5,10 +5,13 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_merge.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -410,6 +413,41 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+        'keeps the sales channel of the kept basket, an old basket without one reading as the outlet default',
+        () {
+      expect(
+        mergeHeldHeader(
+          target().copyWith(salesChannelId: 'ch_gofood'),
+          source().copyWith(salesChannelId: 'ch_online'),
+        ).header.salesChannelId,
+        'ch_gofood',
+      );
+      // The kept basket on the outlet default stays there: the source's channel does not fill
+      // it in, not even when the source's customer does.
+      expect(
+        mergeHeldHeader(
+          target(),
+          source().copyWith(salesChannelId: 'ch_online'),
+        ).header.salesChannelId,
+        isNull,
+      );
+      expect(
+        mergeHeldHeader(
+          target(),
+          source(customerId: 'c2').copyWith(salesChannelId: 'ch_online'),
+        ).header.salesChannelId,
+        isNull,
+      );
+      expect(
+        mergeHeldHeader(
+          target().copyWith(salesChannelId: 'ch_online'),
+          source(),
+        ).header.salesChannelId,
+        'ch_online',
+      );
+    });
   });
 
   group('canFoldLines - lines that carry a formula', () {
@@ -720,6 +758,118 @@ void main() {
         onA.copyWith(lineId: 'n1'),
         initialOnA.copyWith(lineId: 'n1'),
       ]);
+    });
+  });
+
+  // `pos-merge.test.ts` "mergeLinesTracked - serial numbers" and "mergeLines: bundle components".
+  group('mergeLinesTracked - serial numbers', () {
+    final phone = product('phone').copyWith(
+      name: 'HP',
+      serialTracking: SerialTracking.unique,
+    );
+    final milk = product('milk').copyWith(
+      name: 'Susu',
+      serialTracking: SerialTracking.batch,
+    );
+
+    test('joins the IMEIs of two folded lines', () {
+      final targetLines = [
+        CartLine(
+          id: 't1',
+          product: phone,
+          qty: 1,
+          serials: const [CartSerial(number: 'A1', quantity: 1)],
+        ),
+      ];
+      final incoming = [
+        CartLine(
+          id: 'i1',
+          product: phone,
+          qty: 2,
+          serials: const [CartSerial(number: 'A2', quantity: 1)],
+        ),
+      ];
+      expect(mergeLines(targetLines, incoming), [
+        CartLine(
+          id: 't1',
+          product: phone,
+          qty: 3,
+          serials: const [
+            CartSerial(number: 'A1', quantity: 1),
+            CartSerial(number: 'A2', quantity: 1),
+          ],
+        ),
+      ]);
+    });
+
+    test(
+        'adds up a lot both lines hold, and keeps a line without numbers as it was',
+        () {
+      final targetLines = [
+        CartLine(
+          id: 't1',
+          product: milk,
+          qty: 2,
+          serials: const [CartSerial(number: 'L1', quantity: 2)],
+        ),
+      ];
+      final incoming = [
+        CartLine(
+          id: 'i1',
+          product: milk,
+          qty: 3,
+          serials: const [CartSerial(number: 'L1', quantity: 1)],
+        ),
+      ];
+      expect(
+        mergeLines(targetLines, incoming)[0].serials,
+        const [CartSerial(number: 'L1', quantity: 3)],
+      );
+      final plain = mergeLines([line('a', 'p1')], [line('b', 'p1', qty: 2)]);
+      expect(plain, [line('a', 'p1', qty: 3)]);
+    });
+
+    test('folds the component numbers of two bundle lines', () {
+      const paket = Product(id: 'paket', name: 'Paket', unitId: 'u');
+      const comps = [
+        BundleSerialComponent(
+          productId: 'phone',
+          name: 'HP',
+          tracking: SerialTracking.unique,
+          perUnit: 1,
+        ),
+      ];
+      final merged = mergeLines(
+        const [
+          CartLine(
+            id: 'a',
+            product: paket,
+            qty: 1,
+            bundleComponents: comps,
+            componentSerials: {
+              'phone': [CartSerial(number: 'A', quantity: 1)],
+            },
+          ),
+        ],
+        const [
+          CartLine(
+            id: 'b',
+            product: paket,
+            qty: 1,
+            bundleComponents: comps,
+            componentSerials: {
+              'phone': [CartSerial(number: 'B', quantity: 1)],
+            },
+          ),
+        ],
+      ).single;
+      expect(merged.qty, 2);
+      expect(merged.componentSerials, {
+        'phone': const [
+          CartSerial(number: 'A', quantity: 1),
+          CartSerial(number: 'B', quantity: 1),
+        ],
+      });
     });
   });
 }

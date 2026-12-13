@@ -22,10 +22,11 @@ import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:test/test.dart';
 
-// The table is the contract: the 33 endpoints the POS uses, with the method and path the
+// The table is the contract: the 38 endpoints the POS uses, with the method and path the
 // monorepo's own registry (`packages/shared/src/api/all-endpoints/`) declares. Each
 // `path` below was copied from that registry's output, and `plan/api-client/findings.md`
 // records the comparison of this table against it. `:id` marks a path parameter.
@@ -140,6 +141,11 @@ void main() {
       MasterApi.contactsGet,
     ),
     read('master.units.list', '/api/v1/master/units', MasterApi.unitsList),
+    read(
+      'master.paymentMethods.list',
+      '/api/v1/master/payment-methods',
+      MasterApi.paymentMethodsList,
+    ),
     read('pos.queue.next', '/api/v1/pos/queue/next', PosApi.queueNext),
     write(
       'pos.products.create',
@@ -199,6 +205,22 @@ void main() {
     read('pos.stock', '/api/v1/pos/stock', PosApi.stock),
     read('pos.promotions', '/api/v1/pos/promotions', PosApi.promotions),
     read(
+      'pos.serialNumbers',
+      '/api/v1/pos/serial-numbers',
+      PosApi.serialNumbers,
+    ),
+    read(
+      'pos.serialNumbersLookup',
+      '/api/v1/pos/serial-numbers/lookup',
+      PosApi.serialNumbersLookup,
+    ),
+    readP('products.get', '/api/v1/products/:id', ProductsApi.get),
+    read(
+      'master.preferences',
+      '/api/v1/master/preferences',
+      MasterApi.preferences,
+    ),
+    read(
       'pos.priceAdjustments',
       '/api/v1/pos/price-adjustments',
       PosApi.priceAdjustments,
@@ -243,8 +265,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 33 endpoints the POS uses', () {
-      expect(rows, hasLength(33));
+    test('has the 38 endpoints the POS uses', () {
+      expect(rows, hasLength(38));
     });
 
     test(
@@ -298,6 +320,7 @@ void main() {
         PosApi.shiftsRecordCashMovement.buildPath((id: nasty)),
         TenantApi.outletsGet.buildPath((id: nasty)),
         MasterApi.contactsGet.buildPath((id: nasty)),
+        ProductsApi.get.buildPath((id: nasty)),
       ];
 
       for (final p in paths) {
@@ -330,9 +353,7 @@ void main() {
                 price: 7500,
               ),
             ],
-            payments: [
-              POSTenderDTO(method: POSTenderMethod.cash, amount: 20000),
-            ],
+            payments: [POSTenderDTO(method: 'CASH', amount: 20000)],
             clientRef: '01J8ZV0000000000000000ABCD',
           ),
         );
@@ -611,6 +632,28 @@ void main() {
       });
     });
 
+    // The till asks for what it shows: active methods ticked for the till, one page.
+    test('payment methods come back typed, filtered for the till', () async {
+      final t = makeClient(
+        '{"data":[{"id":"01JPM","company_id":"co1","code":"01JPM",'
+        '"is_builtin":false,"name":"Dompet Toko","account_id":null,'
+        '"effective_account":null,"show_in_pos":true,"show_in_backoffice":true,'
+        '"is_active":true,"sort_order":3}]}',
+      );
+
+      final methods = await MasterApi.paymentMethodsList(
+        t.client,
+        query: {'show_in': 'pos', 'active_only': true, 'page_size': 50},
+      );
+
+      expect(methods.single.code, '01JPM');
+      expect(methods.single.name, 'Dompet Toko');
+      expect(
+        t.transport.requests.single.path,
+        '/api/v1/master/payment-methods?show_in=pos&active_only=true&page_size=50',
+      );
+    });
+
     test('units come back as Units, filtered by the query', () async {
       final t = makeClient(
         '''
@@ -628,6 +671,74 @@ void main() {
         t.transport.requests.single.path,
         '/api/v1/master/units?q=PCS&page_size=10',
       );
+    });
+
+    test('the serial sync carries the place and comes back typed', () async {
+      final t = makeClient(
+        '{"data":{"enabled":true,"warehouse_id":"wh1","serial_numbers":['
+        '{"serial_number_id":"sn1","product_id":"p1","number":"A1","kind":"UNIQUE",'
+        '"quantity":1,"expiry_date":null,"note":null}],"removed_ids":[],'
+        '"products":[{"product_id":"p1","serial_tracking":"UNIQUE"}],"bundles":[],'
+        '"synced_at":"2026-12-12T03:00:00Z"}}',
+      );
+
+      final sync = await PosApi.serialNumbers(
+        t.client,
+        query: {
+          'outlet_id': 'o1',
+          'warehouse_id': 'wh1',
+          'since': '2026-12-12T02:00:00Z',
+        },
+      );
+
+      expect(sync.serialNumbers.single.number, 'A1');
+      expect(sync.warehouseId, 'wh1');
+      final sent = t.transport.requests.single;
+      expect(sent.method, HttpMethod.get);
+      expect(
+        sent.path,
+        '/api/v1/pos/serial-numbers?outlet_id=o1&warehouse_id=wh1'
+        '&since=2026-12-12T02%3A00%3A00Z',
+      );
+    });
+
+    test('the serial lookup carries the place and the code', () async {
+      final t = makeClient(
+        '{"data":[{"serial_number_id":"sn1","product_id":"p1","number":"A1",'
+        '"kind":"UNIQUE","quantity":1,"expiry_date":null,"note":null}]}',
+      );
+
+      final found = await PosApi.serialNumbersLookup(
+        t.client,
+        query: {'outlet_id': 'o1', 'code': 'A1'},
+      );
+
+      expect(found.single.productId, 'p1');
+      expect(
+        t.transport.requests.single.path,
+        '/api/v1/pos/serial-numbers/lookup?outlet_id=o1&code=A1',
+      );
+    });
+
+    test('one product comes back by its id', () async {
+      final t = makeClient(
+        '{"data":{"id":"p1","name":"HP","unit_id":"u1","serial_tracking":"UNIQUE"}}',
+      );
+
+      final p = await ProductsApi.get(t.client, (id: 'p1'));
+
+      expect(p.serialTracking, SerialTracking.unique);
+      expect(t.transport.requests.single.path, '/api/v1/products/p1');
+    });
+
+    test('the company preferences come back with the serial setting', () async {
+      final t = makeClient(
+        '{"data":{"id":"x","restriction":{"serial_number":{"required":false}}}}',
+      );
+
+      final prefs = await MasterApi.preferences(t.client);
+
+      expect(prefs.serialNumberRequired, isFalse);
     });
 
     test('accounts come back as ChartOfAccounts', () async {

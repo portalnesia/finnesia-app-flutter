@@ -21,19 +21,24 @@ import 'package:pos/checkout/checkout_service.dart';
 /// **It does not decide whether the sale was recorded.** That is [CheckoutService]'s answer, and
 /// the three outcomes exist so the cashier is told which one happened. This only drives it.
 class PaymentController extends ChangeNotifier {
-  PaymentController({required this.grandTotal}) {
-    // A payment starts pre-filled with the exact amount in cash: most sales are one method,
-    // paid exactly, and typing the total again would be the commonest thing a cashier does.
+  PaymentController({required this.grandTotal, this.methods = const []}) {
+    // A payment starts pre-filled with the exact amount, in cash when the till offers it: most
+    // sales are one method, paid exactly, and typing the total again would be the commonest
+    // thing a cashier does.
     _tenders = [
       TenderDraft(
         id: _nextId(),
-        method: POSTenderMethod.cash,
+        method: firstTenderMethod(methods),
         amount: grandTotal,
       ),
     ];
   }
 
   final num grandTotal;
+
+  /// The methods the till offers, in the order the buttons show them. Decides which method a
+  /// fresh payment and an added row start on; an empty list starts both on cash.
+  final List<TenderMethodOption> methods;
 
   late List<TenderDraft> _tenders;
   var _seq = 0;
@@ -69,7 +74,7 @@ class PaymentController extends ChangeNotifier {
   /// A row that stops being cash is clamped to the bill and loses its reference: only the
   /// drawer gives change, so an amount above the bill on a transfer is an unallocated receipt
   /// this flow does not create, and a reference belongs to a transfer, not to cash.
-  void setMethod(String id, POSTenderMethod method) {
+  void setMethod(String id, String method) {
     _update(
       id,
       (t) => t.copyWith(
@@ -86,14 +91,14 @@ class PaymentController extends ChangeNotifier {
     _update(id, (t) => t.copyWith(reference: reference));
   }
 
-  /// Adds a row for whatever is still owed, so the commonest split (part cash, part transfer)
-  /// is one tap away.
+  /// Adds a row for whatever is still owed, on the first non-cash method of the list, so the
+  /// commonest split (part cash, part another way) is one tap away.
   void addRow() {
     _tenders = [
       ..._tenders,
       TenderDraft(
         id: _nextId(),
-        method: POSTenderMethod.transfer,
+        method: nextTenderMethod(methods),
         amount: summary.remaining,
       ),
     ];

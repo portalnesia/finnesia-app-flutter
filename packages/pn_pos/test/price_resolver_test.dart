@@ -23,6 +23,8 @@ PriceQuoteInput inputOf(Map<String, Object?> i) => PriceQuoteInput(
       priceCategoryId: i['price_category_id']! as String,
       discountCategoryId: i['discount_category_id']! as String,
       generalCategoryId: i['general_category_id']! as String,
+      // Absent in the cases written before sales channels: read as no channel.
+      salesChannelId: i['sales_channel_id'] as String? ?? '',
     );
 
 List<POSPriceCandidate> rowsOf(Object? raw) => [
@@ -39,6 +41,7 @@ POSPriceCandidate candidate({
   num? minQty,
   num? price = 10000,
   String? discountFormula,
+  String? salesChannelId,
 }) =>
     POSPriceCandidate(
       categoryId: categoryId,
@@ -50,6 +53,7 @@ POSPriceCandidate candidate({
       minQty: minQty,
       price: price,
       discountFormula: discountFormula,
+      salesChannelId: salesChannelId,
     );
 
 const baseInput = PriceQuoteInput(
@@ -60,6 +64,7 @@ const baseInput = PriceQuoteInput(
   priceCategoryId: 'grosir',
   discountCategoryId: 'grosir',
   generalCategoryId: 'umum',
+  salesChannelId: '',
 );
 
 void main() {
@@ -87,6 +92,13 @@ void main() {
         expect(got.minPrice, want['min_price']);
         expect(got.discountFormula, want['discount_formula']);
         expect(got.discountSource?.wire, want['discount_source']);
+        // Only the sales channel cases carry these: the starting discount's adjustment row.
+        if (want.containsKey('category_id')) {
+          expect(got.categoryId, want['category_id']);
+        }
+        if (want.containsKey('sales_channel_id')) {
+          expect(got.salesChannelId, want['sales_channel_id']);
+        }
       });
     }
   });
@@ -228,6 +240,89 @@ void main() {
       expect(
         newestTiers(rows, 'grosir', 'p1', discount: true)[0]?.adjustmentId,
         'disc',
+      );
+    });
+  });
+
+  group('sales channel rows', () {
+    // `priceCandidateFromSync` in the source; Dart reads the synced row directly.
+    test('reads the row sales channel, null as every channel', () {
+      const row = {
+        'category_id': 'grosir',
+        'adjustment_id': 'a',
+        'number': 'n',
+        'effective_date': '2026-12-01',
+        'created_at': '2026-12-01T00:00:00Z',
+        'product_id': 'p1',
+        'min_qty': null,
+        'price': 5,
+        'min_price': null,
+        'discount_formula': null,
+      };
+      final online = POSPriceCandidate.fromJson({
+        ...row,
+        'sales_channel_id': 'online',
+      });
+      final every = POSPriceCandidate.fromJson({
+        ...row,
+        'sales_channel_id': null,
+      });
+      expect(online.salesChannelId, 'online');
+      expect(every.salesChannelId, isNull);
+      // A null channel is a row for every channel: a transaction without a channel takes it, a
+      // transaction on "online" takes the online row first.
+      expect(resolvePrice(baseInput, [every], []).adjustmentId, 'a');
+      expect(resolvePrice(baseInput, [online], []).priceSource,
+          PriceSource.product);
+      expect(
+        resolvePrice(
+          baseInput.copyWith(salesChannelId: 'online'),
+          [every, online.copyWith(adjustmentId: 'b', price: 4)],
+          [],
+        ).adjustmentId,
+        'b',
+      );
+    });
+
+    test(
+        'a customer with a category never takes Umum for every channel as its discount',
+        () {
+      // The steps for the transaction's channel are skipped when it has none: read as "every
+      // channel" they would put Umum before the customer's own discount category.
+      final rows = [
+        candidate(
+          adjustmentId: 'UMUM',
+          categoryId: 'umum',
+          price: null,
+          discountFormula: '5',
+        ),
+      ];
+      final got = resolvePrice(baseInput, [], rows);
+      expect(got.discountFormula, isNull);
+      expect(got.discountSource, isNull);
+      expect(got.categoryId, '');
+    });
+
+    test('newestTiers reads the lines of one channel, every channel by default',
+        () {
+      final rows = [
+        candidate(adjustmentId: 'every'),
+        candidate(adjustmentId: 'gofood', salesChannelId: 'gofood'),
+      ];
+      expect(
+        newestTiers(rows, 'grosir', 'p1', discount: false)[0]?.adjustmentId,
+        'every',
+      );
+      expect(
+        newestTiers(
+          rows,
+          'grosir',
+          'p1',
+          discount: false,
+          salesChannelId: 'gofood',
+        )[0]
+            ?.adjustmentId,
+        'gofood',
       );
     });
   });

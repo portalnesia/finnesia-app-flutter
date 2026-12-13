@@ -11,7 +11,7 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
 import 'package:pos/printer/windows_shift_report_pdf.dart';
 
-String _tenderMethod(String method) => method;
+String _tenderMethod(String method, String? _) => method;
 
 const _labels = ShiftReportEscPosLabels(
   title: 'Shift report',
@@ -41,12 +41,14 @@ final _summary = (
   totalSales: 84000,
   openingCash: 20000,
   salesByMethod: <String, num>{'CASH': 54000, 'CARD': 30000},
+  methodNames: null,
   cashOut: 5000,
   cashDrop: 4000,
   nonCashTenders: <NonCashTenderLine>[
     (
       saleNumber: 'POS-0007',
       method: 'CARD',
+      methodName: null,
       reference: 'AUTH-91',
       amount: 30000,
     ),

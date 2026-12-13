@@ -12,9 +12,11 @@ import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
+import 'package:pn_types/src/native/store_fake.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/tenant.dart';
 import 'package:pos/menu/menu_controller.dart';
+import 'package:pos/session/session_holder.dart';
 import 'package:pos/state/loadable.dart';
 
 // C10: what the Menu reads.
@@ -68,6 +70,7 @@ Map<String, Object?> shiftJson({
   final transport = FakeApiTransport();
   final menu = MenuScreenController(
     client: ApiClient(transport: transport, language: () => 'id'),
+    session: SessionHolder(FakeStorePort()),
     outletId: outletId,
   );
   addTearDown(menu.dispose);
@@ -127,6 +130,7 @@ void main() {
       transport.respond(ok(shiftJson()));
       final menu = MenuScreenController(
         client: ApiClient(transport: transport, language: () => 'id'),
+        session: SessionHolder(FakeStorePort()),
         outletId: 'out_1',
       );
       addTearDown(menu.dispose);
@@ -145,6 +149,7 @@ void main() {
       transport.respond(ok(null));
       final menu = MenuScreenController(
         client: ApiClient(transport: transport, language: () => 'id'),
+        session: SessionHolder(FakeStorePort()),
         outletId: 'out_1',
       );
       addTearDown(menu.dispose);

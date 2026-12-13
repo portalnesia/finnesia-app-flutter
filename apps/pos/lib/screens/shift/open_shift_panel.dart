@@ -10,6 +10,7 @@ import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
+import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/shift_controller.dart';
 
 /// Where a shift is opened: the cash in the drawer, entered on the on-screen keypad so the
@@ -35,6 +36,7 @@ class _OpenShiftPanelState extends State<OpenShiftPanel> {
       listenable: widget.controller,
       builder: (context, _) {
         final isOpening = widget.controller.isOpening;
+        final problem = widget.controller.openProblem;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -48,12 +50,16 @@ class _OpenShiftPanelState extends State<OpenShiftPanel> {
             const SizedBox(height: 24),
             AmountEntry(
               label: l10n.shiftOpeningCashLabel,
-              onChanged: (next) => _amount = next,
+              onChanged: (next) {
+                _amount = next;
+                widget.controller.openingCashEdited();
+              },
               backspaceLabel: l10n.shiftKeypadBackspace,
               enabled: !isOpening,
+              errorText: problem?.fieldErrors['opening_cash'],
             ),
             const SizedBox(height: 16),
-            _Problem(widget.controller.openProblem),
+            _Problem(problem),
             SizedBox(
               height: PnTouch.primary,
               child: FilledButton(
@@ -76,14 +82,19 @@ class _OpenShiftPanelState extends State<OpenShiftPanel> {
 class _Problem extends StatelessWidget {
   const _Problem(this.problem);
 
-  final OpenShiftProblem? problem;
+  final SubmitProblem? problem;
 
   @override
   Widget build(BuildContext context) {
     final shown = problem;
-    if (shown == null) return const SizedBox.shrink();
-    // The server's own sentence when it refused; ours only when there was no answer to quote.
-    final message = shown.message ?? L10n.of(context).shiftOpenUnavailable;
+    // A refusal that stands entirely under the amount is already said there.
+    if (shown == null || !shown.showsMessage) return const SizedBox.shrink();
+    // The server's own sentence when it refused; ours when there was no answer to quote, or an
+    // answer that may have opened it anyway (only a refusal is the server's to explain).
+    final unavailable = L10n.of(context).shiftOpenUnavailable;
+    final message = shown.mayHaveSucceeded
+        ? unavailable
+        : (shown.message ?? unavailable);
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Semantics(

@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_pricing_cache_fake.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_hold.dart';
@@ -25,9 +28,11 @@ import 'package:pn_types/src/product.dart' as model;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pos/bootstrap.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_receipt.dart' show saveOutletName;
 import 'package:pos/printer/printer_failure_text.dart';
@@ -39,6 +44,7 @@ import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/screens/till/till_screen.dart';
 import 'package:pos/screens/payment/done_screen.dart';
 import 'package:pos/screens/payment/payment_screen.dart';
+import 'package:pos/till/cart_parking.dart';
 
 import '../../support/boot_rig.dart';
 import '../../support/routed_http.dart';
@@ -100,8 +106,17 @@ void catalog(
     ]),
   );
   http.respond(productsPath, page(products ?? [kopi, teh, jasa], next: next));
-  http.respond(stockPath, ok(stock));
+  // The opening read, and the reads after each sale the server records (a split bill is up to
+  // three sales); an answer left over is never asked for.
+  for (var read = 0; read < 4; read++) {
+    http.respond(stockPath, ok(stock));
+  }
 }
+
+/// The last sale sent to the server: the stock read after it may have gone out since.
+TransportRequest lastCheckout(RoutedHttp http) => http.calls.lastWhere(
+  (call) => call.path.startsWith('/api/v1/pos/sales/checkout'),
+);
 
 final signedIn = paired.copyWith(
   user: const SessionUser(id: 'user_1', name: 'Budi'),
@@ -1332,7 +1347,8 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm-payment')));
       await tester.pumpAndSettle();
 
-      final request = jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+      final request =
+          jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
       final requestItem =
           (request['items'] as List<dynamic>).single as Map<String, dynamic>;
       final queued = (await rig.pendingSaleStore.readAll()).single;
@@ -1379,7 +1395,8 @@ void main() {
         await tester.tap(find.byKey(const Key('confirm-payment')));
         await tester.pumpAndSettle();
 
-        final sent = jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+        final sent =
+            jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
         expect(sent['shift_id'], 's1');
         expect(sent['outlet_id'], 'out_1');
         expect(sent['transaction_date'], isA<String>());
@@ -1432,7 +1449,7 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm-payment')));
       await tester.pumpAndSettle();
 
-      final sent = jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+      final sent = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
       expect(sent['discount_percent'], 10);
       expect(sent.containsKey('discount_amount'), isFalse);
       expect((sent['items'] as List).single['note'], 'tanpa gula');
@@ -1463,7 +1480,7 @@ void main() {
     final splitButton = find.byKey(const Key('split-bill'));
 
     Map<String, dynamic> lastSent(RoutedHttp http) =>
-        jsonDecode(http.calls.last.body!) as Map<String, dynamic>;
+        jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
 
     /// Two Kopi (15.000 each) and one Teh (8.000) on the till.
     Future<void> fill(WidgetTester tester) async {
@@ -2922,7 +2939,7 @@ void main() {
           price: 15000,
         ),
       ],
-      payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+      payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
     );
 
     PendingSale pendingEntry({
@@ -3583,6 +3600,861 @@ void main() {
           '${signedIn.baseUrl}/static/p/kopi.png?signature=s&expired=1',
         ),
       );
+    });
+  });
+
+  // The refresh beside the shift detail (and on coming back to the app): everything the till
+  // shows read again in the background, the old data on screen until the new arrives.
+  group("refreshing the till's data", () {
+    AppServices servicesOf(WidgetTester tester) =>
+        AppScope.of(tester.element(find.byType(TillScreen)));
+
+    /// What a refresh reads again beside the catalogue: the settings, the cashier's permissions,
+    /// the customers' first page and the profile.
+    void refreshAnswers(
+      RoutedHttp http, {
+      Map<String, Object?> settings = const {'require_shift': true},
+      String name = 'Budi',
+    }) {
+      http
+        ..respond(settingsPath, ok(settings))
+        ..respond(permissionsPath, ok(['pos.cashier.access']))
+        ..respond(contactsPath, ok(<Object?>[]))
+        ..respond(
+          '/api/auth/me',
+          ok({
+            'user': {'id': 'user_1', 'name': name},
+          }),
+        );
+    }
+
+    Future<void> refresh(WidgetTester tester) async {
+      unawaited(servicesOf(tester).tillRefresh.refresh());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is offered while the till is open, and not after', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      final services = servicesOf(tester);
+
+      expect(services.tillRefresh.isAvailable, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      expect(services.tillRefresh.isAvailable, isFalse);
+    });
+
+    testWidgets('reads the catalogue again for the search in use', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      http.respond(productsPath, page([kopi]));
+      await tester.enterText(find.byType(TextField).first, 'Kop');
+      await tester.pumpAndSettle();
+
+      catalog(http, products: [kopi], stock: const {'a': 2});
+      refreshAnswers(http);
+      await refresh(tester);
+
+      final products = http.calls
+          .where((c) => c.path.startsWith(productsPath))
+          .toList();
+      expect(products, hasLength(3));
+      expect(products.last.path, contains('q=Kop'));
+      expect(http.count(stockPath), 2);
+      expect(http.count(settingsPath), 1);
+      expect(find.text('Kopi'), findsWidgets);
+    });
+
+    testWidgets('applies the settings it read again to the cart', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(
+        http,
+        products: [
+          {
+            ...kopi,
+            'tax_id': 'tax_1',
+            'tax': {'id': 'tax_1', 'name': 'PPN', 'rate': 11},
+          },
+        ],
+      );
+      await pumpTill(
+        tester,
+        http,
+        preferences: const POSPreferences(requireShift: false),
+      );
+      await tapProduct(tester, 'Kopi');
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 15.000');
+
+      catalog(http);
+      refreshAnswers(
+        http,
+        settings: {'require_shift': false, 'tax_enabled': true},
+      );
+      await refresh(tester);
+
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 16.650');
+    });
+
+    testWidgets('takes the profile it read again', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+
+      catalog(http);
+      refreshAnswers(http, name: 'Budi Santoso');
+      await refresh(tester);
+
+      expect(servicesOf(tester).session.current?.user?.name, 'Budi Santoso');
+      expect(find.text(l10n.tillStatusCashier('Budi Santoso')), findsOneWidget);
+    });
+
+    testWidgets(
+      'says which parts could not be read, and keeps them on screen',
+      (tester) async {
+        // One stock answer, for the opening read: the refresh's is the one that fails.
+        final http = RoutedHttp()
+          ..respond(
+            categoriesPath,
+            ok([
+              {'id': 'cat_1', 'name': 'Minuman'},
+            ]),
+          )
+          ..respond(productsPath, page([kopi, teh, jasa]))
+          ..respond(stockPath, ok({'a': 5, 'b': 0}));
+        await pumpTill(tester, http);
+
+        http
+          ..respond(
+            categoriesPath,
+            ok([
+              {'id': 'cat_1', 'name': 'Minuman'},
+            ]),
+          )
+          ..fail(productsPath)
+          ..fail(stockPath);
+        refreshAnswers(http);
+        await refresh(tester);
+
+        expect(
+          find.text(
+            l10n.tillRefreshFailed(
+              '${l10n.tillRefreshPartProducts}, ${l10n.tillRefreshPartStock}',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Kopi'), findsWidgets);
+        expect(find.text('Teh'), findsWidgets);
+      },
+    );
+
+    testWidgets('says nothing when every part was read', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+
+      catalog(http);
+      refreshAnswers(http);
+      await refresh(tester);
+
+      expect(find.textContaining(l10n.tillRefreshPartStock), findsNothing);
+    });
+
+    testWidgets('reads the stock again after a recorded sale', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(
+        '/api/v1/pos/sales/checkout',
+        ok({
+          'id': 'x1',
+          'number': 'POS-0001',
+          'shift_id': 's1',
+          'outlet_id': 'out_1',
+          'cashier_id': 'user_1',
+          'transaction_date': '2026-09-20',
+          'subtotal': 15000,
+          'discount_amount': 0,
+          'tax_amount': 0,
+          'grand_total': 15000,
+          'tendered_amount': 15000,
+          'change_amount': 0,
+          'status': 'POSTED',
+          'created_at': '2026-09-20T03:00:00Z',
+        }),
+      );
+      await pumpTill(tester, http);
+      expect(http.count(stockPath), 1);
+      http.respond(stockPath, ok({'a': 4, 'b': 0}));
+      await tapProduct(tester, 'Kopi');
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(http.count(stockPath), 2);
+    });
+
+    testWidgets(
+      'shows when the data on screen is from, when the server cannot be reached',
+      (tester) async {
+        final keptAt = DateTime(2026, 12, 13, 8, 5);
+        final store = FakeTillCacheStore();
+        await store.write(
+          'comp_1',
+          'out_1',
+          TillCache(
+            categories: TillCachePart(value: const [], savedAt: keptAt),
+            products: TillCachePart(
+              value: [model.Product.fromJson(kopi)],
+              savedAt: keptAt,
+            ),
+            stock: TillCachePart(value: const {'a': 3}, savedAt: keptAt),
+          ),
+        );
+        final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+        final http = RoutedHttp()
+          ..fail(categoriesPath)
+          ..fail(productsPath)
+          ..fail(stockPath);
+
+        await pumpTill(
+          tester,
+          http,
+          rig: rig,
+          now: () => DateTime(2026, 12, 13, 9),
+        );
+
+        expect(find.text('Kopi'), findsWidgets);
+        expect(find.text(l10n.tillStatusCopy('08.05')), findsOneWidget);
+      },
+    );
+
+    testWidgets('a copy read the day before says the day too', (tester) async {
+      final keptAt = DateTime(2026, 12, 12, 17, 30);
+      final store = FakeTillCacheStore();
+      await store.write(
+        'comp_1',
+        'out_1',
+        TillCache(
+          products: TillCachePart(
+            value: [model.Product.fromJson(kopi)],
+            savedAt: keptAt,
+          ),
+        ),
+      );
+      final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+      final http = RoutedHttp()
+        ..respond(
+          categoriesPath,
+          ok([
+            {'id': 'cat_1', 'name': 'Minuman'},
+          ]),
+        )
+        ..fail(productsPath)
+        ..respond(stockPath, ok({'a': 5}));
+
+      await pumpTill(
+        tester,
+        http,
+        rig: rig,
+        now: () => DateTime(2026, 12, 13, 9),
+      );
+
+      expect(find.text(l10n.tillStatusCopy('12 Des, 17.30')), findsOneWidget);
+    });
+
+    testWidgets('says nothing about a copy once the server answers', (
+      tester,
+    ) async {
+      final store = FakeTillCacheStore();
+      final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+      final http = RoutedHttp();
+      catalog(http);
+      // The copy's own read of up to 500 products, once the grid has its page.
+      http.respond(productsPath, page([teh, kopi]));
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(find.textContaining('Data terakhir diperbarui'), findsNothing);
+      // What it read is kept for the next time the server cannot be reached.
+      final kept = await store.read('comp_1', 'out_1');
+      expect(kept.products?.value.map((p) => p.name), ['Teh', 'Kopi']);
+      final copyRead = Uri.parse(
+        http.calls.lastWhere((c) => c.path.startsWith(productsPath)).path,
+      ).queryParameters;
+      expect(copyRead['page_size'], '500');
+      expect(kept.stock?.value, {'a': 5, 'b': 0});
+    });
+
+    // Pricing from the last lists is said once, not at every five-minute ask that fails.
+    testWidgets('says once that promotions are priced from the last lists', (
+      tester,
+    ) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..fail('/api/v1/pos/promotions')
+        ..fail('/api/v1/pos/price-adjustments');
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(find.text(l10n.tillPricingStale), findsOneWidget);
+    });
+  });
+
+  // The shift turned out to be closed on another device (or now another cashier's). Leaving the
+  // till is not the cashier's choice, so the basket is kept as a held basket first.
+  group('when the shift is gone', () {
+    AppServices servicesOf(WidgetTester tester) =>
+        AppScope.of(tester.element(find.byType(TillScreen)));
+
+    testWidgets('parks a basket with goods in it as a held basket', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+
+      final outcome = await servicesOf(tester).cartParking.park();
+      await tester.pumpAndSettle();
+
+      expect(outcome, CartParkOutcome.held);
+      final held = await rig.holdStore.readAll();
+      expect(held, hasLength(1));
+      expect(held.single.outletId, 'out_1');
+      expect(held.single.lines.single.product.name, 'Kopi');
+      expect(find.text('Keranjang kosong'), findsOneWidget);
+    });
+
+    // Held baskets belong to the outlet, not to a shift: the parked one is waiting on the till
+    // that opens next, under the new shift, and resumes like any other.
+    testWidgets('the parked basket can be resumed on the next till', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+      await servicesOf(tester).cartParking.park();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+
+      catalog(http);
+      await pumpTill(tester, http, rig: rig);
+      await tester.tap(find.byKey(const Key('held-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.heldResume));
+      await tester.pumpAndSettle();
+
+      expect(line('Kopi'), findsOneWidget);
+    });
+
+    // A sale on its way is recorded or queued whatever comes next; a held copy of its basket
+    // could be sold a second time.
+    testWidgets('does not park a basket whose sale is on its way', (
+      tester,
+    ) async {
+      final http = RoutedHttp()..hold('/api/v1/pos/sales/checkout');
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+      final services = servicesOf(tester);
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pump();
+
+      expect(await services.cartParking.park(), CartParkOutcome.paying);
+      expect(await rig.holdStore.readAll(), isEmpty);
+
+      http.release(
+        '/api/v1/pos/sales/checkout',
+        TransportResponse(
+          status: 503,
+          headers: const {'content-type': 'application/json'},
+          body: '{}',
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('keeps nothing for an empty basket', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+
+      final outcome = await servicesOf(tester).cartParking.park();
+
+      expect(outcome, CartParkOutcome.nothingToPark);
+      expect(await rig.holdStore.readAll(), isEmpty);
+    });
+
+    testWidgets('closes the payment screen it is under first', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      await pumpTill(tester, http, rig: rig);
+      await tapProduct(tester, 'Kopi');
+      final services = servicesOf(tester);
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+
+      final parking = services.cartParking.park();
+      await tester.pumpAndSettle();
+
+      expect(await parking, CartParkOutcome.held);
+      expect(find.byType(PaymentScreen), findsNothing);
+      expect(await rig.holdStore.readAll(), hasLength(1));
+    });
+
+    testWidgets('a sale refused for the shift leaves the payment screen and '
+        'asks the gate to read the shift again', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(
+        '/api/v1/pos/sales/checkout',
+        TransportResponse(
+          status: 422,
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({
+            'error': {
+              'key': 'pos_shift_closed',
+              'description': 'Shift sudah ditutup',
+            },
+          }),
+        ),
+      );
+      await pumpTill(tester, http);
+      await tapProduct(tester, 'Kopi');
+      final services = servicesOf(tester);
+      final before = services.shiftRejected.value;
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PaymentScreen), findsNothing);
+      expect(find.text('Shift sudah ditutup'), findsNothing);
+      expect(services.shiftRejected.value, before + 1);
+      // The basket is still on the till for the gate to park.
+      expect(find.text('Keranjang kosong'), findsNothing);
+    });
+  });
+
+  // The till opened on the shift kept on the tablet, for want of a connection.
+  group('selling on the kept shift', () {
+    AppServices servicesOf(WidgetTester tester) =>
+        AppScope.of(tester.element(find.byType(TillScreen)));
+
+    testWidgets('says so in the status strip, with when it was read', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http, now: () => DateTime(2026, 12, 13, 9));
+
+      servicesOf(tester).shiftKeptAt.value = DateTime(2026, 12, 13, 8, 5);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.tillStatusOfflineShift('08.05')), findsOneWidget);
+
+      servicesOf(tester).shiftKeptAt.value = null;
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Offline, memakai shift'), findsNothing);
+    });
+
+    testWidgets('asks the gate to read the shift again once a promotion sync '
+        'reaches the server', (tester) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..respond('/api/v1/pos/promotions', ok(<Object?>[]))
+        ..respond('/api/v1/pos/price-adjustments', ok(<Object?>[]));
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(servicesOf(tester).shiftRecheck.value, greaterThan(0));
+    });
+
+    testWidgets('does not, while the promotion sync cannot reach it', (
+      tester,
+    ) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..fail('/api/v1/pos/promotions')
+        ..fail('/api/v1/pos/price-adjustments');
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(servicesOf(tester).shiftRecheck.value, 0);
+    });
+
+    testWidgets('asks again after the refresh button', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+      final services = servicesOf(tester);
+      final before = services.shiftRecheck.value;
+
+      catalog(http);
+      http
+        ..respond(settingsPath, ok({'require_shift': true}))
+        ..respond(permissionsPath, ok(['pos.cashier.access']))
+        ..respond(contactsPath, ok(<Object?>[]))
+        ..respond(
+          '/api/auth/me',
+          ok({
+            'user': {'id': 'user_1', 'name': 'Budi'},
+          }),
+        );
+      unawaited(services.tillRefresh.refresh());
+      await tester.pumpAndSettle();
+
+      expect(services.shiftRecheck.value, before + 1);
+    });
+  });
+
+  // SPEC §A.10 and §B: the till sells on a sales channel, picked offline from the synced list.
+  group('sales channels at the till', () {
+    const checkoutPath = '/api/v1/pos/sales/checkout';
+    const langsung = POSSalesChannelItem(
+      id: 'ch_direct',
+      name: 'Langsung',
+      isSystem: true,
+    );
+    const goFood = POSSalesChannelItem(
+      id: 'ch_gofood',
+      name: 'GoFood Kuta Utara',
+    );
+    const mayChange = ['pos.cashier.access', 'sales.sales_channel.override'];
+    TransportResponse saleBody() => ok({
+      'id': 'x1',
+      'number': 'POS-0001',
+      'shift_id': 's1',
+      'outlet_id': 'out_1',
+      'cashier_id': 'user_1',
+      'transaction_date': '2026-09-20',
+      'subtotal': 12000,
+      'discount_amount': 0,
+      'tax_amount': 0,
+      'grand_total': 12000,
+      'tendered_amount': 12000,
+      'change_amount': 0,
+      'status': 'POSTED',
+      'created_at': '2026-09-20T03:00:00Z',
+    });
+    const tableAndQueue = POSPreferences(
+      requireShift: false,
+      showTableNumber: true,
+      showQueueNumber: true,
+    );
+
+    PricingSnapshot channelPricing({
+      List<POSSalesChannelItem> channels = const [langsung, goFood],
+    }) => PricingSnapshot(
+      priceAdjustments: POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+        salesChannels: channels,
+        defaultSalesChannelId: 'ch_direct',
+        // Kopi is cheaper on GoFood, for every customer.
+        priceRows: const [
+          POSPriceCandidate(
+            categoryId: 'umum',
+            adjustmentId: 'adj_gofood',
+            effectiveDate: '2026-01-01',
+            productId: 'a',
+            price: 12000,
+            salesChannelId: 'ch_gofood',
+          ),
+        ],
+      ),
+    );
+
+    Rig rigWith(PricingSnapshot snapshot) {
+      final store = FakePricingCacheStore();
+      store.write('comp_1', 'out_1', snapshot);
+      return Rig(storedSession(signedIn))..pricingCacheStore = store;
+    }
+
+    final field = find.byKey(const Key('sales-channel-field'));
+
+    /// Opens the detail sheet; its customer picker reads the contacts as it opens.
+    Future<void> openDetail(WidgetTester tester, RoutedHttp http) async {
+      http.respond(contactsPath, ok(<Object?>[]));
+      await tester.tap(find.byKey(const Key('transaction-detail-row')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickGoFood(WidgetTester tester, RoutedHttp http) async {
+      await openDetail(tester, http);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('GoFood Kuta Utara').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('detail-done')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('both syncs ask the server for the channels', (tester) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..respond('/api/v1/pos/promotions', ok(<Object?>[]))
+        ..respond('/api/v1/pos/price-adjustments', ok(<Object?>[]));
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      for (final path in [
+        '/api/v1/pos/promotions',
+        '/api/v1/pos/price-adjustments',
+      ]) {
+        final asked = Uri.parse(
+          http.calls.firstWhere((c) => c.path.startsWith(path)).path,
+        ).queryParameters;
+        expect(asked['sales_channels'], '1', reason: path);
+        expect(asked['outlet_id'], 'out_1', reason: path);
+      }
+    });
+
+    testWidgets('a channel picked in the detail reprices the line and the '
+        'grid, and goes out with the sale', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing()),
+        granted: mayChange,
+      );
+      await tapProduct(tester, 'Kopi');
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 15.000');
+
+      await pickGoFood(tester, http);
+
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 12.000');
+      // The card: the channel's price, the selling price struck through beside it.
+      expect(
+        find.descendant(of: card('Kopi'), matching: find.text('Rp 12.000')),
+        findsOneWidget,
+      );
+      final struck = tester.widget<Text>(
+        find.descendant(of: card('Kopi'), matching: find.text('Rp 15.000')),
+      );
+      expect(struck.style!.decoration, TextDecoration.lineThrough);
+      expect(
+        tester
+            .widget<PnBadge>(find.byKey(const Key('cart-sales-channel')))
+            .text,
+        'GoFood Kuta Utara',
+      );
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final sent = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
+      expect(sent['sales_channel_id'], 'ch_gofood');
+    });
+
+    testWidgets('a sale on the outlet default sends the default channel', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http, rig: rigWith(channelPricing()));
+      await tapProduct(tester, 'Kopi');
+
+      expect(find.byKey(const Key('cart-sales-channel')), findsNothing);
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final sent = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
+      expect(sent['sales_channel_id'], 'ch_direct');
+    });
+
+    testWidgets('a cashier without the permission sees the channel locked', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http, rig: rigWith(channelPricing()));
+
+      await openDetail(tester, http);
+
+      expect(field, findsOneWidget);
+      expect(
+        tester
+            .widget<DropdownButton<String>>(
+              find.descendant(
+                of: field,
+                matching: find.byType(DropdownButton<String>),
+              ),
+            )
+            .onChanged,
+        isNull,
+      );
+      expect(find.text(l10n.tillDetailSalesChannelLocked), findsOneWidget);
+    });
+
+    testWidgets('a grant of everything, as the owner has, opens the picker', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing()),
+        granted: const ['*'],
+      );
+
+      await openDetail(tester, http);
+
+      expect(find.text(l10n.tillDetailSalesChannelLocked), findsNothing);
+    });
+
+    testWidgets('an outlet with one channel has no picker', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing(channels: const [langsung])),
+        granted: mayChange,
+      );
+
+      await openDetail(tester, http);
+
+      expect(field, findsNothing);
+    });
+
+    // The layout with the longest names the till meets: the customer and the channel both cut,
+    // the count, Meja, Antrian and the total whole (SPEC §B.2, §B.3).
+    const shapes = {
+      'tablet landscape': Size(1280, 800),
+      'tablet portrait': Size(800, 1280),
+      '360 dp phone': Size(360, 800),
+      '412 dp phone': Size(412, 915),
+    };
+    for (final MapEntry(key: name, value: size) in shapes.entries) {
+      for (final scale in const [1.0, 1.3]) {
+        testWidgets('fits a $name at text ${scale}x with long names', (
+          tester,
+        ) async {
+          final http = RoutedHttp();
+          catalog(http);
+          await pumpTill(
+            tester,
+            http,
+            rig: rigWith(channelPricing()),
+            granted: mayChange,
+            size: size,
+            textScale: scale,
+            preferences: tableAndQueue,
+          );
+          await tapProduct(tester, 'Kopi');
+          await tapProduct(tester, 'Teh');
+          // Below the wide layout the cart is a sheet behind the bar.
+          final phone = find.byType(CartPane).evaluate().isEmpty;
+          if (phone) {
+            await tester.tap(find.text(l10n.tillCartTitle));
+            await tester.pumpAndSettle();
+          }
+          tester.widget<CartPane>(find.byType(CartPane)).detail
+            ..pickCustomer(
+              const TransactionDetail(
+                customerId: 'c9',
+                customerName: 'Putu Aditya Pratama',
+              ),
+            )
+            ..setTableNumber('12')
+            ..setQueueNumber('7')
+            ..setSalesChannel('ch_gofood');
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          // In the test font (twice Roboto's width) the phone sheet at 1.3 leaves no room.
+          if (!phone || scale == 1.0) {
+            expect(find.byKey(const Key('cart-sales-channel')), findsOneWidget);
+          }
+          // Whole at every width a till has, in real glyphs; the test font is twice as wide,
+          // so on a phone they can be the one line the row falls back to.
+          expect(find.textContaining('Meja: 12'), findsOneWidget);
+          expect(find.textContaining('Antrian: 7'), findsOneWidget);
+          expect(find.text('2 item'), findsWidgets);
+
+          if (!phone) return;
+          Navigator.of(tester.element(find.byType(CartPane))).pop();
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          final mark = find.byKey(const Key('summary-sales-channel'));
+          // The test font is about twice as wide as Roboto, so on the narrowest bar the count
+          // leaves no room for the mark and it is left out rather than shown as an ellipsis.
+          if (size.width >= 800) expect(mark, findsOneWidget);
+          if (mark.evaluate().isNotEmpty) {
+            expect(tester.widget<PnBadge>(mark).text, 'GoFood Kuta Utara');
+            expect(
+              tester.getTopRight(mark).dx,
+              lessThanOrEqualTo(
+                tester.getTopLeft(find.text(l10n.tillCartTitle)).dx,
+              ),
+            );
+          }
+          // The total is never what gives way.
+          final total = find.text('Rp 20.000');
+          expect(total, findsOneWidget);
+          expect(
+            tester.getTopRight(total).dx,
+            lessThanOrEqualTo(
+              tester.getTopLeft(find.text(l10n.tillCartTitle)).dx,
+            ),
+          );
+        });
+      }
+    }
+
+    testWidgets('the phone bar has no mark on the outlet default', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing()),
+        size: const Size(360, 800),
+      );
+      await tapProduct(tester, 'Kopi');
+
+      expect(find.byKey(const Key('summary-sales-channel')), findsNothing);
     });
   });
 }

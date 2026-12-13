@@ -220,9 +220,7 @@ void main() {
       // `payloadFor` unwraps the builder, which would fail first and hide what is being
       // tested; the short basket is expressed with a payload that simply exists.
       final short = payloadFor(
-        tenders: [
-          TenderDraft(id: 't', method: POSTenderMethod.cash, amount: 15000),
-        ],
+        tenders: [TenderDraft(id: 't', method: 'CASH', amount: 15000)],
       );
 
       await expectLater(

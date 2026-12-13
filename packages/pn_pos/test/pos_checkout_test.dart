@@ -5,10 +5,14 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_checkout.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
@@ -25,7 +29,7 @@ const product = Product(
 
 const line = CartLine(id: 'line_1', product: product, qty: 2);
 
-const cash = POSTenderDTO(method: POSTenderMethod.cash, amount: 36000);
+const cash = POSTenderDTO(method: 'CASH', amount: 36000);
 
 /// A draft that would post successfully, so each test changes one thing.
 POSCheckoutDTO build({
@@ -37,6 +41,7 @@ POSCheckoutDTO build({
   num discountAmount = 0,
   num discountPercent = 0,
   List<CartLine> lines = const [line],
+  String salesChannelId = '',
 }) =>
     buildCheckoutPayload(
       shiftId: shiftId,
@@ -50,6 +55,7 @@ POSCheckoutDTO build({
       transactionDate: '2026-09-18',
       lines: lines,
       payments: const [cash],
+      salesChannelId: salesChannelId,
     );
 
 POSCheckoutDTO buildWithTaxSettings({
@@ -100,6 +106,17 @@ void main() {
       expect(items[0].discountAmount, isNull);
       expect(items[1].discountAmount, 2000);
       expect(items[1].discountPercent, isNull);
+    });
+
+    test('sends the sales channel only when the cart has one', () {
+      // '' is customer pricing off or a sync without channels: the server then takes the
+      // outlet's default, as for a device from before channels.
+      final none = build();
+      expect(none.salesChannelId, isNull);
+      expect(none.toJson().containsKey('sales_channel_id'), isFalse);
+      final picked = build(salesChannelId: 'ch_x');
+      expect(picked.salesChannelId, 'ch_x');
+      expect(picked.toJson()['sales_channel_id'], 'ch_x');
     });
 
     test('leaves the shift out when the company runs without shifts', () {
@@ -331,7 +348,11 @@ void main() {
         ],
       );
       expect(dto.promotions, const [
-        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '5'),
+        POSAppliedPromotionInput(
+          promotionId: 'prm_t',
+          formula: '5',
+          amount: 500,
+        ),
       ]);
       expect(dto.discountOverrides, const [
         POSDiscountOverride(
@@ -342,10 +363,196 @@ void main() {
       ]);
     });
 
+    // The server posts what the till took off with a transaction promotion (the engine leaves out
+    // items holding a promotion that combines with no other), so the sale matches the receipt.
+    // A line promotion sends no amount: the server works it out from the formula.
+    test(
+        'sends what each transaction promotion took off as its amount, and no amount on a line promotion',
+        () {
+      final promoted = line.copyWith(
+        promotions: const [
+          AppliedLinePromo(
+            promotionId: 'prm_1',
+            name: 'Promo',
+            formula: '100',
+            sequence: 1,
+            discountAmount: 36000,
+            allowOtherDiscounts: true,
+          ),
+        ],
+      );
+      final dto = buildCheckoutPayload(
+        shiftId: 'shift_1',
+        outletId: 'out_1',
+        customerId: '',
+        notes: '',
+        tableNumber: '',
+        queueNumber: '',
+        discountAmount: 0,
+        transactionDate: '2026-12-13',
+        lines: [promoted],
+        payments: const [cash],
+        transactionPromotions: const [
+          AppliedTransactionPromo(
+            promotionId: 'prm_t',
+            name: 'T',
+            formula: '5',
+            sequence: 1,
+            discountAmount: 1250.5,
+          ),
+          AppliedTransactionPromo(
+            promotionId: 'prm_u',
+            name: 'U',
+            formula: '#100000',
+            sequence: 2,
+            discountAmount: 0,
+          ),
+        ],
+      );
+      final json = jsonDecode(jsonEncode(dto.toJson())) as Map<String, Object?>;
+      expect(json['promotions'], [
+        {'promotion_id': 'prm_t', 'formula': '5', 'amount': 1250.5},
+        {'promotion_id': 'prm_u', 'formula': '#100000', 'amount': 0},
+      ]);
+      final item = (json['items']! as List).single as Map<String, Object?>;
+      expect(item['promotions'], [
+        {'promotion_id': 'prm_1', 'formula': '100'},
+      ]);
+    });
+
     test('adds no promotion keys to a sale without promotions', () {
       final json = build().toJson();
       expect(json.containsKey('promotions'), isFalse);
       expect(json.containsKey('discount_overrides'), isFalse);
     });
   });
+
+  // Nomor seri (Tahap 5). A sale without numbered goods must post byte for byte what it posted
+  // before numbers existed: [goldenCheckout] is the JSON this function produced on the commit
+  // before them (captured by running it, not written by hand).
+  group('serial numbers', () {
+    test('a sale without numbered goods posts exactly what it posted before',
+        () {
+      expect(jsonEncode(goldenBuild().toJson()), goldenCheckout);
+      expect(jsonEncode(goldenBuild(serials: false).toJson()), goldenCheckout);
+    });
+
+    test('a numbered line sends its numbers, an empty list when it has none',
+        () {
+      final phone = product.copyWith(
+        id: 'prod_phone',
+        serialTracking: SerialTracking.unique,
+      );
+      final payload = build(
+        lines: [
+          CartLine(
+            id: 'l1',
+            product: phone,
+            qty: 2,
+            serials: const [CartSerial(number: 'A1', quantity: 1)],
+          ),
+          CartLine(id: 'l2', product: phone.copyWith(id: 'prod_2'), qty: 1),
+          line,
+        ],
+      ).toJson();
+      final items = payload['items']! as List;
+      expect((items[0] as Map)['serial_numbers'], [
+        {'number': 'A1'},
+      ]);
+      expect((items[1] as Map)['serial_numbers'], isEmpty);
+      expect((items[2] as Map).containsKey('serial_numbers'), isFalse);
+      expect(payload.containsKey('from_queue'), isFalse);
+    });
+
+    test('the add-on off sends no numbers at all', () {
+      final payload = buildCheckoutPayload(
+        shiftId: 'shift_1',
+        outletId: 'out_1',
+        customerId: '',
+        notes: '',
+        tableNumber: '',
+        queueNumber: '',
+        discountAmount: 0,
+        transactionDate: '2026-09-18',
+        lines: [
+          CartLine(
+            id: 'l1',
+            product: product.copyWith(serialTracking: SerialTracking.unique),
+            qty: 1,
+            serials: const [CartSerial(number: 'A1', quantity: 1)],
+          ),
+        ],
+        payments: const [cash],
+        serials: false,
+      ).toJson();
+      expect(
+        ((payload['items']! as List).single as Map)
+            .containsKey('serial_numbers'),
+        isFalse,
+      );
+    });
+  });
 }
+
+const _plain = Product(
+  id: 'p1',
+  name: 'Kopi',
+  unitId: 'u1',
+  sellPrice: 18000,
+  type: ProductType.inventory,
+);
+const _taxed = Product(
+  id: 'p2',
+  name: 'Teh',
+  unitId: 'u1',
+  sellPrice: 10000,
+  taxId: 'tax_1',
+  tax: ProductTax(id: 'tax_1', rate: 11),
+);
+
+/// Plain, noted and taxed, percent, flat, formula, and priced-with-a-starting-discount lines: every
+/// shape a checkout item had before numbers.
+const goldenLines = [
+  CartLine(id: 'l1', product: _plain, qty: 2),
+  CartLine(
+    id: 'l2',
+    product: _taxed,
+    qty: 1,
+    note: 'tidak manis',
+    discountPercent: 10,
+  ),
+  CartLine(id: 'l3', product: _plain, qty: 3, discountAmount: 1500),
+  CartLine(id: 'l4', product: _taxed, qty: 1, discountFormula: '10+5'),
+  CartLine(
+    id: 'l5',
+    product: _plain,
+    qty: 1,
+    unitPrice: 17000,
+    initialDiscount: LineInitialDiscount(
+      formula: '5',
+      source: POSInitialDiscountSource.product,
+      label: '',
+    ),
+    discountFormula: '5',
+  ),
+];
+
+POSCheckoutDTO goldenBuild({bool serials = true}) => buildCheckoutPayload(
+      shiftId: 'shift_1',
+      outletId: 'out_1',
+      customerId: 'cus_1',
+      notes: 'memo',
+      tableNumber: '4',
+      queueNumber: '7',
+      discountAmount: 2000,
+      transactionDate: '2026-12-12',
+      lines: goldenLines,
+      payments: const [
+        POSTenderDTO(method: 'CASH', amount: 100000),
+      ],
+      preferences: const POSPreferences(requireShift: true, taxEnabled: true),
+      serials: serials,
+    );
+
+const goldenCheckout =
+    '{"outlet_id":"out_1","transaction_date":"2026-12-12","items":[{"product_id":"p1","unit_id":"u1","quantity":2,"price":18000},{"product_id":"p2","unit_id":"u1","quantity":1,"price":10000,"tax_id":"tax_1","discount_percent":10,"note":"tidak manis"},{"product_id":"p1","unit_id":"u1","quantity":3,"price":18000,"discount_amount":1500},{"product_id":"p2","unit_id":"u1","quantity":1,"price":10000,"tax_id":"tax_1","discount_formula":"10+5"},{"product_id":"p1","unit_id":"u1","quantity":1,"price":17000,"discount_formula":"5","manual_discount_formula":"5","initial_discount_formula":"5","initial_discount_source":"PRODUCT","excludes_header_discount":false}],"payments":[{"method":"CASH","amount":100000}],"shift_id":"shift_1","customer_id":"cus_1","discount_amount":2000,"notes":"memo","table_number":"4","queue_number":"7"}';

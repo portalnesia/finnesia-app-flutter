@@ -16,6 +16,7 @@ import 'package:pn_pos/src/pos_escpos_format.dart'
         defaultTearFeedLines,
         formatBillEscPos,
         formatReceiptEscPos;
+import 'package:pn_pos/src/pos_receipt.dart' show ReceiptSerialLabels;
 import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -34,7 +35,8 @@ const receiptBrandingText = 'Finnesia.com\nAplikasi Kasir Otomatis';
 /// [sale] must carry its invoice and its payments, which only the single-sale endpoint loads: a
 /// sale without them prints "no item details", which is a receipt that says nothing of what was
 /// bought. [outletName] and [footerText] are the shop's; the Finnesia branding always follows any
-/// configured footer.
+/// configured footer. [methodNames] is the till's last loaded method list (code to name), for a
+/// payment the server sent without its name ([tenderMethodLabel]).
 Uint8List receiptBytes(
   POSSale sale, {
   required L10n l10n,
@@ -43,6 +45,7 @@ Uint8List receiptBytes(
   int columns = 32,
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Map<String, String> methodNames = const {},
 }) => receiptBytesFor(
   receiptData(sale, outletName: outletName),
   l10n: l10n,
@@ -50,6 +53,7 @@ Uint8List receiptBytes(
   columns: columns,
   autoCutter: autoCutter,
   tearFeedLines: tearFeedLines,
+  methodNames: methodNames,
 );
 
 /// The normalized receipt fields shared by the ESC/POS and Windows PDF renderers.
@@ -74,7 +78,7 @@ ReceiptSale receiptData(POSSale sale, {String? outletName}) => (
   taxItems: sale.invoice?.items.map(taxPresentationItemOf).toList(),
   payments: [
     for (final p in sale.payments ?? const <POSSalePayment>[])
-      (method: p.method, amount: p.amount),
+      (method: p.method, methodName: p.methodName, amount: p.amount),
   ],
   promotionDiscountAmount: sale.invoice?.promotionDiscountAmount,
   promotions: sale.invoice?.promotions,
@@ -92,10 +96,11 @@ Uint8List receiptBytesFor(
   int columns = 32,
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Map<String, String> methodNames = const {},
 }) => formatReceiptEscPos(
   sale,
   l10n.saleDetailUnknownProduct,
-  receiptLabels(l10n),
+  receiptLabels(l10n, methodNames: methodNames),
   footerText,
   true,
   columns,
@@ -129,8 +134,12 @@ Uint8List billBytesFor(
   tearFeedLines: tearFeedLines,
 );
 
-/// Translated labels shared by ESC/POS and PDF receipt renderers.
-ReceiptEscPosLabels receiptLabels(L10n l10n) => ReceiptEscPosLabels(
+/// Translated labels shared by ESC/POS and PDF receipt renderers. [methodNames] names a method
+/// the server sent without a name ([tenderMethodLabel]).
+ReceiptEscPosLabels receiptLabels(
+  L10n l10n, {
+  Map<String, String> methodNames = const {},
+}) => ReceiptEscPosLabels(
   title: l10n.receiptTitle,
   cashier: l10n.posCashier,
   tableNumber: l10n.posTableNumber,
@@ -144,8 +153,11 @@ ReceiptEscPosLabels receiptLabels(L10n l10n) => ReceiptEscPosLabels(
   change: l10n.posChangeDue,
   voided: l10n.receiptVoided,
   noItems: l10n.receiptNoItems,
-  tenderMethod: (wire) => tenderMethodLabel(l10n, wire),
-  paidByMethod: (wire) => l10n.receiptPaidBy(tenderMethodLabel(l10n, wire)),
+  tenderMethod: (code, name) =>
+      tenderMethodLabel(l10n, code, name: name, knownNames: methodNames),
+  paidByMethod: (code, name) => l10n.receiptPaidBy(
+    tenderMethodLabel(l10n, code, name: name, knownNames: methodNames),
+  ),
   taxIncludedNote: l10n.receiptTaxIncludedNote,
   note: l10n.posNote,
   discountPercent: (percent) => l10n.posDiscountPercent(percent),
@@ -154,6 +166,13 @@ ReceiptEscPosLabels receiptLabels(L10n l10n) => ReceiptEscPosLabels(
       initialDiscountLabel(l10n, source, label, value),
   // The footer is unconditional for Flutter customer receipts, regardless of tenant plan.
   finnesiaBranding: receiptBrandingText,
+  // A line with no numbers prints none of this, so the words cost nothing on a sale without them.
+  serial: ReceiptSerialLabels(
+    serial: l10n.receiptSerial,
+    batch: l10n.receiptBatch,
+    expiry: l10n.receiptExpiry,
+    component: l10n.receiptComponent,
+  ),
 );
 
 /// The starting discount under a line, by where it came from (contract §6): the customer's or

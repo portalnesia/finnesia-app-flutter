@@ -36,7 +36,7 @@ const draft = POSCheckoutDTO(
   items: [
     POSCheckoutItemDTO(productId: 'p1', unitId: 'u1', quantity: 2, price: 7500),
   ],
-  payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 20000)],
+  payments: [POSTenderDTO(method: 'CASH', amount: 20000)],
 );
 
 TransportResponse json(int status, String body) => TransportResponse(
@@ -160,6 +160,33 @@ void main() {
         'Akun untuk metode TRANSFER belum dipetakan',
       );
       expect(outcome.status, 422);
+    });
+
+    // The shift the till sells into is gone (closed, or held by another cashier): the till cannot
+    // fix that by paying again, and reads the shift gate again instead.
+    test('says when the refusal is about the shift, not the sale', () async {
+      for (final key in ['pos_shift_closed', 'pos_shift_not_yours']) {
+        final r = rig();
+        r.transport.respond(
+          json(422, '{"error":{"key":"$key","description":"Shift ditutup"}}'),
+        );
+
+        final outcome = await send(r, draft);
+
+        expect(outcome, isA<CheckoutRejected>());
+        expect((outcome as CheckoutRejected).isShiftGone, isTrue, reason: key);
+        expect(outcome.message, 'Shift ditutup');
+      }
+
+      final other = rig();
+      other.transport.respond(
+        json(
+          422,
+          '{"error":{"key":"pos_outlet_required","description":"Outlet"}}',
+        ),
+      );
+      final outcome = await send(other, draft);
+      expect((outcome as CheckoutRejected).isShiftGone, isFalse);
     });
 
     test(
@@ -330,6 +357,26 @@ void main() {
       expect(outcome, isA<CheckoutSynced>());
       expect(sent(r.transport, 0)['client_ref'], 'REF-1');
       expect(sent(r.transport, 1)['client_ref'], 'REF-1');
+    });
+
+    // `plan/saluran-penjualan` SPEC §A.9: the channel is part of the basket. The same goods sold
+    // on another channel are another sale, and under the old ref the server would answer with
+    // the sale on the first channel.
+    test('a basket that differs only in its sales channel gets a new ref; the '
+        'same channel keeps it', () async {
+      final r = rig();
+      final onGoFood = draft.copyWith(salesChannelId: 'ch_gofood');
+      await expectLater(send(r, onGoFood), throwsStateError);
+      await expectLater(send(r, onGoFood), throwsStateError);
+      r.transport.respond(json(200, '{"data":$saleJson}'));
+
+      await send(r, draft.copyWith(salesChannelId: 'ch_grab'));
+
+      expect(sent(r.transport, 0)['client_ref'], 'REF-1');
+      expect(sent(r.transport, 0)['sales_channel_id'], 'ch_gofood');
+      expect(sent(r.transport, 1)['client_ref'], 'REF-1');
+      expect(sent(r.transport, 2)['client_ref'], 'REF-2');
+      expect(sent(r.transport, 2)['sales_channel_id'], 'ch_grab');
     });
   });
 

@@ -65,6 +65,21 @@ void main() {
       expect(shift.status, isNull);
     });
 
+    test('reads the warehouse the shift sells from, null when absent', () {
+      final withWarehouse = POSShift.fromJson(
+        obj(wire.replaceFirst('{"id"', '{"warehouse_id":"wh1","id"')),
+      );
+
+      expect(withWarehouse.warehouseId, 'wh1');
+      expect(POSShift.fromJson(obj(wire)).warehouseId, isNull);
+      expect(
+        POSShift.fromJson(
+          jsonDecode(jsonEncode(withWarehouse)) as Map<String, dynamic>,
+        ),
+        withWarehouse,
+      );
+    });
+
     test('accepts money as int and as double', () {
       final shift = POSShift.fromJson(obj(wire));
 
@@ -254,6 +269,45 @@ void main() {
       expect(line.reference, 'r-1');
       expect(line.amount, 100000.5);
       expect(line.saleNumber, 'POS-9');
+    });
+
+    test('reads the names the server resolved for each method', () {
+      final s = ShiftSummaryResponse.fromJson(
+        obj(
+          wire
+              .replaceFirst(
+                '"sales_by_method":{"CASH":150000,"TRANSFER":100000.5},',
+                '"sales_by_method":{"CASH":150000,"01JPM":100000.5},'
+                    '"method_names":{"CASH":"Tunai","01JPM":"Dompet Toko"},',
+              )
+              .replaceFirst(
+                '"method":"GIRO",',
+                '"method":"01JPM","method_name":"Dompet Toko",',
+              ),
+        ),
+      );
+
+      expect(s.methodNames, {'CASH': 'Tunai', '01JPM': 'Dompet Toko'});
+      expect(s.nonCashTenders.single.method, '01JPM');
+      expect(s.nonCashTenders.single.methodName, 'Dompet Toko');
+    });
+
+    // An older server, and a shift report built on the tablet, carry no names: the label
+    // then falls back to the till's own words.
+    test('leaves the method names null when the server sends none', () {
+      final s = ShiftSummaryResponse.fromJson(obj(wire));
+
+      expect(s.methodNames, isNull);
+      expect(s.nonCashTenders.single.methodName, isNull);
+      final nulled = ShiftSummaryResponse.fromJson(
+        obj(
+          wire.replaceFirst(
+            '"sales_by_method"',
+            '"method_names":null,"sales_by_method"',
+          ),
+        ),
+      );
+      expect(nulled.methodNames, isNull);
     });
 
     test('reads null or missing collections as empty, not as an error', () {

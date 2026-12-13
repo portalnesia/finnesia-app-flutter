@@ -14,7 +14,7 @@ import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/app/pos_app.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/shift/shift_history_screen.dart';
 import 'package:pos/shift/shift_history_controller.dart';
@@ -156,12 +156,12 @@ void main() {
     );
 
     // On every screen opened after login, not only the ones whose header was free.
-    testWidgets('the company avatar is in the header', (tester) async {
+    testWidgets('the user avatar is in the header', (tester) async {
       final http = RoutedHttp()..respond(shiftsPath, page([row('a')]));
 
       await pumpHistory(tester, http);
 
-      expect(find.byType(CompanyAvatar), findsOneWidget);
+      expect(find.byType(UserAvatar), findsOneWidget);
     });
 
     testWidgets('asks for the shifts of the paired outlet, a page at a time', (
@@ -171,7 +171,7 @@ void main() {
 
       await pumpHistory(tester, http);
 
-      final asked = http.calls.single;
+      final asked = http.calls.where((c) => c.path != profilePath).single;
       expect(asked.path, contains('outlet_id=out_1'));
       expect(asked.path, contains('page_size=25'));
       expect(asked.path, isNot(contains('status=')));
@@ -191,8 +191,9 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -6000));
       await tester.pumpAndSettle();
 
-      expect(http.calls, hasLength(2));
-      expect(http.calls.last.path, contains('next_cursor=cur_2'));
+      final asked = http.calls.where((c) => c.path != profilePath);
+      expect(asked, hasLength(2));
+      expect(asked.last.path, contains('next_cursor=cur_2'));
     });
 
     testWidgets('says so when there are none', (tester) async {

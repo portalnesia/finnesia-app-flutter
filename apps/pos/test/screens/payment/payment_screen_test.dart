@@ -13,6 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_tender.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
@@ -66,7 +69,7 @@ const queuedEntry = PendingSale(
     outletId: 'o1',
     transactionDate: '2026-09-20',
     items: [],
-    payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 20000)],
+    payments: [POSTenderDTO(method: 'CASH', amount: 20000)],
   ),
   receipt: PendingSaleReceipt(
     outletName: 'Outlet Pusat',
@@ -98,8 +101,13 @@ Widget paymentScreen({
   void Function(CheckoutOutcome outcome)? onDone,
   List<AppliedTransactionPromo> transactionPromotions = const [],
   List<CartDiscountOverride> discountOverrides = const [],
+  bool? serials,
+  List<TenderMethodOption>? methods,
+  String salesChannelId = '',
 }) => harness(
   PaymentScreen(
+    salesChannelId: salesChannelId,
+    methods: methods,
     transactionPromotions: transactionPromotions,
     discountOverrides: discountOverrides,
     grandTotal: total,
@@ -116,6 +124,7 @@ Widget paymentScreen({
     submit: submit ?? (payload, {required entry}) async => CheckoutSynced(sale),
     onSent: onSent,
     onDone: onDone,
+    serials: serials ?? false,
   ),
 );
 
@@ -189,6 +198,130 @@ void main() {
         find.byKey(const Key('confirm-payment')),
       );
       expect(button.onPressed, isNotNull);
+    });
+  });
+
+  // The buttons are the company's payment methods, as the till last loaded them.
+  group('the company list of methods', () {
+    const cash = TenderMethodOption(code: 'CASH', name: 'Tunai');
+    const wallet = TenderMethodOption(code: '01JPM', name: 'Dompet Toko');
+    const qris = TenderMethodOption(code: 'QRIS', name: 'QRIS');
+
+    testWidgets('shows one button per method, named by the list', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        paymentScreen(methods: const [cash, wallet, qris]),
+      );
+      await tester.pumpAndSettle();
+
+      for (final name in ['Tunai', 'Dompet Toko', 'QRIS']) {
+        expect(find.widgetWithText(OutlinedButton, name), findsOneWidget);
+      }
+      // Not on the company's list, so not on the till.
+      expect(find.widgetWithText(OutlinedButton, 'Transfer'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Komplimen'), findsNothing);
+    });
+
+    testWidgets('a method the company added is paid like any non-cash one, '
+        'and sent by its code', (tester) async {
+      POSCheckoutDTO? sent;
+      await tester.pumpWidget(
+        paymentScreen(
+          methods: const [cash, wallet],
+          submit: (p, {required entry}) async {
+            sent = p;
+            return CheckoutSynced(sale);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Dompet Toko'));
+      await tester.pumpAndSettle();
+      // The memo a non-cash row asks for, and no cash keypad shortcuts.
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(sent!.payments.single.method, '01JPM');
+      expect(sent!.payments.single.amount, 15000);
+    });
+
+    testWidgets(
+      'an added row starts on the first non-cash method of the list',
+      (tester) async {
+        await tester.useSize(const Size(1280, 800));
+        POSCheckoutDTO? sent;
+        await tester.pumpWidget(
+          paymentScreen(
+            methods: const [cash, wallet, qris],
+            submit: (p, {required entry}) async {
+              sent = p;
+              return CheckoutSynced(sale);
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('tender-amount')));
+        await tester.pumpAndSettle();
+        await type(tester, '5000');
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('confirm-payment')));
+        await tester.pumpAndSettle();
+
+        expect(sent!.payments.map((p) => p.method).toList(), ['CASH', '01JPM']);
+      },
+    );
+
+    testWidgets(
+      'many methods all stay reachable, at the size of a button today',
+      (tester) async {
+        await tester.useSize(const Size(1280, 800));
+        final many = [
+          cash,
+          for (var i = 1; i <= 14; i++)
+            TenderMethodOption(code: 'M$i', name: 'Metode Toko $i'),
+        ];
+        await tester.pumpWidget(paymentScreen(methods: many));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final cashSize = tester.getSize(
+          find.widgetWithText(OutlinedButton, 'Tunai'),
+        );
+        for (final m in many) {
+          final button = find.widgetWithText(OutlinedButton, m.name);
+          expect(button, findsOneWidget, reason: m.name);
+          expect(
+            tester.getSize(button).height,
+            cashSize.height,
+            reason: m.name,
+          );
+        }
+        await tester.ensureVisible(
+          find.widgetWithText(OutlinedButton, 'Metode Toko 14'),
+        );
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Metode Toko 14'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsOneWidget);
+      },
+    );
+
+    // Never loaded on this device, and offline: the five methods the server has always
+    // accepted, so the cashier is not left without a way to take money.
+    testWidgets('falls back to the built-in five without a list', (
+      tester,
+    ) async {
+      await tester.pumpWidget(paymentScreen());
+      await tester.pumpAndSettle();
+
+      for (final name in ['Tunai', 'Transfer', 'EDC', 'QRIS', 'Komplimen']) {
+        expect(find.widgetWithText(OutlinedButton, name), findsOneWidget);
+      }
     });
   });
 
@@ -389,6 +522,28 @@ void main() {
       // Still on the payment screen, with the money still on it.
       expect(find.byKey(const Key('confirm-payment')), findsOneWidget);
       expect(find.text('Rp 15.000'), findsWidgets);
+    });
+
+    // The shift is gone: paying again cannot work, so the screen hands the refusal back to the
+    // till, which reads the shift gate again, parks the basket and sends the cashier to the shift
+    // screen. The server's sentence is not left on a form nobody can complete.
+    testWidgets('gives way to the till when the shift is gone', (tester) async {
+      CheckoutOutcome? done;
+      await tester.pumpWidget(
+        paymentScreen(
+          submit: (_, {required entry}) async =>
+              CheckoutRejected('Shift sudah ditutup', 422, 'pos_shift_closed'),
+          onDone: (o) => done = o,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('confirm-payment')), findsNothing);
+      expect(find.text('Shift sudah ditutup'), findsNothing);
+      expect(done, isNull);
     });
 
     testWidgets('moves the cashier on when the sale is written to the queue', (
@@ -657,6 +812,58 @@ void main() {
     });
   });
 
+  // `plan/saluran-penjualan` SPEC §A.9: the cart's channel goes with the sale and with its
+  // queued copy, so the replay posts the channel the sale was rung up on. '' (customer pricing
+  // off, or a sync without channels) sends no key: the server books the outlet's default.
+  group('sales channel', () {
+    Future<({POSCheckoutDTO payload, PendingSale entry})> pay(
+      WidgetTester tester,
+      String salesChannelId,
+    ) async {
+      late POSCheckoutDTO sent;
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          salesChannelId: salesChannelId,
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+      return (payload: sent, entry: queued);
+    }
+
+    testWidgets('the payload and the queued copy carry the channel', (
+      tester,
+    ) async {
+      final r = await pay(tester, 'ch_gofood');
+
+      expect(r.payload.toJson()['sales_channel_id'], 'ch_gofood');
+      expect(r.entry.payload.salesChannelId, 'ch_gofood');
+      expect(
+        toCheckoutPayload(r.entry).toJson()['sales_channel_id'],
+        'ch_gofood',
+      );
+    });
+
+    testWidgets('no channel sends no key, now or from the queue', (
+      tester,
+    ) async {
+      final r = await pay(tester, '');
+
+      expect(r.payload.toJson().containsKey('sales_channel_id'), isFalse);
+      expect(
+        toCheckoutPayload(r.entry).toJson().containsKey('sales_channel_id'),
+        isFalse,
+      );
+    });
+  });
+
   group('promotions', () {
     testWidgets('sends the transaction promotions and the override log, and takes the bill '
         'discount after the promotions', (tester) async {
@@ -701,7 +908,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sent.promotions, const [
-        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#5000'),
+        POSAppliedPromotionInput(
+          promotionId: 'prm_t',
+          formula: '#5000',
+          amount: 5000,
+        ),
       ]);
       expect(sent.discountOverrides?.single.promotionId, 'prm_x');
       // A flat bill discount is capped at what the promotions leave: 15000 - 5000.
@@ -754,7 +965,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(queued.payload.promotions, const [
-        POSAppliedPromotionInput(promotionId: 'prm_t', formula: '#5000'),
+        POSAppliedPromotionInput(
+          promotionId: 'prm_t',
+          formula: '#5000',
+          amount: 5000,
+        ),
       ]);
       expect(queued.payload.discountOverrides?.single.promotionId, 'prm_x');
     });
@@ -796,5 +1011,73 @@ void main() {
         },
       );
     }
+  });
+
+  // `plan/nomor-seri` §6.1: the till says whether the add-on is on, and both the request and the
+  // queued copy follow it.
+  group('serial numbers', () {
+    final phone = [
+      const CartLine(
+        id: 'l1',
+        product: Product(
+          id: 'hp',
+          name: 'HP',
+          unitId: 'u1',
+          sellPrice: 15000,
+          serialTracking: SerialTracking.unique,
+        ),
+        qty: 1,
+        serials: [CartSerial(number: 'IMEI-1')],
+      ),
+    ];
+
+    Future<({POSCheckoutDTO payload, PendingSale entry})> pay(
+      WidgetTester tester, {
+      bool? serials,
+    }) async {
+      late POSCheckoutDTO sent;
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          basket: phone,
+          serials: serials,
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+      return (payload: sent, entry: queued);
+    }
+
+    testWidgets('on: the IMEIs go with the sale and its queued copy', (
+      tester,
+    ) async {
+      final r = await pay(tester, serials: true);
+
+      expect(r.payload.items.single.serialNumbers!.single.number, 'IMEI-1');
+      expect(
+        r.entry.payload.items.single.serialNumbers!.single.number,
+        'IMEI-1',
+      );
+      expect(r.entry.receipt.items.single.serialNumbers, isNotEmpty);
+    });
+
+    testWidgets('not said: nothing about numbers is sent or printed', (
+      tester,
+    ) async {
+      final r = await pay(tester);
+
+      expect(
+        r.payload.items.single.toJson().containsKey('serial_numbers'),
+        isFalse,
+      );
+      expect(r.entry.payload.items.single.serialNumbers, isNull);
+      expect(r.entry.receipt.items.single.serialNumbers, isNull);
+    });
   });
 }

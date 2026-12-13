@@ -8,6 +8,7 @@
 import '../../master_data.dart';
 import '../../pos.dart';
 import '../../pos_promotion.dart';
+import '../../pos_serial.dart';
 import '../../product.dart';
 import '../../pos_shift.dart';
 import '../endpoint.dart';
@@ -16,6 +17,11 @@ import '../parsers.dart';
 
 String _nextQueueNumber(Object? data) =>
     (data as Map<String, dynamic>)['next_queue_number'] as String;
+
+/// The marker a device that understands sales channels sends to both offline syncs
+/// ([PosApi.promotions], [PosApi.priceAdjustments]). Without it the server answers as it does for
+/// an older device: no channel list, only the rows and promotions of every channel (or Langsung).
+const posSalesChannelsQuery = <String, Object?>{'sales_channels': '1'};
 
 /// `finnesia-monorepo/packages/shared/src/api/all-endpoints/pos.ts` — only the 17
 /// endpoints the POS uses; device, void and settings-update are the web app's.
@@ -130,6 +136,23 @@ abstract final class PosApi {
   static final priceAdjustments = ReadEndpoint<POSPriceAdjustmentSyncResponse>(
     '/api/v1/pos/price-adjustments',
     parseObject(POSPriceAdjustmentSyncResponse.fromJson),
+  );
+  // Both syncs above take [posSalesChannelsQuery] next to `outlet_id`.
+
+  // What the till keeps to pick numbers offline, per place: `outlet_id` (and the shift's
+  // `warehouse_id`), or `warehouse_id` alone; neither is a 400. `since` (the last `synced_at`)
+  // asks for the delta. `enabled: false` is the add-on switched off: the till drops its cache.
+  // Not behind the add-on gate, so an off add-on answers instead of refusing.
+  static final serialNumbers = ReadEndpoint<POSSerialSyncResponse>(
+    '/api/v1/pos/serial-numbers',
+    parseObject(POSSerialSyncResponse.fromJson),
+  );
+
+  // A scan online: `code` matches a number exactly, across products, among those with stock in
+  // the place's warehouse. Same place query as [serialNumbers].
+  static final serialNumbersLookup = ReadEndpoint<List<POSSerialNumber>>(
+    '/api/v1/pos/serial-numbers/lookup',
+    parseList(POSSerialNumber.fromJson),
   );
 
   static final stock = ReadEndpoint<Map<String, num>>(

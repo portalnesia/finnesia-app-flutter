@@ -18,7 +18,7 @@ import 'package:pn_ui/src/widgets/ledger_row.dart';
 import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/bootstrap.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/menu/menu_controller.dart';
 import 'package:pos/notifications/notification_inbox_controller.dart';
@@ -65,6 +65,7 @@ class _MenuScreenState extends State<MenuScreen> {
     final services = AppScope.of(context);
     _controller ??= MenuScreenController(
       client: services.client,
+      session: services.session,
       outletId: services.session.current?.outletId ?? '',
     )..load();
     // The profile is completed from the server when the session cannot name the cashier, which is
@@ -120,10 +121,7 @@ class _MenuScreenState extends State<MenuScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            ScreenHeader(
-              title: l10n.menuTitle,
-              trailing: const CompanyAvatar(),
-            ),
+            ScreenHeader(title: l10n.menuTitle, trailing: const UserAvatar()),
             Expanded(
               child: ListenableBuilder(
                 listenable: controller,

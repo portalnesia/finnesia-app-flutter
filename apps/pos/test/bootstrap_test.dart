@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_types/src/api/environment.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/http_method.dart';
@@ -57,7 +58,7 @@ PendingSale pendingSale() => PendingSale(
         price: 15000,
       ),
     ],
-    payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+    payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
   ),
   receipt: const PendingSaleReceipt(
     subtotal: 15000,
@@ -535,6 +536,43 @@ void main() {
 
       expect(await rig.pendingSaleStore.readAll(), isEmpty);
     });
+
+    // The till's data is read again when the app comes back, but only after a pause: switching
+    // apps for a moment must not reload a till that is current.
+    test(
+      'refreshes the till once 30 minutes have passed, not before',
+      () async {
+        final rig = Rig(storedSession(signedIn));
+        final services = await rig.ready();
+        addTearDown(services.dispose);
+        var runs = 0;
+        services.tillRefresh.attach(() async {
+          runs++;
+          return true;
+        });
+
+        rig.now = rig.now.add(const Duration(minutes: 10));
+        services.onForeground();
+        await Future<void>.delayed(Duration.zero);
+        expect(runs, 0);
+
+        rig.now = rig.now.add(const Duration(minutes: 20));
+        services.onForeground();
+        await Future<void>.delayed(Duration.zero);
+        expect(runs, 1);
+      },
+    );
+  });
+
+  group('resetting the device', () {
+    test('takes the copy of the till with the other stores', () async {
+      final rig = Rig(storedSession(signedIn))
+        ..tillCacheStore = FakeTillCacheStore();
+      final services = await rig.ready();
+      addTearDown(services.dispose);
+
+      expect(services.deviceResetDeps.tillCache, same(rig.tillCacheStore));
+    });
   });
 
   // The backend rotates the session token, and a request that loses that race, or one made
@@ -763,6 +801,170 @@ void main() {
 
       await services.refreshIfExpiring();
     });
+  });
+
+  // Reported from a tablet: the header showed "U" for a cashier with a name and a photo. The
+  // login poll is served without `RequireAuth`, so its user is an id with nothing else, and that
+  // is what the session kept. The profile is read again in the background and kept.
+  group('the cashier profile', () {
+    final idOnly = paired.copyWith(user: const SessionUser(id: 'user_1'));
+
+    String? storedName(Rig rig) {
+      final raw = rig.store.values[sessionKey];
+      if (raw == null) return null;
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return (json['user'] as Map<String, dynamic>?)?['name'] as String?;
+    }
+
+    test('is read again and kept, so every screen shows it', () async {
+      final rig = Rig(storedSession(idOnly))..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(rig.http.calls.single.request.path, '/api/auth/me');
+      expect(services.session.current?.user, fullProfile);
+      expect(storedName(rig), 'Putu Aditya');
+    });
+
+    test('is read again even when the stored one has a name', () async {
+      // A name or a photo changed on the web reaches the tablet at the next launch.
+      final rig = Rig(
+        storedSession(
+          paired.copyWith(
+            user: const SessionUser(id: 'user_1', name: 'Putu'),
+          ),
+        ),
+      )..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(services.session.current?.user, fullProfile);
+    });
+
+    test('asks once when asked twice at the same time', () async {
+      final rig = Rig(storedSession(idOnly))..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      await Future.wait([services.refreshProfile(), services.refreshProfile()]);
+
+      expect(rig.http.calls, hasLength(1));
+    });
+
+    test(
+      'does not throw when the network is down, and keeps the session',
+      () async {
+        final rig = Rig(storedSession(idOnly))
+          ..http.fail(TransportException('no connection'));
+        final services = await rig.ready();
+
+        await services.refreshProfile();
+
+        expect(services.session.current, idOnly);
+      },
+    );
+
+    test('does not throw when the server answers an error', () async {
+      final rig = Rig(storedSession(idOnly))
+        ..http.respond(TransportResponse(status: 500, body: '{}'));
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(services.session.current, idOnly);
+    });
+
+    test('does not throw when the profile cannot be stored', () async {
+      final rig = Rig(storedSession(idOnly))..http.respond(profileResponse());
+      final services = await rig.ready();
+      rig.store.failNext(StoreException('the value could not be stored'));
+
+      await services.refreshProfile();
+    });
+
+    test('asks for nothing when nobody is signed in', () async {
+      final rig = Rig(
+        storedSession(
+          idOnly.copyWith(sessionToken: '', sessionRefreshToken: null),
+        ),
+      );
+      final services = await rig.ready();
+
+      await services.refreshProfile();
+
+      expect(rig.http.calls, isEmpty);
+    });
+
+    test(
+      'asks for nothing when the session names nobody to keep it for',
+      () async {
+        // `updateUser` keeps a profile only for the cashier the session names.
+        final rig = Rig(storedSession(paired));
+        final services = await rig.ready();
+
+        await services.refreshProfile();
+
+        expect(rig.http.calls, isEmpty);
+      },
+    );
+
+    test('asks for nothing when the device is not paired', () async {
+      final services = await Rig().ready();
+
+      await services.refreshProfile();
+    });
+
+    test('is read after a login that brought only an id', () async {
+      final rig =
+          Rig({
+              ...storedSession(
+                paired.copyWith(sessionToken: '', sessionRefreshToken: null),
+              ),
+              pendingLoginKey: 'req_abc',
+            })
+            ..http.respond(
+              TransportResponse(
+                status: 200,
+                body:
+                    '{"data":{"status":"ready","session_token":"sess_tok",'
+                    '"session_refresh_token":"sess_ref",'
+                    '"user":{"id":"user_1","name":"","email":""}}}',
+              ),
+            )
+            ..http.respond(profileResponse());
+      final services = await rig.ready();
+
+      // Nothing else asks: the login itself is what sends for the profile.
+      await services.resumeLogin();
+      await pumpEventQueue();
+
+      expect(rig.http.calls.map((c) => c.request.path), [
+        '/api/auth/mobile/poll',
+        '/api/auth/me',
+      ]);
+      expect(services.session.current?.user, fullProfile);
+    });
+
+    test(
+      'is not read again after a login that brought the whole profile',
+      () async {
+        final rig = Rig({
+          ...storedSession(
+            paired.copyWith(sessionToken: '', sessionRefreshToken: null),
+          ),
+          pendingLoginKey: 'req_abc',
+        })..http.respond(readyResponse());
+        final services = await rig.ready();
+
+        await services.resumeLogin();
+        await pumpEventQueue();
+
+        expect(rig.http.calls.map((c) => c.request.path), [
+          '/api/auth/mobile/poll',
+        ]);
+      },
+    );
   });
 
   // A Keystore that cannot be read is not "not paired": treating it so would send a cashier to

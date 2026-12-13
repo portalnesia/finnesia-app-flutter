@@ -1,0 +1,664 @@
+{
+  "comment": "Shared cases for the till's serial and production numbers (pos-serial). The TypeScript test reads this file; the POS Flutter copy (packages/pn_pos/test/fixtures/) must read the same cases, so the two tills cannot drift. Add a case here before changing either implementation. Lines name a product by its key in `products`; a serial is { number, quantity, expiryDate?, serialNumberId?, unseen? }. Expected lines compare id, qty and serials; a line created by the call has id \"*\". A bundle line adds `bundle_components` ([{ productId, name, tracking, perUnit }]) and `component_serials` ({ productId: [serial] }); the bundle_receipt cases run in the web app's pos-receipt test, the other sections in pos-serial.",
+  "products": {
+    "phone": { "id": "p-phone", "name": "Samsung A15", "serial_tracking": "UNIQUE", "serial_use_expiry": false },
+    "drug": { "id": "p-drug", "name": "Paracetamol", "serial_tracking": "BATCH", "serial_use_expiry": true },
+    "rice": { "id": "p-rice", "name": "Beras 5kg", "serial_tracking": "BATCH", "serial_use_expiry": false },
+    "cable": { "id": "p-cable", "name": "Kabel Data", "serial_tracking": null, "serial_use_expiry": false },
+    "bundle": { "id": "p-bundle", "name": "Paket HP", "type": "BUNDLE", "serial_tracking": null, "serial_use_expiry": false }
+  },
+  "add": [
+    {
+      "name": "unique: the first IMEI fills the unit the line already has",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": " 356789012345678 ", "quantity": 1 },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 1, "serials": [{ "number": "356789012345678", "quantity": 1 }] }] }
+    },
+    {
+      "name": "unique: a second IMEI raises the quantity to the number of IMEIs",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }],
+      "line_id": "l1",
+      "serial": { "number": "A2", "quantity": 1 },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 2, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }] }] }
+    },
+    {
+      "name": "unique: the quantity of an IMEI is always 1",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "A1", "quantity": 3 },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }] }
+    },
+    {
+      "name": "unique: the same IMEI twice on the line is refused, whatever the case",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "abc1", "quantity": 1 }] }],
+      "line_id": "l1",
+      "serial": { "number": "ABC1" },
+      "expect": { "ok": false, "code": "serial_duplicate", "number": "ABC1", "where": "cart" }
+    },
+    {
+      "name": "unique: an IMEI on another line of the cart is refused",
+      "lines": [
+        { "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }], "note": "gift wrap" },
+        { "id": "l2", "product": "phone", "qty": 1, "serials": [] }
+      ],
+      "line_id": "l2",
+      "serial": { "number": "A1" },
+      "expect": { "ok": false, "code": "serial_duplicate", "number": "A1", "where": "cart" }
+    },
+    {
+      "name": "unique: an IMEI parked in a held basket on this device is refused",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "A9" },
+      "taken": [{ "product": "phone", "number": "a9" }],
+      "expect": { "ok": false, "code": "serial_duplicate", "number": "A9", "where": "held" }
+    },
+    {
+      "name": "unique: the same number on a different product is a different unit",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "A9" },
+      "taken": [{ "product": "drug", "number": "A9" }],
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 1, "serials": [{ "number": "A9", "quantity": 1 }] }] }
+    },
+    {
+      "name": "a blank number is refused",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "   " },
+      "expect": { "ok": false, "code": "serial_empty", "number": "" }
+    },
+    {
+      "name": "a product without numbers takes none",
+      "lines": [{ "id": "l1", "product": "cable", "qty": 2, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "X1" },
+      "expect": { "ok": false, "code": "serial_product_not_tracked", "number": "X1" }
+    },
+    {
+      "name": "batch: a production number takes its quantity, the line quantity stays",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 5, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "LOT-1", "quantity": 3, "expiryDate": "2027-12-31", "serialNumberId": "sn1" },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 5, "serials": [{ "number": "LOT-1", "quantity": 3, "expiryDate": "2027-12-31", "serialNumberId": "sn1" }] }] }
+    },
+    {
+      "name": "batch: the same production number again adds to it",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 5, "serials": [{ "number": "LOT-1", "quantity": 2 }] }],
+      "line_id": "l1",
+      "serial": { "number": "lot-1", "quantity": 2 },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 5, "serials": [{ "number": "LOT-1", "quantity": 4 }] }] }
+    },
+    {
+      "name": "batch: more than the line quantity is refused",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 5, "serials": [{ "number": "LOT-1", "quantity": 4 }] }],
+      "line_id": "l1",
+      "serial": { "number": "LOT-2", "quantity": 2 },
+      "expect": { "ok": false, "code": "serial_count_exceeds", "number": "LOT-2" }
+    },
+    {
+      "name": "batch: a production number may sit in a held basket too",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 2, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "LOT-1", "quantity": 1 },
+      "taken": [{ "product": "drug", "number": "LOT-1" }],
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 2, "serials": [{ "number": "LOT-1", "quantity": 1 }] }] }
+    },
+    {
+      "name": "a number typed or scanned offline that the device has not seen keeps its mark",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [] }],
+      "line_id": "l1",
+      "serial": { "number": "NEW1", "unseen": true },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 1, "serials": [{ "number": "NEW1", "quantity": 1, "unseen": true }] }] }
+    }
+  ],
+  "add_to_cart": [
+    {
+      "name": "a scanned IMEI with no line for the product starts one",
+      "lines": [],
+      "product": "phone",
+      "serial": { "number": "A1" },
+      "expect": { "ok": true, "lines": [{ "id": "*", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }] }
+    },
+    {
+      "name": "a scanned IMEI joins the product's line without a note",
+      "lines": [
+        { "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }], "note": "gift wrap" },
+        { "id": "l2", "product": "phone", "qty": 1, "serials": [{ "number": "A2", "quantity": 1 }] }
+      ],
+      "product": "phone",
+      "serial": { "number": "A3" },
+      "expect": { "ok": true, "lines": [
+        { "id": "l1", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] },
+        { "id": "l2", "qty": 2, "serials": [{ "number": "A2", "quantity": 1 }, { "number": "A3", "quantity": 1 }] }
+      ] }
+    },
+    {
+      "name": "a scanned IMEI fills a unit that had none before adding one",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 2, "serials": [{ "number": "A1", "quantity": 1 }] }],
+      "product": "phone",
+      "serial": { "number": "A2" },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 2, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }] }] }
+    },
+    {
+      "name": "a scanned production number adds one unit of that lot",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 2, "serials": [{ "number": "LOT-1", "quantity": 2 }] }],
+      "product": "drug",
+      "serial": { "number": "LOT-1" },
+      "expect": { "ok": true, "lines": [{ "id": "l1", "qty": 3, "serials": [{ "number": "LOT-1", "quantity": 3 }] }] }
+    },
+    {
+      "name": "a scanned IMEI already in the cart is refused",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }],
+      "product": "phone",
+      "serial": { "number": "a1" },
+      "expect": { "ok": false, "code": "serial_duplicate", "number": "a1", "where": "cart" }
+    }
+  ],
+  "remove": [
+    {
+      "name": "unique: removing an IMEI takes its unit off the line",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 2, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }] }],
+      "line_id": "l1",
+      "number": "a1",
+      "expect": [{ "id": "l1", "qty": 1, "serials": [{ "number": "A2", "quantity": 1 }] }]
+    },
+    {
+      "name": "unique: removing the last IMEI of the last unit removes the line",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }],
+      "line_id": "l1",
+      "number": "A1",
+      "expect": []
+    },
+    {
+      "name": "batch: removing a production number keeps the quantity",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 5, "serials": [{ "number": "LOT-1", "quantity": 3 }, { "number": "LOT-2", "quantity": 2 }] }],
+      "line_id": "l1",
+      "number": "LOT-1",
+      "expect": [{ "id": "l1", "qty": 5, "serials": [{ "number": "LOT-2", "quantity": 2 }] }]
+    },
+    {
+      "name": "an unknown number changes nothing",
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }],
+      "line_id": "l1",
+      "number": "ZZ",
+      "expect": [{ "id": "l1", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }]
+    }
+  ],
+  "autofill": [
+    {
+      "name": "nearest expiry first, no expiry after dated lots, expired lots last",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 10, "serials": [] }],
+      "line_id": "l1",
+      "today": "2026-12-09",
+      "lots": [
+        { "number": "OLD", "quantity": 50, "expiryDate": "2026-12-01", "serialNumberId": "s-old" },
+        { "number": "NODATE", "quantity": 50, "serialNumberId": "s-nodate" },
+        { "number": "LATE", "quantity": 50, "expiryDate": "2028-01-31", "serialNumberId": "s-late" },
+        { "number": "SOON", "quantity": 4, "expiryDate": "2027-01-15", "serialNumberId": "s-soon" }
+      ],
+      "expect": {
+        "short": 0,
+        "order": ["SOON", "LATE", "NODATE", "OLD"],
+        "serials": [
+          { "number": "SOON", "quantity": 4, "expiryDate": "2027-01-15", "serialNumberId": "s-soon" },
+          { "number": "LATE", "quantity": 6, "expiryDate": "2028-01-31", "serialNumberId": "s-late" }
+        ]
+      }
+    },
+    {
+      "name": "a lot expiring today is not expired yet",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 1, "serials": [] }],
+      "line_id": "l1",
+      "today": "2026-12-09",
+      "lots": [
+        { "number": "B", "quantity": 5, "expiryDate": "2027-06-01" },
+        { "number": "TODAY", "quantity": 5, "expiryDate": "2026-12-09" }
+      ],
+      "expect": { "short": 0, "order": ["TODAY", "B"], "serials": [{ "number": "TODAY", "quantity": 1, "expiryDate": "2026-12-09" }] }
+    },
+    {
+      "name": "numbers already on the line stay and only the rest is filled",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 5, "serials": [{ "number": "LATE", "quantity": 2, "expiryDate": "2028-01-31" }] }],
+      "line_id": "l1",
+      "today": "2026-12-09",
+      "lots": [
+        { "number": "SOON", "quantity": 2, "expiryDate": "2027-01-15" },
+        { "number": "LATE", "quantity": 10, "expiryDate": "2028-01-31" }
+      ],
+      "expect": {
+        "short": 0,
+        "order": ["SOON", "LATE"],
+        "serials": [
+          { "number": "LATE", "quantity": 3, "expiryDate": "2028-01-31" },
+          { "number": "SOON", "quantity": 2, "expiryDate": "2027-01-15" }
+        ]
+      }
+    },
+    {
+      "name": "what other baskets already hold is not offered again",
+      "lines": [
+        { "id": "l1", "product": "drug", "qty": 3, "serials": [] },
+        { "id": "l2", "product": "drug", "qty": 2, "serials": [{ "number": "SOON", "quantity": 2 }], "note": "separate bag" }
+      ],
+      "line_id": "l1",
+      "today": "2026-12-09",
+      "taken_quantities": [{ "product": "drug", "number": "LATE", "quantity": 1 }],
+      "lots": [
+        { "number": "SOON", "quantity": 3, "expiryDate": "2027-01-15" },
+        { "number": "LATE", "quantity": 2, "expiryDate": "2028-01-31" }
+      ],
+      "expect": {
+        "short": 1,
+        "order": ["SOON", "LATE"],
+        "serials": [
+          { "number": "SOON", "quantity": 1, "expiryDate": "2027-01-15" },
+          { "number": "LATE", "quantity": 1, "expiryDate": "2028-01-31" }
+        ]
+      }
+    },
+    {
+      "name": "a line that is already full is left as it is",
+      "lines": [{ "id": "l1", "product": "drug", "qty": 1, "serials": [{ "number": "X", "quantity": 1 }] }],
+      "line_id": "l1",
+      "today": "2026-12-09",
+      "lots": [{ "number": "SOON", "quantity": 3, "expiryDate": "2027-01-15" }],
+      "expect": { "short": 0, "order": ["SOON"], "serials": [{ "number": "X", "quantity": 1 }] }
+    }
+  ],
+  "fold": [
+    {
+      "name": "unique: different IMEIs join",
+      "product": "phone",
+      "a": [{ "number": "A1", "quantity": 1 }],
+      "b": [{ "number": "A2", "quantity": 1 }],
+      "expect": { "conflicts": [], "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }] }
+    },
+    {
+      "name": "unique: the same IMEI on both sides blocks the fold and is named",
+      "product": "phone",
+      "a": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }],
+      "b": [{ "number": "a2", "quantity": 1 }],
+      "expect": { "conflicts": ["a2"], "serials": null }
+    },
+    {
+      "name": "batch: the same production number on both sides adds up",
+      "product": "drug",
+      "a": [{ "number": "LOT-1", "quantity": 2, "expiryDate": "2027-12-31" }],
+      "b": [{ "number": "lot-1", "quantity": 1 }, { "number": "LOT-2", "quantity": 1 }],
+      "expect": { "conflicts": [], "serials": [{ "number": "LOT-1", "quantity": 3, "expiryDate": "2027-12-31" }, { "number": "LOT-2", "quantity": 1 }] }
+    }
+  ],
+  "merge": [
+    {
+      "name": "baskets with different IMEIs merge",
+      "target": [{ "id": "t1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }],
+      "incoming": [{ "id": "i1", "product": "phone", "qty": 1, "serials": [{ "number": "A2", "quantity": 1 }], "note": "case" }],
+      "expect": []
+    },
+    {
+      "name": "an IMEI in both baskets blocks the merge, even on lines that would not fold",
+      "target": [{ "id": "t1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }], "note": "case" }],
+      "incoming": [
+        { "id": "i1", "product": "phone", "qty": 1, "serials": [{ "number": "a1", "quantity": 1 }] },
+        { "id": "i2", "product": "drug", "qty": 1, "serials": [{ "number": "LOT-1", "quantity": 1 }] }
+      ],
+      "expect": ["a1"]
+    },
+    {
+      "name": "the same production number in both baskets does not block",
+      "target": [{ "id": "t1", "product": "drug", "qty": 1, "serials": [{ "number": "LOT-1", "quantity": 1 }] }],
+      "incoming": [{ "id": "i1", "product": "drug", "qty": 1, "serials": [{ "number": "LOT-1", "quantity": 1 }] }],
+      "expect": []
+    }
+  ],
+  "split": [
+    {
+      "name": "unique: the picked IMEIs move",
+      "line": { "id": "l1", "product": "phone", "qty": 3, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }, { "number": "A3", "quantity": 1 }] },
+      "move": 2,
+      "picked": ["a3", "A1"],
+      "expect": { "ok": true, "picked": [{ "number": "A1", "quantity": 1 }, { "number": "A3", "quantity": 1 }], "remaining": [{ "number": "A2", "quantity": 1 }] }
+    },
+    {
+      "name": "unique: units without an IMEI may move without one",
+      "line": { "id": "l1", "product": "phone", "qty": 3, "serials": [{ "number": "A1", "quantity": 1 }] },
+      "move": 2,
+      "picked": [],
+      "expect": { "ok": true, "picked": [], "remaining": [{ "number": "A1", "quantity": 1 }] }
+    },
+    {
+      "name": "unique: the IMEIs left behind may not outnumber the units left",
+      "line": { "id": "l1", "product": "phone", "qty": 3, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }, { "number": "A3", "quantity": 1 }] },
+      "move": 2,
+      "picked": ["A1"],
+      "expect": { "ok": false, "code": "serial_pick_count" }
+    },
+    {
+      "name": "unique: more IMEIs than units moved is refused",
+      "line": { "id": "l1", "product": "phone", "qty": 3, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }] },
+      "move": 1,
+      "picked": ["A1", "A2"],
+      "expect": { "ok": false, "code": "serial_pick_count" }
+    },
+    {
+      "name": "unique: an IMEI not on the line is refused",
+      "line": { "id": "l1", "product": "phone", "qty": 2, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }] },
+      "move": 1,
+      "picked": ["B9"],
+      "expect": { "ok": false, "code": "serial_pick_unknown" }
+    },
+    {
+      "name": "batch: units are taken from the last production number back",
+      "line": { "id": "l1", "product": "drug", "qty": 6, "serials": [{ "number": "LOT-1", "quantity": 3 }, { "number": "LOT-2", "quantity": 2 }] },
+      "move": 3,
+      "expect": { "ok": true, "picked": [{ "number": "LOT-1", "quantity": 1 }, { "number": "LOT-2", "quantity": 2 }], "remaining": [{ "number": "LOT-1", "quantity": 2 }] }
+    },
+    {
+      "name": "batch: moving more units than have numbers moves every number",
+      "line": { "id": "l1", "product": "drug", "qty": 6, "serials": [{ "number": "LOT-1", "quantity": 2 }] },
+      "move": 4,
+      "expect": { "ok": true, "picked": [{ "number": "LOT-1", "quantity": 2 }], "remaining": [] }
+    },
+    {
+      "name": "batch: quantities picked per number",
+      "line": { "id": "l1", "product": "drug", "qty": 6, "serials": [{ "number": "LOT-1", "quantity": 3 }, { "number": "LOT-2", "quantity": 3 }] },
+      "move": 3,
+      "picked_quantities": { "lot-1": 3 },
+      "expect": { "ok": true, "picked": [{ "number": "LOT-1", "quantity": 3 }], "remaining": [{ "number": "LOT-2", "quantity": 3 }] }
+    },
+    {
+      "name": "batch: picked quantities that leave too many numbers behind are refused",
+      "line": { "id": "l1", "product": "drug", "qty": 6, "serials": [{ "number": "LOT-1", "quantity": 3 }, { "number": "LOT-2", "quantity": 3 }] },
+      "move": 3,
+      "picked_quantities": { "LOT-1": 1 },
+      "expect": { "ok": false, "code": "serial_pick_count" }
+    },
+    {
+      "name": "batch: a picked quantity above what the number holds is refused",
+      "line": { "id": "l1", "product": "drug", "qty": 6, "serials": [{ "number": "LOT-1", "quantity": 3 }, { "number": "LOT-2", "quantity": 3 }] },
+      "move": 3,
+      "picked_quantities": { "LOT-1": 4 },
+      "expect": { "ok": false, "code": "serial_pick_count" }
+    },
+    {
+      "name": "a product without numbers splits with none",
+      "line": { "id": "l1", "product": "cable", "qty": 4, "serials": [] },
+      "move": 2,
+      "expect": { "ok": true, "picked": [], "remaining": [] }
+    }
+  ],
+  "gate": [
+    {
+      "name": "required: a line short of numbers blocks payment and is named",
+      "required": true,
+      "lines": [
+        { "id": "l1", "product": "phone", "qty": 2, "serials": [{ "number": "A1", "quantity": 1 }] },
+        { "id": "l2", "product": "drug", "qty": 3, "serials": [{ "number": "LOT-1", "quantity": 3 }] },
+        { "id": "l3", "product": "cable", "qty": 1, "serials": [] }
+      ],
+      "expect": { "ok": false, "missing": [{ "lineId": "l1", "productName": "Samsung A15", "filled": 1, "quantity": 2 }], "exceeds": [] }
+    },
+    {
+      "name": "not required: a line short of numbers is listed but may be paid",
+      "required": false,
+      "lines": [{ "id": "l1", "product": "drug", "qty": 3, "serials": [] }],
+      "expect": { "ok": true, "missing": [{ "lineId": "l1", "productName": "Paracetamol", "filled": 0, "quantity": 3 }], "exceeds": [] }
+    },
+    {
+      "name": "more numbers than units always blocks",
+      "required": false,
+      "lines": [{ "id": "l1", "product": "drug", "qty": 2, "serials": [{ "number": "LOT-1", "quantity": 3 }] }],
+      "expect": { "ok": false, "missing": [], "exceeds": [{ "lineId": "l1", "productName": "Paracetamol", "filled": 3, "quantity": 2 }] }
+    },
+    {
+      "name": "complete lines pass",
+      "required": true,
+      "lines": [{ "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] }],
+      "expect": { "ok": true, "missing": [], "exceeds": [] }
+    }
+  ],
+  "payload": [
+    {
+      "name": "a product without numbers sends no key, as before",
+      "line": { "id": "l1", "product": "cable", "qty": 1, "serials": [] },
+      "expect": null
+    },
+    {
+      "name": "a numbered line without numbers sends an empty list",
+      "line": { "id": "l1", "product": "phone", "qty": 1, "serials": [] },
+      "expect": []
+    },
+    {
+      "name": "unique: the numbers only",
+      "line": { "id": "l1", "product": "phone", "qty": 2, "serials": [{ "number": "A1", "quantity": 1, "serialNumberId": "s1" }, { "number": "A2", "quantity": 1, "unseen": true }] },
+      "expect": [{ "number": "A1" }, { "number": "A2" }]
+    },
+    {
+      "name": "batch: the number and its quantity",
+      "line": { "id": "l1", "product": "drug", "qty": 3, "serials": [{ "number": "LOT-1", "quantity": 2, "expiryDate": "2027-12-31" }, { "number": "LOT-2", "quantity": 1 }] },
+      "expect": [{ "number": "LOT-1", "quantity": 2 }, { "number": "LOT-2", "quantity": 1 }]
+    }
+  ],
+  "receipt": [
+    {
+      "name": "unique: one row per number",
+      "columns": 32,
+      "serials": [
+        { "number": "356789012345678", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": "IMEI 2: 356789012345679" },
+        { "number": "356789012345680", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null }
+      ],
+      "expect": ["  SN: 356789012345678", "  SN: 356789012345680"]
+    },
+    {
+      "name": "batch: number, quantity and expiry",
+      "columns": 48,
+      "serials": [
+        { "number": "LOT-2412", "kind": "BATCH", "quantity": 2, "expiry_date": "2027-12-31", "note": null },
+        { "number": "LOT-2501", "kind": "BATCH", "quantity": 1.5, "expiry_date": null, "note": null }
+      ],
+      "expect": ["  No. Produksi: LOT-2412 x2 (ED 31-12-2027)", "  No. Produksi: LOT-2501 x1.5"]
+    },
+    {
+      "name": "a row wider than the paper wraps under its indent",
+      "columns": 32,
+      "serials": [{ "number": "LOT-2412", "kind": "BATCH", "quantity": 2, "expiry_date": "2027-12-31", "note": null }],
+      "expect": ["  No. Produksi: LOT-2412 x2", "  (ED 31-12-2027)"]
+    },
+    {
+      "name": "a number wider than the paper is cut, never lost",
+      "columns": 16,
+      "serials": [{ "number": "356789012345678901", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null }],
+      "expect": ["  SN:", "  35678901234567", "  8901"]
+    }
+  ],
+  "bundle_cart": [
+    {
+      "name": "bundle: each numbered component is its own line, recipe quantity x bundles",
+      "required": true,
+      "lines": [
+        { "id": "b1", "product": "bundle", "qty": 2, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }, { "productId": "p-drug", "name": "Paracetamol", "tracking": "BATCH", "perUnit": 2 }], "component_serials": { "p-phone": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }], "p-drug": [{ "number": "LOT-1", "quantity": 4, "expiryDate": "2027-12-31" }] } }
+      ],
+      "expect": {
+        "view": [
+          { "id": "b1::p-phone", "name": "Paket HP · Samsung A15", "tracking": "UNIQUE", "qty": 2, "serials": [{ "number": "A1", "quantity": 1 }, { "number": "A2", "quantity": 1 }] },
+          { "id": "b1::p-drug", "name": "Paket HP · Paracetamol", "tracking": "BATCH", "qty": 4, "serials": [{ "number": "LOT-1", "quantity": 4, "expiryDate": "2027-12-31" }] }
+        ],
+        "gate": { "ok": true, "missing": [], "exceeds": [] }
+      }
+    },
+    {
+      "name": "bundle required: a component short of numbers blocks payment, named after the bundle",
+      "required": true,
+      "lines": [
+        { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }, { "productId": "p-drug", "name": "Paracetamol", "tracking": "BATCH", "perUnit": 2 }], "component_serials": { "p-drug": [{ "number": "LOT-1", "quantity": 1 }] } }
+      ],
+      "expect": {
+        "view": [
+          { "id": "b1::p-phone", "name": "Paket HP · Samsung A15", "tracking": "UNIQUE", "qty": 1, "serials": [] },
+          { "id": "b1::p-drug", "name": "Paket HP · Paracetamol", "tracking": "BATCH", "qty": 2, "serials": [{ "number": "LOT-1", "quantity": 1 }] }
+        ],
+        "gate": { "ok": false, "missing": [{ "lineId": "b1::p-phone", "productName": "Paket HP · Samsung A15", "filled": 0, "quantity": 1 }, { "lineId": "b1::p-drug", "productName": "Paket HP · Paracetamol", "filled": 1, "quantity": 2 }], "exceeds": [] }
+      }
+    },
+    {
+      "name": "bundle not required: components without numbers are listed but may be paid",
+      "required": false,
+      "lines": [
+        { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }, { "productId": "p-drug", "name": "Paracetamol", "tracking": "BATCH", "perUnit": 2 }] }
+      ],
+      "expect": {
+        "view": [
+          { "id": "b1::p-phone", "name": "Paket HP · Samsung A15", "tracking": "UNIQUE", "qty": 1, "serials": [] },
+          { "id": "b1::p-drug", "name": "Paket HP · Paracetamol", "tracking": "BATCH", "qty": 2, "serials": [] }
+        ],
+        "gate": { "ok": true, "missing": [{ "lineId": "b1::p-phone", "productName": "Paket HP · Samsung A15", "filled": 0, "quantity": 1 }, { "lineId": "b1::p-drug", "productName": "Paket HP · Paracetamol", "filled": 0, "quantity": 2 }], "exceeds": [] }
+      }
+    },
+    {
+      "name": "bundle: a component with more numbers than units always blocks",
+      "required": false,
+      "lines": [
+        { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }, { "productId": "p-drug", "name": "Paracetamol", "tracking": "BATCH", "perUnit": 2 }], "component_serials": { "p-phone": [{ "number": "A1", "quantity": 1 }], "p-drug": [{ "number": "LOT-1", "quantity": 3 }] } }
+      ],
+      "expect": {
+        "view": [
+          { "id": "b1::p-phone", "name": "Paket HP · Samsung A15", "tracking": "UNIQUE", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] },
+          { "id": "b1::p-drug", "name": "Paket HP · Paracetamol", "tracking": "BATCH", "qty": 2, "serials": [{ "number": "LOT-1", "quantity": 3 }] }
+        ],
+        "gate": { "ok": false, "missing": [], "exceeds": [{ "lineId": "b1::p-drug", "productName": "Paket HP · Paracetamol", "filled": 3, "quantity": 2 }] }
+      }
+    },
+    {
+      "name": "a bundle without numbered components stays one line and is not gated",
+      "required": true,
+      "lines": [
+        { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [] }
+      ],
+      "expect": {
+        "view": [
+          { "id": "b1", "name": "Paket HP", "tracking": null, "qty": 1, "serials": [] }
+        ],
+        "gate": { "ok": true, "missing": [], "exceeds": [] }
+      }
+    },
+    {
+      "name": "an ordinary numbered line and a bundle are both checked, in cart order",
+      "required": true,
+      "lines": [
+        { "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A9", "quantity": 1 }] },
+        { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }, { "productId": "p-drug", "name": "Paracetamol", "tracking": "BATCH", "perUnit": 2 }], "component_serials": { "p-phone": [{ "number": "A1", "quantity": 1 }] } },
+        { "id": "l2", "product": "cable", "qty": 1, "serials": [] }
+      ],
+      "expect": {
+        "view": [
+          { "id": "l1", "name": "Samsung A15", "tracking": "UNIQUE", "qty": 1, "serials": [{ "number": "A9", "quantity": 1 }] },
+          { "id": "b1::p-phone", "name": "Paket HP · Samsung A15", "tracking": "UNIQUE", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] },
+          { "id": "b1::p-drug", "name": "Paket HP · Paracetamol", "tracking": "BATCH", "qty": 2, "serials": [] },
+          { "id": "l2", "name": "Kabel Data", "tracking": null, "qty": 1, "serials": [] }
+        ],
+        "gate": { "ok": false, "missing": [{ "lineId": "b1::p-drug", "productName": "Paket HP · Paracetamol", "filled": 0, "quantity": 2 }], "exceeds": [] }
+      }
+    }
+  ],
+  "bundle_payload": [
+    {
+      "name": "an ordinary line is not a numbered bundle: nothing from here, the line sends its own",
+      "line": { "id": "l1", "product": "phone", "qty": 1, "serials": [{ "number": "A1", "quantity": 1 }] },
+      "expect": null
+    },
+    {
+      "name": "a bundle without numbered components sends nothing from here",
+      "line": { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [] },
+      "expect": null
+    },
+    {
+      "name": "bundle: every component's numbers in one list, in recipe order; unique the number only, batch with its quantity",
+      "line": { "id": "b1", "product": "bundle", "qty": 2, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }, { "productId": "p-drug", "name": "Paracetamol", "tracking": "BATCH", "perUnit": 2 }], "component_serials": { "p-drug": [{ "number": "LOT-1", "quantity": 3, "expiryDate": "2027-12-31", "serialNumberId": "s9" }, { "number": "LOT-2", "quantity": 1 }], "p-phone": [{ "number": "A1", "quantity": 1, "serialNumberId": "s1" }, { "number": "A2", "quantity": 1, "unseen": true }] } },
+      "expect": [{ "number": "A1" }, { "number": "A2" }, { "number": "LOT-1", "quantity": 3 }, { "number": "LOT-2", "quantity": 1 }]
+    },
+    {
+      "name": "bundle: a numbered bundle with no numbers yet sends an empty list",
+      "line": { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }] },
+      "expect": []
+    },
+    {
+      "name": "bundle: numbers of a product no longer in the recipe are not sent",
+      "line": { "id": "b1", "product": "bundle", "qty": 1, "serials": [], "bundle_components": [{ "productId": "p-phone", "name": "Samsung A15", "tracking": "UNIQUE", "perUnit": 1 }], "component_serials": { "p-phone": [{ "number": "A1", "quantity": 1 }], "p-rice": [{ "number": "LOT-R", "quantity": 1 }] } },
+      "expect": [{ "number": "A1" }]
+    }
+  ],
+  "bundle_receipt": [
+    {
+      "name": "bundle 32: each component heads its numbers, a long row wraps under the deeper indent",
+      "columns": 32,
+      "line_product_id": "p-bundle",
+      "serials": [
+        { "number": "356789012345678", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" },
+        { "number": "LOT-2412", "kind": "BATCH", "quantity": 2, "expiry_date": "2027-12-31", "note": null, "product_id": "p-drug", "product_name": "Paracetamol" }
+      ],
+      "expect": ["  Komponen: Samsung A15", "    SN: 356789012345678", "  Komponen: Paracetamol", "    No. Produksi: LOT-2412 x2", "    (ED 31-12-2027)"]
+    },
+    {
+      "name": "bundle 48: the same numbers on wide paper, one row each",
+      "columns": 48,
+      "line_product_id": "p-bundle",
+      "serials": [
+        { "number": "356789012345678", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" },
+        { "number": "LOT-2412", "kind": "BATCH", "quantity": 2, "expiry_date": "2027-12-31", "note": null, "product_id": "p-drug", "product_name": "Paracetamol" }
+      ],
+      "expect": ["  Komponen: Samsung A15", "    SN: 356789012345678", "  Komponen: Paracetamol", "    No. Produksi: LOT-2412 x2 (ED 31-12-2027)"]
+    },
+    {
+      "name": "bundle: numbers of one component next to each other share one heading",
+      "columns": 32,
+      "line_product_id": "p-bundle",
+      "serials": [
+        { "number": "A1", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": "IMEI 2: A1-2", "product_id": "p-phone", "product_name": "Samsung A15" },
+        { "number": "A2", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" },
+        { "number": "LOT-1", "kind": "BATCH", "quantity": 1.5, "expiry_date": null, "note": null, "product_id": "p-drug", "product_name": "Paracetamol" },
+        { "number": "A3", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" }
+      ],
+      "expect": ["  Komponen: Samsung A15", "    SN: A1", "    SN: A2", "  Komponen: Paracetamol", "    No. Produksi: LOT-1 x1.5", "  Komponen: Samsung A15", "    SN: A3"]
+    },
+    {
+      "name": "bundle 32: a number wider than the paper is cut under the deeper indent, never lost",
+      "columns": 32,
+      "line_product_id": "p-bundle",
+      "serials": [
+        { "number": "IMEI-35678901234567890123456789", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" }
+      ],
+      "expect": ["  Komponen: Samsung A15", "    SN:", "    IMEI-35678901234567890123456", "    789"]
+    },
+    {
+      "name": "bundle 48: a long production row wraps under the deeper indent",
+      "columns": 48,
+      "line_product_id": "p-bundle",
+      "serials": [
+        { "number": "LOT-PARACETAMOL-2412-A", "kind": "BATCH", "quantity": 12, "expiry_date": "2027-12-31", "note": null, "product_id": "p-drug", "product_name": "Paracetamol" }
+      ],
+      "expect": ["  Komponen: Paracetamol", "    No. Produksi: LOT-PARACETAMOL-2412-A x12", "    (ED 31-12-2027)"]
+    },
+    {
+      "name": "bundle: a number the server did not name prints without a heading",
+      "columns": 32,
+      "line_product_id": "p-bundle",
+      "serials": [
+        { "number": "A1", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" },
+        { "number": "LOT-1", "kind": "BATCH", "quantity": 2, "expiry_date": null, "note": null }
+      ],
+      "expect": ["  Komponen: Samsung A15", "    SN: A1", "  No. Produksi: LOT-1 x2"]
+    },
+    {
+      "name": "the line's own numbers print as on any other line, even when the server names them",
+      "columns": 32,
+      "line_product_id": "p-phone",
+      "serials": [
+        { "number": "A1", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" },
+        { "number": "A2", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null }
+      ],
+      "expect": ["  SN: A1", "  SN: A2"]
+    }
+  ]
+}

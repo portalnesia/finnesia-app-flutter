@@ -34,18 +34,21 @@ typedef CartReceiptFigures = ({
 /// the line sums the server itself writes, so a slip cannot show another total than the till.
 ///
 /// [lines] are the cart's lines as shown (priced and promoted), and [transactionPromotions] the
-/// promotions [summary] was worked out with.
+/// promotions [summary] was worked out with. [serials] false while the serial number add-on is
+/// off: no numbers on the slip, as the sale sends none.
 CartReceiptFigures cartReceiptFigures({
   required List<CartLine> lines,
   required List<AppliedTransactionPromo> transactionPromotions,
   required CartSummary summary,
   POSPreferences? preferences,
+  bool serials = true,
 }) {
-  // The goods, with their names, prices and discount parts, in the shape the server stores a
-  // sale line: a slip then names promotions and the starting discount the same way a recorded
-  // receipt does.
+  // The goods, with their names, prices, discount parts and numbers, in the shape the server
+  // stores a sale line: a slip then names promotions and the starting discount the same way a
+  // recorded receipt does.
   final items = [
-    for (final line in lines) cartReceiptItem(line, preferences: preferences),
+    for (final line in lines)
+      cartReceiptItem(line, preferences: preferences, serials: serials),
   ];
   final bill = summary.bill;
   return (
@@ -83,7 +86,8 @@ CartReceiptFigures cartReceiptFigures({
 ///
 /// [summary] is the cart's own (`CartController.summary` for the basket on the till), never one
 /// worked out here: the bill must show the total the footer shows. [printedAt] is the device's
-/// clock, RFC 3339; the bill needs no server and is printed offline as well.
+/// clock, RFC 3339; the bill needs no server and is printed offline as well. [serials] as in
+/// [cartReceiptFigures].
 BillSale cartBillSale({
   required List<CartLine> lines,
   required List<AppliedTransactionPromo> transactionPromotions,
@@ -95,12 +99,14 @@ BillSale cartBillSale({
   String? customerName,
   String? tableNumber,
   String? queueNumber,
+  bool serials = true,
 }) {
   final figures = cartReceiptFigures(
     lines: lines,
     transactionPromotions: transactionPromotions,
     summary: summary,
     preferences: preferences,
+    serials: serials,
   );
   return (
     printedAt: printedAt,

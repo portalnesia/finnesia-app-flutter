@@ -11,34 +11,45 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos.dart';
 
 part 'pos_tender.freezed.dart';
+part 'pos_tender.g.dart';
 
-// The methods the till can record, in the order the panel shows them. QRIS here is a
-// manual record of a payment confirmed outside the app; the gateway that confirms it
-// automatically is feat_pos_qris and still unreleased. GIRO removed and EDC/KOMPLIMEN
-// added 2026-09-09 — KOMPLIMEN is a free give-away, not money received, and settles
-// into an expense account instead of cash/bank (see DefaultPOSTenderAccounts on the API).
-const posTenderMethods = <POSTenderMethod>[
-  POSTenderMethod.cash,
-  POSTenderMethod.transfer,
-  POSTenderMethod.edc,
-  POSTenderMethod.qris,
-  POSTenderMethod.komplimen,
-];
-
-bool isCashTender(POSTenderMethod method) => method == POSTenderMethod.cash;
-
-/// Whether a **wire** method value names cash.
+/// A method the till offers: the code a payment records (a built-in code, or the id of a
+/// method the company added) and the name shown on its button.
 ///
-/// The source's `isCashTender` takes the enum, but its `hasCashTender` accepts
-/// `{ method: POSTenderMethod }[]` structurally — which is how the shift report feeds it
-/// `sales_by_method` keys and `NonCashTenderLine.method`, both plain strings that may
-/// carry a `GIRO` the enum no longer knows (`pos.dart`). Dart has no structural typing, so
-/// the split is explicit: this takes the string, and the enum-typed [isCashTender] stays
-/// for the checkout flow where the method really is a known choice.
-///
-/// Compares against `POSTenderMethod.cash.wire` rather than a bare `'CASH'` literal so the
-/// enum remains the single place that string is written down.
-bool isCashMethod(String method) => method == POSTenderMethod.cash.wire;
+/// The list comes from the company's payment methods, so no method is hardcoded here. Cash
+/// stays the only method that gives change. JSON because the till keeps its last list on the
+/// tablet for offline use (`PaymentMethodCacheStore`).
+@freezed
+abstract class TenderMethodOption with _$TenderMethodOption {
+  const factory TenderMethodOption({
+    required String code,
+    required String name,
+  }) = _TenderMethodOption;
+
+  factory TenderMethodOption.fromJson(Map<String, dynamic> json) =>
+      _$TenderMethodOptionFromJson(json);
+}
+
+const _cashCode = 'CASH';
+
+/// Whether [method], a code as recorded, is cash. Only `CASH` is: a method the company added
+/// (its code is a ULID) never gives change.
+bool isCashTender(String method) => method == _cashCode;
+
+/// The method a fresh payment starts on: cash when the till offers it (most sales are paid
+/// exactly in cash), otherwise the first method of the list.
+String firstTenderMethod(List<TenderMethodOption> options) {
+  if (options.any((o) => o.code == _cashCode)) return _cashCode;
+  return options.firstOrNull?.code ?? _cashCode;
+}
+
+/// The method an added payment row starts on: the first non-cash method in list order, since
+/// the first row is usually cash and the extra row covers the rest. A list of cash alone
+/// repeats its first method.
+String nextTenderMethod(List<TenderMethodOption> options) {
+  final nonCash = options.where((o) => !isCashTender(o.code)).firstOrNull;
+  return nonCash?.code ?? options.firstOrNull?.code ?? _cashCode;
+}
 
 /// A receipt's "cash tendered / change" line only makes sense when real cash actually
 /// changed hands. sale.tendered_amount/change_amount are totals across every payment
@@ -46,18 +57,17 @@ bool isCashMethod(String method) => method == POSTenderMethod.cash.wire;
 /// amount equal to the bill and a change of 0 — printing as if the customer had paid cash
 /// for a free give-away.
 ///
-/// Takes the wire values, not the enum: the report side holds strings that may include a
-/// historical `GIRO`, and there is no enum constant to route it through. Answering from
-/// the string itself means the method's name is never lost to a failed parse.
+/// Takes the codes rather than the payments: the shift report feeds it `sales_by_method`
+/// keys, the receipt its payment rows.
 bool hasCashTender(Iterable<String>? methods) =>
-    (methods ?? const <String>[]).any(isCashMethod);
+    (methods ?? const <String>[]).any(isCashTender);
 
 /// A payment row the cashier is still editing.
 @freezed
 abstract class TenderDraft with _$TenderDraft {
   const factory TenderDraft({
     required String id,
-    required POSTenderMethod method,
+    required String method,
     required num amount,
     String? reference,
   }) = _TenderDraft;
@@ -172,14 +182,14 @@ num tenderChange(List<TenderDraft> tenders, num grandTotal) =>
 /// rather than storing an empty string.
 Map<String, String> setTenderMethodAccount(
   Map<String, String>? current,
-  POSTenderMethod method,
+  String method,
   String accountId,
 ) {
   final next = {...?current};
   if (accountId.isNotEmpty) {
-    next[method.wire] = accountId;
+    next[method] = accountId;
   } else {
-    next.remove(method.wire);
+    next.remove(method);
   }
   return next;
 }

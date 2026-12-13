@@ -32,6 +32,7 @@ import 'package:pos/app/pos_app.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/login/native_login.dart';
 import 'package:pos/preferences/app_preferences.dart';
+import 'package:pos/session/session_holder.dart';
 
 import '../support/boot_rig.dart';
 
@@ -55,7 +56,7 @@ PendingSale pendingSale() => PendingSale(
         price: 15000,
       ),
     ],
-    payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+    payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
   ),
   receipt: const PendingSaleReceipt(
     subtotal: 15000,
@@ -189,8 +190,11 @@ void main() {
       await tester.pumpWidget(appOver(rig));
       await tester.pumpAndSettle();
 
-      expect(rig.http.calls, hasLength(1));
-      expect(rig.http.calls.single.request.path, '/api/auth/mobile/poll');
+      // The poll once. The profile read of every launch follows it, unanswered here.
+      expect(
+        rig.http.calls.where((c) => c.request.path == '/api/auth/mobile/poll'),
+        hasLength(1),
+      );
     });
 
     testWidgets('refreshes a session close to its end, once', (tester) async {
@@ -204,6 +208,39 @@ void main() {
       expect(rig.http.calls.single.request.path, '/api/auth/refresh');
     });
 
+    // The login poll leaves a profile with only an id, so the header said "U": every launch reads
+    // the profile again, in the background.
+    testWidgets('reads the cashier profile again, once, and keeps it', (
+      tester,
+    ) async {
+      final rig = Rig(
+        storedSession(paired.copyWith(user: const SessionUser(id: 'user_1'))),
+      )..http.respond(profileResponse());
+
+      await tester.pumpWidget(appOver(rig));
+      await tester.pumpAndSettle();
+
+      expect(rig.http.calls.map((c) => c.request.path), ['/api/auth/me']);
+      final stored = PosSession.fromJson(
+        jsonDecode(rig.store.values[sessionKey]!) as Map<String, dynamic>,
+      );
+      expect(stored.user, fullProfile);
+    });
+
+    testWidgets('comes up on the till when the profile cannot be read', (
+      tester,
+    ) async {
+      final session = paired.copyWith(user: const SessionUser(id: 'user_1'));
+      final rig = Rig(storedSession(session))
+        ..http.fail(TransportException('no connection'));
+
+      await tester.pumpWidget(appOver(rig));
+      await tester.pumpAndSettle();
+
+      expect(find.text('till screen'), findsOneWidget);
+      expect(rig.store.values, storedSession(session));
+    });
+
     // D-Q8: the app coming up is also a moment to try the offline queue.
     testWidgets('drains a sale left queued from the last time it ran', (
       tester,
@@ -212,7 +249,10 @@ void main() {
         storedSession(paired.copyWith(user: const SessionUser(id: 'user_1'))),
       );
       await rig.pendingSaleStore.enqueue(pendingSale());
+      // The profile read of every launch reaches the network first: the queue reads its store
+      // before it sends.
       rig.http
+        ..respond(profileResponse())
         ..respond(activeShiftResponse())
         ..respond(saleResponse());
 

@@ -8,10 +8,13 @@
 import 'dart:math' show max, min;
 
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/pos_serial.dart';
 
 import 'discount_formula.dart' show lineDiscount;
+import 'pos_bundle_serial.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
+import 'pos_serial.dart';
 
 /// Units chosen per cart line, keyed by line id.
 typedef SplitSelection = Map<String, num>;
@@ -84,13 +87,18 @@ SplitSelection normalizeSelection(
 /// cart the same way. A line picked whole moves whole, a line picked in part is cut into two
 /// lines that keep its id (the cashier is still looking at the same row; the caller gives the
 /// moved half a fresh id if it needs one), and a percent line discount follows the units as it is.
+///
+/// A line moved in part divides its numbers too: each side carries only its own ([picks] says
+/// which, see [SerialPicks]).
 ({List<CartLine> picked, List<CartLine> remaining}) splitLines(
   List<CartLine> lines,
-  SplitSelection selection,
-) {
+  SplitSelection selection, [
+  SerialPicks picks = const {},
+]) {
   final chosen = normalizeSelection(lines, selection);
   final picked = <CartLine>[];
   final remaining = <CartLine>[];
+  final divided = _splitSerialsOf(lines, chosen, picks);
 
   for (final line in lines) {
     final q = chosen[line.id] ?? 0;
@@ -103,10 +111,72 @@ SplitSelection normalizeSelection(
       continue;
     }
     final cut = _cutLine(line, q);
-    picked.add(cut.picked);
-    remaining.add(cut.remaining);
+    final serials = divided[line.id];
+    final parts =
+        line.componentSerials == null ? null : splitBundleSerials(line, q);
+    picked.add(
+      cut.picked.copyWith(
+        serials: serials == null ? cut.picked.serials : serials.picked,
+        componentSerials:
+            parts == null ? cut.picked.componentSerials : parts.picked,
+      ),
+    );
+    remaining.add(
+      cut.remaining.copyWith(
+        serials: serials == null ? cut.remaining.serials : serials.remaining,
+        componentSerials:
+            parts == null ? cut.remaining.componentSerials : parts.remaining,
+      ),
+    );
   }
   return (picked: picked, remaining: remaining);
+}
+
+/// Which numbers move with the units picked, per line id: the IMEIs the cashier ticked on a
+/// UNIQUE line, or the units per production number on a BATCH line. A line without a pick moves
+/// its last numbers, as does a pick that does not fit the units moved.
+typedef SerialPicks = Map<String, SerialPick>;
+
+// Divides the numbers of the lines that move in part. Lines moved whole or not at all keep theirs.
+Map<String, ({List<CartSerial> picked, List<CartSerial> remaining})>
+    _splitSerialsOf(
+  List<CartLine> lines,
+  SplitSelection chosen,
+  SerialPicks picks,
+) {
+  final out =
+      <String, ({List<CartSerial> picked, List<CartSerial> remaining})>{};
+  for (final l in lines) {
+    final q = chosen[l.id] ?? 0;
+    final serials = l.serials;
+    if (q == 0 ||
+        q == l.qty ||
+        serials == null ||
+        serials.isEmpty ||
+        productTracking(l.product) == null) {
+      continue;
+    }
+    final pick = picks[l.id];
+    var result = pick == null ? null : splitLineSerials(l, q, pick);
+    if (result is! SplitSerialOk) {
+      result = splitLineSerials(l, q, _defaultPick(l, q));
+    }
+    if (result case SplitSerialOk(:final picked, :final remaining)) {
+      out[l.id] = (picked: picked, remaining: remaining);
+    }
+  }
+  return out;
+}
+
+// The last IMEIs of a UNIQUE line, as many as move (BATCH takes from the last lot on its own).
+SerialPick _defaultPick(CartLine line, num move) {
+  if (productTracking(line.product) != SerialTracking.unique) {
+    return const SerialPick();
+  }
+  final serials = line.serials ?? const <CartSerial>[];
+  // `slice(Math.max(0, length - move))`: JavaScript truncates a fractional start.
+  final start = max(0, serials.length - move).truncate();
+  return SerialPick(numbers: [for (final s in serials.skip(start)) s.number]);
 }
 
 // One line cut into [q] units and the rest, with what is for the whole line shared by units.
@@ -187,8 +257,11 @@ SplitPlan planSplit(
   SplitSelection selection,
   BillDiscount billDiscount, {
   POSPreferences? preferences,
+
+  /// The numbers the cashier chose to move with the part; see [splitLines].
+  SerialPicks picks = const {},
 }) {
-  final divided = splitLines(lines, selection);
+  final divided = splitLines(lines, selection, picks);
   final partLines = divided.picked;
   final remainingLines = divided.remaining;
   final picked = normalizeSelection(lines, selection);

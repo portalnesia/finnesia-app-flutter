@@ -12,6 +12,60 @@ _ProductTax _$ProductTaxFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$ProductTaxToJson(_ProductTax instance) =>
     <String, dynamic>{'id': instance.id, 'rate': instance.rate};
 
+_BundleRecipeProduct _$BundleRecipeProductFromJson(Map<String, dynamic> json) =>
+    _BundleRecipeProduct(
+      id: json['id'] as String?,
+      name: json['name'] as String?,
+      serialTracking: $enumDecodeNullable(
+        _$SerialTrackingEnumMap,
+        json['serial_tracking'],
+        unknownValue: JsonKey.nullForUndefinedEnumValue,
+      ),
+    );
+
+Map<String, dynamic> _$BundleRecipeProductToJson(
+  _BundleRecipeProduct instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'serial_tracking': _$SerialTrackingEnumMap[instance.serialTracking],
+};
+
+const _$SerialTrackingEnumMap = {
+  SerialTracking.unique: 'UNIQUE',
+  SerialTracking.batch: 'BATCH',
+};
+
+_BundleRecipeRow _$BundleRecipeRowFromJson(Map<String, dynamic> json) =>
+    _BundleRecipeRow(
+      productId: json['product_id'] as String,
+      type: $enumDecodeNullable(
+        _$ProductTypeEnumMap,
+        json['type'],
+        unknownValue: JsonKey.nullForUndefinedEnumValue,
+      ),
+      quantity: json['quantity'] as num?,
+      product: json['product'] == null
+          ? null
+          : BundleRecipeProduct.fromJson(
+              json['product'] as Map<String, dynamic>,
+            ),
+    );
+
+Map<String, dynamic> _$BundleRecipeRowToJson(_BundleRecipeRow instance) =>
+    <String, dynamic>{
+      'product_id': instance.productId,
+      'type': _$ProductTypeEnumMap[instance.type],
+      'quantity': instance.quantity,
+      'product': instance.product?.toJson(),
+    };
+
+const _$ProductTypeEnumMap = {
+  ProductType.inventory: 'INVENTORY',
+  ProductType.nonInventory: 'NON_INVENTORY',
+  ProductType.bundle: 'BUNDLE',
+};
+
 _ProductUnit _$ProductUnitFromJson(Map<String, dynamic> json) => _ProductUnit(
   id: json['id'] as String?,
   conversionRatio: json['conversion_ratio'] as num? ?? 1,
@@ -53,6 +107,15 @@ _Product _$ProductFromJson(Map<String, dynamic> json) => _Product(
   unit: json['unit'] == null
       ? null
       : ProductUnit.fromJson(json['unit'] as Map<String, dynamic>),
+  serialTracking: $enumDecodeNullable(
+    _$SerialTrackingEnumMap,
+    json['serial_tracking'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
+  serialUseExpiry: json['serial_use_expiry'] as bool? ?? false,
+  bundleComponents: (json['bundle_components'] as List<dynamic>?)
+      ?.map((e) => BundleRecipeRow.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
@@ -73,10 +136,7 @@ Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
   'wholesale_enabled': instance.wholesaleEnabled,
   'default_discount_formula': instance.defaultDiscountFormula,
   'unit': instance.unit,
-};
-
-const _$ProductTypeEnumMap = {
-  ProductType.inventory: 'INVENTORY',
-  ProductType.nonInventory: 'NON_INVENTORY',
-  ProductType.bundle: 'BUNDLE',
+  'serial_tracking': _$SerialTrackingEnumMap[instance.serialTracking],
+  'serial_use_expiry': instance.serialUseExpiry,
+  'bundle_components': instance.bundleComponents,
 };

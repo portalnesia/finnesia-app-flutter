@@ -9,46 +9,41 @@ import 'dart:convert';
 
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:test/test.dart';
 
 // Every input here is a string the API really sends, run through `jsonDecode` the way
-// the transport will. A test that builds the input from `POSTenderMethod.cash` would
-// pass on broken code: json_serializable once wrote the enum map from the Dart *name*
-// (`cash`) instead of the wire value (`CASH`), and every tender-bearing response threw.
+// the transport will: the offline queue reads its stored payload back through the same
+// `fromJson`, so a decode that throws would strand a sale that was already paid for.
 POSTenderDTO parse(String json) =>
     POSTenderDTO.fromJson(jsonDecode(json) as Map<String, dynamic>);
 
 void main() {
   group('POSTenderDTO wire format', () {
-    test('reads the uppercase wire value the API sends', () {
-      expect(
-        parse('{"method":"CASH","amount":1}').method,
-        POSTenderMethod.cash,
-      );
-      expect(
-        parse('{"method":"TRANSFER","amount":1}').method,
-        POSTenderMethod.transfer,
-      );
-      expect(parse('{"method":"EDC","amount":1}').method, POSTenderMethod.edc);
-      expect(
-        parse('{"method":"QRIS","amount":1}').method,
-        POSTenderMethod.qris,
-      );
-      expect(
-        parse('{"method":"KOMPLIMEN","amount":1}').method,
-        POSTenderMethod.komplimen,
-      );
-    });
-
-    test('accepts the wire value of every enum case', () {
-      for (final m in POSTenderMethod.values) {
-        expect(parse('{"method":"${m.wire}","amount":1}').method, m);
+    test('reads the code of a built-in method as the API sends it', () {
+      for (final code in ['CASH', 'TRANSFER', 'EDC', 'QRIS', 'KOMPLIMEN']) {
+        expect(parse('{"method":"$code","amount":1}').method, code);
       }
     });
 
-    test('writes the wire value back, not the Dart name', () {
-      const dto = POSTenderDTO(method: POSTenderMethod.qris, amount: 5);
+    // The methods are the company's own now: one it added is recorded by its id, and a
+    // payment queued before a method was retired still names it. Neither may throw.
+    test(
+      'reads a method the company added (its id) and a retired one (GIRO)',
+      () {
+        expect(
+          parse('{"method":"01JABCDEFGHJKMNPQRSTVWXYZ0","amount":1}').method,
+          '01JABCDEFGHJKMNPQRSTVWXYZ0',
+        );
+        expect(parse('{"method":"GIRO","amount":1}').method, 'GIRO');
+      },
+    );
+
+    test('writes the code back exactly as it was given', () {
+      const dto = POSTenderDTO(method: 'QRIS', amount: 5);
       expect(dto.toJson()['method'], 'QRIS');
+      const added = POSTenderDTO(method: '01JPM', amount: 5);
+      expect(added.toJson()['method'], '01JPM');
     });
 
     test('maps account_id and reference', () {
@@ -65,20 +60,14 @@ void main() {
       expect(dto.reference, isNull);
     });
 
-    test('rejects a method this enum does not offer', () {
-      // GIRO was removed on 2026-09-09; historical rows read a plain string instead
-      // (see `POSTenderMethod`). The checkout payload must never carry one.
-      expect(
-        () => parse('{"method":"GIRO","amount":1}'),
-        throwsA(isA<ArgumentError>()),
-      );
+    // The code is the server's key, compared exactly there; folding its case here would
+    // send a different method than the one recorded.
+    test('keeps the code as sent, without changing its case', () {
+      expect(parse('{"method":"cash","amount":1}').method, 'cash');
     });
 
-    test('rejects the lowercase Dart name', () {
-      expect(
-        () => parse('{"method":"cash","amount":1}'),
-        throwsA(isA<ArgumentError>()),
-      );
+    test('refuses a payment without a method', () {
+      expect(() => parse('{"amount":1}'), throwsA(isA<TypeError>()));
     });
   });
 
@@ -162,13 +151,35 @@ void main() {
     });
 
     test('reads payments with the method as a plain string', () {
-      // A sale from before 2026-09-09 can carry GIRO, which `POSTenderMethod` no longer
-      // has. The receipt prints the string as it is.
+      // A sale from before 2026-09-09 can carry GIRO, which the till no longer offers.
+      // The receipt prints the string as it is.
       final p = POSSale.fromJson(sale()).payments!.single;
 
       expect(p.method, 'GIRO');
       expect(p.amount, 87500.5);
       expect(p.reference, 'r-1');
+    });
+
+    test('reads the method name the server resolved for a payment', () {
+      final json = sale()
+        ..['payments'] = [
+          {
+            'id': 'p1',
+            'method': '01JPM',
+            'method_name': 'Dompet Toko',
+            'amount': 10000,
+          },
+        ];
+
+      final p = POSSale.fromJson(json).payments!.single;
+
+      expect(p.method, '01JPM');
+      expect(p.methodName, 'Dompet Toko');
+    });
+
+    // An older server sends no name: the label falls back to the till's own words.
+    test('leaves the method name null when the server sends none', () {
+      expect(POSSale.fromJson(sale()).payments!.single.methodName, isNull);
     });
 
     test('reads a sale with no payments loaded as null, not empty', () {
@@ -251,7 +262,7 @@ void main() {
       quantity: 2,
       price: 15000,
     );
-    const cash = POSTenderDTO(method: POSTenderMethod.cash, amount: 30000);
+    const cash = POSTenderDTO(method: 'CASH', amount: 30000);
     const minimal = POSCheckoutDTO(
       outletId: 'o1',
       transactionDate: '2026-09-20',
@@ -274,6 +285,21 @@ void main() {
         minimal.toJson().keys,
         unorderedEquals(['outlet_id', 'transaction_date', 'items', 'payments']),
       );
+    });
+
+    test('sends the sales channel only when the till names one', () {
+      // Absent: the server takes the outlet's default channel, else Langsung, which is also
+      // what a device from before channels gets.
+      expect(minimal.toJson().containsKey('sales_channel_id'), isFalse);
+      final json = minimal.copyWith(salesChannelId: 'gofood').toJson();
+      expect(json['sales_channel_id'], 'gofood');
+      expect(
+        POSCheckoutDTO.fromJson(
+          jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
+        ).salesChannelId,
+        'gofood',
+      );
+      expect(POSCheckoutDTO.fromJson(minimal.toJson()).salesChannelId, isNull);
     });
 
     test('sends the optional fields that were set, including client_ref', () {
@@ -754,6 +780,245 @@ void main() {
       );
       expect(plain.toJson().containsKey('promotions'), isFalse);
       expect(plain.toJson().containsKey('discount_overrides'), isFalse);
+    });
+  });
+
+  group('serial numbers on the checkout', () {
+    const base = POSCheckoutItemDTO(
+      productId: 'p',
+      unitId: 'u',
+      quantity: 1,
+      price: 15000,
+    );
+
+    test('a line without the field writes no serial_numbers key', () {
+      expect(base.serialNumbers, isNull);
+      expect(base.toJson().containsKey('serial_numbers'), isFalse);
+      expect(base.toJson(), {
+        'product_id': 'p',
+        'unit_id': 'u',
+        'quantity': 1,
+        'price': 15000,
+      });
+    });
+
+    test(
+      'an empty list is written: the till knows numbers, the line has none',
+      () {
+        final json = base.copyWith(serialNumbers: const []).toJson();
+
+        expect(json.containsKey('serial_numbers'), isTrue);
+        expect(json['serial_numbers'], <Object?>[]);
+      },
+    );
+
+    test('writes serial numbers without a quantity and lots with one', () {
+      final item = base.copyWith(
+        serialNumbers: const [
+          POSSerialAssignmentInput(number: 'A1'),
+          POSSerialAssignmentInput(number: 'LOT-1', quantity: 2),
+        ],
+      );
+      final json =
+          jsonDecode(jsonEncode(item.toJson())) as Map<String, dynamic>;
+
+      expect(json['serial_numbers'], [
+        {'number': 'A1'},
+        {'number': 'LOT-1', 'quantity': 2},
+      ]);
+      expect(POSCheckoutItemDTO.fromJson(json), item);
+    });
+
+    test('serial_numbers is the last key of the line', () {
+      final item = base.copyWith(
+        note: 'x',
+        excludesHeaderDiscount: true,
+        serialNumbers: const [POSSerialAssignmentInput(number: 'A1')],
+      );
+
+      expect(item.toJson().keys.last, 'serial_numbers');
+    });
+
+    test('from_queue is absent unless set, and written when true', () {
+      const plain = POSCheckoutDTO(
+        outletId: 'o',
+        transactionDate: '2026-12-12',
+        items: [],
+        payments: [],
+      );
+
+      expect(plain.fromQueue, isNull);
+      expect(plain.toJson().containsKey('from_queue'), isFalse);
+      expect(plain.copyWith(fromQueue: true).toJson()['from_queue'], true);
+      expect(
+        POSCheckoutDTO.fromJson(
+          plain.copyWith(fromQueue: true).toJson(),
+        ).fromQueue,
+        isTrue,
+      );
+    });
+  });
+
+  group('serial numbers on a sold line', () {
+    const item = SalesInvoiceItem(
+      id: 'i1',
+      quantity: 2,
+      price: 15000,
+      lineSubtotal: 30000,
+      lineTotal: 30000,
+    );
+
+    // The JSON of a fully filled line as it was written before the serial fields existed. A
+    // queued receipt stored by an older build must read back the same, and a line without
+    // numbers must write the same bytes.
+    test('a line without numbers writes exactly what it wrote before', () {
+      const full = SalesInvoiceItem(
+        id: 'i1',
+        quantity: 2,
+        price: 15000,
+        discountPercent: 10,
+        discountAmount: 500,
+        taxId: 't1',
+        taxRate: 11,
+        isTaxInclusive: true,
+        lineSubtotal: 30000,
+        lineTax: 3000,
+        lineTotal: 33000,
+        description: 'Kopi',
+        note: 'tanpa es',
+        product: SalesInvoiceItemProduct(id: 'p1', name: 'Kopi'),
+        discountFormula: '10+5',
+        manualDiscountFormula: '5',
+        initialDiscountFormula: '5',
+        initialDiscountSource: POSInitialDiscountSource.adjustment,
+        initialDiscountLabel: 'Grosir',
+        excludesHeaderDiscount: false,
+      );
+
+      expect(full.toJson(), {
+        'id': 'i1',
+        'quantity': 2,
+        'price': 15000,
+        'discount_percent': 10,
+        'discount_amount': 500,
+        'tax_id': 't1',
+        'tax_rate': 11,
+        'is_tax_inclusive': true,
+        'line_subtotal': 30000,
+        'line_tax': 3000,
+        'line_total': 33000,
+        'description': 'Kopi',
+        'note': 'tanpa es',
+        'product': {'id': 'p1', 'name': 'Kopi'},
+        'discount_formula': '10+5',
+        'manual_discount_formula': '5',
+        'initial_discount_formula': '5',
+        'initial_discount_source': 'ADJUSTMENT',
+        'initial_discount_label': 'Grosir',
+        'excludes_header_discount': false,
+      });
+      expect(item.toJson().containsKey('serial_numbers'), isFalse);
+    });
+
+    test('reads the numbers the server sent, with the owning product', () {
+      final line = SalesInvoiceItem.fromJson(
+        jsonDecode(
+              '{"id":"i1","quantity":1,"price":1,"line_subtotal":1,"line_total":1,'
+              '"serial_numbers":[{"serial_number_id":"sn1","number":"IMEI-1",'
+              '"kind":"UNIQUE","quantity":1,"expiry_date":null,"note":null,'
+              '"filling_id":null,"product_id":"p1","product_name":"HP"}]}',
+            )
+            as Map<String, dynamic>,
+      );
+
+      expect(line.serialNumbers, hasLength(1));
+      expect(line.serialNumbers!.single.number, 'IMEI-1');
+      expect(line.serialNumbers!.single.productName, 'HP');
+    });
+
+    test('a line with no numbers key or null reads as null', () {
+      expect(
+        SalesInvoiceItem.fromJson(
+          jsonDecode(
+                '{"id":"i1","quantity":1,"price":1,"line_subtotal":1,"line_total":1}',
+              )
+              as Map<String, dynamic>,
+        ).serialNumbers,
+        isNull,
+      );
+      expect(
+        SalesInvoiceItem.fromJson(
+          jsonDecode(
+                '{"id":"i1","quantity":1,"price":1,"line_subtotal":1,"line_total":1,'
+                '"serial_numbers":null}',
+              )
+              as Map<String, dynamic>,
+        ).serialNumbers,
+        isNull,
+      );
+    });
+
+    test('numbers survive the encode a queued receipt goes through', () {
+      final numbered = item.copyWith(
+        serialNumbers: const [
+          POSSerialAssignment(
+            number: 'LOT-1',
+            kind: SerialTracking.batch,
+            quantity: 2,
+            productId: 'p1',
+            productName: 'Kopi',
+          ),
+        ],
+      );
+
+      final json =
+          jsonDecode(jsonEncode(numbered.toJson())) as Map<String, dynamic>;
+
+      expect(
+        (json['serial_numbers'] as List).single,
+        isA<Map<String, dynamic>>(),
+      );
+      expect(SalesInvoiceItem.fromJson(json), numbered);
+    });
+  });
+
+  group('serial warnings on a sale', () {
+    const sale = {
+      'id': 'x1',
+      'number': 'POS-0001',
+      'shift_id': 's1',
+      'outlet_id': 'o1',
+      'cashier_id': 'u1',
+      'transaction_date': '2026-12-12',
+      'subtotal': 1000,
+      'discount_amount': 0,
+      'tax_amount': 0,
+      'grand_total': 1000,
+      'tendered_amount': 1000,
+      'change_amount': 0,
+      'created_at': '2026-12-12T03:00:00Z',
+    };
+
+    test('reads the numbers the server dropped', () {
+      final s = POSSale.fromJson({
+        ...sale,
+        'serial_warnings': [
+          {
+            'line_no': 2,
+            'product_id': 'p1',
+            'number': 'IMEI-2',
+            'code': 'serial_not_available',
+          },
+        ],
+      });
+
+      expect(s.serialWarnings, hasLength(1));
+      expect(s.serialWarnings!.single.lineNo, 2);
+      expect(s.serialWarnings!.single.code, 'serial_not_available');
+    });
+
+    test('a sale without them reads null', () {
+      expect(POSSale.fromJson(sale).serialWarnings, isNull);
     });
   });
 }

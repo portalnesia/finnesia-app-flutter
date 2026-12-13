@@ -18,6 +18,7 @@ _POSSalePayment _$POSSalePaymentFromJson(Map<String, dynamic> json) =>
     _POSSalePayment(
       id: json['id'] as String,
       method: json['method'] as String,
+      methodName: json['method_name'] as String?,
       amount: json['amount'] as num,
       reference: json['reference'] as String?,
     );
@@ -26,6 +27,7 @@ Map<String, dynamic> _$POSSalePaymentToJson(_POSSalePayment instance) =>
     <String, dynamic>{
       'id': instance.id,
       'method': instance.method,
+      'method_name': instance.methodName,
       'amount': instance.amount,
       'reference': instance.reference,
     };
@@ -107,33 +109,38 @@ _SalesInvoiceItem _$SalesInvoiceItemFromJson(Map<String, dynamic> json) =>
       ),
       initialDiscountLabel: json['initial_discount_label'] as String?,
       excludesHeaderDiscount: json['excludes_header_discount'] as bool?,
+      serialNumbers: (json['serial_numbers'] as List<dynamic>?)
+          ?.map((e) => POSSerialAssignment.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
 
-Map<String, dynamic> _$SalesInvoiceItemToJson(_SalesInvoiceItem instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'quantity': instance.quantity,
-      'price': instance.price,
-      'discount_percent': ?instance.discountPercent,
-      'discount_amount': ?instance.discountAmount,
-      'tax_id': ?instance.taxId,
-      'tax_rate': instance.taxRate,
-      'is_tax_inclusive': instance.isTaxInclusive,
-      'line_subtotal': instance.lineSubtotal,
-      'line_tax': instance.lineTax,
-      'line_total': instance.lineTotal,
-      'description': instance.description,
-      'note': ?instance.note,
-      'product': instance.product?.toJson(),
-      'discount_formula': ?instance.discountFormula,
-      'manual_discount_formula': ?instance.manualDiscountFormula,
-      'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
-      'initial_discount_formula': ?instance.initialDiscountFormula,
-      'initial_discount_source':
-          ?_$POSInitialDiscountSourceEnumMap[instance.initialDiscountSource],
-      'initial_discount_label': ?instance.initialDiscountLabel,
-      'excludes_header_discount': ?instance.excludesHeaderDiscount,
-    };
+Map<String, dynamic> _$SalesInvoiceItemToJson(
+  _SalesInvoiceItem instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'quantity': instance.quantity,
+  'price': instance.price,
+  'discount_percent': ?instance.discountPercent,
+  'discount_amount': ?instance.discountAmount,
+  'tax_id': ?instance.taxId,
+  'tax_rate': instance.taxRate,
+  'is_tax_inclusive': instance.isTaxInclusive,
+  'line_subtotal': instance.lineSubtotal,
+  'line_tax': instance.lineTax,
+  'line_total': instance.lineTotal,
+  'description': instance.description,
+  'note': ?instance.note,
+  'product': instance.product?.toJson(),
+  'discount_formula': ?instance.discountFormula,
+  'manual_discount_formula': ?instance.manualDiscountFormula,
+  'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
+  'initial_discount_formula': ?instance.initialDiscountFormula,
+  'initial_discount_source':
+      ?_$POSInitialDiscountSourceEnumMap[instance.initialDiscountSource],
+  'initial_discount_label': ?instance.initialDiscountLabel,
+  'excludes_header_discount': ?instance.excludesHeaderDiscount,
+  'serial_numbers': ?instance.serialNumbers?.map((e) => e.toJson()).toList(),
+};
 
 const _$POSInitialDiscountSourceEnumMap = {
   POSInitialDiscountSource.adjustment: 'ADJUSTMENT',
@@ -198,6 +205,9 @@ _POSSale _$POSSaleFromJson(Map<String, dynamic> json) => _POSSale(
   cashier: json['cashier'] == null
       ? null
       : NamedRef.fromJson(json['cashier'] as Map<String, dynamic>),
+  serialWarnings: (json['serial_warnings'] as List<dynamic>?)
+      ?.map((e) => POSSerialWarning.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$POSSaleToJson(_POSSale instance) => <String, dynamic>{
@@ -225,6 +235,7 @@ Map<String, dynamic> _$POSSaleToJson(_POSSale instance) => <String, dynamic>{
   'payments': instance.payments,
   'invoice': instance.invoice,
   'cashier': instance.cashier,
+  'serial_warnings': ?instance.serialWarnings,
 };
 
 const _$POSSaleStatusEnumMap = {
@@ -232,51 +243,55 @@ const _$POSSaleStatusEnumMap = {
   POSSaleStatus.voided: 'VOID',
 };
 
-_POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(Map<String, dynamic> json) =>
-    _POSCheckoutItemDTO(
-      productId: json['product_id'] as String,
-      unitId: json['unit_id'] as String,
-      quantity: json['quantity'] as num,
-      price: json['price'] as num,
-      taxId: json['tax_id'] as String?,
-      discountFormula: json['discount_formula'] as String?,
-      discountPercent: json['discount_percent'] as num?,
-      discountAmount: json['discount_amount'] as num?,
-      note: json['note'] as String?,
-      manualDiscountFormula: json['manual_discount_formula'] as String?,
-      promotions: (json['promotions'] as List<dynamic>?)
-          ?.map(
-            (e) => POSAppliedPromotionInput.fromJson(e as Map<String, dynamic>),
-          )
-          .toList(),
-      initialDiscountFormula: json['initial_discount_formula'] as String?,
-      initialDiscountSource: $enumDecodeNullable(
-        _$POSInitialDiscountSourceEnumMap,
-        json['initial_discount_source'],
-      ),
-      initialDiscountLabel: json['initial_discount_label'] as String?,
-      excludesHeaderDiscount: json['excludes_header_discount'] as bool?,
-    );
+_POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(
+  Map<String, dynamic> json,
+) => _POSCheckoutItemDTO(
+  productId: json['product_id'] as String,
+  unitId: json['unit_id'] as String,
+  quantity: json['quantity'] as num,
+  price: json['price'] as num,
+  taxId: json['tax_id'] as String?,
+  discountFormula: json['discount_formula'] as String?,
+  discountPercent: json['discount_percent'] as num?,
+  discountAmount: json['discount_amount'] as num?,
+  note: json['note'] as String?,
+  manualDiscountFormula: json['manual_discount_formula'] as String?,
+  promotions: (json['promotions'] as List<dynamic>?)
+      ?.map((e) => POSAppliedPromotionInput.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  initialDiscountFormula: json['initial_discount_formula'] as String?,
+  initialDiscountSource: $enumDecodeNullable(
+    _$POSInitialDiscountSourceEnumMap,
+    json['initial_discount_source'],
+  ),
+  initialDiscountLabel: json['initial_discount_label'] as String?,
+  excludesHeaderDiscount: json['excludes_header_discount'] as bool?,
+  serialNumbers: (json['serial_numbers'] as List<dynamic>?)
+      ?.map((e) => POSSerialAssignmentInput.fromJson(e as Map<String, dynamic>))
+      .toList(),
+);
 
-Map<String, dynamic> _$POSCheckoutItemDTOToJson(_POSCheckoutItemDTO instance) =>
-    <String, dynamic>{
-      'product_id': instance.productId,
-      'unit_id': instance.unitId,
-      'quantity': instance.quantity,
-      'price': instance.price,
-      'tax_id': ?instance.taxId,
-      'discount_formula': ?instance.discountFormula,
-      'discount_percent': ?instance.discountPercent,
-      'discount_amount': ?instance.discountAmount,
-      'note': ?instance.note,
-      'manual_discount_formula': ?instance.manualDiscountFormula,
-      'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
-      'initial_discount_formula': ?instance.initialDiscountFormula,
-      'initial_discount_source':
-          ?_$POSInitialDiscountSourceEnumMap[instance.initialDiscountSource],
-      'initial_discount_label': ?instance.initialDiscountLabel,
-      'excludes_header_discount': ?instance.excludesHeaderDiscount,
-    };
+Map<String, dynamic> _$POSCheckoutItemDTOToJson(
+  _POSCheckoutItemDTO instance,
+) => <String, dynamic>{
+  'product_id': instance.productId,
+  'unit_id': instance.unitId,
+  'quantity': instance.quantity,
+  'price': instance.price,
+  'tax_id': ?instance.taxId,
+  'discount_formula': ?instance.discountFormula,
+  'discount_percent': ?instance.discountPercent,
+  'discount_amount': ?instance.discountAmount,
+  'note': ?instance.note,
+  'manual_discount_formula': ?instance.manualDiscountFormula,
+  'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
+  'initial_discount_formula': ?instance.initialDiscountFormula,
+  'initial_discount_source':
+      ?_$POSInitialDiscountSourceEnumMap[instance.initialDiscountSource],
+  'initial_discount_label': ?instance.initialDiscountLabel,
+  'excludes_header_discount': ?instance.excludesHeaderDiscount,
+  'serial_numbers': ?instance.serialNumbers?.map((e) => e.toJson()).toList(),
+};
 
 _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
     _POSCheckoutDTO(
@@ -297,6 +312,7 @@ _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
       queueNumber: json['queue_number'] as String?,
       clientRef: json['client_ref'] as String?,
       paidAt: json['paid_at'] as String?,
+      salesChannelId: json['sales_channel_id'] as String?,
       promotions: (json['promotions'] as List<dynamic>?)
           ?.map(
             (e) => POSAppliedPromotionInput.fromJson(e as Map<String, dynamic>),
@@ -305,6 +321,7 @@ _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
       discountOverrides: (json['discount_overrides'] as List<dynamic>?)
           ?.map((e) => POSDiscountOverride.fromJson(e as Map<String, dynamic>))
           .toList(),
+      fromQueue: json['from_queue'] as bool?,
     );
 
 Map<String, dynamic> _$POSCheckoutDTOToJson(_POSCheckoutDTO instance) =>
@@ -322,10 +339,12 @@ Map<String, dynamic> _$POSCheckoutDTOToJson(_POSCheckoutDTO instance) =>
       'queue_number': ?instance.queueNumber,
       'client_ref': ?instance.clientRef,
       'paid_at': ?instance.paidAt,
+      'sales_channel_id': ?instance.salesChannelId,
       'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
       'discount_overrides': ?instance.discountOverrides
           ?.map((e) => e.toJson())
           .toList(),
+      'from_queue': ?instance.fromQueue,
     };
 
 _POSPreferences _$POSPreferencesFromJson(Map<String, dynamic> json) =>
@@ -359,7 +378,7 @@ Map<String, dynamic> _$POSPreferencesToJson(_POSPreferences instance) =>
 
 _POSTenderDTO _$POSTenderDTOFromJson(Map<String, dynamic> json) =>
     _POSTenderDTO(
-      method: $enumDecode(_$POSTenderMethodEnumMap, json['method']),
+      method: json['method'] as String,
       amount: json['amount'] as num,
       accountId: json['account_id'] as String?,
       reference: json['reference'] as String?,
@@ -367,19 +386,11 @@ _POSTenderDTO _$POSTenderDTOFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$POSTenderDTOToJson(_POSTenderDTO instance) =>
     <String, dynamic>{
-      'method': _$POSTenderMethodEnumMap[instance.method]!,
+      'method': instance.method,
       'amount': instance.amount,
       'account_id': ?instance.accountId,
       'reference': ?instance.reference,
     };
-
-const _$POSTenderMethodEnumMap = {
-  POSTenderMethod.cash: 'CASH',
-  POSTenderMethod.transfer: 'TRANSFER',
-  POSTenderMethod.edc: 'EDC',
-  POSTenderMethod.qris: 'QRIS',
-  POSTenderMethod.komplimen: 'KOMPLIMEN',
-};
 
 _POSQuickCustomerDTO _$POSQuickCustomerDTOFromJson(Map<String, dynamic> json) =>
     _POSQuickCustomerDTO(

@@ -103,45 +103,73 @@ class _CashMovementSheetState extends State<CashMovementSheet> {
                 ),
                 ListenableBuilder(
                   listenable: controller,
-                  builder: (context, _) => SegmentedButton<CashMovementType>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
+                  // No border: the buttons are the field. The decorator is only there to put the
+                  // server's message under them the way a text field does.
+                  builder: (context, _) => InputDecorator(
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      errorText: controller.fieldErrors['type'],
                     ),
-                    segments: [
-                      ButtonSegment(
-                        value: CashMovementType.cashIn,
-                        label: Text(l10n.shiftDetailCashIn),
+                    child: SegmentedButton<CashMovementType>(
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(
+                        minimumSize: WidgetStatePropertyAll(
+                          Size(0, PnTouch.min),
+                        ),
                       ),
-                      ButtonSegment(
-                        value: CashMovementType.cashOut,
-                        label: Text(l10n.shiftDetailCashOut),
-                      ),
-                      ButtonSegment(
-                        value: CashMovementType.drop,
-                        label: Text(l10n.shiftDetailCashDrop),
-                      ),
-                    ],
-                    selected: {controller.type},
-                    onSelectionChanged: (next) =>
-                        controller.setType(next.single),
+                      segments: [
+                        ButtonSegment(
+                          value: CashMovementType.cashIn,
+                          label: Text(l10n.shiftDetailCashIn),
+                        ),
+                        ButtonSegment(
+                          value: CashMovementType.cashOut,
+                          label: Text(l10n.shiftDetailCashOut),
+                        ),
+                        ButtonSegment(
+                          value: CashMovementType.drop,
+                          label: Text(l10n.shiftDetailCashDrop),
+                        ),
+                      ],
+                      selected: {controller.type},
+                      onSelectionChanged: (next) =>
+                          controller.setType(next.single),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
-                AmountEntry(
-                  label: l10n.cashMovementAmount,
-                  backspaceLabel: l10n.shiftKeypadBackspace,
-                  onChanged: controller.setAmount,
+                ListenableBuilder(
+                  listenable: controller,
+                  builder: (context, _) => AmountEntry(
+                    label: l10n.cashMovementAmountRequired,
+                    backspaceLabel: l10n.shiftKeypadBackspace,
+                    onChanged: controller.setAmount,
+                    errorText:
+                        controller.fieldErrors['amount'] ??
+                        (controller.missing.contains(CashMovementField.amount)
+                            ? l10n.cashMovementAmountMissing
+                            : null),
+                  ),
                 ),
                 const SizedBox(height: 16),
-                TextField(
-                  key: const Key('movement-reason'),
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: l10n.cashMovementReasonRequired,
-                    hintText: l10n.cashMovementReasonHint,
+                ListenableBuilder(
+                  listenable: controller,
+                  builder: (context, _) => TextField(
+                    key: const Key('movement-reason'),
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      labelText: l10n.cashMovementReasonRequired,
+                      hintText: l10n.cashMovementReasonHint,
+                      errorText:
+                          controller.fieldErrors['reason'] ??
+                          (controller.missing.contains(CashMovementField.reason)
+                              ? l10n.cashMovementReasonMissing
+                              : null),
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: controller.setReason,
                   ),
-                  onChanged: controller.setReason,
                 ),
                 const SizedBox(height: 16),
                 ListenableBuilder(
@@ -155,7 +183,9 @@ class _CashMovementSheetState extends State<CashMovementSheet> {
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) => _SaveBar(
-              enabled: controller.canSubmit && !controller.isSubmitting,
+              // Pressable with fields still empty: pressing is what makes each one say what it
+              // needs. Only the settings are waited for, since they decide whether the account is.
+              enabled: controller.isSettingsReady && !controller.isSubmitting,
               isSaving: controller.isSubmitting,
               problem: controller.problem,
               onSave: _save,
@@ -190,6 +220,12 @@ class _AccountField extends StatelessWidget {
                 ? l10n.cashMovementAccountRequired
                 : l10n.cashMovementAccount,
             suffixIcon: const Icon(Icons.arrow_drop_down),
+            errorText:
+                controller.fieldErrors['account_id'] ??
+                (controller.missing.contains(CashMovementField.account)
+                    ? l10n.cashMovementAccountMissing
+                    : null),
+            errorMaxLines: 3,
           ),
           child: Text(
             picked == null
@@ -254,7 +290,8 @@ class _SaveBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final pn = context.pn;
-    final shown = problem;
+    // A refusal that stands entirely under the fields is already said there.
+    final shown = (problem?.showsMessage ?? false) ? problem : null;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: pn.border)),

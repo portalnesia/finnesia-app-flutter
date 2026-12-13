@@ -96,7 +96,7 @@ PendingSale pendingSale() => const PendingSale(
         price: 25000,
       ),
     ],
-    payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 100000)],
+    payments: [POSTenderDTO(method: 'CASH', amount: 100000)],
   ),
   receipt: PendingSaleReceipt(
     subtotal: 50000,

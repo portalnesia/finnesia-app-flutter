@@ -93,6 +93,7 @@ class DoneScreen extends StatelessWidget {
           store: services.store,
           l10n: l10n,
           platform: defaultTargetPlatform,
+          methodNames: services.tenderMethods.names,
         ),
       );
     }
@@ -109,6 +110,7 @@ class DoneScreen extends StatelessWidget {
         store: services.store,
         l10n: l10n,
         platform: defaultTargetPlatform,
+        methodNames: services.tenderMethods.names,
       ),
     );
   }

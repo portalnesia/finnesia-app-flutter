@@ -21,12 +21,15 @@ import 'package:pos/native/http/active.dart';
 import 'package:pos/native/link/active.dart';
 import 'package:pos/native/native_update/active.dart';
 import 'package:pos/native/opener/active.dart';
+import 'package:pos/native/payment_method/active.dart';
 import 'package:pos/native/preferences/active.dart';
 import 'package:pos/native/printer/active.dart';
 import 'package:pos/native/push_messaging/active.dart';
 import 'package:pos/native/queue/active.dart';
 import 'package:pos/native/scanner/active.dart';
+import 'package:pos/native/serial/active.dart';
 import 'package:pos/native/store/active.dart';
+import 'package:pos/native/till_cache/active.dart';
 import 'package:pos/native/updater/active.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/screens/login/login_screen.dart';
@@ -86,6 +89,10 @@ Future<void> main() async {
         scanner: scanner,
         holdStore: holdStore,
         pricingCacheStore: pricingCacheStore,
+        paymentMethodCacheStore: paymentMethodCacheStore,
+        serialCacheStore: serialCacheStore,
+        serialWarningStore: serialWarningStore,
+        tillCacheStore: tillCacheStore,
         pendingSaleStore: pendingSaleStoreFor,
         analytics: analytics,
         language: language,

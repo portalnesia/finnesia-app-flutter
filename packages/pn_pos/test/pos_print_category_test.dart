@@ -110,6 +110,7 @@ void main() {
             initialDiscountFormula: null,
             initialDiscountSource: null,
             initialDiscountLabel: null,
+            serials: null,
           ),
         ],
         fallbackName: 'Produk',
@@ -214,6 +215,7 @@ void main() {
             initialDiscountFormula: null,
             initialDiscountSource: null,
             initialDiscountLabel: null,
+            serials: null,
           );
       final lines = receiptLinesWithCategory(
         invoiceItems: [

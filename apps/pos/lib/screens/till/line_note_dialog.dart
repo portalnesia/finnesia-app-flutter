@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
 
 /// Asks for the note on one basket line ("tidak pedas"). Resolves to the text typed (possibly
@@ -50,6 +51,7 @@ class _LineNoteDialogState extends State<_LineNoteDialog> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return AlertDialog(
+      constraints: PnDialog.form,
       title: Text(l10n.tillLineNote),
       content: TextField(
         key: const Key('line-note-field'),

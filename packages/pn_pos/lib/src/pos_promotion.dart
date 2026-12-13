@@ -20,11 +20,14 @@ import 'dart:math' show max, min;
 
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/product.dart';
 
 import 'discount_formula.dart';
 import 'permissions.dart';
+import 'pos_bundle_serial.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
+import 'pos_serial.dart';
 import 'pos_split.dart';
 import 'price_resolver.dart';
 import 'promotion_engine.dart';
@@ -37,22 +40,42 @@ bool canOverridePromotion(Permissions permissions) =>
 bool canOverrideInitialDiscount(Permissions permissions) =>
     permissions.can('sales.initial_discount.override');
 
+/// Picking a sales channel other than the outlet's default at the till.
+bool canOverrideSalesChannel(Permissions permissions) =>
+    permissions.can('sales.sales_channel.override');
+
 /// The checkout DTO's own limit on the override log.
 const maxDiscountOverrides = 50;
 
-/// The synced adjustments of the outlet's branch, ready for the resolver.
+/// The synced adjustments of the outlet's branch, ready for the resolver. [salesChannels] and
+/// [defaultSalesChannelId] are empty when the answer carries no channels (a server or a cached
+/// answer from before sales channels): the cart then prices with the rows made for every
+/// channel.
+///
+/// The source's `CartSalesChannel` is not ported: its fields are [POSSalesChannelItem]'s, so the
+/// synced item is kept as it is.
 final class CartPricing {
   const CartPricing({
     required this.generalCategoryId,
     required this.categoryNames,
     required this.priceRows,
     required this.discountRows,
+    this.salesChannels = const [],
+    this.channelNames = const {},
+    this.defaultSalesChannelId = '',
   });
 
   final String generalCategoryId;
   final Map<String, String> categoryNames;
   final List<POSPriceCandidate> priceRows;
   final List<POSPriceCandidate> discountRows;
+  final List<POSSalesChannelItem> salesChannels;
+
+  /// Channel id to its name, for the starting-discount label.
+  final Map<String, String> channelNames;
+
+  /// The outlet's default channel, else Langsung; '' when no channel was synced.
+  final String defaultSalesChannelId;
 }
 
 /// The customer's side of pricing; an empty category reads as Umum.
@@ -79,6 +102,7 @@ final class PromotionContext {
     required this.taxInclusive,
     this.manualPromotionIds = const [],
     this.excludedPromotionIds = const [],
+    this.salesChannelId = '',
   });
 
   /// The device's date and clock: a promotion with hours is the till's own business.
@@ -90,6 +114,35 @@ final class PromotionContext {
   final bool taxInclusive;
   final List<String> manualPromotionIds;
   final List<String> excludedPromotionIds;
+
+  /// The cart's sales channel, resolved as for [PriceCartContext]. A promotion limited to
+  /// channels applies only when it is one of them; '' matches no such promotion.
+  final String salesChannelId;
+}
+
+/// What pricing a product reads besides the product: the day, the synced adjustments, the
+/// customer and the channel. One per grid build, so the grid prices every card with one
+/// [indexPriceRows].
+final class PriceCartContext {
+  const PriceCartContext({
+    required this.date,
+    this.pricing,
+    this.customer,
+    this.salesChannelId = '',
+  });
+
+  /// YYYY-MM-DD; rows effective after it are not used.
+  final String date;
+
+  /// null while customer pricing is off.
+  final CartPricing? pricing;
+
+  /// null for a walk-in sale.
+  final PricingCustomer? customer;
+
+  /// The cart's sales channel, already the outlet's default (or Langsung) when none was picked.
+  /// '' prices with the rows made for every channel only, as before channels.
+  final String salesChannelId;
 }
 
 final class CartPromotionResult {
@@ -114,6 +167,9 @@ CartPricing? cartPricingFromSync(POSPriceAdjustmentSyncResponse? r) {
     categoryNames: {for (final c in r.salesCategories) c.id: c.name},
     priceRows: r.priceRows,
     discountRows: r.discountRows,
+    salesChannels: r.salesChannels,
+    channelNames: {for (final c in r.salesChannels) c.id: c.name},
+    defaultSalesChannelId: r.defaultSalesChannelId,
   );
 }
 
@@ -151,50 +207,37 @@ bool _hasPricing(CartLine l) =>
 /// the product's own on the till, so its quantity is what the tiers are compared with.
 ///
 /// [pricing] is null while customer pricing is off; [customer] is null for a walk-in sale.
+/// [salesChannelId] is the cart's channel, already the outlet's default when none was picked;
+/// '' prices with the rows made for every channel only.
 List<CartLine> priceCart(
   List<CartLine> lines, {
   required String date,
   CartPricing? pricing,
   PricingCustomer? customer,
+  String salesChannelId = '',
 }) {
   if (pricing == null) {
     return [for (final l in lines) _hasPricing(l) ? _withoutPricing(l) : l];
   }
-  final priceRows = effectiveCandidates(pricing.priceRows, date);
-  final discountRows = effectiveCandidates(pricing.discountRows, date);
+  final index = indexPriceRows(pricing, date);
   return [
     for (final line in lines)
-      _priceLine(line, pricing, customer, priceRows, discountRows),
+      _priceLine(
+        line,
+        pricing,
+        quoteProduct(
+          pricing,
+          index,
+          line.product,
+          line.qty,
+          customer: customer,
+          salesChannelId: salesChannelId,
+        ),
+      ),
   ];
 }
 
-CartLine _priceLine(
-  CartLine line,
-  CartPricing pricing,
-  PricingCustomer? customer,
-  List<POSPriceCandidate> priceRows,
-  List<POSPriceCandidate> discountRows,
-) {
-  final p = line.product;
-  List<POSPriceCandidate> forProduct(List<POSPriceCandidate> rows) => [
-        for (final r in rows)
-          if (r.productId == p.id) r,
-      ];
-  final quote = resolvePrice(
-    PriceQuoteInput(
-      productId: p.id,
-      quantity: line.qty,
-      sellPrice: p.sellPrice ?? 0,
-      wholesaleEnabled: p.wholesaleEnabled,
-      productDiscountFormula: p.defaultDiscountFormula,
-      customerDiscountFormula: customer?.defaultDiscountFormula,
-      priceCategoryId: customer?.priceCategoryId ?? '',
-      discountCategoryId: customer?.discountCategoryId ?? '',
-      generalCategoryId: pricing.generalCategoryId,
-    ),
-    forProduct(priceRows),
-    forProduct(discountRows),
-  );
+CartLine _priceLine(CartLine line, CartPricing pricing, PriceQuote quote) {
   final priced = line.copyWith(
     unitPrice: quote.price,
     priceSource: quote.priceSource,
@@ -205,13 +248,11 @@ CartLine _priceLine(
   if (formula.isEmpty || source == null) {
     return priced.copyWith(initialDiscount: null);
   }
-  // The category's name is copied so a reprint still names it after the master changes.
-  final discountCategory = customer?.discountCategoryId ?? '';
-  final categoryId = discountCategory.isNotEmpty
-      ? discountCategory
-      : pricing.generalCategoryId;
+  // The label names the adjustment row the discount came from (its category, and its channel
+  // when the row is limited to one), copied so a reprint still names it after the master
+  // changes.
   final label = source == POSInitialDiscountSource.adjustment
-      ? (pricing.categoryNames[categoryId] ?? '')
+      ? _initialDiscountLabel(pricing, quote)
       : '';
   return priced.copyWith(
     initialDiscount: LineInitialDiscount(
@@ -220,6 +261,94 @@ CartLine _priceLine(
       label: label,
     ),
   );
+}
+
+/// The adjustment rows in effect on one day, grouped by product id.
+final class PriceRowIndex {
+  const PriceRowIndex({required this.priceRows, required this.discountRows});
+
+  final Map<String, List<POSPriceCandidate>> priceRows;
+  final Map<String, List<POSPriceCandidate>> discountRows;
+}
+
+/// Groups the rows in effect on [date] by product in one pass over them, so pricing many lines
+/// or many grid cards looks a product's rows up instead of reading every row again for each of
+/// them.
+PriceRowIndex indexPriceRows(CartPricing pricing, String date) => PriceRowIndex(
+      priceRows: _groupByProduct(effectiveCandidates(pricing.priceRows, date)),
+      discountRows: _groupByProduct(
+        effectiveCandidates(pricing.discountRows, date),
+      ),
+    );
+
+Map<String, List<POSPriceCandidate>> _groupByProduct(
+  List<POSPriceCandidate> rows,
+) {
+  final out = <String, List<POSPriceCandidate>>{};
+  for (final r in rows) {
+    (out[r.productId] ??= []).add(r);
+  }
+  return out;
+}
+
+/// The price and starting discount of [quantity] units of [product], for the customer and
+/// channel given. The one place production code asks the resolver.
+PriceQuote quoteProduct(
+  CartPricing pricing,
+  PriceRowIndex index,
+  Product product,
+  num quantity, {
+  PricingCustomer? customer,
+  String salesChannelId = '',
+}) =>
+    resolvePrice(
+      PriceQuoteInput(
+        productId: product.id,
+        quantity: quantity,
+        sellPrice: product.sellPrice ?? 0,
+        wholesaleEnabled: product.wholesaleEnabled,
+        productDiscountFormula: product.defaultDiscountFormula,
+        customerDiscountFormula: customer?.defaultDiscountFormula,
+        priceCategoryId: customer?.priceCategoryId ?? '',
+        discountCategoryId: customer?.discountCategoryId ?? '',
+        generalCategoryId: pricing.generalCategoryId,
+        salesChannelId: salesChannelId,
+      ),
+      index.priceRows[product.id] ?? const [],
+      index.discountRows[product.id] ?? const [],
+    );
+
+/// The unit price of one of each product, priced as the cart prices a line of one: the same
+/// date, customer, channel and rows. Starting discounts and promotions stay the cart's. Empty
+/// while customer pricing is off, which leaves every product at its selling price.
+Map<String, num> productUnitPrices(
+  List<Product> products,
+  PriceCartContext ctx,
+) {
+  final pricing = ctx.pricing;
+  if (pricing == null) return const {};
+  final index = indexPriceRows(pricing, ctx.date);
+  return {
+    for (final p in products)
+      p.id: quoteProduct(
+        pricing,
+        index,
+        p,
+        1,
+        customer: ctx.customer,
+        salesChannelId: ctx.salesChannelId,
+      ).price,
+  };
+}
+
+/// "Grosir", or "Umum · GoFood" for a row limited to a channel.
+String _initialDiscountLabel(CartPricing pricing, PriceQuote quote) {
+  final category = pricing.categoryNames[quote.categoryId] ?? '';
+  final channel = quote.salesChannelId.isEmpty
+      ? ''
+      : (pricing.channelNames[quote.salesChannelId] ?? '');
+  if (category.isNotEmpty && channel.isNotEmpty) return '$category · $channel';
+  return category.isNotEmpty ? category : channel;
 }
 
 /// The cashier's own step as a formula step: a percent "p" or a whole-line amount "#n".
@@ -244,7 +373,9 @@ String lineManualFormula(CartLine line) {
       _canonicalOrEmpty(initial);
 }
 
-bool _scheduleApplies(POSPromotionRule r, PromotionContext ctx) =>
+/// Whether [r]'s schedule holds at the till, at the device's date and clock, at this branch and
+/// outlet. Shared with the offers list, which must leave out what the cart cannot use.
+bool promotionScheduleApplies(POSPromotionRule r, PromotionContext ctx) =>
     promoScheduleMatches(
       promoScheduleFromSync(r.schedule),
       date: ctx.date,
@@ -252,6 +383,7 @@ bool _scheduleApplies(POSPromotionRule r, PromotionContext ctx) =>
       channel: channelPos,
       branchId: ctx.branchId,
       outletId: ctx.outletId,
+      salesChannelId: ctx.salesChannelId,
     );
 
 CartLine _withoutPromotions(CartLine line) => line.copyWith(
@@ -277,7 +409,7 @@ CartPromotionResult applyCartPromotions(
   final excluded = ctx.excludedPromotionIds.toSet();
   final live = [
     for (final r in rules ?? const <POSPromotionRule>[])
-      if (!excluded.contains(r.id) && _scheduleApplies(r, ctx)) r,
+      if (!excluded.contains(r.id) && promotionScheduleApplies(r, ctx)) r,
   ];
   final picked = ctx.manualPromotionIds.toSet();
   final used = [
@@ -334,6 +466,9 @@ CartPromotionResult applyCartPromotions(
           allowOthers,
         ),
     ],
+    // A transaction promotion that allows no other discount keeps the cashier's bill discount
+    // off the sale (summarizeCart); the lines keep their own discounts, since the promotion is
+    // measured on them.
     transactionPromotions: [
       for (final a in result?.transaction ?? const <PromoApplied>[])
         AppliedTransactionPromo(
@@ -342,6 +477,8 @@ CartPromotionResult applyCartPromotions(
           formula: a.formula,
           sequence: a.sequence,
           discountAmount: a.discountAmount,
+          allowOtherDiscounts:
+              allowOthers[a.promotionId] == false ? false : null,
         ),
     ],
     manualPromotions: [
@@ -430,6 +567,9 @@ final class CartSummary {
     required this.bill,
     required this.grandTotal,
     required this.allLinesExclusive,
+    this.billLockedBy,
+    this.billAmountCap,
+    this.billCapped = false,
   });
 
   final CartTotals totals;
@@ -444,14 +584,91 @@ final class CartSummary {
 
   /// Every line is held by an exclusive promotion: no bill discount can be given.
   final bool allLinesExclusive;
+
+  /// The name of a transaction promotion on the sale that allows no other discount: the bill
+  /// discount is closed while it is on, like a line an exclusive promotion holds. Null without
+  /// one.
+  final String? billLockedBy;
+
+  /// The most a flat bill discount can be while some lines, not all, are held by an exclusive
+  /// promotion: what the other lines come to (never more than what the transaction promotions
+  /// leave). Null otherwise, when a flat amount is only capped at what the promotions leave.
+  final num? billAmountCap;
+
+  /// The flat amount entered was cut to [billAmountCap].
+  final bool billCapped;
+
+  /// What [resolveCartBill] reads off this summary.
+  CartBillFigures get figures => (
+        totals: totals,
+        promotionDiscount: promotionDiscount,
+        billBasis: billBasis,
+        allLinesExclusive: allLinesExclusive,
+        billLockedBy: billLockedBy,
+        billAmountCap: billAmountCap,
+      );
 }
 
-/// The cart's figures. The cashier's percent bill discount is taken from the lines that are not
-/// held by an exclusive promotion, before the transaction promotions (the server works it out
-/// the same way); a flat one is capped at what the promotions leave. Without promotions or
-/// excluded lines this is exactly the old figure. With every line held by an exclusive
-/// promotion there is no bill discount at all: the server would zero a percent but post a flat
-/// amount as sent, so the till neither counts nor sends one.
+/// What [resolveCartBill] reads off a cart's figures (`CartBillFigures` in the source).
+typedef CartBillFigures = ({
+  CartTotals totals,
+  num promotionDiscount,
+  num billBasis,
+  bool allLinesExclusive,
+  String? billLockedBy,
+  num? billAmountCap,
+});
+
+/// What a bill discount comes to on a cart: the one entered ([summarizeCart]) or a draft the
+/// cashier is typing, worked out the same way. Port of `resolveCartBill` in `pos-promotion.ts`.
+///
+/// - Nothing while every line is held by an exclusive promotion or a transaction promotion that
+///   allows no other discount is on the sale.
+/// - A percent of the lines not held by an exclusive promotion (billBasis), before the
+///   transaction promotions.
+/// - A flat amount, with some lines held, capped at billAmountCap: it is shared only over the
+///   other lines, so it cannot be more than they come to ([capped] says it was cut). Without
+///   held lines it is capped at what the transaction promotions leave, as it always was.
+({ResolvedBillDiscount bill, bool capped}) resolveCartBill(
+  CartBillFigures figures,
+  BillDiscount discount,
+) {
+  if (figures.allLinesExclusive || figures.billLockedBy != null) {
+    return (bill: (amount: 0, percent: 0), capped: false);
+  }
+  final percent = discount.percent;
+  if (percent != null && percent != 0) {
+    return (
+      bill: resolveBillDiscount(
+          BillDiscount(percent: percent), figures.billBasis),
+      capped: false,
+    );
+  }
+  final cap = figures.billAmountCap;
+  if (cap != null) {
+    return (
+      bill: resolveBillDiscount(BillDiscount(amount: discount.amount), cap),
+      capped: (discount.amount ?? 0) > cap,
+    );
+  }
+  final afterPromotions =
+      max(0, figures.totals.grandTotal - figures.promotionDiscount);
+  return (
+    bill: resolveBillDiscount(
+      BillDiscount(amount: discount.amount),
+      afterPromotions,
+    ),
+    capped: false,
+  );
+}
+
+/// The cart's figures. The cashier's bill discount ([resolveCartBill]) leaves out the lines held
+/// by an exclusive promotion: a percent is taken from the other lines, before the transaction
+/// promotions, and a flat amount is capped at what they come to. A transaction promotion that
+/// allows no other discount, or every line held, closes it: the till then neither counts nor
+/// sends one, while the cashier's entry stays on the cart and comes back once the promotion is
+/// off. The server works it out the same way. Without promotions or excluded lines this is
+/// exactly the old figure.
 CartSummary summarizeCart(
   List<CartLine> lines,
   List<AppliedTransactionPromo> transactionPromotions,
@@ -475,15 +692,31 @@ CartSummary summarizeCart(
   final afterPromotions = max(0, totals.grandTotal - promotionDiscount);
   final allLinesExclusive =
       lines.isNotEmpty && lines.every((l) => l.excludesHeaderDiscount == true);
-  final percent = billDiscount.percent;
-  final ResolvedBillDiscount bill = allLinesExclusive
-      ? (amount: 0, percent: 0)
-      : percent != null && percent != 0
-          ? resolveBillDiscount(BillDiscount(percent: percent), billBasis)
-          : resolveBillDiscount(
-              BillDiscount(amount: billDiscount.amount),
-              afterPromotions,
-            );
+  String? billLockedBy;
+  for (final p in transactionPromotions) {
+    if (p.allowOtherDiscounts == false) {
+      billLockedBy = p.name;
+      break;
+    }
+  }
+  final someExclusive =
+      !allLinesExclusive && lines.any((l) => l.excludesHeaderDiscount == true);
+  // Rounded to the cent, as the server rounds its own basis, so a cut amount is the same on both.
+  final billAmountCap = someExclusive && billLockedBy == null
+      ? min(roundMoney2(billBasis), afterPromotions)
+      : null;
+  final resolved = resolveCartBill(
+    (
+      totals: totals,
+      promotionDiscount: promotionDiscount,
+      billBasis: billBasis,
+      allLinesExclusive: allLinesExclusive,
+      billLockedBy: billLockedBy,
+      billAmountCap: billAmountCap,
+    ),
+    billDiscount,
+  );
+  final bill = resolved.bill;
   return CartSummary(
     totals: totals,
     promotionDiscount: promotionDiscount,
@@ -491,6 +724,9 @@ CartSummary summarizeCart(
     bill: bill,
     grandTotal: max(0, afterPromotions - bill.amount),
     allLinesExclusive: allLinesExclusive,
+    billLockedBy: billLockedBy,
+    billAmountCap: billAmountCap,
+    billCapped: resolved.capped,
   );
 }
 
@@ -505,21 +741,26 @@ num billDiscountCeiling(CartSummary summary) =>
 ///
 /// A percent of 100 or more is refused outright; a smaller one when what it takes off the lines
 /// no exclusive promotion holds leaves nothing of [billDiscountCeiling]; an amount when it reaches
-/// the ceiling. With every line held by an exclusive promotion there is no basis at all, and any
-/// discount is refused. An empty draft never is.
+/// the ceiling, or, with some lines held ([CartSummary.billAmountCap]), when what is left of it
+/// after the cut to the cap does. With every line held by an exclusive promotion there is no
+/// basis at all, and any discount is refused. While a transaction promotion that allows no other
+/// discount is on, a draft takes nothing off ([resolveCartBill]), as on the web. An empty draft
+/// is never refused.
 bool billDiscountTooLarge(BillDiscount draft, CartSummary summary) {
   final percent = draft.percent ?? 0;
   final amount = draft.amount ?? 0;
   if (percent <= 0 && amount <= 0) return false;
   if (summary.allLinesExclusive) return true;
   final ceiling = billDiscountCeiling(summary);
+  num off(BillDiscount d) => resolveCartBill(summary.figures, d).bill.amount;
   if (percent > 0) {
     if (percent >= 100) return true;
-    final off = resolveBillDiscount(
-      BillDiscount(percent: percent),
-      summary.billBasis,
-    ).amount;
-    return ceiling - off <= 0;
+    return ceiling - off(BillDiscount(percent: percent)) <= 0;
+  }
+  // With some lines held a flat amount above the cap is cut to it rather than refused (the cap
+  // says why); only what is left after the cut decides.
+  if (summary.billAmountCap != null) {
+    return ceiling - off(BillDiscount(amount: amount)) <= 0;
   }
   return amount >= ceiling;
 }
@@ -532,7 +773,18 @@ bool sendsDiscountParts(CartLine line) =>
 /// as before (same keys), so an older server and the offline queue read it as they always did;
 /// only its price may come from the adjustments. A line with either sends its parts: the server
 /// then rebuilds the formula from the promotions and the manual part.
-POSCheckoutItemDTO posCheckoutItem(CartLine line, {required bool taxEnabled}) {
+///
+/// The numbers go last (`serial_numbers` is the DTO's last field), and only for a numbered product
+/// or a numbered bundle: every other line keeps the payload an older server already reads, key for
+/// key. [serials] false (the add-on is off) sends no numbers at all, not even those a basket held
+/// while it was on still carries: the server refuses numbers while the add-on is off
+/// (`serial_feature_off`), and the cashier could not remove them from a cart that no longer shows
+/// them.
+POSCheckoutItemDTO posCheckoutItem(
+  CartLine line, {
+  required bool taxEnabled,
+  bool serials = true,
+}) {
   final note = line.note;
   final head = POSCheckoutItemDTO(
     productId: line.product.id,
@@ -541,6 +793,10 @@ POSCheckoutItemDTO posCheckoutItem(CartLine line, {required bool taxEnabled}) {
     price: linePrice(line),
     note: note == null || note.isEmpty ? null : note,
     taxId: taxEnabled ? line.product.taxId : null,
+    // A bundle sends its components' numbers on its own line.
+    serialNumbers: serials
+        ? bundleCheckoutPayload(line) ?? serialCheckoutPayload(line)
+        : null,
   );
   if (!sendsDiscountParts(line)) {
     final formula = line.discountFormula;
@@ -613,9 +869,13 @@ POSCheckoutItemDTO posCheckoutItem(CartLine line, {required bool taxEnabled}) {
         ? null
         : [
             for (final p in transactionPromotions)
+              // amount is what the till took off with the promotion: the server posts it (never
+              // more than the formula takes off the whole sale), so the sale matches the receipt
+              // the customer was given.
               POSAppliedPromotionInput(
                 promotionId: p.promotionId,
                 formula: p.formula,
+                amount: p.discountAmount,
               ),
           ],
     discountOverrides: mapped.isEmpty
@@ -856,9 +1116,11 @@ PromotionSplitPlan repricedSplit(
   SplitSelection selection,
   BillDiscount billDiscount,
   POSPreferences? preferences,
-  CartPromotionResult Function(List<CartLine> lines) evaluate,
-) {
-  final split = splitLines(lines, selection);
+  CartPromotionResult Function(List<CartLine> lines) evaluate, {
+  /// The numbers the cashier chose to move with the part; see [splitLines].
+  SerialPicks picks = const {},
+}) {
+  final split = splitLines(lines, selection, picks);
   final part = evaluate(split.picked);
   final rest = evaluate(split.remaining);
   final whole = evaluate(lines);

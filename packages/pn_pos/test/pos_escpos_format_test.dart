@@ -6,6 +6,7 @@
  */
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pn_pos/src/datetime.dart';
@@ -17,11 +18,15 @@ import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:test/test.dart';
+
+import 'receipt_golden_cases.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-escpos-format.test.ts`.
 // Inputs and expectations are copied unchanged; only the syntax changed
-// (describe/it -> group/test, toEqual -> equals). 38 cases, plus 6 added below.
+// (describe/it -> group/test, toEqual -> equals). 38 cases, plus 6 added below, plus the
+// later oracle groups ported where they appear (e.g. "method names the server resolved").
 //
 // Verified against the running source rather than only against the oracle: a probe ran
 // every added case through the TypeScript formatter and its byte output was compared with
@@ -74,8 +79,10 @@ bool _hasEscFeed(Uint8List bytes) {
   return false;
 }
 
-String _methodLabel(String method) => 'Metode $method';
-String _paidByMethodLabel(String method) => 'Bayar (Metode $method)';
+// The source's one-argument callbacks: the name the server resolved reaches them as a second
+// argument they ignore, so every older case prints exactly as before.
+String _methodLabel(String method, String? _) => 'Metode $method';
+String _paidByMethodLabel(String method, String? _) => 'Bayar (Metode $method)';
 String _discountPercentLabel(String percent) => 'Diskon ($percent%)';
 String _discountDetailLabel(String detail) => 'Diskon ($detail)';
 String _initialDiscountLabel(
@@ -132,6 +139,7 @@ InvoiceItem invoiceItem({
   String? initialDiscountFormula,
   POSInitialDiscountSource? initialDiscountSource,
   String? initialDiscountLabel,
+  List<POSSerialAssignment>? serials,
 }) =>
     (
       id: id,
@@ -151,10 +159,11 @@ InvoiceItem invoiceItem({
       initialDiscountFormula: initialDiscountFormula,
       initialDiscountSource: initialDiscountSource,
       initialDiscountLabel: initialDiscountLabel,
+      serials: serials,
     );
 
-PaymentLine payment(String method, num amount) =>
-    (method: method, amount: amount);
+PaymentLine payment(String method, num amount, [String? methodName]) =>
+    (method: method, methodName: methodName, amount: amount);
 
 ReceiptSale receiptSale({
   String number = 'PS/001',
@@ -1159,11 +1168,13 @@ void main() {
     num totalSales = 100000,
     num openingCash = 50000,
     Map<String, num> salesByMethod = const {'CASH': 70000, 'QRIS': 30000},
+    Map<String, String>? methodNames,
     num cashOut = 5000,
     num cashDrop = 0,
     List<NonCashTenderLine> nonCashTenders = const [
       (
         method: 'QRIS',
+        methodName: null,
         reference: 'REF1',
         amount: 30000,
         saleNumber: 'PS/010',
@@ -1178,6 +1189,7 @@ void main() {
         totalSales: totalSales,
         openingCash: openingCash,
         salesByMethod: salesByMethod,
+        methodNames: methodNames,
         cashOut: cashOut,
         cashDrop: cashDrop,
         nonCashTenders: nonCashTenders,
@@ -1236,6 +1248,7 @@ void main() {
       final withCashTender = summary(nonCashTenders: const [
         (
           method: 'QRIS',
+          methodName: null,
           reference: null,
           amount: 30000,
           saleNumber: 'PS/010',
@@ -1470,6 +1483,7 @@ void main() {
         summary(nonCashTenders: const [
           (
             method: 'QRIS',
+            methodName: null,
             reference: null,
             amount: 30000,
             saleNumber: 'PS/010',
@@ -2065,4 +2079,402 @@ void main() {
       });
     }
   });
+
+  // Port of `describe('serial and production numbers on the printed receipt')` in
+  // `pos-escpos-format.test.ts` (3 cases), each also on 48 columns, plus the bill and the kitchen
+  // ticket. Both tills put out the same rows in the same place: name, note, numbers, quantity.
+  group('serial and production numbers on the printed receipt', () {
+    const serialLabels = ReceiptSerialLabels(
+      serial: 'SN',
+      batch: 'No. Produksi',
+      expiry: 'ED',
+    );
+    final withSerials = _withSerial(receiptLabels, serialLabels);
+    List<String> rowsOf(Uint8List bytes) =>
+        _bodyOf(bytes).split('\n').map(_visible).toList();
+    ReceiptSale numbered() => receiptSale(
+          invoiceItems: [
+            invoiceItem(
+              id: 'a',
+              productName: 'Samsung A15',
+              note: 'garansi',
+              quantity: 2,
+              serials: const [
+                POSSerialAssignment(
+                  serialNumberId: 's1',
+                  number: '356789012345678',
+                  kind: SerialTracking.unique,
+                  note: 'dual sim',
+                ),
+                POSSerialAssignment(
+                  serialNumberId: 's2',
+                  number: '356789012345679',
+                  kind: SerialTracking.unique,
+                ),
+              ],
+            ),
+            invoiceItem(
+              id: 'b',
+              productName: 'Susu',
+              quantity: 2,
+              serials: const [
+                POSSerialAssignment(
+                  serialNumberId: 's3',
+                  number: 'LOT-2412',
+                  kind: SerialTracking.batch,
+                  quantity: 2,
+                  expiryDate: '2027-12-31',
+                ),
+              ],
+            ),
+          ],
+        );
+
+    test('prints one row per number under the line note, before the price row',
+        () {
+      final rows =
+          rowsOf(formatReceiptEscPos(numbered(), 'Barang', withSerials));
+      final at = rows.indexOf('Samsung A15');
+      expect(rows.sublist(at + 1, at + 4), [
+        '  Catatan: garansi',
+        '  SN: 356789012345678',
+        '  SN: 356789012345679',
+      ]);
+      expect(rows[at + 4], contains('2 x Rp 10.000'));
+      final milk = rows.indexOf('Susu');
+      // 32 columns: the expiry moves to the next row whole.
+      expect(rows.sublist(milk + 1, milk + 3), [
+        '  No. Produksi: LOT-2412 x2',
+        '  (ED 31-12-2027)',
+      ]);
+      expect(rows[milk + 3], contains('2 x Rp 10.000'));
+    });
+
+    test('on 48 columns the expiry stays on the number row', () {
+      final rows = rowsOf(formatReceiptEscPos(
+          numbered(), 'Barang', withSerials, null, null, 48));
+      final at = rows.indexOf('Samsung A15');
+      expect(rows.sublist(at + 1, at + 4), [
+        '  Catatan: garansi',
+        '  SN: 356789012345678',
+        '  SN: 356789012345679',
+      ]);
+      final milk = rows.indexOf('Susu');
+      expect(rows.sublist(milk + 1, milk + 2), [
+        '  No. Produksi: LOT-2412 x2 (ED 31-12-2027)',
+      ]);
+      expect(rows[milk + 2], startsWith('2 x Rp 10.000'));
+      expect(rows[milk + 2].length, 48);
+    });
+
+    test('prints nothing extra without the labels or without numbers', () {
+      final plain =
+          _decode(formatReceiptEscPos(numbered(), 'Barang', receiptLabels));
+      expect(plain, isNot(contains('356789012345678')));
+      expect(
+        _decode(formatReceiptEscPos(receiptSale(), 'Barang', withSerials)),
+        isNot(contains('SN:')),
+      );
+    });
+
+    for (final columns in const [32, 48]) {
+      test('names each component of a bundle above its numbers ($columns)', () {
+        final labels = _withSerial(
+          receiptLabels,
+          const ReceiptSerialLabels(
+            serial: 'SN',
+            batch: 'No. Produksi',
+            expiry: 'ED',
+            component: 'Komponen',
+          ),
+        );
+        final bundled = receiptSale(
+          invoiceItems: [
+            invoiceItemOf(const SalesInvoiceItem(
+              id: 'c',
+              quantity: 1,
+              price: 10000,
+              lineSubtotal: 10000,
+              lineTotal: 10000,
+              product: SalesInvoiceItemProduct(id: 'paket', name: 'Paket HP'),
+              serialNumbers: [
+                POSSerialAssignment(
+                  serialNumberId: 's1',
+                  number: 'IMEI-1',
+                  kind: SerialTracking.unique,
+                  productId: 'phone',
+                  productName: 'HP A15',
+                ),
+                POSSerialAssignment(
+                  serialNumberId: 's2',
+                  number: 'LOT-9',
+                  kind: SerialTracking.batch,
+                  productId: 'med',
+                  productName: 'Obat',
+                ),
+              ],
+            )),
+          ],
+        );
+        final rows = rowsOf(formatReceiptEscPos(
+            bundled, 'Barang', labels, null, null, columns));
+        final at = rows.indexOf('Paket HP');
+        expect(rows.sublist(at + 1, at + 5), [
+          '  Komponen: HP A15',
+          '    SN: IMEI-1',
+          '  Komponen: Obat',
+          '    No. Produksi: LOT-9 x1',
+        ]);
+        expect(rows[at + 5], startsWith('1 x Rp 10.000'));
+      });
+    }
+
+    test('the bill prints the numbers in the same place', () {
+      final bill = (
+        printedAt: '2026-12-09T12:30:00.000Z',
+        outletName: null,
+        cashierName: null,
+        customerName: null,
+        tableNumber: null,
+        queueNumber: null,
+        subtotal: 20000,
+        discountAmount: 0,
+        discountPercent: null,
+        taxAmount: 0,
+        grandTotal: 20000,
+        invoiceItems: numbered().invoiceItems,
+        taxItems: null,
+        promotionDiscountAmount: null,
+        promotions: null,
+      );
+      final rows = rowsOf(formatBillEscPos(
+        bill,
+        'Barang',
+        BillEscPosLabels(
+          title: 'TAGIHAN',
+          customer: 'Pelanggan',
+          receipt: withSerials,
+        ),
+      ));
+      final at = rows.indexOf('Samsung A15');
+      expect(rows.sublist(at + 1, at + 4), [
+        '  Catatan: garansi',
+        '  SN: 356789012345678',
+        '  SN: 356789012345679',
+      ]);
+    });
+
+    test('the kitchen ticket prints no numbers', () {
+      final lines = receiptLinesWithCategory(
+        invoiceItems: numbered().invoiceItems,
+        fallbackName: 'Barang',
+        uncategorizedLabel: 'Lainnya',
+      );
+      final text = _decode(formatCategoryTicketEscPos(
+        'Lainnya',
+        lines,
+        null,
+        'PS/001',
+        const CategoryTicketEscPosLabels(
+          noItems: '-',
+          tableNumber: 'Meja',
+          queueNumber: 'Antrian',
+          note: 'Catatan',
+        ),
+        null,
+        null,
+        DateTime.utc(2026, 12, 10, 10),
+      ));
+      expect(text, contains('Samsung A15'));
+      expect(text, isNot(contains('356789012345678')));
+      expect(text, isNot(contains('LOT-2412')));
+    });
+  });
+
+  // Receipts without numbers, locked against the bytes the code printed before the numbers were
+  // added (`fixtures/receipt-legacy-golden.txt`, written by running `receipt_golden_cases.dart`
+  // on that code). Also with the serial labels set: a line without numbers prints alike.
+  group('receipts without numbers print as before', () {
+    final golden = {
+      for (final row in File('test/fixtures/receipt-legacy-golden.txt')
+          .readAsLinesSync()
+          .where((r) => r.isNotEmpty))
+        row.split('\t').first: row.split('\t').last,
+    };
+    test('has cases', () => expect(golden, hasLength(7)));
+    final labelled = _withSerial(
+      goldenReceiptLabels,
+      const ReceiptSerialLabels(
+        serial: 'SN',
+        batch: 'No. Produksi',
+        expiry: 'ED',
+        component: 'Komponen',
+      ),
+    );
+    for (final entry in {
+      'without the serial labels': goldenReceiptLabels,
+      'with the serial labels': labelled,
+    }.entries) {
+      test(entry.key, () {
+        final now = goldenReceiptOutputs(entry.value);
+        expect(now.keys, golden.keys);
+        for (final name in golden.keys) {
+          expect(now[name], golden[name], reason: name);
+        }
+      });
+    }
+  });
+
+  // Port of `describe('method names the server resolved')`: 5 cases.
+  group('method names the server resolved', () {
+    final named = _withMethods(
+      receiptLabels,
+      tenderMethod: (m, name) => name ?? 'Metode $m',
+      paidByMethod: (m, name) => 'Bayar (${name ?? 'Metode $m'})',
+    );
+    final namedShift = ShiftReportEscPosLabels(
+      title: shiftLabels.title,
+      cashier: shiftLabels.cashier,
+      openedAt: shiftLabels.openedAt,
+      printedAt: shiftLabels.printedAt,
+      totalSales: shiftLabels.totalSales,
+      paymentsByMethod: shiftLabels.paymentsByMethod,
+      total: shiftLabels.total,
+      deposit: shiftLabels.deposit,
+      openingCash: shiftLabels.openingCash,
+      cashSales: shiftLabels.cashSales,
+      cashOut: shiftLabels.cashOut,
+      totalDeposit: shiftLabels.totalDeposit,
+      nonCashPayments: shiftLabels.nonCashPayments,
+      tenderMethod: (m, name) => name ?? 'Metode $m',
+      noTenders: shiftLabels.noTenders,
+      productsSoldTitle: shiftLabels.productsSoldTitle,
+      productsSoldTotal: shiftLabels.productsSoldTotal,
+      finnesiaBranding: shiftLabels.finnesiaBranding,
+    );
+
+    test('receipt header gets the name of a single payment', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(payments: [payment('01JPM', 10000, 'Dompet Toko')]),
+        'Barang',
+        named,
+      ));
+      expect(text, contains('Metode: Dompet Toko'));
+    });
+
+    test('every row of a split payment gets its own name', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(payments: [
+          payment('CASH', 5000, 'Tunai'),
+          payment('01JPM', 5000, 'Dompet Toko'),
+        ]),
+        'Barang',
+        named,
+      ));
+      expect(text, contains('Bayar (Tunai)'));
+      expect(text, contains('Bayar (Dompet Toko)'));
+    });
+
+    test('a payment without a name still reaches the callback by its code', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(payments: [payment('01JPM', 10000)]),
+        'Barang',
+        named,
+      ));
+      expect(text, contains('Metode: Metode 01JPM'));
+    });
+
+    test('shift report names each method of the totals from method_names', () {
+      final text = _decode(formatShiftReportEscPos(
+        summary(
+          salesByMethod: const {'CASH': 70000, '01JPM': 30000},
+          methodNames: const {'CASH': 'Tunai', '01JPM': 'Dompet Toko'},
+          nonCashTenders: const [],
+        ),
+        '2026-09-09T12:00:00Z',
+        namedShift,
+      ));
+      expect(text, contains('Dompet Toko'));
+      expect(text, isNot(contains('Metode 01JPM')));
+    });
+
+    test('shift report names each itemized tender from its own method_name',
+        () {
+      final text = _decode(formatShiftReportEscPos(
+        summary(nonCashTenders: const [
+          (
+            method: '01JPM',
+            methodName: 'Dompet Toko',
+            reference: null,
+            amount: 30000,
+            saleNumber: 'PS/010',
+          ),
+        ]),
+        '2026-09-09T12:00:00Z',
+        namedShift,
+      ));
+      expect(text, contains('PS/010 Dompet Toko'));
+    });
+  });
 }
+
+/// [labels] with other method callbacks, every other word as it is.
+ReceiptEscPosLabels _withMethods(
+  ReceiptEscPosLabels labels, {
+  required String Function(String method, String? name) tenderMethod,
+  required String Function(String method, String? name) paidByMethod,
+}) =>
+    ReceiptEscPosLabels(
+      title: labels.title,
+      cashier: labels.cashier,
+      tableNumber: labels.tableNumber,
+      queueNumber: labels.queueNumber,
+      discount: labels.discount,
+      subtotal: labels.subtotal,
+      tax: labels.tax,
+      paymentMethodLabel: labels.paymentMethodLabel,
+      paymentTotal: labels.paymentTotal,
+      cashTendered: labels.cashTendered,
+      change: labels.change,
+      voided: labels.voided,
+      noItems: labels.noItems,
+      tenderMethod: tenderMethod,
+      paidByMethod: paidByMethod,
+      taxIncludedNote: labels.taxIncludedNote,
+      note: labels.note,
+      discountPercent: labels.discountPercent,
+      discountDetail: labels.discountDetail,
+      initialDiscount: labels.initialDiscount,
+      finnesiaBranding: labels.finnesiaBranding,
+      serial: labels.serial,
+    );
+
+/// [labels] with the number words set, every other word as it is.
+ReceiptEscPosLabels _withSerial(
+  ReceiptEscPosLabels labels,
+  ReceiptSerialLabels serial,
+) =>
+    ReceiptEscPosLabels(
+      title: labels.title,
+      cashier: labels.cashier,
+      tableNumber: labels.tableNumber,
+      queueNumber: labels.queueNumber,
+      discount: labels.discount,
+      subtotal: labels.subtotal,
+      tax: labels.tax,
+      paymentMethodLabel: labels.paymentMethodLabel,
+      paymentTotal: labels.paymentTotal,
+      cashTendered: labels.cashTendered,
+      change: labels.change,
+      voided: labels.voided,
+      noItems: labels.noItems,
+      tenderMethod: labels.tenderMethod,
+      paidByMethod: labels.paidByMethod,
+      taxIncludedNote: labels.taxIncludedNote,
+      note: labels.note,
+      discountPercent: labels.discountPercent,
+      discountDetail: labels.discountDetail,
+      initialDiscount: labels.initialDiscount,
+      finnesiaBranding: labels.finnesiaBranding,
+      serial: serial,
+    );

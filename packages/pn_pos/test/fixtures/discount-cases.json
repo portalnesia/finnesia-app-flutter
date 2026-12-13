@@ -287,6 +287,100 @@
         }
       },
       {
+        "name": "a stackable promotion on a line the promotions before it made free takes nothing, so it does not land",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "FREE", "code": "A", "name": "Gratis", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "100", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "100", "applied": [{ "promotion_id": "FREE", "formula": "100", "sequence": 1, "discount_amount": 10000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a fixed step on a line already free takes nothing either",
+        "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 2, "price": 10000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "FREE", "code": "A", "name": "Potong 10rb", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "#10000", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } },
+          { "id": "B", "code": "B", "name": "Potong 500", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "#500", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "#20000", "applied": [{ "promotion_id": "FREE", "formula": "#20000", "sequence": 1, "discount_amount": 20000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a promotion skips a line already free and still lands on the others",
+        "lines": [
+          { "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 },
+          { "key": "L2", "product_id": "teh", "quantity": 1, "price": 8000, "base_ratio": 1 }
+        ],
+        "rules": [
+          { "id": "FREE", "code": "A", "name": "Kopi Gratis", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "100", "condition": { "scope": "SELECTED", "products": ["kopi"] }, "result": { "scope": "SELECTED", "products": ["kopi"] } },
+          { "id": "B", "code": "B", "name": "Promo B", "priority": 5, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": {
+          "lines": [
+            { "key": "L1", "formula": "100", "applied": [{ "promotion_id": "FREE", "formula": "100", "sequence": 1, "discount_amount": 10000 }] },
+            { "key": "L2", "formula": "10", "applied": [{ "promotion_id": "B", "formula": "10", "sequence": 1, "discount_amount": 800 }] }
+          ],
+          "transaction": [], "transaction_discount": 0
+        }
+      },
+      {
+        "name": "a transaction promotion takes nothing when every item holds a promotion that combines with no other, so it does not land",
+        "tax_inclusive": false,
+        "lines": [{ "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1, "tax_rate": 11 }],
+        "rules": [
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } },
+          { "id": "DES10", "code": "DES10", "name": "Disc 10%", "is_stackable": true, "is_manual": true, "condition_type": "NONE", "result_type": "TRANSACTION_DISCOUNT", "formula": "10" }
+        ],
+        "expect": { "lines": [{ "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a transaction percent is taken only from the items without a promotion that combines with no other",
+        "lines": [
+          { "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1 },
+          { "key": "L2", "product_id": "teh", "quantity": 1, "price": 10000, "base_ratio": 1 }
+        ],
+        "rules": [
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } },
+          { "id": "TRX", "code": "T", "name": "Nota 10%", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10" }
+        ],
+        "expect": {
+          "lines": [
+            { "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] },
+            { "key": "L2", "formula": "", "applied": [] }
+          ],
+          "transaction": [{ "promotion_id": "TRX", "formula": "10", "sequence": 1, "discount_amount": 1000 }], "transaction_discount": 1000
+        }
+      },
+      {
+        "name": "a fixed transaction amount above what the other items come to is cut to it",
+        "lines": [
+          { "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1 },
+          { "key": "L2", "product_id": "teh", "quantity": 1, "price": 10000, "base_ratio": 1 }
+        ],
+        "rules": [
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } },
+          { "id": "TRX", "code": "T", "name": "Potong 20rb", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 1000, "result_type": "TRANSACTION_DISCOUNT", "formula": "#20000" }
+        ],
+        "expect": {
+          "lines": [
+            { "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] },
+            { "key": "L2", "formula": "", "applied": [] }
+          ],
+          "transaction": [{ "promotion_id": "TRX", "formula": "#20000", "sequence": 1, "discount_amount": 10000 }], "transaction_discount": 10000
+        }
+      },
+      {
+        "name": "a transaction promotion tried before the item promotions reads the items as they stand then",
+        "lines": [{ "key": "L1", "product_id": "goprex", "quantity": 2, "price": 25000, "base_ratio": 1 }],
+        "rules": [
+          { "id": "TRX", "code": "T", "name": "Nota 10%", "priority": 10, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "TRANSACTION_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" } },
+          { "id": "SOLO", "code": "A", "name": "Beli 2 Disc 50%", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "50", "condition": { "scope": "SELECTED", "products": ["goprex"] }, "result": { "scope": "SELECTED", "products": ["goprex"] } }
+        ],
+        "expect": {
+          "lines": [{ "key": "L1", "formula": "50", "applied": [{ "promotion_id": "SOLO", "formula": "50", "sequence": 1, "discount_amount": 25000 }] }],
+          "transaction": [{ "promotion_id": "TRX", "formula": "10", "sequence": 1, "discount_amount": 5000 }], "transaction_discount": 5000
+        }
+      },
+      {
         "name": "a promotion that does not combine keeps its line to itself",
         "lines": [{ "key": "L1", "product_id": "kopi", "quantity": 1, "price": 10000, "base_ratio": 1 }],
         "rules": [
@@ -411,11 +505,17 @@
       { "name": "branch out of scope", "schedule": { "branch_ids": ["b1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b2", "outlet_id": "", "match": false },
       { "name": "outlet in scope", "schedule": { "outlet_ids": ["o1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "09:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": true },
       { "name": "a document without an outlet misses an outlet-scoped promotion", "schedule": { "outlet_ids": ["o1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "match": false },
-      { "name": "branch and outlet scope both have to match", "schedule": { "branch_ids": ["b2"], "outlet_ids": ["o1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "09:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": false }
+      { "name": "branch and outlet scope both have to match", "schedule": { "branch_ids": ["b2"], "outlet_ids": ["o1"], "channel_pos": true, "channel_sales": true }, "date": "2026-12-08", "clock": "09:00", "channel": "POS", "branch_id": "b1", "outlet_id": "o1", "match": false },
+      { "name": "sales channel: no list applies on every channel", "schedule": { "channel_pos": true, "channel_sales": true }, "date": "2026-12-13", "clock": "", "channel": "POS", "branch_id": "b1", "outlet_id": "", "sales_channel_id": "online", "match": true },
+      { "name": "sales channel: a listed channel at the cashier", "schedule": { "channel_pos": true, "channel_sales": true, "sales_channel_ids": ["online", "grab"] }, "date": "2026-12-13", "clock": "", "channel": "POS", "branch_id": "b1", "outlet_id": "", "sales_channel_id": "grab", "match": true },
+      { "name": "sales channel: a channel outside the list", "schedule": { "channel_pos": true, "channel_sales": true, "sales_channel_ids": ["online"] }, "date": "2026-12-13", "clock": "", "channel": "POS", "branch_id": "b1", "outlet_id": "", "sales_channel_id": "direct", "match": false },
+      { "name": "sales channel: Langsung in the list", "schedule": { "channel_pos": true, "channel_sales": true, "sales_channel_ids": ["direct", "online"] }, "date": "2026-12-13", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "sales_channel_id": "direct", "match": true },
+      { "name": "sales channel: an empty transaction channel never matches a list", "schedule": { "channel_pos": true, "channel_sales": true, "sales_channel_ids": ["online"] }, "date": "2026-12-13", "clock": "", "channel": "POS", "branch_id": "b1", "outlet_id": "", "sales_channel_id": "", "match": false },
+      { "name": "sales channel: the old channel still has to hold", "schedule": { "channel_pos": true, "channel_sales": false, "sales_channel_ids": ["online"] }, "date": "2026-12-13", "clock": "", "channel": "SALES", "branch_id": "b1", "outlet_id": "", "sales_channel_id": "online", "match": false }
     ]
   },
   "price_resolution": {
-    "comment": "Price and starting discount of one sales line (Harga & Diskon Pelanggan). input is the line (quantity in the product's unit) with the customer's price and discount categories ('' = none, read as Umum) and the id of Umum; price_rows and discount_rows are the adjustment lines a lookup returned (already effective on the date, at the branch, in IDR). Per category and tier (min_qty, null = base) the newest adjustment wins: effective_date, then created_at, then number. A tier min_qty = m applies only when wholesale_enabled and quantity > m; the highest applying tier is used. Price: the customer's price category, then Umum, then sell_price (min_price null). Starting discount: the customer's discount category (no fallback to Umum unless that category is Umum), then the customer's default, then the product's default; the first found, never summed.",
+    "comment": "Price and starting discount of one sales line (Harga & Diskon Pelanggan). input is the line (quantity in the product's unit) with the customer's price and discount categories ('' = none, read as Umum) and the id of Umum; price_rows and discount_rows are the adjustment lines a lookup returned (already effective on the date, at the branch, in IDR). Per category and tier (min_qty, null = base) the newest adjustment wins: effective_date, then created_at, then number. A tier min_qty = m applies only when wholesale_enabled and quantity > m; the highest applying tier is used. Price: the customer's price category, then Umum, then sell_price (min_price null). Starting discount: the customer's discount category (no fallback to Umum unless that category is Umum), then the customer's default, then the product's default; the first found, never summed. Sales channel (Saluran Penjualan): input.sales_channel_id is the transaction's channel ('' = none: only rows for every channel apply; absent reads as ''); a row's sales_channel_id is the channel it is limited to (null or absent = every channel); rows of another channel are dropped. Price steps: customer's category + channel, Umum + channel, customer's category for every channel, Umum for every channel, sell_price (a step with the category empty or Umum is the Umum step); price_source is GENERAL for an Umum step when the customer's category is not Umum. Starting discount steps: customer's discount category + channel, Umum + channel, customer's discount category for every channel (empty: Umum for every channel), the customer's default, the product's default; Umum for every channel is still never taken when the customer has a discount category. Without any channel row every old case answers as before. expect.category_id and expect.sales_channel_id, when present, are the category and channel ('' = every channel) of the adjustment row the starting discount came from, '' when it did not come from an adjustment.",
     "cases": [
       {
         "name": "no adjustment: the product's own selling price",
@@ -661,6 +761,215 @@
           { "category_id": "grosir", "adjustment_id": "D1", "number": "PHD/0004", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" }
         ],
         "expect": { "price": 12500, "price_source": "ADJUSTMENT", "adjustment_id": "A1", "adjustment_number": "PHD/0001", "min_price": 12000, "discount_formula": "3", "discount_source": "CUSTOMER" }
+      },
+      {
+        "name": "sales channel, price step 1: the customer's category for the transaction's channel",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "GO", "number": "PHD/0101", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "UO", "number": "PHD/0102", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 16000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA", "number": "PHD/0103", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 12000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "UA", "number": "PHD/0104", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 15500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13000, "price_source": "ADJUSTMENT", "adjustment_id": "GO", "adjustment_number": "PHD/0101", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, price step 2: Umum for the channel comes before the customer's category for every channel",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "UO", "number": "PHD/0102", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 16000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA", "number": "PHD/0103", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 12000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "UA", "number": "PHD/0104", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 15500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 16000, "price_source": "GENERAL", "adjustment_id": "UO", "adjustment_number": "PHD/0102", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, price step 3: the customer's category for every channel; another channel's rows are dropped",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "umum", "sales_channel_id": "gofood", "adjustment_id": "UG", "number": "PHD/0105", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 18000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": "gofood", "adjustment_id": "GG", "number": "PHD/0106", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 11000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA", "number": "PHD/0103", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 12000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "UA", "number": "PHD/0104", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 15500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 12000, "price_source": "ADJUSTMENT", "adjustment_id": "GA", "adjustment_number": "PHD/0103", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, price step 4: Umum for every channel; another channel's rows are dropped",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "gofood", "adjustment_id": "GG", "number": "PHD/0106", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 11000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "UA", "number": "PHD/0104", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 15500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 15500, "price_source": "GENERAL", "adjustment_id": "UA", "adjustment_number": "PHD/0104", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, price: only another channel's rows give the product's selling price",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "gofood", "adjustment_id": "GG", "number": "PHD/0106", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 11000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": "gofood", "adjustment_id": "UG", "number": "PHD/0105", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 18000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, price: a customer without a category reads Umum for the channel as its own",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "UO", "number": "PHD/0102", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 16000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "UA", "number": "PHD/0104", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 15500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 16000, "price_source": "ADJUSTMENT", "adjustment_id": "UO", "adjustment_number": "PHD/0102", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, price: a transaction without a channel only takes rows made for every channel",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "GO", "number": "PHD/0101", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "UO", "number": "PHD/0102", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 16000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA", "number": "PHD/0103", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 12000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "UA", "number": "PHD/0104", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 15500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 12000, "price_source": "ADJUSTMENT", "adjustment_id": "GA", "adjustment_number": "PHD/0103", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, wholesale: the highest tier passed of the channel's rows",
+        "input": { "product_id": "p1", "quantity": 20, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "GO", "number": "PHD/0101", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "GO10", "number": "PHD/0107", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA10", "number": "PHD/0108", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 11000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 12500, "price_source": "ADJUSTMENT", "adjustment_id": "GO10", "adjustment_number": "PHD/0107", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, wholesale: a channel step whose only tier is not reached gives way to the next step",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "GO10", "number": "PHD/0107", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": 12500, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "UO", "number": "PHD/0102", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 16000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA", "number": "PHD/0103", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 12000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 16000, "price_source": "GENERAL", "adjustment_id": "UO", "adjustment_number": "PHD/0102", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, newest: the newest row of the channel wins, a newer row for every channel does not",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "GO", "number": "PHD/0101", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "GO2", "number": "PHD/0109", "effective_date": "2026-12-05", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 13500, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA2", "number": "PHD/0110", "effective_date": "2026-12-10", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 12000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 13500, "price_source": "ADJUSTMENT", "adjustment_id": "GO2", "adjustment_number": "PHD/0109", "min_price": null, "discount_formula": null, "discount_source": null, "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, discount step 1: the customer's discount category for the channel",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "DGO", "number": "PHD/0201", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "7" },
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "DUO", "number": "PHD/0202", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "6" },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "DGA", "number": "PHD/0203", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "7", "discount_source": "ADJUSTMENT", "category_id": "grosir", "sales_channel_id": "online" }
+      },
+      {
+        "name": "sales channel, discount step 2: Umum for the channel beats the customer's discount category for every channel",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "DUO", "number": "PHD/0202", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "6" },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "DGA", "number": "PHD/0203", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "6", "discount_source": "ADJUSTMENT", "category_id": "umum", "sales_channel_id": "online" }
+      },
+      {
+        "name": "sales channel, discount step 3: the customer's discount category for every channel; another channel's rows are dropped",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "sales_channel_id": "gofood", "adjustment_id": "DUG", "number": "PHD/0205", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "9" },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "DGA", "number": "PHD/0203", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "5", "discount_source": "ADJUSTMENT", "category_id": "grosir", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, discount: a customer with a discount category still does not take Umum for every channel",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "grosir", "sales_channel_id": "gofood", "adjustment_id": "DGG", "number": "PHD/0206", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "9" },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "3", "discount_source": "CUSTOMER", "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, discount: a customer without a discount category takes Umum for the channel first",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "DUO", "number": "PHD/0202", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "6" },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "6", "discount_source": "ADJUSTMENT", "category_id": "umum", "sales_channel_id": "online" }
+      },
+      {
+        "name": "sales channel, discount: a customer without a discount category falls back to Umum for every channel",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "sales_channel_id": "gofood", "adjustment_id": "DUG", "number": "PHD/0205", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "9" },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "4", "discount_source": "ADJUSTMENT", "category_id": "umum", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, discount: only another channel's rows give the product's default",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "grosir", "sales_channel_id": "gofood", "adjustment_id": "DGG", "number": "PHD/0206", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "9" },
+          { "category_id": "umum", "sales_channel_id": "gofood", "adjustment_id": "DUG", "number": "PHD/0205", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "9" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "1", "discount_source": "PRODUCT", "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "sales channel, discount wholesale: the channel's tier passed wins",
+        "input": { "product_id": "p1", "quantity": 20, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "DGO", "number": "PHD/0201", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "7" },
+          { "category_id": "grosir", "sales_channel_id": "online", "adjustment_id": "DGO10", "number": "PHD/0207", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": null, "min_price": null, "discount_formula": "8" },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "DGA10", "number": "PHD/0208", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 10, "price": null, "min_price": null, "discount_formula": "10" }
+        ],
+        "expect": { "price": 15000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "8", "discount_source": "ADJUSTMENT", "category_id": "grosir", "sales_channel_id": "online" }
+      },
+      {
+        "name": "sales channel, price and discount from different steps",
+        "input": { "product_id": "p1", "quantity": 5, "sell_price": 15000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": "3", "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "umum", "sales_channel_id": "online", "adjustment_id": "UO", "number": "PHD/0102", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 16000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "GA", "number": "PHD/0103", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 12000, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "UA", "number": "PHD/0104", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 15500, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [
+          { "category_id": "grosir", "sales_channel_id": null, "adjustment_id": "DGA", "number": "PHD/0203", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" },
+          { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
+        ],
+        "expect": { "price": 16000, "price_source": "GENERAL", "adjustment_id": "UO", "adjustment_number": "PHD/0102", "min_price": null, "discount_formula": "5", "discount_source": "ADJUSTMENT", "category_id": "grosir", "sales_channel_id": "" }
       }
     ]
   },

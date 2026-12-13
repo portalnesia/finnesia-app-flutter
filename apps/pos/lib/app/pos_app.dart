@@ -23,6 +23,7 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/notifications/notification_inbox_controller.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/notifications/notification_inbox_screen.dart';
 import 'package:pos/screens/shift/shift_leave_dialog.dart';
 
@@ -34,6 +35,19 @@ import 'package:pos/screens/shift/shift_leave_dialog.dart';
 /// setting and not the app's, so they came out black on the dark theme. Reads the resolved
 /// [Theme], not the device setting, so the cashier's in-app light/dark choice is what the bars
 /// follow.
+/// The notes of numbers the server dropped from queued sales, for the queue, the shift's sales
+/// and a sale's detail (`plan/nomor-seri` §6.3). Once, above the navigator: those screens are
+/// pushed from several places. The company is the pairing's, which the services are bound to.
+Widget _withSerialWarnings(AppServices services, Widget child) {
+  final store = services.serialWarningStore;
+  if (store == null) return child;
+  return SerialWarningsScope(
+    store: store,
+    companyId: services.session.current?.companyId ?? '',
+    child: child,
+  );
+}
+
 class _SystemBars extends StatelessWidget {
   const _SystemBars({required this.child});
 
@@ -266,6 +280,8 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
       await result.services.resumeLogin();
       await result.services.refreshIfExpiring();
       result.services.queueSync.start();
+      // As at launch (`_run`): this is the app coming up again, for a new pairing.
+      unawaited(result.services.refreshProfile());
     } finally {
       _rebinding = false;
     }
@@ -322,6 +338,11 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
     // D-Q8: coming up is also a moment to try the offline queue, and starts the periodic pass
     // that keeps trying every interval for the rest of the app's life.
     result.services.queueSync.start();
+    // The profile the session holds may be an id and nothing else (what the login poll hands
+    // over) or simply old, so the header would show a letter where a name and a photo belong.
+    // Read again at every launch, after the refresh so it goes out on a live token. Not awaited:
+    // the till does not wait for a name.
+    unawaited(result.services.refreshProfile());
 
     // Fire-and-forget: neither update check must ever hold up the till coming up.
     final updater = widget.updater;
@@ -462,7 +483,10 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
           child: Stack(
             children: [
               result is BootReady
-                  ? AppScope(services: result.services, child: child!)
+                  ? AppScope(
+                      services: result.services,
+                      child: _withSerialWarnings(result.services, child!),
+                    )
                   : child!,
               // Above every screen, like the banner's Telegram/Play Store counterpart: a
               // cashier mid-sale is never interrupted by it, but it is never hidden either.

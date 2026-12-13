@@ -7,6 +7,7 @@
 
 import 'dart:convert';
 
+import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:test/test.dart';
 
@@ -133,6 +134,90 @@ void main() {
       expect(r.priceRows, isEmpty);
       expect(r.discountRows, isEmpty);
       expect(r.salesCategories, isEmpty);
+    });
+  });
+
+  group('sales channels', () {
+    // A server that does not know channels, or a device that does not ask with
+    // ?sales_channels=1, sends none of these keys: every one reads as "every channel".
+    test('reads the channel list, the default and a row channel', () {
+      final r = POSPriceAdjustmentSyncResponse.fromJson(
+        decode('''
+{"enabled":true,"synced_at":"t","branch_id":"b1","general_category_id":"umum",
+ "sales_channels":[{"id":"langsung","name":"Langsung","is_system":true},
+  {"id":"gofood","name":"GoFood","is_system":false}],
+ "default_sales_channel_id":"gofood",
+ "price_rows":[{"category_id":"umum","product_id":"kopi","price":9000,"sales_channel_id":"gofood"},
+  {"category_id":"umum","product_id":"kopi","price":10000,"sales_channel_id":null},
+  {"category_id":"umum","product_id":"kopi","price":11000}]}
+'''),
+      );
+      expect(r.salesChannels, const [
+        POSSalesChannelItem(id: 'langsung', name: 'Langsung', isSystem: true),
+        POSSalesChannelItem(id: 'gofood', name: 'GoFood'),
+      ]);
+      expect(r.defaultSalesChannelId, 'gofood');
+      expect(r.priceRows.map((row) => row.salesChannelId), [
+        'gofood',
+        null,
+        null,
+      ]);
+    });
+
+    test('reads a response without channels as empty', () {
+      final r = POSPriceAdjustmentSyncResponse.fromJson(
+        decode('{"enabled":true,"general_category_id":"umum"}'),
+      );
+      expect(r.salesChannels, isEmpty);
+      expect(r.defaultSalesChannelId, '');
+    });
+
+    test('reads a channel item without name or flag as empty and false', () {
+      final c = POSSalesChannelItem.fromJson(decode('{"id":"x"}'));
+      expect(c, const POSSalesChannelItem(id: 'x'));
+      expect(c.name, '');
+      expect(c.isSystem, isFalse);
+    });
+
+    test('reads the promotion channel list, absent as every channel', () {
+      final limited = POSPromotionSchedule.fromJson(
+        decode('{"channel_pos":true,"sales_channel_ids":["gofood","online"]}'),
+      );
+      expect(limited.salesChannelIds, ['gofood', 'online']);
+      final every = POSPromotionSchedule.fromJson(
+        decode('{"channel_pos":true}'),
+      );
+      expect(every.salesChannelIds, isEmpty);
+    });
+
+    test('asks both syncs for channels with one marker', () {
+      expect(posSalesChannelsQuery, {'sales_channels': '1'});
+    });
+
+    test('round-trips channels through toJson, so the cache keeps them', () {
+      final r = POSPriceAdjustmentSyncResponse.fromJson(
+        decode(
+          '{"enabled":true,"default_sales_channel_id":"gofood",'
+          '"sales_channels":[{"id":"gofood","name":"GoFood","is_system":false}],'
+          '"price_rows":[{"product_id":"kopi","price":9000,"sales_channel_id":"gofood"}]}',
+        ),
+      );
+      final back = POSPriceAdjustmentSyncResponse.fromJson(
+        decode(jsonEncode(r.toJson())),
+      );
+      expect(back, r);
+      expect(back.priceRows.single.salesChannelId, 'gofood');
+
+      final p = POSPromotionSyncResponse.fromJson(
+        decode(
+          '{"enabled":true,"promotions":[{"id":"p","schedule":{"sales_channel_ids":["gofood"]}}]}',
+        ),
+      );
+      final pBack = POSPromotionSyncResponse.fromJson(
+        decode(jsonEncode(p.toJson())),
+      );
+      expect(pBack, p);
+      expect(pBack.promotions.single.schedule.salesChannelIds, ['gofood']);
     });
   });
 

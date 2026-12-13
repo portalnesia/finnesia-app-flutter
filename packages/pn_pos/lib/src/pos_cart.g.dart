@@ -80,6 +80,7 @@ _AppliedTransactionPromo _$AppliedTransactionPromoFromJson(
       formula: json['formula'] as String,
       sequence: (json['sequence'] as num).toInt(),
       discountAmount: json['discount_amount'] as num,
+      allowOtherDiscounts: json['allow_other_discounts'] as bool?,
     );
 
 Map<String, dynamic> _$AppliedTransactionPromoToJson(
@@ -90,4 +91,5 @@ Map<String, dynamic> _$AppliedTransactionPromoToJson(
       'formula': instance.formula,
       'sequence': instance.sequence,
       'discount_amount': instance.discountAmount,
+      'allow_other_discounts': instance.allowOtherDiscounts,
     };

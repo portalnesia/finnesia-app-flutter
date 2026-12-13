@@ -11,13 +11,19 @@ import 'package:pn_pos/src/discount_formula.dart' show formatDiscountNumber;
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart' show receiptDiscountRowLabel;
 import 'package:pn_pos/src/pos_receipt.dart';
+import 'package:pn_ui/src/theme/app_theme.dart';
+import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/discount_input.dart';
 import 'package:pos/printer/receipt.dart' show receiptLabels;
 import 'package:pos/screens/till/cart_pane.dart'
     show
+        PromoList,
+        PromoListRow,
+        PromoOfferRow,
         exclusivePromotion,
         lineDiscountRows,
+        lineOffers,
         linePromotionToggles,
         promoToggleButton;
 import 'package:pos/screens/till/promotion_permissions.dart';
@@ -159,6 +165,7 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
         line.initialDiscount != null ||
         (line.initialDiscountOverridden == true && canOverrideInitialDiscount);
     return AlertDialog(
+      constraints: PnDialog.form,
       title: Text(l10n.tillLineDiscount),
       content: SingleChildScrollView(
         child: Column(
@@ -166,65 +173,79 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(line.product.name, style: theme.titleSmall),
-            for (final promo in linePromotionToggles(
-              widget.cart,
-              line,
-              canOverridePromotion: canOverridePromotion,
-            ))
-              _PartRow(
-                title: promo.name,
-                amount: promo.amount,
-                actions: [
-                  if (canOverridePromotion)
-                    promoToggleButton(
-                      l10n,
-                      widget.cart,
-                      promo,
-                      key: Key('line-promo-toggle-${promo.id}'),
-                      lineId: line.id,
-                    ),
-                ],
-              ),
-            // Batalkan / Gunakan as for a promotion; a line with no starting discount of its own
-            // has nothing to use again, only Ubah.
-            if (showInitial)
-              _PartRow(
-                title: initialRows.isEmpty
-                    ? null
-                    : receiptDiscountRowLabel(
-                        initialRows.first,
-                        receiptLabels(l10n),
-                      ),
-                amount: original == null
-                    ? initialRows.firstOrNull?.amount
-                    : null,
-                actions: [
-                  if (canOverrideInitialDiscount) ...[
-                    OutlinedButton(
-                      key: const Key('initial-discount-change'),
-                      onPressed: () => _changeInitial(context, line),
-                      child: Text(l10n.tillInitialDiscountChange),
-                    ),
-                    if (line.initialDiscount != null)
-                      OutlinedButton(
-                        key: const Key('initial-discount-toggle'),
-                        onPressed: () =>
-                            widget.cart.changeInitialDiscount(line.id, null),
-                        child: Text(l10n.tillPromoCancel),
-                      )
-                    else if (original != null)
-                      FilledButton(
-                        key: const Key('initial-discount-toggle'),
-                        onPressed: () =>
-                            widget.cart.restoreInitialDiscount(line.id),
-                        child: Text(l10n.tillPromoUse),
-                      ),
-                  ],
-                ],
-              ),
+            const SizedBox(height: 8),
+            PromoList(
+              children: [
+                for (final promo in linePromotionToggles(
+                  widget.cart,
+                  line,
+                  canOverridePromotion: canOverridePromotion,
+                ))
+                  _PartRow(
+                    title: promo.name,
+                    amount: promo.amount,
+                    actions: [
+                      if (canOverridePromotion)
+                        promoToggleButton(
+                          l10n,
+                          widget.cart,
+                          promo,
+                          key: Key('line-promo-toggle-${promo.id}'),
+                          lineId: line.id,
+                        ),
+                    ],
+                  ),
+                // Not on the line yet: greyed out with what is missing, or Gunakan for a
+                // hand-picked one.
+                for (final offer in lineOffers(widget.cart, line))
+                  PromoOfferRow(cart: widget.cart, offer: offer, bill: false),
+                // Batalkan / Gunakan as for a promotion; a line with no starting discount of its
+                // own has nothing to use again, only Ubah.
+                if (showInitial)
+                  _PartRow(
+                    title: initialRows.isEmpty
+                        ? null
+                        : receiptDiscountRowLabel(
+                            initialRows.first,
+                            receiptLabels(l10n),
+                          ),
+                    amount: original == null
+                        ? initialRows.firstOrNull?.amount
+                        : null,
+                    actions: [
+                      if (canOverrideInitialDiscount) ...[
+                        OutlinedButton(
+                          key: const Key('initial-discount-change'),
+                          onPressed: () => _changeInitial(context, line),
+                          child: Text(l10n.tillInitialDiscountChange),
+                        ),
+                        if (line.initialDiscount != null)
+                          OutlinedButton(
+                            key: const Key('initial-discount-toggle'),
+                            onPressed: () => widget.cart.changeInitialDiscount(
+                              line.id,
+                              null,
+                            ),
+                            child: Text(l10n.tillPromoCancel),
+                          )
+                        else if (original != null)
+                          FilledButton(
+                            key: const Key('initial-discount-toggle'),
+                            onPressed: () =>
+                                widget.cart.restoreInitialDiscount(line.id),
+                            child: Text(l10n.tillPromoUse),
+                          ),
+                      ],
+                    ],
+                  ),
+              ],
+            ),
             const SizedBox(height: 12),
             if (exclusive != null)
-              Text(l10n.tillPromoExclusiveLocked(exclusive.name))
+              Text(
+                l10n.tillPromoExclusiveLocked(exclusive.name),
+                style: theme.bodyMedium!.copyWith(color: context.pn.inkMuted),
+              )
             else ...[
               TextField(
                 key: const Key('line-discount-percent'),
@@ -264,7 +285,7 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
         ),
       ),
       actions: [
-        FilledButton(
+        TextButton(
           key: const Key('line-discount-close'),
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.commonClose),
@@ -299,33 +320,18 @@ class _PartRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (title case final title?)
-                  Text(title, style: theme.bodyMedium),
-                if (amount case final amount?)
-                  Text(
-                    '-${formatCurrency(amount)}',
-                    style: theme.bodySmall!.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-              ],
+    return PromoListRow(
+      details: [
+        if (title case final title?) Text(title, style: theme.bodyMedium),
+        if (amount case final amount?)
+          Text(
+            '-${formatCurrency(amount)}',
+            style: theme.bodySmall!.copyWith(
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
-          for (final (i, action) in actions.indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            action,
-          ],
-        ],
-      ),
+      ],
+      actions: actions,
     );
   }
 }
@@ -391,6 +397,7 @@ class _InitialDiscountDialogState extends State<_InitialDiscountDialog> {
     }
 
     return AlertDialog(
+      constraints: PnDialog.form,
       title: Text(l10n.tillInitialDiscountChangeTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,

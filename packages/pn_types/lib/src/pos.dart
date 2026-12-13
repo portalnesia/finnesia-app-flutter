@@ -11,50 +11,17 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'category.dart';
 import 'pos_promotion.dart';
+import 'pos_serial.dart';
 
 part 'pos.freezed.dart';
 part 'pos.g.dart';
 
-/// How a payment was taken.
-///
-/// Ported from `finnesia-monorepo/packages/types/src/pos.ts`:
-/// `export type POSTenderMethod = 'CASH' | 'TRANSFER' | 'EDC' | 'QRIS' | 'KOMPLIMEN'`.
-///
-/// GIRO was removed and EDC/KOMPLIMEN added on 2026-09-09. A shift closed before
-/// that date can still carry a GIRO tender, which is why the *report* side reads a
-/// plain string instead of this enum — see `POSTenderLine` in `pos.dart`. Anywhere
-/// that offers a choice must use this enum, so a removed method cannot be recorded
-/// again.
-///
-/// `valueField: 'wire'` makes json_serializable read and write [wire]. Without it the
-/// generated map uses the Dart *name* (`cash`), and every response carrying a tender
-/// throws on the real `CASH`.
-@JsonEnum(valueField: 'wire')
-enum POSTenderMethod {
-  cash('CASH'),
-  transfer('TRANSFER'),
-  edc('EDC'),
-  qris('QRIS'),
-
-  /// A free give-away, not money received. Settles into an expense account instead
-  /// of cash/bank.
-  komplimen('KOMPLIMEN');
-
-  const POSTenderMethod(this.wire);
-
-  /// The exact string the API sends and expects.
-  final String wire;
-
-  /// Returns `null` for a wire value this enum does not know, which is the honest
-  /// answer for historical rows: a GIRO tender from before 2026-09-09 is real data
-  /// that must still render, but it is not a choice the till may offer again.
-  static POSTenderMethod? tryParse(String wire) {
-    for (final m in POSTenderMethod.values) {
-      if (m.wire == wire) return m;
-    }
-    return null;
-  }
-}
+// How a payment was taken is a plain string everywhere: `POSTenderMethod = string` in
+// `finnesia-monorepo/packages/types/src/pos.ts`. The methods are the company's own list
+// (`PaymentMethod` in `master_data.dart`): a built-in one is recorded by its code (`CASH`,
+// `TRANSFER`, ...) and one the company added by its id. A sale or a queued payment can
+// also carry a code the till no longer offers (`GIRO`), so nothing that reads a method may
+// refuse a value it does not know.
 
 /// Whether a posted sale still stands or has been reversed.
 ///
@@ -66,9 +33,9 @@ enum POSTenderMethod {
 /// like a valid one on paper, and a mistyped string literal compares unequal in silence —
 /// the compiler catches the typo here instead.
 ///
-/// `valueField: 'wire'`, as on `POSTenderMethod`: without it `POSSale.fromJson` reads the
-/// Dart name (`voided`) and throws on the real `VOID`. It was left off until a JSON class
-/// used this enum (`api-client/README.md` §4.1); [POSSale] is that class.
+/// `valueField: 'wire'`: without it `POSSale.fromJson` reads the Dart name (`voided`) and
+/// throws on the real `VOID`. It was left off until a JSON class used this enum
+/// (`api-client/README.md` §4.1); [POSSale] is that class.
 @JsonEnum(valueField: 'wire')
 enum POSSaleStatus {
   posted('POSTED'),
@@ -79,9 +46,8 @@ enum POSSaleStatus {
   /// The exact string the API sends and expects.
   final String wire;
 
-  /// Returns `null` for a wire value this enum does not know, matching
-  /// [POSTenderMethod.tryParse]. The server only ever sends these two today, so an
-  /// unknown value means the API moved ahead of this client.
+  /// Returns `null` for a wire value this enum does not know. The server only ever sends
+  /// these two today, so an unknown value means the API moved ahead of this client.
   static POSSaleStatus? tryParse(String wire) {
     for (final s in POSSaleStatus.values) {
       if (s.wire == wire) return s;
@@ -106,15 +72,18 @@ abstract class NamedRef with _$NamedRef {
 
 /// One payment on a recorded sale.
 ///
-/// Ported from `POSSalePayment` in `pos.ts`. [method] is a plain string, not
-/// [POSTenderMethod]: the source types it as the enum, but a sale from before 2026-09-09
-/// can carry `GIRO`, and the receipt must print it as it is (`NonCashTenderLine` in the same
-/// file says so). Anywhere that offers a choice uses the enum.
+/// Ported from `POSSalePayment` in `pos.ts`. [method] is the code as recorded: a built-in
+/// code, the id of a method the company added, or a retired `GIRO`, printed as it is when
+/// nothing names it.
 @freezed
 abstract class POSSalePayment with _$POSSalePayment {
   const factory POSSalePayment({
     required String id,
     required String method,
+
+    /// The method's name as the server resolved it. Absent from an older server: the label
+    /// then falls back to the till's own words (`posMethodLabel` in `pn_pos`).
+    @JsonKey(name: 'method_name') String? methodName,
     required num amount,
     String? reference,
   }) = _POSSalePayment;
@@ -234,6 +203,12 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
     /// The line holds a promotion that allows no other discount: the bill discount skipped it.
     @JsonKey(name: 'excludes_header_discount', includeIfNull: false)
     bool? excludesHeaderDiscount,
+
+    /// The serial or batch numbers sold on the line; a bundle line carries those of its
+    /// components. Absent on a line without numbers, and left out of the JSON then, so a line
+    /// without numbers and a receipt queued by an older build read and write exactly as before.
+    @JsonKey(name: 'serial_numbers', includeIfNull: false)
+    List<POSSerialAssignment>? serialNumbers,
   }) = _SalesInvoiceItem;
 
   factory SalesInvoiceItem.fromJson(Map<String, dynamic> json) =>
@@ -311,6 +286,11 @@ abstract class POSSale with _$POSSale {
     List<POSSalePayment>? payments,
     SalesInvoice? invoice,
     NamedRef? cashier,
+
+    /// The numbers the server dropped from this sale (a queued sale, or the add-on switched
+    /// off). Null when none were.
+    @JsonKey(name: 'serial_warnings', includeIfNull: false)
+    List<POSSerialWarning>? serialWarnings,
   }) = _POSSale;
 
   factory POSSale.fromJson(Map<String, dynamic> json) =>
@@ -360,6 +340,13 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
     /// The line holds a promotion that does not allow other discounts: the bill discount skips
     /// it.
     @JsonKey(name: 'excludes_header_discount') bool? excludesHeaderDiscount,
+
+    /// The numbers sold on the line. Null: the key is not written (a product without numbers,
+    /// or the add-on off). `[]`: written, so the server knows the till knows numbers and the
+    /// line has none. Keep it the last field: the payload of a line without numbers must stay
+    /// what it was.
+    @JsonKey(name: 'serial_numbers')
+    List<POSSerialAssignmentInput>? serialNumbers,
   }) = _POSCheckoutItemDTO;
 
   factory POSCheckoutItemDTO.fromJson(Map<String, dynamic> json) =>
@@ -402,6 +389,10 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     @JsonKey(name: 'client_ref') String? clientRef,
     @JsonKey(name: 'paid_at') String? paidAt,
 
+    /// The sales channel of the cart. Absent: the outlet's default channel, else Langsung (an
+    /// older device never sends it).
+    @JsonKey(name: 'sales_channel_id') String? salesChannelId,
+
     /// The transaction promotions, in order; the server works out their amounts.
     List<POSAppliedPromotionInput>? promotions,
 
@@ -409,6 +400,11 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     /// log (at most 50).
     @JsonKey(name: 'discount_overrides')
     List<POSDiscountOverride>? discountOverrides,
+
+    /// True only when the offline queue sends the sale again and a line carries numbers: the
+    /// money is taken, so a number the server cannot take is dropped and reported instead of
+    /// refusing the sale. Null (never false) otherwise, so the key stays off the wire.
+    @JsonKey(name: 'from_queue') bool? fromQueue,
   }) = _POSCheckoutDTO;
 
   factory POSCheckoutDTO.fromJson(Map<String, dynamic> json) =>
@@ -463,7 +459,9 @@ abstract class POSTenderDTO with _$POSTenderDTO {
   // for either is not "absent" to the server's `omitempty,ulid` validation.
   @JsonSerializable(includeIfNull: false)
   const factory POSTenderDTO({
-    required POSTenderMethod method,
+    /// The method's code, sent as it is: the server accepts every code it ever offered, so
+    /// a sale queued on an older list still goes through.
+    required String method,
     required num amount,
 
     /// Required for every non-cash method: the money landed in a specific account.

@@ -9,8 +9,11 @@ import 'dart:math' show max, min;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 
+import 'pos_bundle_serial.dart';
+import 'pos_serial.dart';
 import 'price_resolver.dart';
 
 part 'pos_cart.freezed.dart';
@@ -93,6 +96,13 @@ abstract class AppliedTransactionPromo with _$AppliedTransactionPromo {
     required String formula,
     required int sequence,
     @JsonKey(name: 'discount_amount') required num discountAmount,
+
+    /// false: the promotion allows no other discount, so the cashier's bill discount is not
+    /// given beside it (`summarizeCart`). Null when it allows them, so such a promotion is equal
+    /// to one built before this field. Never sent: the checkout sends a promotion by id and
+    /// formula only (`posCheckoutHeader`). JSON writes a null rather than leaving the key out
+    /// (`includeIfNull: false` needs a newer language version than this package's).
+    @JsonKey(name: 'allow_other_discounts') bool? allowOtherDiscounts,
   }) = _AppliedTransactionPromo;
 
   factory AppliedTransactionPromo.fromJson(Map<String, dynamic> json) =>
@@ -144,6 +154,18 @@ abstract class CartLine with _$CartLine {
 
     /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
     String? note,
+
+    /// The serial (IMEI) or production numbers of a numbered product, at most one per unit.
+    /// Null on a product without numbers and on lines stored before numbers existed.
+    List<CartSerial>? serials,
+
+    /// The numbered components of a bundle, read from its recipe when it was rung up, so the till
+    /// can count them offline. Null on any other line and on a bundle without numbered
+    /// components.
+    List<BundleSerialComponent>? bundleComponents,
+
+    /// The numbers of a bundle's components, per component product id.
+    Map<String, List<CartSerial>>? componentSerials,
   }) = _CartLine;
 }
 
@@ -213,12 +235,78 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
 /// The finiteness check comes **before** `floor()` on purpose: `floor()` throws on
 /// infinity and NaN, so the guard is what makes those two inputs safe rather than an
 /// extra tidy-up.
+///
+/// Numbers follow the quantity. An IMEI is a unit, so a line never drops below its IMEIs (removing
+/// an IMEI is how a phone leaves the cart). A production lot only names units, so a BATCH line
+/// that goes down gives up units from its last lot first, and never ends with more lot units than
+/// units. A bundle's components follow the bundles: fewer bundles keep only the numbers that
+/// still fit.
 List<CartLine> setLineQty(List<CartLine> lines, String lineId, num qty) {
   final safe = qty.isFinite ? max(1, qty.floor()) : 1;
   return [
     for (final line in lines)
-      if (line.id == lineId) line.copyWith(qty: safe) else line,
+      if (line.id == lineId) _withQty(line, safe) else line,
   ];
+}
+
+CartLine _withQty(CartLine line, num qty) {
+  if (line.componentSerials != null) {
+    return line.copyWith(
+      qty: qty,
+      componentSerials: trimComponentSerials(line, qty),
+    );
+  }
+  final serials = line.serials;
+  if (serials == null || serials.isEmpty) return line.copyWith(qty: qty);
+  if (line.product.serialTracking == SerialTracking.unique) {
+    return line.copyWith(qty: max(qty, serials.length));
+  }
+  return line.copyWith(qty: qty, serials: _trimSerials(serials, qty));
+}
+
+// The lots that still fit [qty] units, taken away from the last one back.
+List<CartSerial> _trimSerials(List<CartSerial> serials, num qty) {
+  var over = serialsFilled(serials) - qty;
+  if (over <= 0) return serials;
+  final out = [...serials];
+  for (var i = out.length - 1; i >= 0 && over > 0; i--) {
+    final take = min(out[i].quantity, over);
+    out[i] = out[i].copyWith(quantity: out[i].quantity - take);
+    over -= take;
+  }
+  return [
+    for (final s in out)
+      if (s.quantity > 0) s,
+  ];
+}
+
+/// Puts the numbers chosen in the number dialog on a line, replacing what it had. On a UNIQUE line
+/// an IMEI is a unit: one removed takes its unit with it (the quantity stepper is off for such a
+/// line, so this is how a phone leaves the cart), and the line goes with its last unit. The line
+/// never has fewer units than IMEIs. A BATCH line keeps its quantity. Neither input is changed.
+List<CartLine> setLineSerials(
+  List<CartLine> lines,
+  String lineId,
+  List<CartSerial> serials,
+) {
+  final out = <CartLine>[];
+  for (final l in lines) {
+    if (l.id != lineId) {
+      out.add(l);
+      continue;
+    }
+    var qty = l.qty;
+    if (l.product.serialTracking == SerialTracking.unique) {
+      final kept = {for (final s in serials) serialKey(s.number)};
+      final removed = (l.serials ?? const <CartSerial>[])
+          .where((s) => !kept.contains(serialKey(s.number)))
+          .length;
+      qty = max(serials.length, l.qty - removed);
+      if (qty <= 0) continue;
+    }
+    out.add(l.copyWith(qty: qty, serials: [...serials]));
+  }
+  return out;
 }
 
 /// Whether a line went through pricing or promotions. Such a line is handled by its parts (the

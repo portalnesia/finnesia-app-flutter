@@ -16,6 +16,7 @@ import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pn_types/src/tenant.dart';
 import 'package:pos/http/public_envelope.dart';
+import 'package:pos/session/profile.dart';
 import 'package:pos/session/session_holder.dart';
 
 /// Where the in-flight login's request id is kept.
@@ -446,32 +447,8 @@ PosSession? _merge(PosSession session, Map<String, dynamic> data) {
     sessionToken: token,
     sessionRefreshToken: refresh,
     expiresAt: expiresAt is String ? expiresAt : session.expiresAt,
-    user: _readUser(data['user']) ?? session.user,
+    user: readSessionUser(data['user']) ?? session.user,
     companies: _readCompanies(data['companies']) ?? session.companies,
-  );
-}
-
-/// A trimmed, non-empty string, or nothing at all.
-///
-/// `users.name` is NOT NULL but not non-empty, so a profile provisioned from an OIDC account
-/// can arrive as `""`. Stored as-is, every display site's `name || email` check treats it as
-/// present and shows a blank where the email should have been.
-String? _text(Object? value) {
-  if (value is! String) return null;
-  final trimmed = value.trim();
-  return trimmed.isEmpty ? null : trimmed;
-}
-
-// Email as well as name: the backend's user always carries one, and the Menu has to be able to
-// say which cashier is signed in even when the profile has no name.
-SessionUser? _readUser(Object? value) {
-  if (value is! Map<String, dynamic>) return null;
-  final id = value['id'];
-  if (id is! String) return null;
-  return SessionUser(
-    id: id,
-    name: _text(value['name']),
-    email: _text(value['email']),
   );
 }
 

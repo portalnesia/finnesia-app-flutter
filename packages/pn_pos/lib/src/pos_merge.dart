@@ -7,8 +7,10 @@
 
 import 'package:pn_types/src/pos_promotion.dart';
 
+import 'pos_bundle_serial.dart';
 import 'pos_cart.dart';
 import 'pos_hold.dart';
+import 'pos_serial.dart';
 
 /// Longest memo a merged basket may carry.
 ///
@@ -79,11 +81,29 @@ List<CartLine> mergeLines(List<CartLine> target, List<CartLine> incoming) =>
       merged.add(line.copyWith(id: id));
       idMap[line.id] = id;
     } else {
-      merged[at] = merged[at].copyWith(qty: merged[at].qty + line.qty);
+      merged[at] = _fold(merged[at], line);
       idMap[line.id] = merged[at].id;
     }
   }
   return (lines: merged, idMap: idMap);
+}
+
+// [line] added into [host]. The numbers go with their units: an IMEI on both sides is refused
+// before a merge gets here (`basketSerialConflicts`); a lot on both sides adds up.
+CartLine _fold(CartLine host, CartLine line) {
+  final serials = host.serials != null || line.serials != null
+      ? foldSerials(host.serials ?? const [], line.serials ?? const [])
+      : null;
+  final componentSerials =
+      host.componentSerials != null || line.componentSerials != null
+          ? foldComponentSerials(host.componentSerials, line.componentSerials)
+          : null;
+  return host.copyWith(
+    qty: host.qty + line.qty,
+    serials: serials,
+    componentSerials: componentSerials,
+    bundleComponents: host.bundleComponents ?? line.bundleComponents,
+  );
 }
 
 /// [overrides] without an entry that is equal in every field to one before it. Two logs joined can
@@ -197,7 +217,8 @@ String? _filled(String? value) {
 /// Merges the header of [source] into [target] (`plan/gabung-nota` K2, K3).
 ///
 /// The merged basket is the target's. A field the target left empty (customer, table, queue
-/// number) is filled from the source; one it already has is kept. The memo is the one field both
+/// number) is filled from the source; one it already has is kept. The sales channel is always the
+/// target's, never filled from the source. The memo is the one field both
 /// can fill: when they differ it becomes `target / source`, cut to [maxMergedMemoLength]. The bill
 /// discount is the target's and the source's is reported in [MergedHeader.droppedDiscount].
 MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
@@ -239,6 +260,9 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
       customerMemo: memo,
       tableNumber: _filled(target.tableNumber) ?? _filled(source.tableNumber),
       queueNumber: _filled(target.queueNumber) ?? _filled(source.queueNumber),
+      // The kept basket's channel prices the merged one. A kept basket on the outlet's default
+      // (no channel stored) stays there: the source's channel does not fill it in.
+      salesChannelId: _filled(target.salesChannelId),
     ),
     droppedDiscount: heldBillDiscount(source),
     customerReplaced: sourceCustomer != null &&

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_ui/src/widgets/keypad.dart';
 import 'package:pos/screens/common/amount_entry.dart';
 
 import '../../support/app_harness.dart';
@@ -18,11 +19,17 @@ import '../../support/app_harness.dart';
 // only says what a key does to it.
 
 class _Host extends StatelessWidget {
-  const _Host({this.start = 0, this.enabled = true, this.onChanged});
+  const _Host({
+    this.start = 0,
+    this.enabled = true,
+    this.onChanged,
+    this.errorText,
+  });
 
   final int start;
   final bool enabled;
   final ValueChanged<int>? onChanged;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -33,6 +40,7 @@ class _Host extends StatelessWidget {
         backspaceLabel: 'Hapus angka',
         enabled: enabled,
         onChanged: onChanged ?? (_) {},
+        errorText: errorText,
       ),
     ),
   );
@@ -43,10 +51,18 @@ Future<void> pump(
   int start = 0,
   bool enabled = true,
   ValueChanged<int>? onChanged,
+  String? errorText,
 }) async {
   await tester.useSize(const Size(600, 960));
   await tester.pumpWidget(
-    harness(_Host(start: start, enabled: enabled, onChanged: onChanged)),
+    harness(
+      _Host(
+        start: start,
+        enabled: enabled,
+        onChanged: onChanged,
+        errorText: errorText,
+      ),
+    ),
   );
   // The shortcuts take focus on the first frame after they appear.
   await tester.pumpAndSettle();
@@ -148,6 +164,42 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
       expect(find.text(formatCurrency(4)), findsOneWidget);
+    });
+  });
+
+  group('what is wrong with it', () {
+    testWidgets('is said under the amount, above the keypad, and announced', (
+      tester,
+    ) async {
+      await pump(tester, errorText: 'Isi jumlah yang lebih dari nol.');
+
+      final error = find.text('Isi jumlah yang lebih dari nol.');
+      expect(error, findsOneWidget);
+      final amountBottom = tester.getRect(find.text(formatCurrency(0))).bottom;
+      final keypadTop = tester.getRect(find.byType(Keypad)).top;
+      final errorRect = tester.getRect(error);
+      expect(errorRect.top, greaterThanOrEqualTo(amountBottom));
+      expect(errorRect.bottom, lessThanOrEqualTo(keypadTop));
+      expect(
+        find.ancestor(
+          of: error,
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.liveRegion ?? false),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says nothing when nothing is wrong', (tester) async {
+      await pump(tester);
+
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && (w.properties.liveRegion ?? false),
+        ),
+        findsNothing,
+      );
     });
   });
 

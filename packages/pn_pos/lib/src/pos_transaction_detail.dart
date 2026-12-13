@@ -8,7 +8,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/master_data.dart';
 
-import 'pos_promotion.dart' show PricingCustomer;
+import 'pos_promotion.dart' show CartPricing, PricingCustomer;
 
 part 'pos_transaction_detail.freezed.dart';
 
@@ -56,6 +56,12 @@ abstract class TransactionDetail with _$TransactionDetail {
     @Default('') String customerPriceCategoryId,
     @Default('') String customerDiscountCategoryId,
     String? customerDiscountFormula,
+
+    /// The sales channel the cashier picked. `''` is the outlet's default channel, which is
+    /// where every sale starts and how a basket held before channels reads;
+    /// [effectiveSalesChannelId] resolves it. The customer does not carry it: picking another
+    /// customer keeps the channel ([withCustomerOf]).
+    @Default('') String salesChannelId,
   }) = _TransactionDetail;
 
   const TransactionDetail._();
@@ -156,4 +162,49 @@ abstract class TransactionDetail with _$TransactionDetail {
         customerDiscountCategoryId: picked.customerDiscountCategoryId,
         customerDiscountFormula: picked.customerDiscountFormula,
       );
+}
+
+/// The channel the cart is priced and sold on: the one picked, else the outlet's default from
+/// the sync. `''` while customer pricing is off (or the sync carries no channels): the cart then
+/// prices with the rows made for every channel and the sale sends no channel, as before.
+String effectiveSalesChannelId(
+  TransactionDetail detail,
+  CartPricing? pricing,
+) {
+  if (pricing == null) return '';
+  return detail.salesChannelId.isNotEmpty
+      ? detail.salesChannelId
+      : pricing.defaultSalesChannelId;
+}
+
+/// The name the cart header marks the sale with: the channel's while it is not the outlet's
+/// default, `''` on the default (where every sale starts, so a mark there would be noise) and
+/// while customer pricing is off. A channel the sync no longer names is `''` too, rather than a
+/// bare id.
+String nonDefaultSalesChannelName(
+  TransactionDetail detail,
+  CartPricing? pricing,
+) {
+  final id = effectiveSalesChannelId(detail, pricing);
+  if (pricing == null || id.isEmpty || id == pricing.defaultSalesChannelId) {
+    return '';
+  }
+  return pricing.channelNames[id] ?? '';
+}
+
+/// The channel in the shape a held basket stores it: only when picked, so absent reads as the
+/// outlet default.
+String? heldSalesChannel(TransactionDetail detail) =>
+    detail.salesChannelId.isEmpty ? null : detail.salesChannelId;
+
+/// Whether the transaction detail shows the channel picker, and whether the cashier may change
+/// it: shown only with customer pricing on and more than one channel to choose from; locked on
+/// the channel the sale has without `sales.sales_channel.override` (owners pass any permission
+/// check).
+({bool show, bool locked}) salesChannelPicker(
+  CartPricing? pricing, {
+  required bool canOverride,
+}) {
+  final show = pricing != null && pricing.salesChannels.length > 1;
+  return (show: show, locked: !show || !canOverride);
 }

@@ -81,6 +81,12 @@ abstract class POSPromotionSchedule with _$POSPromotionSchedule {
     @JsonKey(name: 'channel_sales') @Default(false) bool channelSales,
     @JsonKey(name: 'branch_ids') @Default(<String>[]) List<String> branchIds,
     @JsonKey(name: 'outlet_ids') @Default(<String>[]) List<String> outletIds,
+
+    /// The sales channels (Saluran Penjualan) the promotion is limited to; empty or absent is
+    /// every channel. Only sent with `?sales_channels=1`.
+    @JsonKey(name: 'sales_channel_ids')
+    @Default(<String>[])
+    List<String> salesChannelIds,
   }) = _POSPromotionSchedule;
 
   factory POSPromotionSchedule.fromJson(Map<String, dynamic> json) =>
@@ -169,6 +175,10 @@ abstract class POSPriceCandidate with _$POSPriceCandidate {
 
     /// Canonical step formula on a discount row.
     @JsonKey(name: 'discount_formula') String? discountFormula,
+
+    /// The sales channel the row is limited to; null or absent is every channel. Only sent to a
+    /// device that asks with `?sales_channels=1`; without it the rows of a channel are left out.
+    @JsonKey(name: 'sales_channel_id') String? salesChannelId,
   }) = _POSPriceCandidate;
 
   factory POSPriceCandidate.fromJson(Map<String, dynamic> json) =>
@@ -184,6 +194,19 @@ abstract class POSSalesCategoryItem with _$POSSalesCategoryItem {
 
   factory POSSalesCategoryItem.fromJson(Map<String, dynamic> json) =>
       _$POSSalesCategoryItemFromJson(json);
+}
+
+/// A sales channel the till may pick.
+@freezed
+abstract class POSSalesChannelItem with _$POSSalesChannelItem {
+  const factory POSSalesChannelItem({
+    required String id,
+    @Default('') String name,
+    @JsonKey(name: 'is_system') @Default(false) bool isSystem,
+  }) = _POSSalesChannelItem;
+
+  factory POSSalesChannelItem.fromJson(Map<String, dynamic> json) =>
+      _$POSSalesChannelItemFromJson(json);
 }
 
 /// `GET /api/v1/pos/price-adjustments?outlet_id=`
@@ -207,6 +230,16 @@ abstract class POSPriceAdjustmentSyncResponse
     @JsonKey(name: 'discount_rows')
     @Default(<POSPriceCandidate>[])
     List<POSPriceCandidate> discountRows,
+
+    /// The company's live sales channels; only with `?sales_channels=1`.
+    @JsonKey(name: 'sales_channels')
+    @Default(<POSSalesChannelItem>[])
+    List<POSSalesChannelItem> salesChannels,
+
+    /// The outlet's default channel, else the id of Langsung; only with `?sales_channels=1`.
+    @JsonKey(name: 'default_sales_channel_id')
+    @Default('')
+    String defaultSalesChannelId,
   }) = _POSPriceAdjustmentSyncResponse;
 
   factory POSPriceAdjustmentSyncResponse.fromJson(Map<String, dynamic> json) =>
@@ -270,13 +303,19 @@ abstract class POSDiscountOverride with _$POSDiscountOverride {
       _$POSDiscountOverrideFromJson(json);
 }
 
-/// One promotion of a checkout line or of the whole sale, in the order it applies; the server
-/// works out its amount. `AppliedPromotionInput` in `packages/types/src/promotion.ts`.
+/// One promotion of a checkout line or of the whole sale, in the order it applies.
+/// `AppliedPromotionInput` in `packages/types/src/promotion.ts`.
 @freezed
 abstract class POSAppliedPromotionInput with _$POSAppliedPromotionInput {
   const factory POSAppliedPromotionInput({
     @JsonKey(name: 'promotion_id') required String promotionId,
     required String formula,
+
+    /// On a transaction promotion only: what the till took off with it (the engine reads only the
+    /// items without a promotion that combines with no other). The server posts it, capped between
+    /// 0 and what the formula takes off the whole sale; left out (a line promotion, or a sale queued
+    /// before this field), the server works it out on the whole sale.
+    @JsonKey(includeIfNull: false) num? amount,
   }) = _POSAppliedPromotionInput;
 
   factory POSAppliedPromotionInput.fromJson(Map<String, dynamic> json) =>

@@ -9,8 +9,10 @@ import 'dart:math' as math;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'pos_bundle_serial.dart';
 import 'pos_cart.dart';
 import 'pos_hold_store.dart';
+import 'pos_serial.dart';
 
 part 'pos_hold.freezed.dart';
 
@@ -45,6 +47,10 @@ abstract class HeldOrder with _$HeldOrder {
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
+
+    /// The sales channel the cashier picked for the basket. Absent is the outlet's default
+    /// channel, which is also how a basket held before channels reads.
+    String? salesChannelId,
 
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
@@ -90,6 +96,9 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
+
+    /// The picked sales channel; see [HeldOrder.salesChannelId].
+    String? salesChannelId,
 
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
@@ -165,6 +174,25 @@ Future<List<HeldOrder>> listHeldOrders(
   return [for (final e in indexed) e.order];
 }
 
+/// The numbers the held baskets of [outletId] already hold, so the cart cannot sell the same IMEI a
+/// second time from this device. [exceptId] leaves out the basket on screen: its numbers are the
+/// cart's own. The numbers travel inside the stored lines, so a basket held before numbers existed
+/// simply has none.
+///
+/// Ported from `heldTakenSerials` in `pos-hold.ts`, which reads storage itself; here it works on
+/// the baskets the caller already holds (`HoldController`), so it reads nothing.
+List<TakenSerial> heldTakenSerials(
+  List<HeldOrder> orders,
+  String outletId, {
+  String? exceptId,
+}) =>
+    takenSerials(
+      serialView([
+        for (final o in orders)
+          if (o.outletId == outletId && o.id != exceptId) ...o.lines,
+      ]),
+    );
+
 /// Parks a basket and returns it, with its new id and timestamp.
 ///
 /// A held order never reaches the server: it is not a sale until it is paid for, and posting
@@ -192,6 +220,7 @@ Future<HeldOrder> holdOrder(
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
+    salesChannelId: draft.salesChannelId,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -255,6 +284,7 @@ Future<HeldOrder?> updateHeldOrder(
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
+    salesChannelId: draft.salesChannelId,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,

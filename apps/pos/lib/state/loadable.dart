@@ -114,4 +114,38 @@ class Loadable<T> extends ChangeNotifier with RequestGuard {
       if (!isServerOrNetworkFailure(error)) rethrow;
     }
   }
+
+  /// Fetches again in the background, and answers why it failed (null when it worked).
+  ///
+  /// Unlike [load], a failure leaves the data on screen: the till's refresh runs while the
+  /// cashier is selling, and a refresh that could not reach the server must not empty the screen
+  /// they sell from. With nothing on screen yet it is a [load].
+  Future<Object?> refresh() async {
+    final shown = _state;
+    if (shown is! Ready<T>) {
+      await load();
+      return switch (_state) {
+        Failed(:final error) => error,
+        _ => null,
+      };
+    }
+    _set(Ready(shown.data, refreshing: true));
+    final request = startRequest();
+    try {
+      final data = await _fetch();
+      if (isCurrent(request)) _set(Ready(data));
+      return null;
+    } on Object catch (error) {
+      if (isCurrent(request)) _set(Ready(shown.data));
+      if (!isServerOrNetworkFailure(error)) rethrow;
+      return error;
+    }
+  }
+
+  /// Shows [data] (the copy kept on the tablet) while the first answer is on its way. Never
+  /// replaces an answer that is already in, nor a failure.
+  void seed(T data) {
+    if (_state is! Loading<T>) return;
+    _set(Ready(data, refreshing: true));
+  }
 }

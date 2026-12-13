@@ -41,10 +41,17 @@ abstract class PosBranding with _$PosBranding {
 abstract class SessionUser with _$SessionUser {
   const SessionUser._();
 
-  const factory SessionUser({required String id, String? name, String? email}) =
-      _SessionUser;
+  const factory SessionUser({
+    required String id,
+    String? name,
+    String? email,
 
-  // The generated `toString` would print the name and email. Only the id: enough for a
+    /// The photo of the account, as the server has it: the OIDC `picture` claim, so a full URL
+    /// today, or absent. Null on a session stored before the photo was kept.
+    String? picture,
+  }) = _SessionUser;
+
+  // The generated `toString` would print the name, email and photo. Only the id: enough for a
   // debugger, and it is not personal data.
   @override
   String toString() => 'SessionUser($id)';

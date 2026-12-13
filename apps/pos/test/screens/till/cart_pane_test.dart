@@ -6,17 +6,24 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/till/cart_controller.dart';
@@ -73,6 +80,12 @@ Future<void> pumpPane(
   await tester.pumpWidget(pane(cart, detail));
   await tester.pumpAndSettle();
 }
+
+/// The dot on the corner of [button], if it shows.
+Finder markOf(Finder button) => find.descendant(
+  of: find.ancestor(of: button, matching: find.byType(CartMark)).first,
+  matching: find.byKey(const Key('cart-mark')),
+);
 
 String totalText(WidgetTester tester) =>
     tester.widget<MoneyText>(find.byKey(const Key('cart-total'))).text;
@@ -169,22 +182,44 @@ void main() {
       expect(r.cart.lines.single.note, hasLength(maxLineNoteLength));
     });
 
-    testWidgets('the button is filled once the line has a note, plain before', (
-      tester,
-    ) async {
-      final r = rig();
-      r.cart.add(product('a'));
-      await pumpPane(tester, r.cart, r.detail);
-      expect(
-        tester.widget<IconButton>(noteButton(r.cart)).isSelected,
-        isNot(isTrue),
-      );
+    // Improvement 2026-12-12: the button keeps the look of the buttons beside it (a filled one
+    // reads as pressed); a dot on its corner says the line has a note, and its label says so.
+    testWidgets(
+      'the button stays plain with a note, and a dot says it has one',
+      (tester) async {
+        final r = rig();
+        r.cart.add(product('a'));
+        await pumpPane(tester, r.cart, r.detail);
+        expect(
+          tester.widget<IconButton>(noteButton(r.cart)).isSelected,
+          isNull,
+        );
+        expect(markOf(noteButton(r.cart)), findsNothing);
+        final before = tester.getRect(noteButton(r.cart));
 
-      r.cart.setLineNote(r.cart.lines.single.id, 'tanpa es');
-      await tester.pumpAndSettle();
+        r.cart.setLineNote(r.cart.lines.single.id, 'tanpa es');
+        await tester.pumpAndSettle();
 
-      expect(tester.widget<IconButton>(noteButton(r.cart)).isSelected, isTrue);
-    });
+        expect(
+          tester.widget<IconButton>(noteButton(r.cart)).isSelected,
+          isNull,
+        );
+        expect(markOf(noteButton(r.cart)), findsOneWidget);
+        expect(find.byTooltip('Catatan baris, sudah diisi'), findsOneWidget);
+        // The dot sits on the corner: the button does not grow, and stays level with the one
+        // beside it (the note text above moves the whole row down, not the button alone).
+        final after = tester.getRect(noteButton(r.cart));
+        expect(after.size, before.size);
+        expect(
+          after.top,
+          tester
+              .getRect(
+                find.byKey(Key('line-discount-${r.cart.lines.single.id}')),
+              )
+              .top,
+        );
+      },
+    );
   });
 
   // `pos-cart-panel.tsx`'s line discount dialog: a percent field and an amount field, applied as
@@ -230,10 +265,13 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Plain, with the dot and a label that says a discount is on it.
       expect(
         tester.widget<IconButton>(discountButton(r.cart)).isSelected,
-        isTrue,
+        isNull,
       );
+      expect(markOf(discountButton(r.cart)), findsOneWidget);
+      expect(find.byTooltip('Diskon Baris, sudah ada diskon'), findsOneWidget);
     });
 
     testWidgets('typing an amount replaces the percent, never both', (
@@ -1126,6 +1164,69 @@ void main() {
       },
     );
 
+    // `pos-cart-panel.tsx` reads each hand-picked row off `offers.manual`: one that cannot take
+    // anything off is greyed out with the reason, Gunakan closed and no Batalkan, picked or not.
+    const allHeldReason =
+        'Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini '
+        'tidak bisa ditambahkan';
+    Finder inDialog(Finder f) =>
+        find.descendant(of: find.byType(AlertDialog), matching: f);
+
+    for (final picked in const [false, true]) {
+      testWidgets(
+        'Promo Transaksi greys out a hand-picked transaction promotion while every item holds '
+        'a promotion that combines with no other (picked: $picked)',
+        (tester) async {
+          final r = promoRig([
+            rule('l1', name: 'Hemat Barang', result: 'ITEM_DISCOUNT'),
+            rule('m1', name: 'Follow IG', isManual: true),
+          ]);
+          r.cart.add(product('a', price: 20000));
+          if (picked) r.cart.setPromotionPicked('m1', picked: true);
+          await pumpWith(tester, r.cart, r.detail);
+          // The item promotion alone: the picked one takes nothing off.
+          expect(r.cart.payable, 18000);
+
+          await tester.tap(find.byKey(const Key('promo-transaction-open')));
+          await tester.pumpAndSettle();
+          expect(inDialog(find.text('Follow IG')), findsOneWidget);
+          expect(inDialog(find.text(allHeldReason)), findsOneWidget);
+          expect(inDialog(find.text('Batalkan')), findsNothing);
+          final use = tester.widget<OutlinedButton>(
+            find.byKey(const Key('promo-offer-m1')),
+          );
+          expect(use.onPressed, isNull);
+          expect(find.byKey(const Key('promo-use-m1')), findsNothing);
+        },
+      );
+    }
+
+    testWidgets(
+      'Promo Transaksi greys out a hand-picked promotion not reached yet, with what it needs',
+      (tester) async {
+        final r = promoRig([
+          rule('m1', name: 'Follow IG', isManual: true).copyWith(minQty: 3),
+        ]);
+        r.cart.add(product('a', price: 20000));
+        await pumpWith(tester, r.cart, r.detail);
+
+        await tester.tap(find.byKey(const Key('promo-transaction-open')));
+        await tester.pumpAndSettle();
+        expect(
+          // Every item counts toward it, so the items are told in general.
+          inDialog(find.text('Beli minimal 3 barang promo ini (baru 1)')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<OutlinedButton>(find.byKey(const Key('promo-offer-m1')))
+              .onPressed,
+          isNull,
+        );
+        expect(find.byKey(const Key('promo-use-m1')), findsNothing);
+      },
+    );
+
     // KONTRAK-PERBAIKAN-AKHIR "Promo yang dilepas bisa dipakai lagi", revised: the hand-picked
     // promotions' Batalkan / Gunakan pair, without a confirmation.
     testWidgets(
@@ -1338,7 +1439,7 @@ void main() {
       expect(
         inLine(
           find.text(
-            'Jam Ngopi tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.',
+            'Sudah kena promo Jam Ngopi, jadi barang ini tidak bisa diberi diskon tambahan.',
           ),
         ),
         findsOneWidget,
@@ -1748,6 +1849,189 @@ void main() {
       expect(find.byKey(const Key('initial-discount-toggle')), findsNothing);
       expect(find.byKey(const Key('initial-discount-change')), findsNothing);
     });
+  });
+
+  // `pos-cart-panel.test.tsx` "Diskon Nota beside a promotion that allows no other discount": a
+  // transaction promotion that allows none closes the bill discount, and a flat one is cut to the
+  // lines no exclusive promotion holds (`pos-bill-discount-cases.json`).
+  group('the bill discount beside an exclusive promotion', () {
+    const billRule = POSPromotionRule(
+      id: 'pt',
+      name: 'Nota Hemat',
+      conditionType: 'TRANSACTION_AMOUNT',
+      minAmount: 10000,
+      resultType: 'TRANSACTION_DISCOUNT',
+      formula: '#1000',
+      allowOtherDiscounts: false,
+      condition: POSPromotionTargets(scope: 'ALL'),
+      result: POSPromotionTargets(scope: 'ALL'),
+      schedule: POSPromotionSchedule(channelPos: true),
+    );
+    // Holds product a only, and allows no other discount there.
+    const lineRule = POSPromotionRule(
+      id: 'pa',
+      name: 'Jam Ngopi',
+      conditionType: 'ITEM_QTY',
+      minQty: 1,
+      resultType: 'ITEM_DISCOUNT',
+      formula: '10',
+      allowOtherDiscounts: false,
+      condition: POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      result: POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      schedule: POSPromotionSchedule(channelPos: true),
+    );
+
+    ({CartController cart, TransactionDetailController detail}) promoRig(
+      List<POSPromotionRule> rules,
+    ) {
+      final r = rig();
+      r.cart.setPricing(
+        PricingSnapshot(
+          promotions: POSPromotionSyncResponse(
+            enabled: true,
+            promotions: rules,
+          ),
+        ),
+      );
+      return r;
+    }
+
+    Future<void> pumpIn(
+      WidgetTester tester,
+      CartController cart,
+      TransactionDetailController detail,
+      Locale locale,
+    ) async {
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(cart: cart, detail: detail, onPay: () {}),
+          ),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder inFooter(Finder f) =>
+        find.descendant(of: find.byKey(const Key('cart-footer')), matching: f);
+
+    final locked = {
+      'id': 'Sudah kena promo Nota Hemat, jadi nota ini tidak bisa diberi diskon tambahan.',
+      'en': 'This bill already has the promotion Nota Hemat, so it cannot get an extra discount.',
+    };
+    String capped(String language, num amount) => switch (language) {
+      'id' =>
+        'Diskon nota paling besar ${formatCurrency(amount)}, karena barang lain sudah kena promo yang tidak bisa digabung.',
+      _ =>
+        'The bill discount can be at most ${formatCurrency(amount)}, because the other items already have a promotion that cannot be combined.',
+    };
+
+    for (final language in const ['id', 'en']) {
+      testWidgets(
+        '$language: a transaction promotion that allows no other discount closes it, and the entry comes back once it is off',
+        (tester) async {
+          final r = promoRig(const [billRule]);
+          r.cart.add(product('b', price: 20000));
+          r.cart.setBillDiscount(const BillDiscount(amount: 3000));
+          await pumpIn(tester, r.cart, r.detail, Locale(language));
+
+          expect(inFooter(find.text(locked[language]!)), findsOneWidget);
+          final row = tester.widget<InkWell>(
+            find.byKey(const Key('bill-discount')),
+          );
+          expect(row.onTap, isNull);
+          // The row reads as empty: the entry is neither shown nor counted.
+          expect(inFooter(find.text('-${formatCurrency(3000)}')), findsNothing);
+          expect(r.cart.summary.bill, (amount: 0, percent: 0));
+          expect(r.cart.payable, 19000);
+          // It is kept on the cart all the same.
+          expect(r.cart.billDiscount, const BillDiscount(amount: 3000));
+
+          r.cart.setPricing(
+            const PricingSnapshot(
+              promotions: POSPromotionSyncResponse(enabled: true),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(inFooter(find.text(locked[language]!)), findsNothing);
+          expect(
+            inFooter(find.text('-${formatCurrency(3000)}')),
+            findsOneWidget,
+          );
+          expect(r.cart.payable, 17000);
+        },
+      );
+
+      testWidgets(
+        '$language: a flat amount above the lines no exclusive promotion holds is cut, in the footer and in the dialog',
+        (tester) async {
+          // a: 20.000 held by Jam Ngopi; b: 5.000, the only line the bill discount reaches.
+          final r = promoRig(const [lineRule]);
+          r.cart.add(product('a', price: 20000));
+          r.cart.add(product('b', price: 5000));
+          r.cart.setBillDiscount(const BillDiscount(amount: 8000));
+          await pumpIn(tester, r.cart, r.detail, Locale(language));
+
+          expect(r.cart.summary.bill, (amount: 5000, percent: 0));
+          expect(r.cart.payable, 18000);
+          expect(
+            inFooter(find.text('-${formatCurrency(5000)}')),
+            findsOneWidget,
+          );
+          expect(inFooter(find.text(capped(language, 5000))), findsOneWidget);
+
+          await tester.tap(find.byKey(const Key('bill-discount')));
+          await tester.pumpAndSettle();
+          final dialog = find.byType(AlertDialog);
+          expect(
+            find.descendant(
+              of: dialog,
+              matching: find.text(capped(language, 5000)),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: dialog,
+              matching: find.text('-${formatCurrency(5000)}'),
+            ),
+            findsOneWidget,
+          );
+          // Cut, not refused: Simpan stays open.
+          expect(
+            tester
+                .widget<FilledButton>(
+                  find.byKey(const Key('bill-discount-save')),
+                )
+                .onPressed,
+            isNotNull,
+          );
+          expect(
+            find.byKey(const Key('bill-discount-too-large')),
+            findsNothing,
+          );
+
+          await tester.enterText(billField, '4000');
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: dialog,
+              matching: find.text(capped(language, 5000)),
+            ),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: dialog,
+              matching: find.text('-${formatCurrency(4000)}'),
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    }
   });
 
   // Every discount field reads typed text as the web's `CurrencyInput` does
@@ -2189,6 +2473,885 @@ void main() {
         find.descendant(of: dialog, matching: find.text('Rp 20.000')),
         findsNothing,
       );
+    });
+  });
+
+  group('serial and production numbers on a line', () {
+    const phone = Product(
+      id: 'p1',
+      name: 'HP Samsung A15',
+      unitId: 'unit_1',
+      sellPrice: 2000000,
+      serialTracking: SerialTracking.unique,
+    );
+    const milk = Product(
+      id: 'p2',
+      name: 'Susu UHT',
+      unitId: 'unit_1',
+      sellPrice: 15000,
+      serialTracking: SerialTracking.batch,
+    );
+
+    Future<List<String>> pumpNumbered(
+      WidgetTester tester,
+      CartController cart,
+      TransactionDetailController detail, {
+      bool addOn = true,
+      String? payBlockedReason,
+    }) async {
+      final opened = <String>[];
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: cart,
+              detail: detail,
+              onPay: () {},
+              serial: addOn ? CartSerialSupport(onOpen: opened.add) : null,
+              payBlockedReason: payBlockedReason,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return opened;
+    }
+
+    Finder key(String name) => find.byKey(Key(name));
+
+    // `byTooltip` finds the tooltip inside the button, not the button.
+    Finder iconButtonOf(String tooltip) => find.ancestor(
+      of: find.byTooltip(tooltip),
+      matching: find.byType(IconButton),
+    );
+
+    testWidgets(
+      'an empty IMEI line asks for its numbers and opens the dialog',
+      (tester) async {
+        final r = rig();
+        r.cart.setLines([CartLine(id: 'l1', product: phone, qty: 2)]);
+        final opened = await pumpNumbered(tester, r.cart, r.detail);
+
+        expect(find.text('Isi IMEI'), findsOneWidget);
+        expect(find.text('kurang 2'), findsOneWidget);
+        expect(
+          tester.getSize(key('serial-open-l1')).height,
+          greaterThanOrEqualTo(48),
+        );
+
+        await tester.tap(key('serial-open-l1'));
+
+        expect(opened, ['l1']);
+      },
+    );
+
+    testWidgets(
+      'a filled line shows its first two numbers and the rest as a count',
+      (tester) async {
+        final r = rig();
+        r.cart.setLines([
+          CartLine(
+            id: 'l1',
+            product: phone,
+            qty: 3,
+            serials: const [
+              CartSerial(number: 'A1'),
+              CartSerial(number: 'A2'),
+              CartSerial(number: 'A3'),
+            ],
+          ),
+        ]);
+        await pumpNumbered(tester, r.cart, r.detail);
+
+        expect(find.text('IMEI: A1, A2 +1 lainnya'), findsOneWidget);
+        expect(find.text('3/3'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a production line shows each lot with its units', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart.setLines([
+        CartLine(
+          id: 'l1',
+          product: milk,
+          qty: 5,
+          serials: const [CartSerial(number: 'LOT-1', quantity: 4)],
+        ),
+      ]);
+      await pumpNumbered(tester, r.cart, r.detail);
+
+      expect(find.text('No. Produksi: LOT-1 x4'), findsOneWidget);
+      expect(find.text('kurang 1'), findsOneWidget);
+    });
+
+    testWidgets('a bundle shows one row per numbered component', (
+      tester,
+    ) async {
+      final r = rig();
+      const bundle = Product(
+        id: 'b1',
+        name: 'Paket HP',
+        unitId: 'unit_1',
+        sellPrice: 2100000,
+      );
+      r.cart.setLines([
+        CartLine(
+          id: 'l1',
+          product: bundle,
+          qty: 1,
+          bundleComponents: const [
+            BundleSerialComponent(
+              productId: 'p1',
+              name: 'HP Samsung A15',
+              tracking: SerialTracking.unique,
+              perUnit: 1,
+            ),
+          ],
+        ),
+      ]);
+      final opened = await pumpNumbered(tester, r.cart, r.detail);
+
+      expect(find.text('HP Samsung A15: Isi IMEI'), findsOneWidget);
+      await tester.tap(key('serial-open-${bundleSerialLineId('l1', 'p1')}'));
+      expect(opened, [bundleSerialLineId('l1', 'p1')]);
+      // The bundle's own stepper is not locked.
+      expect(
+        tester
+            .widget<IconButton>(iconButtonOf('Tambah jumlah Paket HP'))
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets(
+      'an IMEI line locks plus, with the way to add one in its tooltip',
+      (tester) async {
+        final r = rig();
+        r.cart.setLines([
+          CartLine(
+            id: 'l1',
+            product: phone,
+            qty: 2,
+            serials: const [
+              CartSerial(number: 'A1'),
+              CartSerial(number: 'A2'),
+            ],
+          ),
+        ]);
+        await pumpNumbered(tester, r.cart, r.detail);
+
+        final plus = find.byWidgetPredicate(
+          (w) =>
+              w is IconButton &&
+              (w.tooltip ?? '').startsWith(
+                'Jumlah HP Samsung A15 mengikuti IMEI',
+              ),
+        );
+        expect(plus, findsOneWidget);
+        expect(tester.widget<IconButton>(plus).onPressed, isNull);
+      },
+    );
+
+    testWidgets('minus stops at the number of IMEIs the line holds', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart.setLines([
+        CartLine(
+          id: 'l1',
+          product: phone,
+          qty: 2,
+          serials: const [
+            CartSerial(number: 'A1'),
+            CartSerial(number: 'A2'),
+          ],
+        ),
+      ]);
+      await pumpNumbered(tester, r.cart, r.detail);
+      IconButton minus() => tester.widget<IconButton>(
+        iconButtonOf('Kurangi jumlah HP Samsung A15'),
+      );
+
+      expect(minus().onPressed, isNull);
+
+      // One unit has no IMEI yet: minus takes that one off.
+      r.cart.setLines([
+        CartLine(
+          id: 'l1',
+          product: phone,
+          qty: 2,
+          serials: const [CartSerial(number: 'A1')],
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(minus().onPressed, isNotNull);
+    });
+
+    testWidgets('a production line keeps a free stepper', (tester) async {
+      final r = rig();
+      r.cart.setLines([CartLine(id: 'l1', product: milk, qty: 2)]);
+      await pumpNumbered(tester, r.cart, r.detail);
+
+      expect(
+        tester
+            .widget<IconButton>(iconButtonOf('Tambah jumlah Susu UHT'))
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('with the add-on off no numbers show and the stepper is free', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart.setLines([CartLine(id: 'l1', product: phone, qty: 2)]);
+      await pumpNumbered(tester, r.cart, r.detail, addOn: false);
+
+      expect(key('serial-open-l1'), findsNothing);
+      expect(find.text('Isi IMEI'), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(iconButtonOf('Tambah jumlah HP Samsung A15'))
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets(
+      'a line without a tracking kind shows nothing even with the add-on on',
+      (tester) async {
+        final r = rig();
+        r.cart.add(product('a'));
+        await pumpNumbered(tester, r.cart, r.detail);
+
+        expect(find.textContaining('IMEI'), findsNothing);
+        expect(find.textContaining('kurang'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'the reason Pay is closed shows above the actions and Pay cannot be pressed',
+      (tester) async {
+        final r = rig();
+        r.cart.setLines([CartLine(id: 'l1', product: phone, qty: 2)]);
+        await pumpNumbered(
+          tester,
+          r.cart,
+          r.detail,
+          payBlockedReason: 'Lengkapi IMEI HP Samsung A15 (0 dari 2).',
+        );
+
+        expect(
+          tester.widget<Text>(key('pay-blocked-reason')).data,
+          'Lengkapi IMEI HP Samsung A15 (0 dari 2).',
+        );
+        expect(
+          tester.getRect(key('pay-blocked-reason')).bottom,
+          lessThanOrEqualTo(tester.getRect(key('pay')).top),
+        );
+        expect(tester.widget<FilledButton>(key('pay')).onPressed, isNull);
+      },
+    );
+
+    testWidgets('without a reason there is no line and Pay is pressable', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart.add(product('a'));
+      await pumpNumbered(tester, r.cart, r.detail);
+
+      expect(key('pay-blocked-reason'), findsNothing);
+      expect(tester.widget<FilledButton>(key('pay')).onPressed, isNotNull);
+    });
+  });
+
+  // The promotions list as the web draws it (`pos-cart-panel.tsx`: `<ul className="divide-y
+  // rounded-md border">`): a bordered, rounded list with a line between rows, compact row
+  // buttons, and a Tutup that is not the big filled primary button.
+  group('the promotions list design', () {
+    const open = POSPromotionSchedule(channelPos: true);
+    POSPromotionRule manual(String id, {bool bill = true}) => POSPromotionRule(
+      id: id,
+      name: 'Promo $id',
+      isManual: true,
+      conditionType: 'NONE',
+      resultType: bill ? 'TRANSACTION_DISCOUNT' : 'ITEM_DISCOUNT',
+      formula: '10',
+      condition: bill
+          ? const POSPromotionTargets(scope: 'ALL')
+          : const POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      result: bill
+          ? const POSPromotionTargets(scope: 'ALL')
+          : const POSPromotionTargets(scope: 'SELECTED', products: ['a']),
+      schedule: open,
+    );
+
+    Future<CartController> pumpDialog(
+      WidgetTester tester,
+      Size size, {
+      required bool bill,
+      int count = 2,
+    }) async {
+      final r = rig();
+      r.cart.setPricing(
+        PricingSnapshot(
+          promotions: POSPromotionSyncResponse(
+            enabled: true,
+            promotions: [
+              for (var i = 1; i <= count; i++) manual('m$i', bill: bill),
+            ],
+          ),
+        ),
+      );
+      r.cart.add(product('a', price: 20000));
+      await tester.useSize(size);
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(cart: r.cart, detail: r.detail, onPay: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return r.cart;
+    }
+
+    final list = find.byKey(const Key('promo-list'));
+
+    void expectBorderedList(WidgetTester tester, {required int rows}) {
+      final box = tester.widget<DecoratedBox>(list).decoration as BoxDecoration;
+      expect(box.border, isNotNull);
+      expect(box.borderRadius, isNotNull);
+      expect(
+        find.descendant(of: list, matching: find.byType(Divider)),
+        findsNWidgets(rows - 1),
+      );
+    }
+
+    for (final size in const [Size(1280, 720), Size(375, 812)]) {
+      testWidgets(
+        'Promo Transaksi at ${size.width.toInt()}x${size.height.toInt()}: bordered list, compact buttons, Tutup is a text button',
+        (tester) async {
+          await pumpDialog(tester, size, bill: true);
+          await tester.tap(find.byKey(const Key('promo-transaction-open')));
+          await tester.pumpAndSettle();
+
+          expectBorderedList(tester, rows: 2);
+          expect(
+            tester.getSize(find.byKey(const Key('promo-use-m1'))).height,
+            PnTouch.min,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.widgetWithText(TextButton, 'Tutup'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(FilledButton),
+            ),
+            findsNWidgets(2),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets(
+      'a promotion with only its name sits in the middle of its row, level with the button',
+      (tester) async {
+        await pumpDialog(tester, const Size(1280, 720), bill: true);
+        await tester.tap(find.byKey(const Key('promo-transaction-open')));
+        await tester.pumpAndSettle();
+
+        final name = tester.getCenter(find.text('Promo m1'));
+        final button = tester.getCenter(find.byKey(const Key('promo-use-m1')));
+        expect(name.dy, closeTo(button.dy, 0.5));
+      },
+    );
+
+    for (final size in const [Size(1280, 720), Size(375, 812)]) {
+      for (final bill in const [true, false]) {
+        testWidgets(
+          '30 promotions in the ${bill ? 'Promo Transaksi' : 'Diskon Baris'} dialog scroll at ${size.width.toInt()}x${size.height.toInt()} without overflow',
+          (tester) async {
+            final cart = await pumpDialog(tester, size, bill: bill, count: 30);
+            await tester.tap(
+              bill
+                  ? find.byKey(const Key('promo-transaction-open'))
+                  : find.byKey(Key('line-discount-${cart.lines.first.id}')),
+            );
+            await tester.pumpAndSettle();
+
+            final last = find.byKey(
+              Key(bill ? 'promo-use-m30' : 'promo-offer-m30'),
+            );
+            await tester.scrollUntilVisible(
+              last,
+              200,
+              scrollable: find
+                  .descendant(
+                    of: find.byType(AlertDialog),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+            expect(last, findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+
+    testWidgets('Tutup of the line discount dialog is a text button', (
+      tester,
+    ) async {
+      final cart = await pumpDialog(tester, const Size(1280, 720), bill: false);
+      await tester.tap(find.byKey(Key('line-discount-${cart.lines.first.id}')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget(find.byKey(const Key('line-discount-close'))),
+        isA<TextButton>(),
+      );
+    });
+
+    testWidgets('the line discount dialog lists its promotions the same way', (
+      tester,
+    ) async {
+      final cart = await pumpDialog(tester, const Size(1280, 720), bill: false);
+      await tester.tap(find.byKey(Key('line-discount-${cart.lines.first.id}')));
+      await tester.pumpAndSettle();
+
+      expectBorderedList(tester, rows: 2);
+      expect(
+        tester.getSize(find.byKey(const Key('promo-offer-m1'))).height,
+        PnTouch.min,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  // Improvement 2026-12-12 (`plan/promo-diskon/LAPORAN-IMPROVEMENT-DAFTAR-PROMO.md`): every
+  // promotion is listed, the ones not usable yet closed with why, and the buttons say through a
+  // dot, never by turning filled, that something is on them or waiting for them.
+  group('promotions on offer', () {
+    const open = POSPromotionSchedule(channelPos: true);
+    POSPromotionRule itemRule(
+      String id, {
+      String name = 'Beli 2 Produk a',
+      num minQty = 2,
+      bool isManual = false,
+      bool isStackable = true,
+      int priority = 0,
+      List<String> products = const ['a'],
+    }) => POSPromotionRule(
+      id: id,
+      name: name,
+      priority: priority,
+      isStackable: isStackable,
+      isManual: isManual,
+      conditionType: isManual ? 'NONE' : 'ITEM_QTY',
+      minQty: isManual ? 0 : minQty,
+      resultType: 'ITEM_DISCOUNT',
+      formula: '10',
+      condition: POSPromotionTargets(scope: 'SELECTED', products: products),
+      result: POSPromotionTargets(scope: 'SELECTED', products: products),
+      schedule: open,
+    );
+    POSPromotionRule billRule(
+      String id, {
+      String name = 'Belanja 100rb',
+      num minAmount = 100000,
+      bool isManual = false,
+      bool isStackable = true,
+      String formula = '#1000',
+    }) => POSPromotionRule(
+      id: id,
+      name: name,
+      isStackable: isStackable,
+      isManual: isManual,
+      conditionType: isManual ? 'NONE' : 'TRANSACTION_AMOUNT',
+      minAmount: isManual ? 0 : minAmount,
+      resultType: 'TRANSACTION_DISCOUNT',
+      formula: formula,
+      condition: const POSPromotionTargets(scope: 'ALL'),
+      result: const POSPromotionTargets(scope: 'ALL'),
+      schedule: open,
+    );
+
+    Future<({CartController cart, TransactionDetailController detail})>
+    pumpOffers(
+      WidgetTester tester,
+      List<POSPromotionRule> rules,
+      List<Product> products, {
+      bool canOverridePromotion = false,
+    }) async {
+      final r = rig();
+      r.cart.setPricing(
+        PricingSnapshot(
+          promotions: POSPromotionSyncResponse(
+            enabled: true,
+            promotions: rules,
+          ),
+        ),
+      );
+      for (final p in products) {
+        r.cart.add(p);
+      }
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: r.cart,
+              detail: r.detail,
+              onPay: () {},
+              permissions: PromotionPermissions.fixed(
+                canOverridePromotion: canOverridePromotion,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return r;
+    }
+
+    Finder discountOf(CartController cart, [int i = 0]) =>
+        find.byKey(Key('line-discount-${cart.lines[i].id}'));
+    final promoButton = find.byKey(const Key('promo-transaction-open'));
+    Finder offer(String id) => find.byKey(Key('promo-offer-$id'));
+
+    testWidgets(
+      'a line whose promotion is not reached yet has a dot, and its dialog lists it closed with why',
+      (tester) async {
+        final r = await pumpOffers(tester, [itemRule('r1')], [product('a')]);
+
+        final button = discountOf(r.cart);
+        expect(tester.widget<IconButton>(button).isSelected, isNull);
+        expect(markOf(button), findsOneWidget);
+        expect(
+          find.byTooltip('Diskon Baris, ada promo untuk barang ini'),
+          findsOneWidget,
+        );
+
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text('Beli 2 Produk a'), findsOneWidget);
+        expect(find.text('Beli minimal 2 Produk a (baru 1)'), findsOneWidget);
+        expect(tester.widget<OutlinedButton>(offer('r1')).onPressed, isNull);
+      },
+    );
+
+    testWidgets('a line no promotion is for has no dot and its own label', (
+      tester,
+    ) async {
+      final r = await pumpOffers(tester, [itemRule('r1')], [product('b')]);
+
+      expect(markOf(discountOf(r.cart)), findsNothing);
+      expect(find.byTooltip('Diskon untuk Produk b'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a line holding one promotion keeps the dot for another one not reached yet',
+      (tester) async {
+        final r = await pumpOffers(
+          tester,
+          [itemRule('r0', name: 'Produk a 10%', minQty: 1), itemRule('r1')],
+          [product('a')],
+        );
+
+        expect(markOf(discountOf(r.cart)), findsOneWidget);
+        expect(
+          find.byTooltip(
+            'Diskon Baris, sudah ada diskon dan ada promo lain untuk barang ini',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'a promotion kept off the line by one that does not combine says so for the item',
+      (tester) async {
+        final r = await pumpOffers(
+          tester,
+          [
+            itemRule(
+              'solo',
+              name: 'Hemat Solo',
+              minQty: 1,
+              isStackable: false,
+              priority: 5,
+            ),
+            itemRule('r1', minQty: 1),
+          ],
+          [product('a')],
+        );
+
+        // Only a promotion it cannot take: in use, no offer.
+        expect(
+          find.byTooltip('Diskon Baris, sudah ada diskon'),
+          findsOneWidget,
+        );
+        await tester.tap(discountOf(r.cart));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Barang ini sudah kena promo Hemat Solo, jadi promo ini tidak bisa ditambahkan',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.widget<OutlinedButton>(offer('r1')).onPressed, isNull);
+      },
+    );
+
+    testWidgets('a hand-picked line promotion is used from the line dialog', (
+      tester,
+    ) async {
+      final r = await pumpOffers(
+        tester,
+        [itemRule('kupon', name: 'Kupon Produk a', isManual: true)],
+        [product('a', price: 20000)],
+      );
+
+      expect(markOf(discountOf(r.cart)), findsOneWidget);
+      await tester.tap(discountOf(r.cart));
+      await tester.pumpAndSettle();
+      final use = tester.widget<FilledButton>(offer('kupon'));
+      expect(use.onPressed, isNotNull);
+      await tester.tap(offer('kupon'));
+      await tester.pumpAndSettle();
+
+      expect(r.cart.promotionHeader.manualPromotionIds, ['kupon']);
+      expect(r.cart.lines.single.promotions?.single.promotionId, 'kupon');
+      // In use now: listed with what it takes off, no longer as an offer.
+      expect(offer('kupon'), findsNothing);
+    });
+
+    testWidgets(
+      'a bill promotion not reached yet brings the Promo button without a dot, closed with why',
+      (tester) async {
+        await pumpOffers(tester, [billRule('amount')], [product('a')]);
+
+        expect(promoButton, findsOneWidget);
+        expect(markOf(promoButton), findsNothing);
+        expect(find.byTooltip('Promo Transaksi'), findsOneWidget);
+        await tester.tap(promoButton);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Belanja minimal Rp 100.000 (baru Rp 10.000)'),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<OutlinedButton>(offer('amount')).onPressed,
+          isNull,
+        );
+      },
+    );
+
+    testWidgets('a hand-picked bill promotion lights the Promo button', (
+      tester,
+    ) async {
+      await pumpOffers(
+        tester,
+        [billRule('member', name: 'Member', isManual: true)],
+        [product('a')],
+      );
+
+      expect(markOf(promoButton), findsOneWidget);
+      expect(
+        find.byTooltip('Promo Transaksi, ada promo yang bisa dipakai'),
+        findsOneWidget,
+      );
+      // Still a plain row, never filled.
+      expect(tester.widget<InkWell>(promoButton), isA<InkWell>());
+    });
+
+    testWidgets(
+      'a bill promotion on the sale lights the Promo button, and one it keeps off says so for the bill',
+      (tester) async {
+        await pumpOffers(
+          tester,
+          [
+            billRule(
+              'big',
+              name: 'Diskon Besar',
+              minAmount: 1000,
+              formula: '10',
+              isStackable: false,
+            ),
+            billRule('other', name: 'Diskon Lain', minAmount: 500),
+          ],
+          [product('a')],
+          canOverridePromotion: true,
+        );
+
+        expect(markOf(promoButton), findsOneWidget);
+        expect(
+          find.byTooltip('Promo Transaksi, ada promo terpasang'),
+          findsOneWidget,
+        );
+        await tester.tap(promoButton);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Nota ini sudah kena promo Diskon Besar, jadi promo ini tidak bisa ditambahkan',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  // SPEC §B.2: the channel is marked beside the item count only when it is not the outlet's
+  // default, and the count never gives way to it.
+  group('the sales channel mark', () {
+    const langsung = POSSalesChannelItem(
+      id: 'ch_direct',
+      name: 'Langsung',
+      isSystem: true,
+    );
+    const goFood = POSSalesChannelItem(
+      id: 'ch_gofood',
+      name: 'GoFood Kuta Utara',
+    );
+    PricingSnapshot channels({String outletDefault = 'ch_direct'}) =>
+        PricingSnapshot(
+          priceAdjustments: POSPriceAdjustmentSyncResponse(
+            enabled: true,
+            generalCategoryId: 'umum',
+            salesChannels: const [langsung, goFood],
+            defaultSalesChannelId: outletDefault,
+          ),
+        );
+    final mark = find.byKey(const Key('cart-sales-channel'));
+
+    Future<void> pumpNarrow(
+      WidgetTester tester,
+      CartController cart,
+      TransactionDetailController detail, {
+      double textScale = 1,
+      double width = 360,
+    }) async {
+      await tester.useSize(const Size(800, 1280));
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              // The narrowest cart this app draws: the phone's sheet at 360. The web's 295 is
+              // its own panel; here the line tiles alone need more than that.
+              child: SizedBox(
+                width: width,
+                height: 900,
+                child: CartPane(cart: cart, detail: detail, onPay: () {}),
+              ),
+            ),
+          ),
+          textScale: textScale,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is not drawn on the outlet default', (tester) async {
+      final r = rig();
+      r.cart
+        ..setPricing(channels())
+        ..add(product('a'));
+      await pumpNarrow(tester, r.cart, r.detail);
+
+      expect(mark, findsNothing);
+    });
+
+    testWidgets('is not drawn while customer pricing is off', (tester) async {
+      final r = rig();
+      r.cart
+        ..setSalesChannel('ch_gofood')
+        ..add(product('a'));
+      await pumpNarrow(tester, r.cart, r.detail);
+
+      expect(mark, findsNothing);
+    });
+
+    // The test font draws every glyph a full em wide, about twice Roboto: at 1.3 the phone's
+    // 360 leaves the mark no room in it, so 1.3 is checked at the wide column (440).
+    for (final (width, scale) in const [(360.0, 1.0), (440.0, 1.3)]) {
+      testWidgets('names another channel, cut to fit $width beside a whole '
+          'count (text ${scale}x)', (tester) async {
+        final r = rig();
+        r.cart
+          ..setPricing(channels())
+          ..setSalesChannel('ch_gofood')
+          ..add(product('a'))
+          ..add(product('b'));
+        await pumpNarrow(
+          tester,
+          r.cart,
+          r.detail,
+          textScale: scale,
+          width: width,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(mark, findsOneWidget);
+        expect(tester.widget<PnBadge>(mark).text, 'GoFood Kuta Utara');
+        expect(
+          tester.widget<PnBadge>(mark).semanticsLabel,
+          'Saluran penjualan: GoFood Kuta Utara',
+        );
+        final count = tester.renderObject<RenderParagraph>(find.text('2 item'));
+        expect(count.didExceedMaxLines, isFalse);
+        expect(
+          tester.getTopRight(mark).dx,
+          lessThanOrEqualTo(tester.getTopLeft(find.text('Kosongkan')).dx),
+        );
+        expect(
+          tester.getTopLeft(mark).dx,
+          greaterThanOrEqualTo(tester.getTopRight(find.text('2 item')).dx),
+        );
+      });
+    }
+
+    testWidgets('is left out, not drawn broken, when the count leaves it no '
+        'room', (tester) async {
+      final r = rig();
+      r.cart
+        ..setPricing(channels())
+        ..setSalesChannel('ch_gofood')
+        ..add(product('a'))
+        ..add(product('b'));
+      await pumpNarrow(tester, r.cart, r.detail, textScale: 1.3);
+
+      expect(tester.takeException(), isNull);
+      expect(mark, findsNothing);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text('2 item'))
+            .didExceedMaxLines,
+        isFalse,
+      );
+    });
+
+    testWidgets('names Langsung on an outlet whose default is GoFood', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart
+        ..setPricing(channels(outletDefault: 'ch_gofood'))
+        ..setSalesChannel('ch_direct')
+        ..add(product('a'));
+      await pumpNarrow(tester, r.cart, r.detail);
+
+      expect(tester.widget<PnBadge>(mark).text, 'Langsung');
     });
   });
 }

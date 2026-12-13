@@ -8,14 +8,19 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_pos/src/shift_gate.dart';
+import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
+import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/state/shift_controller.dart';
+import 'package:pos/till/cart_parking.dart';
 
 // Written new: the decision is spread over a page (two queries and a `useSyncExternalStore`)
 // and the gate's open form, so there is no single source to port. What is ported is the rule
@@ -60,12 +65,25 @@ void answer(
   transport.respond(settings(requireShift: requireShift));
 }
 
+/// Neither read is answered: the tablet has no connection.
+void offline(FakeApiTransport transport) => transport
+  ..fail(TransportException('down'))
+  ..fail(TransportException('down'));
+
+/// The device clock in these tests.
+final now = DateTime.utc(2026, 12, 13, 9);
+
 ({
   ShiftController controller,
   FakeApiTransport transport,
   FakeAnalytics analytics,
 })
-rig({String userId = 'u1'}) {
+rig({
+  String userId = 'u1',
+  TillCacheStore? store,
+  DateTime Function()? clock,
+  Future<CartParkOutcome> Function()? onShiftEnded,
+}) {
   final transport = FakeApiTransport();
   final analytics = FakeAnalytics();
   final controller = ShiftController(
@@ -73,6 +91,10 @@ rig({String userId = 'u1'}) {
     outletId: 'out_1',
     userId: userId,
     analytics: analytics,
+    copyStore: store,
+    companyId: 'co_1',
+    now: clock ?? () => now,
+    onShiftEnded: onShiftEnded,
   );
   addTearDown(controller.dispose);
   return (controller: controller, transport: transport, analytics: analytics);
@@ -273,6 +295,50 @@ void main() {
       expect(controller.gate, ShiftGateState.alreadyOpen);
     });
 
+    test('a refusal about the opening cash goes on that field, and is placed '
+        'there', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      answer(transport);
+      await controller.load();
+      transport.respond(
+        TransportResponse(
+          status: 422,
+          headers: {'content-type': 'application/json'},
+          body: jsonEncode({
+            'error': {
+              'message': 'Ditolak',
+              'details': [
+                {'field': 'opening_cash', 'message': 'Tidak boleh negatif'},
+              ],
+            },
+          }),
+        ),
+      );
+
+      await controller.open(0);
+
+      final SubmitProblem? problem = controller.openProblem;
+      expect(problem?.fieldErrors, {'opening_cash': 'Tidak boleh negatif'});
+      expect(problem?.placedOnFields, isTrue);
+      expect(problem?.mayHaveSucceeded, isFalse);
+
+      controller.openingCashEdited();
+      expect(controller.openProblem?.fieldErrors, isEmpty);
+    });
+
+    test('a server error may have opened it: it is not the server\'s to '
+        'explain', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      answer(transport);
+      await controller.load();
+      transport.respond(failure(500, 'boom'));
+      answer(transport);
+
+      await controller.open(0);
+
+      expect(controller.openProblem?.mayHaveSucceeded, isTrue);
+    });
+
     test('a refusal is final, so it does not read again', () async {
       final (:controller, :transport, analytics: _) = rig();
       answer(transport);
@@ -378,6 +444,388 @@ void main() {
     controller.dispose();
 
     await expectLater(opening, completes);
+  });
+
+  // The gate without a connection: the last answer it read, kept per company, outlet and cashier,
+  // opens the till only when the server did not answer at all, the copy is at most twelve hours
+  // old, and either the shift is the cashier's own and open or shifts are switched off.
+  group('without a connection', () {
+    /// A tablet that read [shift] and the settings [age] before [now], for cashier u1.
+    Future<FakeTillCacheStore> keptFrom({
+      String? shift,
+      bool requireShift = true,
+      Duration age = const Duration(hours: 1),
+    }) async {
+      final store = FakeTillCacheStore();
+      final earlier = rig(store: store, clock: () => now.subtract(age));
+      answer(earlier.transport, shift: shift, requireShift: requireShift);
+      await earlier.controller.load();
+      return store;
+    }
+
+    test(
+      'every read that worked is kept for the cashier at this outlet',
+      () async {
+        final store = FakeTillCacheStore();
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        answer(transport, shift: shiftJson());
+
+        await controller.load();
+
+        final kept = await store.readShiftContext('co_1', 'out_1', 'u1');
+        expect(kept?.shift?.id, 's1');
+        expect(kept?.preferences.requireShift, isTrue);
+        expect(kept?.savedAt, now);
+        expect(await store.readShiftContext('co_1', 'out_1', 'u2'), isNull);
+        expect(controller.keptAt, isNull);
+      },
+    );
+
+    test(
+      'opens on the cashier own open shift, and says it is the kept one',
+      () async {
+        final store = await keptFrom(shift: shiftJson());
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        offline(transport);
+
+        await controller.load();
+
+        expect(controller.state, isA<Ready<ShiftContext>>());
+        expect(controller.activeShift?.id, 's1');
+        expect(controller.keptAt, now.subtract(const Duration(hours: 1)));
+        // Still the cashier's conscious decision to continue it (F6), as with a server answer.
+        expect(controller.gate, ShiftGateState.alreadyOpen);
+        controller.resume();
+        expect(controller.gate, ShiftGateState.cart);
+      },
+    );
+
+    test('opens with shifts switched off, with no shift kept', () async {
+      final store = await keptFrom(requireShift: false);
+      final (:controller, :transport, analytics: _) = rig(store: store);
+      offline(transport);
+
+      await controller.load();
+
+      expect(controller.gate, ShiftGateState.cart);
+      expect(controller.keptAt, isNotNull);
+    });
+
+    test('a copy of exactly twelve hours still opens', () async {
+      final store = await keptFrom(
+        shift: shiftJson(),
+        age: const Duration(hours: 12),
+      );
+      final (:controller, :transport, analytics: _) = rig(store: store);
+      offline(transport);
+
+      await controller.load();
+
+      expect(controller.state, isA<Ready<ShiftContext>>());
+    });
+
+    test(
+      'a copy older than twelve hours does not: the connection is asked for',
+      () async {
+        final store = await keptFrom(
+          shift: shiftJson(),
+          age: const Duration(hours: 12, minutes: 1),
+        );
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        offline(transport);
+
+        await controller.load();
+
+        final state = controller.state;
+        expect(state, isA<Failed<ShiftContext>>());
+        expect(
+          (state as Failed<ShiftContext>).error,
+          isA<TransportException>(),
+        );
+        expect(controller.keptAt, isNull);
+      },
+    );
+
+    test('another cashier copy does not open this cashier till', () async {
+      final store = await keptFrom(shift: shiftJson());
+      final (:controller, :transport, analytics: _) = rig(
+        store: store,
+        userId: 'u2',
+      );
+      offline(transport);
+
+      await controller.load();
+
+      expect(controller.state, isA<Failed<ShiftContext>>());
+    });
+
+    test('a kept shift held by another cashier does not open it', () async {
+      final store = await keptFrom(shift: shiftJson(cashierId: 'someone_else'));
+      final (:controller, :transport, analytics: _) = rig(store: store);
+      offline(transport);
+
+      await controller.load();
+
+      expect(controller.state, isA<Failed<ShiftContext>>());
+    });
+
+    test('no shift kept while one is required does not open it', () async {
+      final store = await keptFrom();
+      final (:controller, :transport, analytics: _) = rig(store: store);
+      offline(transport);
+
+      await controller.load();
+
+      expect(controller.state, isA<Failed<ShiftContext>>());
+    });
+
+    test(
+      'a server that answered with an error is not hidden behind the copy',
+      () async {
+        final store = await keptFrom(shift: shiftJson());
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        transport.respond(failure(402, 'Langganan berakhir'));
+        transport.respond(failure(402, 'Langganan berakhir'));
+
+        await controller.load();
+
+        final state = controller.state;
+        expect(state, isA<Failed<ShiftContext>>());
+        expect((state as Failed<ShiftContext>).error, isA<ApiError>());
+        expect(controller.keptAt, isNull);
+      },
+    );
+
+    test('without a store, a dropped connection fails as before', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      offline(transport);
+
+      await controller.load();
+
+      expect(controller.state, isA<Failed<ShiftContext>>());
+    });
+
+    group('when the connection comes back', () {
+      test('reads again only while the gate stands on the copy', () async {
+        final (:controller, :transport, analytics: _) = rig();
+        answer(transport, requireShift: false);
+        await controller.load();
+
+        await controller.recheck();
+
+        expect(transport.requests, hasLength(2));
+      });
+
+      test(
+        'the shift still open: the till stays, and the copy is gone',
+        () async {
+          final store = await keptFrom(shift: shiftJson());
+          final (:controller, :transport, analytics: _) = rig(store: store);
+          offline(transport);
+          await controller.load();
+          controller.resume();
+
+          answer(transport, shift: shiftJson());
+          await controller.recheck();
+
+          expect(controller.keptAt, isNull);
+          expect(controller.gate, ShiftGateState.cart);
+          expect(controller.shiftEndedElsewhere, isFalse);
+        },
+      );
+
+      test('the shift closed elsewhere: the cashier is told, and the till '
+          'gives way to the shift screen', () async {
+        final store = await keptFrom(shift: shiftJson());
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        offline(transport);
+        await controller.load();
+        controller.resume();
+
+        answer(transport);
+        await controller.recheck();
+
+        expect(controller.keptAt, isNull);
+        expect(controller.gate, ShiftGateState.shiftRequired);
+        expect(controller.shiftEndedElsewhere, isTrue);
+      });
+
+      test('another shift opened meanwhile is not the one continued', () async {
+        final store = await keptFrom(shift: shiftJson());
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        offline(transport);
+        await controller.load();
+        controller.resume();
+
+        answer(transport, shift: shiftJson(id: 's2'));
+        await controller.recheck();
+
+        expect(controller.gate, ShiftGateState.alreadyOpen);
+        expect(controller.shiftEndedElsewhere, isTrue);
+      });
+
+      test('still no connection: the till keeps selling on the copy', () async {
+        final store = await keptFrom(shift: shiftJson());
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        offline(transport);
+        await controller.load();
+        controller.resume();
+
+        offline(transport);
+        await controller.recheck();
+
+        expect(controller.gate, ShiftGateState.cart);
+        expect(controller.keptAt, isNotNull);
+        expect(controller.shiftEndedElsewhere, isFalse);
+      });
+
+      test(
+        'the notice goes once the cashier opens or continues a shift',
+        () async {
+          final store = await keptFrom(shift: shiftJson());
+          final (:controller, :transport, analytics: _) = rig(store: store);
+          offline(transport);
+          await controller.load();
+          controller.resume();
+          answer(transport, shift: shiftJson(id: 's2'));
+          await controller.recheck();
+
+          controller.resume();
+
+          expect(controller.shiftEndedElsewhere, isFalse);
+        },
+      );
+    });
+
+    test(
+      'opening a shift without a connection says so, and keeps nothing',
+      () async {
+        final store = FakeTillCacheStore();
+        final (:controller, :transport, analytics: _) = rig(store: store);
+        answer(transport);
+        await controller.load();
+        final writes = store.shiftWrites;
+        transport.fail(TransportException('down'));
+
+        await controller.open(0);
+
+        expect(controller.openProblem?.message, isNull);
+        expect(controller.openProblem, isNotNull);
+        expect(store.shiftWrites, writes);
+      },
+    );
+  });
+
+  // The shift the till sells into turned out to be closed elsewhere: the basket is parked before
+  // the till gives way, because leaving was not the cashier's choice.
+  group('when the shift turns out to be gone', () {
+    /// A controller selling into the cashier's own shift s1, read from the server.
+    Future<
+      ({
+        ShiftController controller,
+        FakeApiTransport transport,
+        List<ShiftGateState> gatesWhenParked,
+      })
+    >
+    selling({CartParkOutcome parked = CartParkOutcome.held}) async {
+      final gates = <ShiftGateState>[];
+      late final ShiftController controller;
+      final r = rig(
+        onShiftEnded: () async {
+          gates.add(controller.gate);
+          return parked;
+        },
+      );
+      controller = r.controller;
+      answer(r.transport, shift: shiftJson());
+      await controller.load();
+      controller.resume();
+      return (
+        controller: controller,
+        transport: r.transport,
+        gatesWhenParked: gates,
+      );
+    }
+
+    test('a refused sale reads the shift again, even on the server own '
+        'answer', () async {
+      final (:controller, :transport, gatesWhenParked: _) = await selling();
+
+      answer(transport, shift: shiftJson());
+      await controller.confirmShift();
+
+      expect(transport.requests, hasLength(4));
+      expect(controller.gate, ShiftGateState.cart);
+      expect(controller.shiftEndedElsewhere, isFalse);
+    });
+
+    test('the basket is parked while the till is still there, then the '
+        'cashier goes to the shift screen and is told', () async {
+      final (:controller, :transport, :gatesWhenParked) = await selling();
+
+      answer(transport);
+      await controller.confirmShift();
+
+      expect(gatesWhenParked, [ShiftGateState.cart]);
+      expect(controller.gate, ShiftGateState.shiftRequired);
+      expect(controller.shiftEndedElsewhere, isTrue);
+      expect(controller.cartParked, CartParkOutcome.held);
+    });
+
+    test('parks once, not at every read that follows', () async {
+      final (:controller, :transport, :gatesWhenParked) = await selling();
+      answer(transport);
+      await controller.confirmShift();
+
+      answer(transport);
+      await controller.confirmShift();
+
+      expect(gatesWhenParked, hasLength(1));
+    });
+
+    test('a shift closed from inside the app parks nothing', () async {
+      final (:controller, :transport, :gatesWhenParked) = await selling();
+
+      answer(transport);
+      await controller.load();
+
+      expect(gatesWhenParked, isEmpty);
+      expect(controller.shiftEndedElsewhere, isFalse);
+    });
+
+    test(
+      'with shifts switched off the till stays, and nothing is parked',
+      () async {
+        var parks = 0;
+        final (:controller, :transport, analytics: _) = rig(
+          onShiftEnded: () async {
+            parks++;
+            return CartParkOutcome.held;
+          },
+        );
+        answer(transport, shift: shiftJson(), requireShift: false);
+        await controller.load();
+
+        answer(transport, requireShift: false);
+        await controller.confirmShift();
+
+        expect(controller.gate, ShiftGateState.cart);
+        expect(parks, 0);
+      },
+    );
+
+    test('opening a new shift forgets what was parked', () async {
+      final (:controller, :transport, gatesWhenParked: _) = await selling();
+      answer(transport);
+      await controller.confirmShift();
+
+      transport.respond(ok(shiftJson(id: 's2')));
+      answer(transport, shift: shiftJson(id: 's2'));
+      await controller.open(0);
+
+      expect(controller.cartParked, isNull);
+      expect(controller.shiftEndedElsewhere, isFalse);
+    });
   });
 
   group('analytics', () {

@@ -20,6 +20,12 @@ import 'package:pn_types/src/pos_shift.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 
+/// A field of the form the rules can find missing.
+enum CashMovementField { amount, reason, account }
+
+/// The server field names the form shows a message under (`CashMovementDTO`).
+const cashMovementFields = ['type', 'amount', 'reason', 'account_id'];
+
 /// The state behind recording money that enters or leaves the drawer without a sale.
 class CashMovementController extends ChangeNotifier {
   CashMovementController({
@@ -78,21 +84,26 @@ class CashMovementController extends ChangeNotifier {
 
   void setType(CashMovementType value) {
     type = value;
-    notifyListeners();
+    _edited('type');
   }
 
   void setAmount(int value) {
     amount = value;
-    notifyListeners();
+    _edited('amount');
   }
 
   void setReason(String value) {
     reason = value;
-    notifyListeners();
+    _edited('reason');
   }
 
   void pickAccount(ChartOfAccount? picked) {
     account = picked;
+    _edited('account_id');
+  }
+
+  void _edited(String field) {
+    problem = problem?.withoutField(field);
     notifyListeners();
   }
 
@@ -109,11 +120,23 @@ class CashMovementController extends ChangeNotifier {
   /// refused by the server after everything was typed.
   bool get isSettingsReady => settings.state is Ready<POSPreferences>;
 
-  bool get canSubmit =>
-      amount > 0 &&
-      reason.trim().isNotEmpty &&
-      (!requireAccount || account != null) &&
-      isSettingsReady;
+  /// Whether a save has been tried: what is missing is said only from then on, so the form does not
+  /// open in red over fields the cashier has not reached.
+  bool showErrors = false;
+
+  /// The fields the rules still need filled in, once a save has been tried. The screen words them:
+  /// this controller has no language.
+  Set<CashMovementField> get missing =>
+      showErrors ? _missingNow : const <CashMovementField>{};
+
+  Set<CashMovementField> get _missingNow => {
+    if (amount <= 0) CashMovementField.amount,
+    if (reason.trim().isEmpty) CashMovementField.reason,
+    if (requireAccount && account == null) CashMovementField.account,
+  };
+
+  /// The server's message for each field it refused, by its JSON name.
+  Map<String, String> get fieldErrors => problem?.fieldErrors ?? const {};
 
   bool isRecorded = false;
   bool isSubmitting = false;
@@ -121,17 +144,19 @@ class CashMovementController extends ChangeNotifier {
 
   /// Records the movement with what is entered now.
   ///
-  /// Throws a [StateError] when the rules do not allow it: the screen keeps the button disabled
-  /// until they do, so arriving here means something skipped that.
+  /// With a field missing it sends nothing and turns [showErrors] on, so each field says what it
+  /// needs. Before the settings are read it sends nothing either: the button waits for them.
   ///
   /// There is no `client_ref` on this endpoint, so a write whose answer was lost cannot be repeated
   /// safely, and [problem] says it may have been recorded rather than that it was not.
   Future<void> submit() async {
-    if (!canSubmit) {
-      throw StateError('The cash movement is not ready to be recorded.');
-    }
     // Asked again while one is on its way, it does nothing: a double tap must not record twice.
-    if (isSubmitting) return;
+    if (isSubmitting || !isSettingsReady) return;
+    if (_missingNow.isNotEmpty) {
+      showErrors = true;
+      notifyListeners();
+      return;
+    }
     isSubmitting = true;
     problem = null;
     notifyListeners();
@@ -152,7 +177,7 @@ class CashMovementController extends ChangeNotifier {
         parameters: {'type': type.name},
       );
     } on ApiError catch (failure) {
-      problem = SubmitProblem.answered(failure);
+      problem = SubmitProblem.answered(failure, fields: cashMovementFields);
     } on TransportException {
       problem = const SubmitProblem.noAnswer();
     } finally {

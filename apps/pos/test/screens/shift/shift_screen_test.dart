@@ -19,9 +19,13 @@ import 'package:pn_types/src/session.dart';
 import 'package:pn_types/src/tenant.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
-import 'package:pos/branding/company_avatar.dart';
+import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
+import 'package:pn_pos/src/pos_serial_warning.dart';
+import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/shift/cash_movement_sheet.dart';
 import 'package:pos/screens/shift/close_shift_screen.dart';
@@ -82,6 +86,7 @@ Map<String, Object?> shiftBody({
 Map<String, Object?> summaryBody({
   String status = 'OPEN',
   Map<String, Object?>? byMethod,
+  Map<String, Object?>? methodNames,
   num? counted,
   num? variance,
   String? notes,
@@ -109,6 +114,7 @@ Map<String, Object?> summaryBody({
   'cash_out': 5000,
   'cash_drop': 10000,
   'sales_by_method': byMethod ?? {'CASH': 120000, 'QRIS': 80000},
+  'method_names': ?methodNames,
   'non_cash_tenders': <Object?>[],
   'product_sales': <Object?>[],
 };
@@ -191,7 +197,7 @@ const _queueDraft = POSCheckoutDTO(
       price: 15000,
     ),
   ],
-  payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+  payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
 );
 
 PendingSale queueEntry({
@@ -275,11 +281,13 @@ Future<Rig> pumpShift(
   ThemeMode theme = ThemeMode.light,
   bool settle = true,
   PosSession? session,
+  Widget Function(Widget app)? wrap,
 }) async {
   useSize(tester, size, textScale);
   final rig = Rig(storedSession(session ?? signedIn));
   await rig.theme.select(theme);
-  await tester.pumpWidget(appWith(rig, http));
+  final app = appWith(rig, http);
+  await tester.pumpWidget(wrap?.call(app) ?? app);
   await tester.pumpAndSettle();
   await tester.tap(find.text('open shift screen'));
   if (settle) {
@@ -359,7 +367,7 @@ void main() {
       await pumpShift(tester, http);
 
       expect(find.text(l10n.shiftDetailNone), findsOneWidget);
-      expect(http.calls, hasLength(1));
+      expect(http.calls.where((c) => c.path != profilePath), hasLength(1));
     });
 
     testWidgets('another cashier\'s shift: says whose it is, shows no figures '
@@ -380,7 +388,7 @@ void main() {
       );
       expect(find.text(l10n.shiftDetailExpectedCash), findsNothing);
       // The shift, and what this cashier may do; none of the drawer's figures.
-      expect(http.calls, hasLength(2));
+      expect(http.calls.where((c) => c.path != profilePath), hasLength(2));
     });
 
     testWidgets('an owner sees the figures of a shift another cashier holds', (
@@ -461,7 +469,7 @@ void main() {
     // The avatar went into a trailing slot that already held the shift's own status. Wrapping
     // rather than replacing is what keeps the cashier able to see whether the drawer is open
     // from the header.
-    testWidgets('keeps the shift status beside the company avatar', (
+    testWidgets('keeps the shift status beside the user avatar', (
       tester,
     ) async {
       final http = RoutedHttp();
@@ -469,7 +477,7 @@ void main() {
 
       await pumpShift(tester, http);
 
-      expect(find.byType(CompanyAvatar), findsOneWidget);
+      expect(find.byType(UserAvatar), findsOneWidget);
       expect(find.text(l10n.shiftDetailOpen), findsOneWidget);
     });
 
@@ -583,9 +591,25 @@ void main() {
       expect(find.text(l10n.shiftDetailVarianceNone), findsOneWidget);
     });
 
-    testWidgets('sales by method: each method named, an old one as it is', (
-      tester,
-    ) async {
+    testWidgets('sales by method: a method the company added is named as the '
+        'server named it', (tester) async {
+      final http = RoutedHttp();
+      backend(
+        http,
+        summary: summaryBody(
+          byMethod: {'CASH': 120000, '01JPM': 60000},
+          methodNames: {'CASH': 'Tunai', '01JPM': 'Dompet Toko'},
+        ),
+      );
+
+      await pumpShift(tester, http, size: const Size(1280, 1600));
+
+      expect(find.text('Dompet Toko'), findsOneWidget);
+      expect(find.text('01JPM'), findsNothing);
+    });
+
+    testWidgets('sales by method: each method named, an old one in the '
+        'cashier words', (tester) async {
       final http = RoutedHttp();
       backend(
         http,
@@ -599,7 +623,7 @@ void main() {
 
       expect(find.text(l10n.posTenderMethodCASH), findsOneWidget);
       expect(find.text(l10n.posTenderMethodQRIS), findsOneWidget);
-      expect(find.text('GIRO'), findsOneWidget);
+      expect(find.text(l10n.posTenderMethodGIRO), findsOneWidget);
       expect(find.text(money(120000)), findsOneWidget);
       expect(find.text(money(20000)), findsWidgets);
     });
@@ -666,6 +690,45 @@ void main() {
       await pumpShift(tester, http);
 
       expect(find.text(l10n.shiftDetailSaleVoided), findsOneWidget);
+    });
+
+    testWidgets('a sale the server posted without some numbers is marked, '
+        'and only that one', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      final store = FakeSerialWarningStore();
+      await store.put(
+        const SerialWarningEntry(
+          companyId: 'comp_1',
+          clientRef: 'REF-1',
+          saleId: 'a',
+          saleNumber: 'POS-a',
+          paidAt: '2026-09-20T03:00:00.000Z',
+          warnings: [
+            POSSerialWarning(lineNo: 1, number: 'IMEI-2', code: 'serial_x'),
+          ],
+        ),
+      );
+
+      await pumpShift(
+        tester,
+        http,
+        wrap: (app) =>
+            SerialWarningsScope(store: store, companyId: 'comp_1', child: app),
+      );
+
+      expect(find.byKey(const Key('sale-warned-a')), findsOneWidget);
+      expect(find.text(l10n.serialWarnedBadge), findsOneWidget);
+      expect(find.byKey(const Key('sale-warned-b')), findsNothing);
+    });
+
+    testWidgets('without notes no sale is marked', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+
+      await pumpShift(tester, http);
+
+      expect(find.text(l10n.serialWarnedBadge), findsNothing);
     });
 
     testWidgets('a shift with no sales says so', (tester) async {

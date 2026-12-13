@@ -287,6 +287,587 @@ as num,
 
 
 /// @nodoc
+mixin _$BundleRecipeProduct {
+
+ String? get id; String? get name;@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) SerialTracking? get serialTracking;
+/// Create a copy of BundleRecipeProduct
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BundleRecipeProductCopyWith<BundleRecipeProduct> get copyWith => _$BundleRecipeProductCopyWithImpl<BundleRecipeProduct>(this as BundleRecipeProduct, _$identity);
+
+  /// Serializes this BundleRecipeProduct to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as BundleRecipeProduct;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BundleRecipeProduct&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.serialTracking, _this.serialTracking) || other.serialTracking == _this.serialTracking));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as BundleRecipeProduct;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.serialTracking);
+}
+
+@override
+String toString() {
+  final _this = this as BundleRecipeProduct;
+  return 'BundleRecipeProduct(id: ${_this.id}, name: ${_this.name}, serialTracking: ${_this.serialTracking})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BundleRecipeProductCopyWith<$Res>  {
+  factory $BundleRecipeProductCopyWith(BundleRecipeProduct value, $Res Function(BundleRecipeProduct) _then) = _$BundleRecipeProductCopyWithImpl;
+@useResult
+$Res call({
+ String? id, String? name,@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) SerialTracking? serialTracking
+});
+
+
+
+
+}
+/// @nodoc
+class _$BundleRecipeProductCopyWithImpl<$Res>
+    implements $BundleRecipeProductCopyWith<$Res> {
+  _$BundleRecipeProductCopyWithImpl(this._self, this._then);
+
+  final BundleRecipeProduct _self;
+  final $Res Function(BundleRecipeProduct) _then;
+
+/// Create a copy of BundleRecipeProduct
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? name = freezed,Object? serialTracking = freezed,}) {
+  return _then(BundleRecipeProduct(
+id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String?,serialTracking: freezed == serialTracking ? _self.serialTracking : serialTracking // ignore: cast_nullable_to_non_nullable
+as SerialTracking?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [BundleRecipeProduct].
+extension BundleRecipeProductPatterns on BundleRecipeProduct {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _BundleRecipeProduct value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _BundleRecipeProduct() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _BundleRecipeProduct value)  $default,){
+final _that = this;
+switch (_that) {
+case _BundleRecipeProduct():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _BundleRecipeProduct value)?  $default,){
+final _that = this;
+switch (_that) {
+case _BundleRecipeProduct() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? id,  String? name, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  SerialTracking? serialTracking)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _BundleRecipeProduct() when $default != null:
+return $default(_that.id,_that.name,_that.serialTracking);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? id,  String? name, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  SerialTracking? serialTracking)  $default,) {final _that = this;
+switch (_that) {
+case _BundleRecipeProduct():
+return $default(_that.id,_that.name,_that.serialTracking);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? id,  String? name, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  SerialTracking? serialTracking)?  $default,) {final _that = this;
+switch (_that) {
+case _BundleRecipeProduct() when $default != null:
+return $default(_that.id,_that.name,_that.serialTracking);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _BundleRecipeProduct implements BundleRecipeProduct {
+  const _BundleRecipeProduct({this.id, this.name, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.serialTracking});
+  factory _BundleRecipeProduct.fromJson(Map<String, dynamic> json) => _$BundleRecipeProductFromJson(json);
+
+@override final  String? id;
+@override final  String? name;
+@override@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  SerialTracking? serialTracking;
+
+/// Create a copy of BundleRecipeProduct
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BundleRecipeProductCopyWith<_BundleRecipeProduct> get copyWith => __$BundleRecipeProductCopyWithImpl<_BundleRecipeProduct>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$BundleRecipeProductToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BundleRecipeProduct&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.serialTracking, serialTracking) || other.serialTracking == serialTracking));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,name,serialTracking);
+}
+
+@override
+String toString() {
+    return 'BundleRecipeProduct(id: $id, name: $name, serialTracking: $serialTracking)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BundleRecipeProductCopyWith<$Res> implements $BundleRecipeProductCopyWith<$Res> {
+  factory _$BundleRecipeProductCopyWith(_BundleRecipeProduct value, $Res Function(_BundleRecipeProduct) _then) = __$BundleRecipeProductCopyWithImpl;
+@override @useResult
+$Res call({
+ String? id, String? name,@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) SerialTracking? serialTracking
+});
+
+
+
+
+}
+/// @nodoc
+class __$BundleRecipeProductCopyWithImpl<$Res>
+    implements _$BundleRecipeProductCopyWith<$Res> {
+  __$BundleRecipeProductCopyWithImpl(this._self, this._then);
+
+  final _BundleRecipeProduct _self;
+  final $Res Function(_BundleRecipeProduct) _then;
+
+/// Create a copy of BundleRecipeProduct
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? name = freezed,Object? serialTracking = freezed,}) {
+  return _then(_BundleRecipeProduct(
+id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String?,serialTracking: freezed == serialTracking ? _self.serialTracking : serialTracking // ignore: cast_nullable_to_non_nullable
+as SerialTracking?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$BundleRecipeRow {
+
+@JsonKey(name: 'product_id') String get productId;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ProductType? get type;/// Recipe quantity per one bundle, in the leaf's unit; absent for a service leaf.
+ num? get quantity; BundleRecipeProduct? get product;
+/// Create a copy of BundleRecipeRow
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BundleRecipeRowCopyWith<BundleRecipeRow> get copyWith => _$BundleRecipeRowCopyWithImpl<BundleRecipeRow>(this as BundleRecipeRow, _$identity);
+
+  /// Serializes this BundleRecipeRow to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as BundleRecipeRow;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BundleRecipeRow&&(identical(other.productId, _this.productId) || other.productId == _this.productId)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.quantity, _this.quantity) || other.quantity == _this.quantity)&&(identical(other.product, _this.product) || other.product == _this.product));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as BundleRecipeRow;
+  return Object.hash(runtimeType,_this.productId,_this.type,_this.quantity,_this.product);
+}
+
+@override
+String toString() {
+  final _this = this as BundleRecipeRow;
+  return 'BundleRecipeRow(productId: ${_this.productId}, type: ${_this.type}, quantity: ${_this.quantity}, product: ${_this.product})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BundleRecipeRowCopyWith<$Res>  {
+  factory $BundleRecipeRowCopyWith(BundleRecipeRow value, $Res Function(BundleRecipeRow) _then) = _$BundleRecipeRowCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(name: 'product_id') String productId,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ProductType? type, num? quantity, BundleRecipeProduct? product
+});
+
+
+$BundleRecipeProductCopyWith<$Res>? get product;
+
+}
+/// @nodoc
+class _$BundleRecipeRowCopyWithImpl<$Res>
+    implements $BundleRecipeRowCopyWith<$Res> {
+  _$BundleRecipeRowCopyWithImpl(this._self, this._then);
+
+  final BundleRecipeRow _self;
+  final $Res Function(BundleRecipeRow) _then;
+
+/// Create a copy of BundleRecipeRow
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? productId = null,Object? type = freezed,Object? quantity = freezed,Object? product = freezed,}) {
+  return _then(BundleRecipeRow(
+productId: null == productId ? _self.productId : productId // ignore: cast_nullable_to_non_nullable
+as String,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as ProductType?,quantity: freezed == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
+as num?,product: freezed == product ? _self.product : product // ignore: cast_nullable_to_non_nullable
+as BundleRecipeProduct?,
+  ));
+}
+/// Create a copy of BundleRecipeRow
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$BundleRecipeProductCopyWith<$Res>? get product {
+    if (_self.product == null) {
+    return null;
+  }
+
+  return $BundleRecipeProductCopyWith<$Res>(_self.product!, (value) {
+    return _then(_self.copyWith(product: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [BundleRecipeRow].
+extension BundleRecipeRowPatterns on BundleRecipeRow {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _BundleRecipeRow value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _BundleRecipeRow() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _BundleRecipeRow value)  $default,){
+final _that = this;
+switch (_that) {
+case _BundleRecipeRow():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _BundleRecipeRow value)?  $default,){
+final _that = this;
+switch (_that) {
+case _BundleRecipeRow() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  num? quantity,  BundleRecipeProduct? product)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _BundleRecipeRow() when $default != null:
+return $default(_that.productId,_that.type,_that.quantity,_that.product);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  num? quantity,  BundleRecipeProduct? product)  $default,) {final _that = this;
+switch (_that) {
+case _BundleRecipeRow():
+return $default(_that.productId,_that.type,_that.quantity,_that.product);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  num? quantity,  BundleRecipeProduct? product)?  $default,) {final _that = this;
+switch (_that) {
+case _BundleRecipeRow() when $default != null:
+return $default(_that.productId,_that.type,_that.quantity,_that.product);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+@JsonSerializable(explicitToJson: true)
+class _BundleRecipeRow implements BundleRecipeRow {
+  const _BundleRecipeRow({@JsonKey(name: 'product_id') required this.productId, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.type, this.quantity, this.product});
+  factory _BundleRecipeRow.fromJson(Map<String, dynamic> json) => _$BundleRecipeRowFromJson(json);
+
+@override@JsonKey(name: 'product_id') final  String productId;
+@override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  ProductType? type;
+/// Recipe quantity per one bundle, in the leaf's unit; absent for a service leaf.
+@override final  num? quantity;
+@override final  BundleRecipeProduct? product;
+
+/// Create a copy of BundleRecipeRow
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BundleRecipeRowCopyWith<_BundleRecipeRow> get copyWith => __$BundleRecipeRowCopyWithImpl<_BundleRecipeRow>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$BundleRecipeRowToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BundleRecipeRow&&(identical(other.productId, productId) || other.productId == productId)&&(identical(other.type, type) || other.type == type)&&(identical(other.quantity, quantity) || other.quantity == quantity)&&(identical(other.product, product) || other.product == product));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,productId,type,quantity,product);
+}
+
+@override
+String toString() {
+    return 'BundleRecipeRow(productId: $productId, type: $type, quantity: $quantity, product: $product)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BundleRecipeRowCopyWith<$Res> implements $BundleRecipeRowCopyWith<$Res> {
+  factory _$BundleRecipeRowCopyWith(_BundleRecipeRow value, $Res Function(_BundleRecipeRow) _then) = __$BundleRecipeRowCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(name: 'product_id') String productId,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ProductType? type, num? quantity, BundleRecipeProduct? product
+});
+
+
+@override $BundleRecipeProductCopyWith<$Res>? get product;
+
+}
+/// @nodoc
+class __$BundleRecipeRowCopyWithImpl<$Res>
+    implements _$BundleRecipeRowCopyWith<$Res> {
+  __$BundleRecipeRowCopyWithImpl(this._self, this._then);
+
+  final _BundleRecipeRow _self;
+  final $Res Function(_BundleRecipeRow) _then;
+
+/// Create a copy of BundleRecipeRow
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? productId = null,Object? type = freezed,Object? quantity = freezed,Object? product = freezed,}) {
+  return _then(_BundleRecipeRow(
+productId: null == productId ? _self.productId : productId // ignore: cast_nullable_to_non_nullable
+as String,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as ProductType?,quantity: freezed == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
+as num?,product: freezed == product ? _self.product : product // ignore: cast_nullable_to_non_nullable
+as BundleRecipeProduct?,
+  ));
+}
+
+/// Create a copy of BundleRecipeRow
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$BundleRecipeProductCopyWith<$Res>? get product {
+    if (_self.product == null) {
+    return null;
+  }
+
+  return $BundleRecipeProductCopyWith<$Res>(_self.product!, (value) {
+    return _then(_self.copyWith(product: value));
+  });
+}
+}
+
+
+/// @nodoc
 mixin _$ProductUnit {
 
  String? get id;@JsonKey(name: 'conversion_ratio') num get conversionRatio;
@@ -582,7 +1163,12 @@ mixin _$Product {
 @JsonKey(name: 'category_id') String? get categoryId;@JsonKey(name: 'merek_id') String? get merekId;/// Quantity-tier prices of a price adjustment apply to this product.
 @JsonKey(name: 'wholesale_enabled') bool get wholesaleEnabled;/// The starting discount of this product, as a canonical formula such as "10+5".
 @JsonKey(name: 'default_discount_formula') String? get defaultDiscountFormula;/// The product's unit, for how many base units one sold unit holds.
- ProductUnit? get unit;
+ ProductUnit? get unit;/// Whether the product carries numbers (IMEI or production lot) and which kind; null when
+/// it carries none. A tracking this build does not know reads as null too.
+@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) SerialTracking? get serialTracking;/// A lot of this product carries an expiry date.
+@JsonKey(name: 'serial_use_expiry') bool get serialUseExpiry;/// The recipe of a BUNDLE, flattened to its leaves. Only `GET /products/:id` sends it, and
+/// only for bundles; the list endpoint never does. Null when absent.
+@JsonKey(name: 'bundle_components') List<BundleRecipeRow>? get bundleComponents;
 /// Create a copy of Product
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -596,20 +1182,20 @@ $ProductCopyWith<Product> get copyWith => _$ProductCopyWithImpl<Product>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Product;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Product&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.sku, _this.sku) || other.sku == _this.sku)&&(identical(other.barcode, _this.barcode) || other.barcode == _this.barcode)&&(identical(other.unitId, _this.unitId) || other.unitId == _this.unitId)&&(identical(other.sellPrice, _this.sellPrice) || other.sellPrice == _this.sellPrice)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.image, _this.image) || other.image == _this.image)&&(identical(other.taxId, _this.taxId) || other.taxId == _this.taxId)&&(identical(other.tax, _this.tax) || other.tax == _this.tax)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.merekId, _this.merekId) || other.merekId == _this.merekId)&&(identical(other.wholesaleEnabled, _this.wholesaleEnabled) || other.wholesaleEnabled == _this.wholesaleEnabled)&&(identical(other.defaultDiscountFormula, _this.defaultDiscountFormula) || other.defaultDiscountFormula == _this.defaultDiscountFormula)&&(identical(other.unit, _this.unit) || other.unit == _this.unit));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Product&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.sku, _this.sku) || other.sku == _this.sku)&&(identical(other.barcode, _this.barcode) || other.barcode == _this.barcode)&&(identical(other.unitId, _this.unitId) || other.unitId == _this.unitId)&&(identical(other.sellPrice, _this.sellPrice) || other.sellPrice == _this.sellPrice)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.image, _this.image) || other.image == _this.image)&&(identical(other.taxId, _this.taxId) || other.taxId == _this.taxId)&&(identical(other.tax, _this.tax) || other.tax == _this.tax)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.merekId, _this.merekId) || other.merekId == _this.merekId)&&(identical(other.wholesaleEnabled, _this.wholesaleEnabled) || other.wholesaleEnabled == _this.wholesaleEnabled)&&(identical(other.defaultDiscountFormula, _this.defaultDiscountFormula) || other.defaultDiscountFormula == _this.defaultDiscountFormula)&&(identical(other.unit, _this.unit) || other.unit == _this.unit)&&(identical(other.serialTracking, _this.serialTracking) || other.serialTracking == _this.serialTracking)&&(identical(other.serialUseExpiry, _this.serialUseExpiry) || other.serialUseExpiry == _this.serialUseExpiry)&&const DeepCollectionEquality().equals(other.bundleComponents, _this.bundleComponents));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Product;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.sku,_this.barcode,_this.unitId,_this.sellPrice,_this.type,_this.category,_this.image,_this.taxId,_this.tax,_this.isActive,_this.categoryId,_this.merekId,_this.wholesaleEnabled,_this.defaultDiscountFormula,_this.unit);
+  return Object.hashAll([runtimeType,_this.id,_this.name,_this.sku,_this.barcode,_this.unitId,_this.sellPrice,_this.type,_this.category,_this.image,_this.taxId,_this.tax,_this.isActive,_this.categoryId,_this.merekId,_this.wholesaleEnabled,_this.defaultDiscountFormula,_this.unit,_this.serialTracking,_this.serialUseExpiry,const DeepCollectionEquality().hash(_this.bundleComponents)]);
 }
 
 @override
 String toString() {
   final _this = this as Product;
-  return 'Product(id: ${_this.id}, name: ${_this.name}, sku: ${_this.sku}, barcode: ${_this.barcode}, unitId: ${_this.unitId}, sellPrice: ${_this.sellPrice}, type: ${_this.type}, category: ${_this.category}, image: ${_this.image}, taxId: ${_this.taxId}, tax: ${_this.tax}, isActive: ${_this.isActive}, categoryId: ${_this.categoryId}, merekId: ${_this.merekId}, wholesaleEnabled: ${_this.wholesaleEnabled}, defaultDiscountFormula: ${_this.defaultDiscountFormula}, unit: ${_this.unit})';
+  return 'Product(id: ${_this.id}, name: ${_this.name}, sku: ${_this.sku}, barcode: ${_this.barcode}, unitId: ${_this.unitId}, sellPrice: ${_this.sellPrice}, type: ${_this.type}, category: ${_this.category}, image: ${_this.image}, taxId: ${_this.taxId}, tax: ${_this.tax}, isActive: ${_this.isActive}, categoryId: ${_this.categoryId}, merekId: ${_this.merekId}, wholesaleEnabled: ${_this.wholesaleEnabled}, defaultDiscountFormula: ${_this.defaultDiscountFormula}, unit: ${_this.unit}, serialTracking: ${_this.serialTracking}, serialUseExpiry: ${_this.serialUseExpiry}, bundleComponents: ${_this.bundleComponents})';
 }
 
 
@@ -620,7 +1206,7 @@ abstract mixin class $ProductCopyWith<$Res>  {
   factory $ProductCopyWith(Product value, $Res Function(Product) _then) = _$ProductCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String? sku, String? barcode,@JsonKey(name: 'unit_id') String unitId,@JsonKey(name: 'sell_price') num? sellPrice,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ProductType? type, Category? category,@JsonKey(name: 'image') FileRef? image,@JsonKey(name: 'tax_id') String? taxId, ProductTax? tax,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'category_id') String? categoryId,@JsonKey(name: 'merek_id') String? merekId,@JsonKey(name: 'wholesale_enabled') bool wholesaleEnabled,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula, ProductUnit? unit
+ String id, String name, String? sku, String? barcode,@JsonKey(name: 'unit_id') String unitId,@JsonKey(name: 'sell_price') num? sellPrice,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ProductType? type, Category? category,@JsonKey(name: 'image') FileRef? image,@JsonKey(name: 'tax_id') String? taxId, ProductTax? tax,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'category_id') String? categoryId,@JsonKey(name: 'merek_id') String? merekId,@JsonKey(name: 'wholesale_enabled') bool wholesaleEnabled,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula, ProductUnit? unit,@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) SerialTracking? serialTracking,@JsonKey(name: 'serial_use_expiry') bool serialUseExpiry,@JsonKey(name: 'bundle_components') List<BundleRecipeRow>? bundleComponents
 });
 
 
@@ -637,7 +1223,7 @@ class _$ProductCopyWithImpl<$Res>
 
 /// Create a copy of Product
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? sku = freezed,Object? barcode = freezed,Object? unitId = null,Object? sellPrice = freezed,Object? type = freezed,Object? category = freezed,Object? image = freezed,Object? taxId = freezed,Object? tax = freezed,Object? isActive = freezed,Object? categoryId = freezed,Object? merekId = freezed,Object? wholesaleEnabled = null,Object? defaultDiscountFormula = freezed,Object? unit = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? sku = freezed,Object? barcode = freezed,Object? unitId = null,Object? sellPrice = freezed,Object? type = freezed,Object? category = freezed,Object? image = freezed,Object? taxId = freezed,Object? tax = freezed,Object? isActive = freezed,Object? categoryId = freezed,Object? merekId = freezed,Object? wholesaleEnabled = null,Object? defaultDiscountFormula = freezed,Object? unit = freezed,Object? serialTracking = freezed,Object? serialUseExpiry = null,Object? bundleComponents = freezed,}) {
   return _then(Product(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -656,7 +1242,10 @@ as String?,merekId: freezed == merekId ? _self.merekId : merekId // ignore: cast
 as String?,wholesaleEnabled: null == wholesaleEnabled ? _self.wholesaleEnabled : wholesaleEnabled // ignore: cast_nullable_to_non_nullable
 as bool,defaultDiscountFormula: freezed == defaultDiscountFormula ? _self.defaultDiscountFormula : defaultDiscountFormula // ignore: cast_nullable_to_non_nullable
 as String?,unit: freezed == unit ? _self.unit : unit // ignore: cast_nullable_to_non_nullable
-as ProductUnit?,
+as ProductUnit?,serialTracking: freezed == serialTracking ? _self.serialTracking : serialTracking // ignore: cast_nullable_to_non_nullable
+as SerialTracking?,serialUseExpiry: null == serialUseExpiry ? _self.serialUseExpiry : serialUseExpiry // ignore: cast_nullable_to_non_nullable
+as bool,bundleComponents: freezed == bundleComponents ? _self.bundleComponents : bundleComponents // ignore: cast_nullable_to_non_nullable
+as List<BundleRecipeRow>?,
   ));
 }
 /// Create a copy of Product
@@ -789,10 +1378,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String? sku,  String? barcode, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'sell_price')  num? sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  Category? category, @JsonKey(name: 'image')  FileRef? image, @JsonKey(name: 'tax_id')  String? taxId,  ProductTax? tax, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'category_id')  String? categoryId, @JsonKey(name: 'merek_id')  String? merekId, @JsonKey(name: 'wholesale_enabled')  bool wholesaleEnabled, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula,  ProductUnit? unit)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String? sku,  String? barcode, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'sell_price')  num? sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  Category? category, @JsonKey(name: 'image')  FileRef? image, @JsonKey(name: 'tax_id')  String? taxId,  ProductTax? tax, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'category_id')  String? categoryId, @JsonKey(name: 'merek_id')  String? merekId, @JsonKey(name: 'wholesale_enabled')  bool wholesaleEnabled, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula,  ProductUnit? unit, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  SerialTracking? serialTracking, @JsonKey(name: 'serial_use_expiry')  bool serialUseExpiry, @JsonKey(name: 'bundle_components')  List<BundleRecipeRow>? bundleComponents)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Product() when $default != null:
-return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.sellPrice,_that.type,_that.category,_that.image,_that.taxId,_that.tax,_that.isActive,_that.categoryId,_that.merekId,_that.wholesaleEnabled,_that.defaultDiscountFormula,_that.unit);case _:
+return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.sellPrice,_that.type,_that.category,_that.image,_that.taxId,_that.tax,_that.isActive,_that.categoryId,_that.merekId,_that.wholesaleEnabled,_that.defaultDiscountFormula,_that.unit,_that.serialTracking,_that.serialUseExpiry,_that.bundleComponents);case _:
   return orElse();
 
 }
@@ -810,10 +1399,10 @@ return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String? sku,  String? barcode, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'sell_price')  num? sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  Category? category, @JsonKey(name: 'image')  FileRef? image, @JsonKey(name: 'tax_id')  String? taxId,  ProductTax? tax, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'category_id')  String? categoryId, @JsonKey(name: 'merek_id')  String? merekId, @JsonKey(name: 'wholesale_enabled')  bool wholesaleEnabled, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula,  ProductUnit? unit)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String? sku,  String? barcode, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'sell_price')  num? sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  Category? category, @JsonKey(name: 'image')  FileRef? image, @JsonKey(name: 'tax_id')  String? taxId,  ProductTax? tax, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'category_id')  String? categoryId, @JsonKey(name: 'merek_id')  String? merekId, @JsonKey(name: 'wholesale_enabled')  bool wholesaleEnabled, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula,  ProductUnit? unit, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  SerialTracking? serialTracking, @JsonKey(name: 'serial_use_expiry')  bool serialUseExpiry, @JsonKey(name: 'bundle_components')  List<BundleRecipeRow>? bundleComponents)  $default,) {final _that = this;
 switch (_that) {
 case _Product():
-return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.sellPrice,_that.type,_that.category,_that.image,_that.taxId,_that.tax,_that.isActive,_that.categoryId,_that.merekId,_that.wholesaleEnabled,_that.defaultDiscountFormula,_that.unit);case _:
+return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.sellPrice,_that.type,_that.category,_that.image,_that.taxId,_that.tax,_that.isActive,_that.categoryId,_that.merekId,_that.wholesaleEnabled,_that.defaultDiscountFormula,_that.unit,_that.serialTracking,_that.serialUseExpiry,_that.bundleComponents);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -830,10 +1419,10 @@ return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String? sku,  String? barcode, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'sell_price')  num? sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  Category? category, @JsonKey(name: 'image')  FileRef? image, @JsonKey(name: 'tax_id')  String? taxId,  ProductTax? tax, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'category_id')  String? categoryId, @JsonKey(name: 'merek_id')  String? merekId, @JsonKey(name: 'wholesale_enabled')  bool wholesaleEnabled, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula,  ProductUnit? unit)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String? sku,  String? barcode, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'sell_price')  num? sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ProductType? type,  Category? category, @JsonKey(name: 'image')  FileRef? image, @JsonKey(name: 'tax_id')  String? taxId,  ProductTax? tax, @JsonKey(name: 'is_active')  bool? isActive, @JsonKey(name: 'category_id')  String? categoryId, @JsonKey(name: 'merek_id')  String? merekId, @JsonKey(name: 'wholesale_enabled')  bool wholesaleEnabled, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula,  ProductUnit? unit, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  SerialTracking? serialTracking, @JsonKey(name: 'serial_use_expiry')  bool serialUseExpiry, @JsonKey(name: 'bundle_components')  List<BundleRecipeRow>? bundleComponents)?  $default,) {final _that = this;
 switch (_that) {
 case _Product() when $default != null:
-return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.sellPrice,_that.type,_that.category,_that.image,_that.taxId,_that.tax,_that.isActive,_that.categoryId,_that.merekId,_that.wholesaleEnabled,_that.defaultDiscountFormula,_that.unit);case _:
+return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.sellPrice,_that.type,_that.category,_that.image,_that.taxId,_that.tax,_that.isActive,_that.categoryId,_that.merekId,_that.wholesaleEnabled,_that.defaultDiscountFormula,_that.unit,_that.serialTracking,_that.serialUseExpiry,_that.bundleComponents);case _:
   return null;
 
 }
@@ -845,7 +1434,7 @@ return $default(_that.id,_that.name,_that.sku,_that.barcode,_that.unitId,_that.s
 @JsonSerializable()
 
 class _Product implements Product {
-  const _Product({required this.id, required this.name, this.sku, this.barcode, @JsonKey(name: 'unit_id') required this.unitId, @JsonKey(name: 'sell_price') this.sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.type, this.category, @JsonKey(name: 'image') this.image, @JsonKey(name: 'tax_id') this.taxId, this.tax, @JsonKey(name: 'is_active') this.isActive, @JsonKey(name: 'category_id') this.categoryId, @JsonKey(name: 'merek_id') this.merekId, @JsonKey(name: 'wholesale_enabled') this.wholesaleEnabled = false, @JsonKey(name: 'default_discount_formula') this.defaultDiscountFormula, this.unit});
+  const _Product({required this.id, required this.name, this.sku, this.barcode, @JsonKey(name: 'unit_id') required this.unitId, @JsonKey(name: 'sell_price') this.sellPrice, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.type, this.category, @JsonKey(name: 'image') this.image, @JsonKey(name: 'tax_id') this.taxId, this.tax, @JsonKey(name: 'is_active') this.isActive, @JsonKey(name: 'category_id') this.categoryId, @JsonKey(name: 'merek_id') this.merekId, @JsonKey(name: 'wholesale_enabled') this.wholesaleEnabled = false, @JsonKey(name: 'default_discount_formula') this.defaultDiscountFormula, this.unit, @JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.serialTracking, @JsonKey(name: 'serial_use_expiry') this.serialUseExpiry = false, @JsonKey(name: 'bundle_components')  List<BundleRecipeRow>? bundleComponents}): _bundleComponents = bundleComponents;
   factory _Product.fromJson(Map<String, dynamic> json) => _$ProductFromJson(json);
 
 @override final  String id;
@@ -885,6 +1474,24 @@ class _Product implements Product {
 @override@JsonKey(name: 'default_discount_formula') final  String? defaultDiscountFormula;
 /// The product's unit, for how many base units one sold unit holds.
 @override final  ProductUnit? unit;
+/// Whether the product carries numbers (IMEI or production lot) and which kind; null when
+/// it carries none. A tracking this build does not know reads as null too.
+@override@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  SerialTracking? serialTracking;
+/// A lot of this product carries an expiry date.
+@override@JsonKey(name: 'serial_use_expiry') final  bool serialUseExpiry;
+/// The recipe of a BUNDLE, flattened to its leaves. Only `GET /products/:id` sends it, and
+/// only for bundles; the list endpoint never does. Null when absent.
+ final  List<BundleRecipeRow>? _bundleComponents;
+/// The recipe of a BUNDLE, flattened to its leaves. Only `GET /products/:id` sends it, and
+/// only for bundles; the list endpoint never does. Null when absent.
+@override@JsonKey(name: 'bundle_components') List<BundleRecipeRow>? get bundleComponents {
+  final value = _bundleComponents;
+  if (value == null) return null;
+  if (_bundleComponents is EqualUnmodifiableListView) return _bundleComponents;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
 
 /// Create a copy of Product
 /// with the given fields replaced by the non-null parameter values.
@@ -899,18 +1506,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Product&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.sku, sku) || other.sku == sku)&&(identical(other.barcode, barcode) || other.barcode == barcode)&&(identical(other.unitId, unitId) || other.unitId == unitId)&&(identical(other.sellPrice, sellPrice) || other.sellPrice == sellPrice)&&(identical(other.type, type) || other.type == type)&&(identical(other.category, category) || other.category == category)&&(identical(other.image, image) || other.image == image)&&(identical(other.taxId, taxId) || other.taxId == taxId)&&(identical(other.tax, tax) || other.tax == tax)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.merekId, merekId) || other.merekId == merekId)&&(identical(other.wholesaleEnabled, wholesaleEnabled) || other.wholesaleEnabled == wholesaleEnabled)&&(identical(other.defaultDiscountFormula, defaultDiscountFormula) || other.defaultDiscountFormula == defaultDiscountFormula)&&(identical(other.unit, unit) || other.unit == unit));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Product&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.sku, sku) || other.sku == sku)&&(identical(other.barcode, barcode) || other.barcode == barcode)&&(identical(other.unitId, unitId) || other.unitId == unitId)&&(identical(other.sellPrice, sellPrice) || other.sellPrice == sellPrice)&&(identical(other.type, type) || other.type == type)&&(identical(other.category, category) || other.category == category)&&(identical(other.image, image) || other.image == image)&&(identical(other.taxId, taxId) || other.taxId == taxId)&&(identical(other.tax, tax) || other.tax == tax)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.merekId, merekId) || other.merekId == merekId)&&(identical(other.wholesaleEnabled, wholesaleEnabled) || other.wholesaleEnabled == wholesaleEnabled)&&(identical(other.defaultDiscountFormula, defaultDiscountFormula) || other.defaultDiscountFormula == defaultDiscountFormula)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.serialTracking, serialTracking) || other.serialTracking == serialTracking)&&(identical(other.serialUseExpiry, serialUseExpiry) || other.serialUseExpiry == serialUseExpiry)&&const DeepCollectionEquality().equals(other.bundleComponents, _bundleComponents));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,sku,barcode,unitId,sellPrice,type,category,image,taxId,tax,isActive,categoryId,merekId,wholesaleEnabled,defaultDiscountFormula,unit);
+    return Object.hashAll([runtimeType,id,name,sku,barcode,unitId,sellPrice,type,category,image,taxId,tax,isActive,categoryId,merekId,wholesaleEnabled,defaultDiscountFormula,unit,serialTracking,serialUseExpiry,const DeepCollectionEquality().hash(_bundleComponents)]);
 }
 
 @override
 String toString() {
-    return 'Product(id: $id, name: $name, sku: $sku, barcode: $barcode, unitId: $unitId, sellPrice: $sellPrice, type: $type, category: $category, image: $image, taxId: $taxId, tax: $tax, isActive: $isActive, categoryId: $categoryId, merekId: $merekId, wholesaleEnabled: $wholesaleEnabled, defaultDiscountFormula: $defaultDiscountFormula, unit: $unit)';
+    return 'Product(id: $id, name: $name, sku: $sku, barcode: $barcode, unitId: $unitId, sellPrice: $sellPrice, type: $type, category: $category, image: $image, taxId: $taxId, tax: $tax, isActive: $isActive, categoryId: $categoryId, merekId: $merekId, wholesaleEnabled: $wholesaleEnabled, defaultDiscountFormula: $defaultDiscountFormula, unit: $unit, serialTracking: $serialTracking, serialUseExpiry: $serialUseExpiry, bundleComponents: $bundleComponents)';
 }
 
 
@@ -921,7 +1528,7 @@ abstract mixin class _$ProductCopyWith<$Res> implements $ProductCopyWith<$Res> {
   factory _$ProductCopyWith(_Product value, $Res Function(_Product) _then) = __$ProductCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String? sku, String? barcode,@JsonKey(name: 'unit_id') String unitId,@JsonKey(name: 'sell_price') num? sellPrice,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ProductType? type, Category? category,@JsonKey(name: 'image') FileRef? image,@JsonKey(name: 'tax_id') String? taxId, ProductTax? tax,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'category_id') String? categoryId,@JsonKey(name: 'merek_id') String? merekId,@JsonKey(name: 'wholesale_enabled') bool wholesaleEnabled,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula, ProductUnit? unit
+ String id, String name, String? sku, String? barcode,@JsonKey(name: 'unit_id') String unitId,@JsonKey(name: 'sell_price') num? sellPrice,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ProductType? type, Category? category,@JsonKey(name: 'image') FileRef? image,@JsonKey(name: 'tax_id') String? taxId, ProductTax? tax,@JsonKey(name: 'is_active') bool? isActive,@JsonKey(name: 'category_id') String? categoryId,@JsonKey(name: 'merek_id') String? merekId,@JsonKey(name: 'wholesale_enabled') bool wholesaleEnabled,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula, ProductUnit? unit,@JsonKey(name: 'serial_tracking', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) SerialTracking? serialTracking,@JsonKey(name: 'serial_use_expiry') bool serialUseExpiry,@JsonKey(name: 'bundle_components') List<BundleRecipeRow>? bundleComponents
 });
 
 
@@ -938,7 +1545,7 @@ class __$ProductCopyWithImpl<$Res>
 
 /// Create a copy of Product
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? sku = freezed,Object? barcode = freezed,Object? unitId = null,Object? sellPrice = freezed,Object? type = freezed,Object? category = freezed,Object? image = freezed,Object? taxId = freezed,Object? tax = freezed,Object? isActive = freezed,Object? categoryId = freezed,Object? merekId = freezed,Object? wholesaleEnabled = null,Object? defaultDiscountFormula = freezed,Object? unit = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? sku = freezed,Object? barcode = freezed,Object? unitId = null,Object? sellPrice = freezed,Object? type = freezed,Object? category = freezed,Object? image = freezed,Object? taxId = freezed,Object? tax = freezed,Object? isActive = freezed,Object? categoryId = freezed,Object? merekId = freezed,Object? wholesaleEnabled = null,Object? defaultDiscountFormula = freezed,Object? unit = freezed,Object? serialTracking = freezed,Object? serialUseExpiry = null,Object? bundleComponents = freezed,}) {
   return _then(_Product(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -957,7 +1564,10 @@ as String?,merekId: freezed == merekId ? _self.merekId : merekId // ignore: cast
 as String?,wholesaleEnabled: null == wholesaleEnabled ? _self.wholesaleEnabled : wholesaleEnabled // ignore: cast_nullable_to_non_nullable
 as bool,defaultDiscountFormula: freezed == defaultDiscountFormula ? _self.defaultDiscountFormula : defaultDiscountFormula // ignore: cast_nullable_to_non_nullable
 as String?,unit: freezed == unit ? _self.unit : unit // ignore: cast_nullable_to_non_nullable
-as ProductUnit?,
+as ProductUnit?,serialTracking: freezed == serialTracking ? _self.serialTracking : serialTracking // ignore: cast_nullable_to_non_nullable
+as SerialTracking?,serialUseExpiry: null == serialUseExpiry ? _self.serialUseExpiry : serialUseExpiry // ignore: cast_nullable_to_non_nullable
+as bool,bundleComponents: freezed == bundleComponents ? _self._bundleComponents : bundleComponents // ignore: cast_nullable_to_non_nullable
+as List<BundleRecipeRow>?,
   ));
 }
 

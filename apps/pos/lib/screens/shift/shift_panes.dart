@@ -28,9 +28,17 @@ import 'package:pos/state/paged_loadable.dart';
 /// that has to be legible from arm's length. The terms above it are listed because a cashier who
 /// has to explain a variance can only do that by looking at what made the figure.
 class FiguresPane extends StatelessWidget {
-  const FiguresPane({super.key, required this.summary});
+  const FiguresPane({
+    super.key,
+    required this.summary,
+    this.methodNames = const {},
+  });
 
   final Loadable<ShiftSummaryResponse> summary;
+
+  /// The till's last loaded method list (code to name), for a method the server sent without a
+  /// name ([tenderMethodLabel]).
+  final Map<String, String> methodNames;
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +130,12 @@ class FiguresPane extends StatelessWidget {
         else
           for (final entry in s.salesByMethod.entries)
             LedgerRow(
-              label: tenderMethodLabel(l10n, entry.key),
+              label: tenderMethodLabel(
+                l10n,
+                entry.key,
+                name: s.methodNames?[entry.key],
+                knownNames: methodNames,
+              ),
               value: formatCurrency(entry.value),
             ),
         if (notes != null && notes.isNotEmpty) ...[
@@ -149,10 +162,19 @@ String varianceText(L10n l10n, num variance) {
 /// A report the cashier cannot drill into is a number they have to take on trust, and a long day
 /// has hundreds of sales, so the list asks for the next page as the end comes near.
 class SalesPane extends StatelessWidget {
-  const SalesPane({super.key, required this.sales, required this.onOpen});
+  const SalesPane({
+    super.key,
+    required this.sales,
+    required this.onOpen,
+    this.warnedSaleIds = const {},
+  });
 
   final PagedLoadable<POSSale> sales;
   final ValueChanged<POSSale> onOpen;
+
+  /// The sales the server posted without some of their numbers (a note kept on this device): each
+  /// is marked in words, so it is found without opening every sale.
+  final Set<String> warnedSaleIds;
 
   @override
   Widget build(BuildContext context) {
@@ -177,6 +199,12 @@ class SalesPane extends StatelessWidget {
           if (sale.status == POSSaleStatus.voided)
             Text(
               l10n.shiftDetailSaleVoided,
+              style: theme.bodyMedium!.copyWith(color: pn.errorText),
+            ),
+          if (warnedSaleIds.contains(sale.id))
+            Text(
+              key: Key('sale-warned-${sale.id}'),
+              l10n.serialWarnedBadge,
               style: theme.bodyMedium!.copyWith(color: pn.errorText),
             ),
         ],

@@ -9,17 +9,43 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:pn_pos/src/pos_bundle_recipe.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart' as pos_bundle_serial;
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_cart.dart' as pos_cart;
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_promotion.dart' as pos_promotion;
+import 'package:pn_pos/src/pos_promotion_offer.dart';
+import 'package:pn_pos/src/pos_promotion_offer.dart' as pos_offer;
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
+
+/// Where the cart reads the numbers it fills production-number lines from: the numbers on hand
+/// (`SerialSync.numbers`), the ones other held baskets keep, and the device's date for expiry.
+/// [onShort] hears about lines the lots on hand could not cover.
+class CartSerialSource {
+  const CartSerialSource({
+    required this.numbers,
+    required this.taken,
+    required this.today,
+    this.onShort,
+  });
+
+  final List<POSSerialNumber> Function() numbers;
+  final List<TakenSerial> Function() taken;
+  final String Function() today;
+  final void Function(List<SerialAutofillShort> short)? onShort;
+}
 
 /// The basket on the till.
 ///
@@ -36,6 +62,13 @@ import 'package:pn_types/src/product.dart';
 /// the customer or the sync changes, and when [refreshClock] reads the minute again. With both
 /// add-ons off and no line priced earlier, the lines pass through untouched, so the cart is
 /// exactly what it was before promotions existed.
+///
+/// ## Sales channel (`plan/saluran-penjualan`)
+///
+/// The basket is priced and promoted on its channel ([salesChannelId]): the one the cashier picked
+/// ([setSalesChannel]), else the outlet's default from the sync. Without customer pricing there is
+/// no channel (`''`): the cart then prices with the rows made for every channel and the sale sends
+/// no channel, as before channels.
 class CartController extends ChangeNotifier {
   CartController({
     required this._analytics,
@@ -45,7 +78,18 @@ class CartController extends ChangeNotifier {
   }) : _now = now ?? DateTime.now;
 
   final AnalyticsPort _analytics;
-  final POSPreferences? _preferences;
+  POSPreferences? _preferences;
+
+  /// The company's POS settings the cart is worked out with (tax, mostly).
+  POSPreferences? get preferences => _preferences;
+
+  /// The settings were read again (the till's refresh): the basket is worked out with them at
+  /// once. The same settings change nothing.
+  set preferences(POSPreferences? next) {
+    if (next == _preferences) return;
+    _preferences = next;
+    _changed();
+  }
 
   /// The outlet this till sells from: a promotion may be limited to some outlets.
   final String outletId;
@@ -69,6 +113,80 @@ class CartController extends ChangeNotifier {
   CartPricing? _cartPricing;
   PricingCustomer _customer = const PricingCustomer();
   CartPromotionHeader _header = const CartPromotionHeader();
+
+  // The channel the cashier picked; '' is the outlet's default.
+  String _pickedSalesChannelId = '';
+
+  /// The channel the basket is priced and sold on: the one picked, else the outlet's default.
+  /// `''` while customer pricing is off or the sync carries no channels.
+  String get salesChannelId => _resolveChannel(_pickedSalesChannelId);
+
+  /// The channel's name while it is not the outlet's default, for the mark beside the item
+  /// count; `''` on the default and for a channel the sync no longer names.
+  String get salesChannelName => nonDefaultSalesChannelName(
+    TransactionDetail(salesChannelId: _pickedSalesChannelId),
+    _cartPricing,
+  );
+
+  /// The channels the cashier may pick from, as the sync lists them; empty while customer
+  /// pricing is off.
+  List<POSSalesChannelItem> get salesChannels =>
+      _cartPricing?.salesChannels ?? const [];
+
+  /// The synced adjustments the cart is priced from; null while customer pricing is off.
+  CartPricing? get cartPricing => _cartPricing;
+
+  // [picked] ('' for the outlet's default) as the channel the cart prices with.
+  String _resolveChannel(String picked) => effectiveSalesChannelId(
+    TransactionDetail(salesChannelId: picked),
+    _cartPricing,
+  );
+
+  final _gridPricing = ValueNotifier<PriceCartContext?>(null);
+
+  /// What the product grid prices its cards with: the day, the synced rows, the customer and the
+  /// channel of this basket. Renewed only when one of them changes, the day and not the minute,
+  /// so a line added or the clock read again does not price every card again. Null while customer
+  /// pricing is off.
+  ValueListenable<PriceCartContext?> get gridPricing => _gridPricing;
+
+  void _refreshGridPricing(DateTime at) {
+    final pricing = _cartPricing;
+    if (pricing == null) {
+      _gridPricing.value = null;
+      return;
+    }
+    final date = _isoDate(at);
+    final channel = salesChannelId;
+    final shown = _gridPricing.value;
+    if (shown != null &&
+        shown.date == date &&
+        identical(shown.pricing, pricing) &&
+        identical(shown.customer, _customer) &&
+        shown.salesChannelId == channel) {
+      return;
+    }
+    _gridPricing.value = PriceCartContext(
+      date: date,
+      pricing: pricing,
+      customer: _customer,
+      salesChannelId: channel,
+    );
+  }
+
+  /// The channel the cashier picked; `''` is the outlet's default. The basket is priced again on
+  /// it at once.
+  void setSalesChannel(String picked) {
+    if (picked == _pickedSalesChannelId) return;
+    _pickedSalesChannelId = picked;
+    _changed();
+  }
+
+  @override
+  void dispose() {
+    _gridPricing.dispose();
+    super.dispose();
+  }
 
   // The last removal only, with the place it sat. One level, on purpose: a cashier who removed
   // three lines by mistake is looking at the cart, and the line they meant is the last one.
@@ -110,6 +228,7 @@ class CartController extends ChangeNotifier {
   void notifyListeners() {
     _summary = null;
     _releasedPromotions = null;
+    _promotionOffers = null;
     super.notifyListeners();
   }
 
@@ -165,8 +284,9 @@ class CartController extends ChangeNotifier {
 
   /// What a basket that is not on the till comes to here and now, as it would once resumed:
   /// [lines] (a held basket's, as entered) priced for [customer] (the basket's own, a walk-in
-  /// when it has none), with its [header] and its [billDiscount]. The basket on the till is not
-  /// touched and no listener is told: it is for a held basket's bill (KONTRAK-POS-FLUTTER §12).
+  /// when it has none) on [salesChannelId] (the basket's own; `''` is the outlet's default, never
+  /// the channel on the till), with its [header] and its [billDiscount]. The basket on the till is
+  /// not touched and no listener is told: it is for a held basket's bill (KONTRAK-POS-FLUTTER §12).
   ({
     List<CartLine> lines,
     List<AppliedTransactionPromo> transactionPromotions,
@@ -177,8 +297,15 @@ class CartController extends ChangeNotifier {
     required BillDiscount billDiscount,
     CartPromotionHeader header = const CartPromotionHeader(),
     PricingCustomer customer = const PricingCustomer(),
+    String salesChannelId = '',
   }) {
-    final evaluated = _evaluateFor(lines, header, customer);
+    final evaluated = _evaluateFor(
+      lines,
+      header,
+      customer,
+      null,
+      _resolveChannel(salesChannelId),
+    );
     return (
       lines: evaluated.lines,
       transactionPromotions: evaluated.transactionPromotions,
@@ -191,11 +318,14 @@ class CartController extends ChangeNotifier {
     );
   }
 
+  /// [salesChannelId] is a resolved channel (a held basket's own); null is this basket's.
   CartPromotionResult _evaluateFor(
     List<CartLine> lines,
     CartPromotionHeader picks,
-    PricingCustomer customer,
-  ) {
+    PricingCustomer customer, [
+    DateTime? at,
+    String? salesChannelId,
+  ]) {
     final rules = _pricing.promotions?.promotions;
     final pricing = _cartPricing;
     if (rules == null && pricing == null && !lines.any(hasPricingParts)) {
@@ -205,23 +335,56 @@ class CartController extends ChangeNotifier {
         manualPromotions: const [],
       );
     }
-    final at = _now();
-    final date = _isoDate(at);
+    final channel = salesChannelId ?? this.salesChannelId;
+    final ctx = _promotionContext(picks, at ?? _now(), channel);
     return applyCartPromotions(
-      priceCart(lines, date: date, pricing: pricing, customer: customer),
-      rules,
-      PromotionContext(
-        date: date,
-        clock: _clock(at),
-        branchId: _branchId,
-        outletId: outletId,
-        taxEnabled: _preferences?.taxEnabled == true,
-        taxInclusive: _preferences?.priceIncludesTax == true,
-        manualPromotionIds: picks.manualPromotionIds,
-        excludedPromotionIds: picks.excludedPromotionIds,
+      priceCart(
+        lines,
+        date: ctx.date,
+        pricing: pricing,
+        customer: customer,
+        salesChannelId: channel,
       ),
+      rules,
+      ctx,
     );
   }
+
+  PromotionContext _promotionContext(
+    CartPromotionHeader picks,
+    DateTime at,
+    String salesChannelId,
+  ) => PromotionContext(
+    date: _isoDate(at),
+    clock: _clock(at),
+    branchId: _branchId,
+    outletId: outletId,
+    taxEnabled: _preferences?.taxEnabled == true,
+    taxInclusive: _preferences?.priceIncludesTax == true,
+    manualPromotionIds: picks.manualPromotionIds,
+    excludedPromotionIds: picks.excludedPromotionIds,
+    salesChannelId: salesChannelId,
+  );
+
+  // When the basket was last worked out: the offers read the same minute as the lines.
+  DateTime? _evaluatedAt;
+
+  /// Every promotion that applies here and now for each line and for the sale, with where it
+  /// stands ([promotionOffers] of `pn_pos`): the lists of the discount dialogs and the dots on
+  /// the cart's buttons. Null while the promotions add-on is off. Worked out once per change,
+  /// for the same rules, picks and minute as [lines].
+  PromotionOffers? get promotionOffers {
+    final rules = _pricing.promotions?.promotions;
+    final at = _evaluatedAt;
+    if (rules == null || at == null) return null;
+    return _promotionOffers ??= pos_offer.promotionOffers(
+      _evaluated,
+      rules,
+      _promotionContext(_header, at, salesChannelId),
+    );
+  }
+
+  PromotionOffers? _promotionOffers;
 
   // The outlet's branch as either sync names it (`branch_id || ...`: an empty one is none).
   String get _branchId {
@@ -232,17 +395,23 @@ class CartController extends ChangeNotifier {
 
   /// Works the basket out again and tells listeners.
   void _changed() {
-    _evaluated = evaluate(_entered);
+    final at = _now();
+    _evaluatedAt = at;
+    _evaluated = _evaluateFor(_entered, _header, _customer, at);
     _lines = _evaluated.lines;
+    _refreshGridPricing(at);
     notifyListeners();
   }
 
   /// The synced promotions and adjustments changed (a sync came back, or an add-on was switched
-  /// off): the cart is priced from them at once.
+  /// off): the cart is priced from them at once. The adjustments are read again only when they
+  /// changed, so a sync that brought new promotions alone does not price every grid card again.
   void setPricing(PricingSnapshot snapshot) {
     if (snapshot == _pricing) return;
+    if (snapshot.priceAdjustments != _pricing.priceAdjustments) {
+      _cartPricing = cartPricingFromSync(snapshot.priceAdjustments);
+    }
     _pricing = snapshot;
-    _cartPricing = cartPricingFromSync(snapshot.priceAdjustments);
     _changed();
   }
 
@@ -258,8 +427,10 @@ class CartController extends ChangeNotifier {
   }
 
   /// Reads the device's clock again: a promotion with hours starts or stops on its own. The till
-  /// calls this every minute while it is open.
+  /// calls this every minute while it is open. The grid's prices follow the day on an empty till
+  /// too.
   void refreshClock() {
+    _refreshGridPricing(_now());
     if (_entered.isEmpty) return;
     _changed();
   }
@@ -340,13 +511,15 @@ class CartController extends ChangeNotifier {
       date: _isoDate(_now()),
       pricing: _cartPricing,
       customer: _customer,
+      salesChannelId: salesChannelId,
     ).single.initialDiscount;
   }
 
   /// The plan of a part of a split bill for [selection]. A priced or promoted cart works each side
   /// out again on its own lines (`repricedSplit`), from what was entered; any other splits exactly
-  /// as before.
-  SplitPlan planPart(SplitSelection selection) {
+  /// as before. [picks] are the IMEIs the cashier ticked to go with the part; a line without
+  /// ticks gives its last numbers.
+  SplitPlan planPart(SplitSelection selection, [SerialPicks picks = const {}]) {
     final priced =
         _pricing.promotions != null ||
         _cartPricing != null ||
@@ -357,6 +530,7 @@ class CartController extends ChangeNotifier {
         selection,
         _billDiscount,
         preferences: _preferences,
+        picks: picks,
       );
     }
     return repricedSplit(
@@ -365,6 +539,7 @@ class CartController extends ChangeNotifier {
       _billDiscount,
       _preferences,
       evaluate,
+      picks: picks,
     );
   }
 
@@ -440,15 +615,95 @@ class CartController extends ChangeNotifier {
 
   int _resumedSequence = 0;
 
-  void add(Product product) {
-    _entered = addToCart(_entered, product);
+  /// What the cart takes serial and production numbers from (`plan/nomor-seri`); null while the
+  /// add-on is off, and then no line is filled.
+  CartSerialSource? serialSource;
+
+  /// [after] with the units the production-number lines gained filled from the lots on hand
+  /// (`autofillGrownBatchLines`): nearest expiry first, less what this cart and the held baskets
+  /// already hold. Lines that ran short are told to [CartSerialSource.onShort].
+  List<CartLine> _filled(List<CartLine> before, List<CartLine> after) {
+    final source = serialSource;
+    if (source == null) return after;
+    final result = autofillGrownBatchLines(
+      before,
+      after,
+      source.numbers(),
+      source.taken(),
+      source.today(),
+    );
+    if (result.short.isNotEmpty) source.onShort?.call(result.short);
+    return result.lines;
+  }
+
+  /// Rings [product] up. A bundle gets [bundleComponents] (its numbered components, from the
+  /// serial sync) on a line that has none yet.
+  void add(Product product, {List<BundleSerialComponent>? bundleComponents}) {
+    final before = _entered;
+    var next = addToCart(before, product);
+    if (bundleComponents != null) {
+      next = attachBundleComponents(next, product.id, bundleComponents);
+    }
+    _entered = _filled(before, next);
     _changed();
     unawaited(_analytics.logEvent('tenant_item_added_to_cart'));
   }
 
+  /// Gives the bundle lines of [productId] that have none yet their numbered [components]: the
+  /// recipe read after the line went in.
+  void attachComponents(
+    String productId,
+    List<BundleSerialComponent> components,
+  ) {
+    final next = attachBundleComponents(_entered, productId, components);
+    if (identical(next, _entered)) return;
+    _entered = next;
+    _changed();
+  }
+
+  /// Puts the scanned or typed [serial] of [product] in the cart (`addSerialToCart`): on its line,
+  /// or a new one. [taken] are the numbers other baskets hold. Refused, nothing changes.
+  AddSerialResult addSerial(
+    Product product,
+    CartSerial serial, {
+    List<TakenSerial> taken = const [],
+  }) {
+    final result = addSerialToCart(_entered, product, serial, taken: taken);
+    if (result case AddSerialOk(:final lines)) {
+      _entered = lines;
+      _changed();
+    }
+    return result;
+  }
+
+  /// The numbers the dialog saved for [lineId] (`setLineSerials`): an IMEI removed takes its unit
+  /// with it.
+  void setLineSerials(String lineId, List<CartSerial> serials) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = pos_cart.setLineSerials(_entered, lineId, serials);
+    _changed();
+  }
+
+  /// The numbers the dialog saved for the component [productId] of the bundle line [lineId].
+  void setComponentSerials(
+    String lineId,
+    String productId,
+    List<CartSerial> serials,
+  ) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = pos_bundle_serial.setComponentSerials(
+      _entered,
+      lineId,
+      productId,
+      serials,
+    );
+    _changed();
+  }
+
   void setQty(String lineId, num qty) {
     if (!_entered.any((line) => line.id == lineId)) return;
-    _entered = setLineQty(_entered, lineId, qty);
+    final before = _entered;
+    _entered = _filled(before, setLineQty(before, lineId, qty));
     _changed();
   }
 
@@ -491,10 +746,14 @@ class CartController extends ChangeNotifier {
               line.note == removed.line.note,
         )
         .firstOrNull;
+    final before = _entered;
     if (same != null) {
       // The product was rung up again in the meantime. A second row for one product would
       // print twice on the receipt, so the quantities are joined into the row that is there.
-      _entered = setLineQty(_entered, same.id, same.qty + removed.line.qty);
+      _entered = _filled(
+        before,
+        setLineQty(before, same.id, same.qty + removed.line.qty),
+      );
     } else {
       final at = removed.index.clamp(0, _entered.length);
       _entered = [..._entered.take(at), removed.line, ..._entered.skip(at)];

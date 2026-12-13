@@ -6,13 +6,18 @@
  */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_promotion_offer.dart';
+import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/till/cart_controller.dart';
 
@@ -132,6 +137,44 @@ void main() {
 
       expect(cart.totals.tax, 10000 - 10000 / 1.11);
       expect(cart.totals.grandTotal, 10000);
+    });
+
+    // The till's refresh reads the settings again: tax switched on at the web reaches the cart
+    // on the till, the basket on it included.
+    test('follows the settings read again, and tells listeners', () {
+      const taxedProduct = Product(
+        id: 'p_tax',
+        name: 'Kopi',
+        unitId: 'unit_1',
+        sellPrice: 10000,
+        taxId: 'tax_1',
+        tax: ProductTax(id: 'tax_1', rate: 11),
+      );
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(taxedProduct);
+      var told = 0;
+      cart.addListener(() => told++);
+      expect(cart.totals.tax, 0);
+
+      cart.preferences = const POSPreferences(
+        requireShift: false,
+        taxEnabled: true,
+      );
+
+      expect(cart.preferences?.taxEnabled, isTrue);
+      expect(cart.totals.tax, 1100);
+      expect(told, 1);
+    });
+
+    test('the same settings again change nothing', () {
+      const settings = POSPreferences(requireShift: false, taxEnabled: true);
+      final cart = cartWithPreferences(settings);
+      var told = 0;
+      cart.addListener(() => told++);
+
+      cart.preferences = settings;
+
+      expect(told, 0);
     });
   });
 
@@ -739,6 +782,50 @@ void main() {
       expect(c.payable, 9000);
     });
 
+    // Improvement 2026-12-12: the lists of the discount dialogs and the dots on the cart's buttons.
+    test('the offers follow the picks, once per change', () {
+      expect((cart()..add(product('a'))).promotionOffers, isNull);
+
+      final c = cart()
+        ..setPricing(promos([promo(isManual: true)]))
+        ..add(product('a'));
+      final offers = c.promotionOffers!;
+      expect(identical(c.promotionOffers, offers), isTrue);
+      expect(
+        offers.lines[c.lines.single.id]!.single.status,
+        PromotionOfferStatus.available,
+      );
+
+      c.setPromotionPicked('prm_1', picked: true);
+      expect(
+        c.promotionOffers!.lines[c.lines.single.id]!.single.status,
+        PromotionOfferStatus.applied,
+      );
+    });
+
+    test('the offers read the minute the lines were worked out at', () {
+      final c = cart()
+        ..setPricing(
+          promos([
+            promo(
+              schedule: openSchedule.copyWith(
+                timeFrom: '10:00',
+                timeTo: '10:30',
+              ),
+            ),
+          ]),
+        )
+        ..add(product('a'));
+      now = DateTime(2026, 12, 9, 11);
+      // The line still holds it until the minute is read again, and so does the list.
+      expect(c.lines.single.promotions, isNotNull);
+      expect(c.promotionOffers!.lines.keys, [c.lines.single.id]);
+
+      c.refreshClock();
+      expect(c.lines.single.promotions, isNull);
+      expect(c.promotionOffers!.lines, isEmpty);
+    });
+
     test('without any sync the cart prices as before', () {
       final c = cart()..add(product('a'));
       expect(c.lines.single.promotions, isNull);
@@ -1105,6 +1192,287 @@ void main() {
         expect(c.payable, 10000);
       });
     });
+
+    // `plan/saluran-penjualan` SPEC §A.9: the cart is priced and promoted on its channel, the one
+    // picked, else the outlet's default from the sync.
+    group('sales channel', () {
+      // Product a: 10.000 everywhere, 12.000 and a 5% starting discount on GoFood. Langsung is
+      // the outlet's default.
+      const adjustments = POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+        salesCategories: [POSSalesCategoryItem(id: 'umum', name: 'Umum')],
+        salesChannels: [
+          POSSalesChannelItem(
+            id: 'ch_direct',
+            name: 'Langsung',
+            isSystem: true,
+          ),
+          POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+        ],
+        defaultSalesChannelId: 'ch_direct',
+        priceRows: [
+          POSPriceCandidate(
+            categoryId: 'umum',
+            adjustmentId: 'adj_go',
+            effectiveDate: '2026-12-01',
+            productId: 'a',
+            price: 12000,
+            salesChannelId: 'ch_gofood',
+          ),
+        ],
+        discountRows: [
+          POSPriceCandidate(
+            categoryId: 'umum',
+            adjustmentId: 'adj_go_disc',
+            effectiveDate: '2026-12-01',
+            productId: 'a',
+            discountFormula: '5',
+            salesChannelId: 'ch_gofood',
+          ),
+        ],
+      );
+      // A promotion on the whole sale that only GoFood gets.
+      final goFoodPromo = promo(
+        resultType: 'TRANSACTION_DISCOUNT',
+        schedule: openSchedule.copyWith(salesChannelIds: ['ch_gofood']),
+      );
+      PricingSnapshot withChannels([List<POSPromotionRule>? rules]) =>
+          PricingSnapshot(
+            promotions: promos(rules ?? [goFoodPromo]).promotions,
+            priceAdjustments: adjustments,
+          );
+
+      test('starts on the outlet default, with the synced list', () {
+        final c = cart()..setPricing(withChannels());
+
+        expect(c.salesChannelId, 'ch_direct');
+        expect(c.salesChannelName, '');
+        expect(c.salesChannels.map((s) => s.id), ['ch_direct', 'ch_gofood']);
+        expect(c.cartPricing?.defaultSalesChannelId, 'ch_direct');
+      });
+
+      test('another channel prices the lines, the starting discount and the '
+          'promotions again, once', () {
+        final c = cart()
+          ..setPricing(withChannels())
+          ..add(product('a'));
+        expect(c.lines.single.unitPrice, 10000);
+        expect(c.lines.single.initialDiscount, isNull);
+        expect(c.transactionPromotions, isEmpty);
+        var told = 0;
+        c.addListener(() => told++);
+
+        c.setSalesChannel('ch_gofood');
+
+        expect(told, 1);
+        expect(c.salesChannelId, 'ch_gofood');
+        expect(c.salesChannelName, 'GoFood');
+        expect(c.lines.single.unitPrice, 12000);
+        expect(c.lines.single.initialDiscount?.formula, '5');
+        expect(c.lines.single.initialDiscount?.label, 'Umum · GoFood');
+        expect(c.transactionPromotions.single.promotionId, 'prm_1');
+
+        // The same channel again changes nothing and tells no one.
+        c.setSalesChannel('ch_gofood');
+        expect(told, 1);
+
+        // Back to the default.
+        c.setSalesChannel('');
+        expect(c.salesChannelId, 'ch_direct');
+        expect(c.lines.single.unitPrice, 10000);
+        expect(c.transactionPromotions, isEmpty);
+      });
+
+      test('the original starting discount and the offers read the cart\'s '
+          'channel', () {
+        final c = cart()
+          ..setPricing(
+            withChannels([
+              promo(
+                isManual: true,
+                schedule: openSchedule.copyWith(salesChannelIds: ['ch_gofood']),
+              ),
+            ]),
+          )
+          ..add(product('a'));
+        final id = c.lines.single.id;
+        expect(c.originalInitialDiscount(id), isNull);
+        expect(c.promotionOffers!.lines, isEmpty);
+
+        c.setSalesChannel('ch_gofood');
+        c.changeInitialDiscount(id, null);
+
+        expect(c.lines.single.initialDiscount, isNull);
+        expect(c.originalInitialDiscount(id)?.formula, '5');
+        expect(
+          c.promotionOffers!.lines[id]!.single.status,
+          PromotionOfferStatus.available,
+        );
+      });
+
+      test('without customer pricing there is no channel, and a promotion '
+          'limited to one does not apply', () {
+        final c = cart()
+          ..setPricing(promos([goFoodPromo]))
+          ..add(product('a'));
+
+        c.setSalesChannel('ch_gofood');
+
+        expect(c.salesChannelId, '');
+        expect(c.salesChannelName, '');
+        expect(c.salesChannels, isEmpty);
+        expect(c.cartPricing, isNull);
+        expect(c.transactionPromotions, isEmpty);
+        expect(c.payable, 10000);
+      });
+
+      test('a sync from before channels prices with the rows for every '
+          'channel', () {
+        final c = cart()
+          ..setPricing(
+            const PricingSnapshot(
+              priceAdjustments: POSPriceAdjustmentSyncResponse(
+                enabled: true,
+                generalCategoryId: 'umum',
+                priceRows: [
+                  POSPriceCandidate(
+                    categoryId: 'umum',
+                    adjustmentId: 'adj_1',
+                    effectiveDate: '2026-12-01',
+                    productId: 'a',
+                    price: 9000,
+                  ),
+                ],
+              ),
+            ),
+          )
+          ..add(product('a'));
+
+        expect(c.salesChannelId, '');
+        expect(c.salesChannels, isEmpty);
+        expect(c.lines.single.unitPrice, 9000);
+      });
+
+      test('a picked channel the sync no longer names keeps its id and shows '
+          'no name', () {
+        final c = cart()..setPricing(withChannels());
+
+        c.setSalesChannel('ch_gone');
+
+        expect(c.salesChannelId, 'ch_gone');
+        expect(c.salesChannelName, '');
+      });
+
+      group('summarizeBasket', () {
+        final basket = [CartLine(id: 'x', product: product('a'), qty: 1)];
+
+        test('a held basket is priced on its own channel', () {
+          final c = cart()..setPricing(withChannels());
+
+          final held = c.summarizeBasket(
+            basket,
+            billDiscount: const BillDiscount(),
+            salesChannelId: 'ch_gofood',
+          );
+
+          expect(held.lines.single.unitPrice, 12000);
+          // 12.000 less the 5% starting discount, less GoFood's 10% on the sale.
+          expect(held.summary.grandTotal, 10260);
+        });
+
+        test('none is the outlet default, not the channel on the till', () {
+          final c = cart()
+            ..setPricing(withChannels())
+            ..setSalesChannel('ch_gofood');
+
+          final held = c.summarizeBasket(
+            basket,
+            billDiscount: const BillDiscount(),
+          );
+
+          expect(held.lines.single.unitPrice, 10000);
+          expect(held.summary.grandTotal, 10000);
+        });
+      });
+
+      group('gridPricing', () {
+        test('is null while customer pricing is off', () {
+          final c = cart()..setPricing(promos([promo()]));
+          expect(c.gridPricing.value, isNull);
+        });
+
+        test('carries the day, the synced rows, the customer and the '
+            'channel', () {
+          const grosir = PricingCustomer(priceCategoryId: 'grosir');
+          final c = cart()
+            ..setPricing(withChannels())
+            ..setCustomer(grosir)
+            ..setSalesChannel('ch_gofood');
+
+          final ctx = c.gridPricing.value!;
+          expect(ctx.date, '2026-12-09');
+          expect(identical(ctx.pricing, c.cartPricing), isTrue);
+          expect(ctx.customer?.priceCategoryId, 'grosir');
+          expect(ctx.salesChannelId, 'ch_gofood');
+          expect(productUnitPrices([product('a'), product('b')], ctx), {
+            'a': 12000,
+            'b': 10000,
+          });
+        });
+
+        test('is not renewed by a new line or the next minute; it is by the '
+            'customer, the channel, the sync and the next day', () {
+          final c = cart()..setPricing(withChannels());
+          var told = 0;
+          c.gridPricing.addListener(() => told++);
+
+          c
+            ..add(product('a'))
+            ..setQty(c.lines.single.id, 3);
+          now = DateTime(2026, 12, 9, 10, 1);
+          c.refreshClock();
+          c.setCustomer(const PricingCustomer());
+          expect(told, 0);
+
+          c.setCustomer(const PricingCustomer(priceCategoryId: 'grosir'));
+          expect(told, 1);
+
+          c.setSalesChannel('ch_gofood');
+          expect(told, 2);
+          expect(c.gridPricing.value!.salesChannelId, 'ch_gofood');
+
+          c.setPricing(withChannels([promo()]));
+          expect(told, 2, reason: 'the rows are the same object');
+          c.setPricing(
+            PricingSnapshot(
+              priceAdjustments: adjustments.copyWith(syncedAt: 'later'),
+            ),
+          );
+          expect(told, 3);
+        });
+
+        test('the next day renews it, on an empty till too', () {
+          final c = cart()..setPricing(withChannels());
+          var told = 0;
+          c.gridPricing.addListener(() => told++);
+
+          now = DateTime(2026, 12, 10, 0, 1);
+          c.refreshClock();
+
+          expect(told, 1);
+          expect(c.gridPricing.value!.date, '2026-12-10');
+        });
+
+        test('goes back to null when customer pricing is switched off', () {
+          final c = cart()..setPricing(withChannels());
+
+          c.setPricing(promos([promo()]));
+
+          expect(c.gridPricing.value, isNull);
+        });
+      });
+    });
   });
 
   group('splitting a promoted cart', () {
@@ -1165,9 +1533,12 @@ void main() {
           promotions: POSPromotionSyncResponse(
             enabled: true,
             promotions: [
+              // Combines with others: a line holding a promotion that combines with no other is
+              // out of the transaction promotion's reach, and this case is about both landing.
               POSPromotionRule(
                 id: 'two',
                 name: 'Dua lebih hemat',
+                isStackable: true,
                 conditionType: 'ITEM_QTY',
                 minQty: 2,
                 resultType: 'ITEM_DISCOUNT',
@@ -1346,6 +1717,192 @@ void main() {
       expect(rest.promotions, isNull);
       expect(rest.initialDiscount, isNull);
       expect(rest.discountPercent, 5);
+    });
+  });
+
+  // `plan/nomor-seri` §5.2: the cart side of numbers. The rules are `pn_pos`'s, tested there;
+  // here that the controller calls them on what the cashier entered.
+  group('serial numbers', () {
+    Product numbered(String id, SerialTracking tracking) => Product(
+      id: id,
+      name: 'Produk $id',
+      unitId: 'unit_1',
+      sellPrice: 10000,
+      serialTracking: tracking,
+    );
+
+    POSSerialNumber lot(String number, num quantity, String? expiry) =>
+        POSSerialNumber(
+          serialNumberId: 'sn_$number',
+          productId: 'obat',
+          number: number,
+          kind: SerialTracking.batch,
+          quantity: quantity,
+          expiryDate: expiry,
+        );
+
+    ({CartController cart, List<List<SerialAutofillShort>> shorts}) rig({
+      List<POSSerialNumber> numbers = const [],
+      List<TakenSerial> taken = const [],
+    }) {
+      final shorts = <List<SerialAutofillShort>>[];
+      final cart = CartController(analytics: FakeAnalytics())
+        ..serialSource = CartSerialSource(
+          numbers: () => numbers,
+          taken: () => taken,
+          today: () => '2026-12-12',
+          onShort: shorts.add,
+        );
+      return (cart: cart, shorts: shorts);
+    }
+
+    test('a production-number line takes its lots as it grows, nearest expiry '
+        'first', () {
+      final r = rig(
+        numbers: [
+          lot('LOT-LATE', 5, '2027-06-30'),
+          lot('LOT-SOON', 1, '2027-01-31'),
+        ],
+      );
+      r.cart
+        ..add(numbered('obat', SerialTracking.batch))
+        ..add(numbered('obat', SerialTracking.batch));
+
+      final serials = r.cart.lines.single.serials!;
+      expect(serials.map((s) => (s.number, s.quantity)), [
+        ('LOT-SOON', 1),
+        ('LOT-LATE', 1),
+      ]);
+      expect(r.shorts, isEmpty);
+    });
+
+    test('a lot the held baskets keep is not handed out again', () {
+      final r = rig(
+        numbers: [lot('LOT-1', 2, null)],
+        taken: [
+          const TakenSerial(productId: 'obat', number: 'LOT-1', quantity: 2),
+        ],
+      );
+      r.cart.add(numbered('obat', SerialTracking.batch));
+
+      expect(r.cart.lines.single.serials ?? const [], isEmpty);
+      expect(r.shorts.single.single.filled, 0);
+    });
+
+    test('the stepper fills too, and says when the lots ran short', () {
+      final r = rig(numbers: [lot('LOT-1', 2, null)]);
+      r.cart.add(numbered('obat', SerialTracking.batch));
+      r.cart.setQty(r.cart.lines.single.id, 3);
+
+      expect(serialsFilled(r.cart.lines.single.serials), 2);
+      expect(r.shorts.last.single.filled, 2);
+    });
+
+    test('nothing is filled while the add-on is off', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(numbered('obat', SerialTracking.batch));
+
+      expect(cart.lines.single.serials, isNull);
+    });
+
+    test('an IMEI goes on its line, and the same IMEI twice is refused', () {
+      final r = rig();
+      final hp = numbered('hp', SerialTracking.unique);
+
+      final first = r.cart.addSerial(hp, const CartSerial(number: 'IMEI-1'));
+      expect(first, isA<AddSerialOk>());
+      expect(r.cart.lines.single.serials!.single.number, 'IMEI-1');
+
+      final again = r.cart.addSerial(hp, const CartSerial(number: 'imei-1 '));
+      expect(again, isA<AddSerialFailed>());
+      expect(r.cart.lines.single.qty, 1);
+    });
+
+    test('an IMEI another basket holds is refused', () {
+      final r = rig();
+      final result = r.cart.addSerial(
+        numbered('hp', SerialTracking.unique),
+        const CartSerial(number: 'IMEI-1'),
+        taken: const [
+          TakenSerial(productId: 'hp', number: 'IMEI-1', quantity: 1),
+        ],
+      );
+
+      expect(
+        result,
+        isA<AddSerialFailed>().having(
+          (f) => f.where,
+          'where',
+          SerialHeldWhere.held,
+        ),
+      );
+      expect(r.cart.lines, isEmpty);
+    });
+
+    test('removing an IMEI in the dialog takes its unit with it', () {
+      final r = rig();
+      final hp = numbered('hp', SerialTracking.unique);
+      r.cart
+        ..addSerial(hp, const CartSerial(number: 'IMEI-1'))
+        ..addSerial(hp, const CartSerial(number: 'IMEI-2'));
+      final id = r.cart.lines.single.id;
+
+      r.cart.setLineSerials(id, const [CartSerial(number: 'IMEI-2')]);
+
+      expect(r.cart.lines.single.qty, 1);
+      expect(r.cart.lines.single.serials!.single.number, 'IMEI-2');
+    });
+
+    test(
+      'a bundle rung up with its recipe carries its numbered components, and '
+      'their numbers are kept per component',
+      () {
+        final r = rig();
+        const component = BundleSerialComponent(
+          productId: 'hp',
+          name: 'HP',
+          tracking: SerialTracking.unique,
+          perUnit: 1,
+        );
+        r.cart.add(
+          Product(
+            id: 'paket',
+            name: 'Paket',
+            unitId: 'unit_1',
+            sellPrice: 10000,
+            type: ProductType.bundle,
+          ),
+          bundleComponents: const [component],
+        );
+        final id = r.cart.lines.single.id;
+        expect(r.cart.lines.single.bundleComponents, [component]);
+
+        r.cart.setComponentSerials(id, 'hp', const [CartSerial(number: 'X1')]);
+
+        expect(
+          r.cart.lines.single.componentSerials!['hp']!.single.number,
+          'X1',
+        );
+      },
+    );
+
+    test('a part of a split bill takes the IMEI the cashier ticked', () {
+      final r = rig();
+      final hp = numbered('hp', SerialTracking.unique);
+      r.cart
+        ..addSerial(hp, const CartSerial(number: 'IMEI-1'))
+        ..addSerial(hp, const CartSerial(number: 'IMEI-2'));
+      final id = r.cart.lines.single.id;
+
+      final plan = r.cart.planPart(
+        {id: 1},
+        {
+          id: const SerialPick(numbers: ['IMEI-1']),
+        },
+      );
+
+      expect(plan.partLines.single.serials!.single.number, 'IMEI-1');
+      expect(plan.remainingLines.single.serials!.single.number, 'IMEI-2');
     });
   });
 }

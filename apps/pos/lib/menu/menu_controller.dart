@@ -7,12 +7,13 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_types/src/api/client.dart';
-import 'package:pn_types/src/api/endpoints/auth.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/endpoints/tenant.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pn_types/src/tenant.dart';
+import 'package:pos/session/profile.dart';
+import 'package:pos/session/session_holder.dart';
 import 'package:pos/state/loadable.dart';
 
 /// What the Menu reads from the server: the outlet this tablet is pointed at, and the drawer
@@ -31,9 +32,16 @@ import 'package:pos/state/loadable.dart';
 /// it directly: a controller that owned it would have to be reachable from a screen that is
 /// about to be destroyed by it.
 class MenuScreenController extends ChangeNotifier {
-  MenuScreenController({required this._client, required this.outletId});
+  MenuScreenController({
+    required this._client,
+    required this._session,
+    required this.outletId,
+  });
 
   final ApiClient _client;
+
+  /// Where a profile fetched here is kept, so the header and every later screen show it too.
+  final SessionHolder _session;
 
   /// The outlet pairing locked. Empty when the session carries none, which asks for nothing.
   final String outletId;
@@ -94,16 +102,22 @@ class MenuScreenController extends ChangeNotifier {
     // Nobody signed in, or the stored profile already names them. Either name or email answers
     // the card's only question.
     if (user == null) return;
-    final hasIdentity = _text(user.name) != null || _text(user.email) != null;
+    final hasIdentity =
+        trimmedText(user.name) != null || trimmedText(user.email) != null;
     if (hasIdentity) return;
 
     try {
-      final data = await AuthApi.me(_client);
-      if (data is! Map<String, dynamic>) return;
-      final fetched = _readUser(data['user']);
+      final fetched = await fetchProfile(_client);
       if (fetched == null) return;
       _profile = fetched;
-      notifyListeners();
+      // Kept in the session as well: held only here, the header behind the Menu still showed a
+      // letter. Before the card is told, so a Menu closed while the read was out still keeps it; a
+      // store that cannot take it costs the copy, not the card.
+      try {
+        await _session.updateUser(fetched);
+      } finally {
+        notifyListeners();
+      }
     } on Object {
       // Left as it is. The card says "Tidak diketahui", which is the truth about what the app
       // knows, and everything else on the screen still works.
@@ -116,27 +130,4 @@ class MenuScreenController extends ChangeNotifier {
     shift.dispose();
     super.dispose();
   }
-}
-
-/// A trimmed, non-empty string, or nothing at all.
-///
-/// Same rule as the login's own reader (`native_login.dart`): `users.name` is NOT NULL but not
-/// non-empty, so an OIDC-provisioned profile can arrive as `""`. Read as present, it would print
-/// a blank where the email should have been.
-String? _text(Object? value) {
-  if (value is! String) return null;
-  final trimmed = value.trim();
-  return trimmed.isEmpty ? null : trimmed;
-}
-
-/// The profile as `/api/auth/me` sends it, or null when the payload is not one.
-SessionUser? _readUser(Object? value) {
-  if (value is! Map<String, dynamic>) return null;
-  final id = value['id'];
-  if (id is! String || id.isEmpty) return null;
-  return SessionUser(
-    id: id,
-    name: _text(value['name']),
-    email: _text(value['email']),
-  );
 }

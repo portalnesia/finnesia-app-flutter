@@ -86,7 +86,7 @@ PendingSale sale({
         price: 1000,
       ),
     ],
-    payments: const [POSTenderDTO(method: POSTenderMethod.cash, amount: 1000)],
+    payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
     customerId: customerId,
     notes: notes,
     discountAmount: discountAmount,
@@ -187,6 +187,29 @@ void main() {
       // And the columns still carry the real values, which is what goes out.
       expect(stored.clientRef, 'A');
       expect(stored.paidAt, '2026-09-21T03:00:00.000Z');
+    });
+
+    // `plan/saluran-penjualan` SPEC §A.9: the replay posts the channel the sale was rung up on;
+    // a sale queued before channels has none and goes out without the key.
+    test('the sales channel of a queued sale survives, and a sale without '
+        'one goes out without the key', () async {
+      final s = await store();
+      final onChannel = sale(clientRef: 'A').copyWith
+          .payload(salesChannelId: 'ch_gofood');
+
+      await s.enqueue(onChannel);
+      await s.enqueue(sale(clientRef: 'B'));
+
+      final back = await s.readAll();
+      expect(back.first, onChannel);
+      expect(
+        toCheckoutPayload(back.first).toJson()['sales_channel_id'],
+        'ch_gofood',
+      );
+      expect(
+        toCheckoutPayload(back.last).toJson().containsKey('sales_channel_id'),
+        isFalse,
+      );
     });
 
     test('the goods of the temporary receipt survive: the printed copy comes '

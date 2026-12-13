@@ -38,7 +38,22 @@ class TillBar extends StatelessWidget {
     this.trailingLabel,
     this.trailingIcon,
     this.onTrailing,
+    this.refreshLabel,
+    this.onRefresh,
+    this.isRefreshing = false,
   });
+
+  /// The refresh of the till's data, just before the shift detail: an icon only, since it sits
+  /// beside a labelled action and the label is its tooltip and its screen-reader name. Drawn
+  /// only when [refreshLabel] is given.
+  final String? refreshLabel;
+
+  /// Null draws the icon disabled.
+  final VoidCallback? onRefresh;
+
+  /// The data is being read: the icon turns (unless the device asks for less motion) and takes
+  /// no tap, so one refresh cannot be started twice.
+  final bool isRefreshing;
 
   /// Already in the cashier's language. `pn_ui` never reads a translation itself
   /// (`style.md` §7.1), and this widget is prop-driven for that reason.
@@ -68,6 +83,10 @@ class TillBar extends StatelessWidget {
             const SizedBox(width: 4),
             _action(context, Icons.menu, label, onOpen),
             const Spacer(),
+            if (refreshLabel case final label?) ...[
+              _refresh(context, label),
+              const SizedBox(width: 4),
+            ],
             if (trailingLabel != null &&
                 trailingIcon != null &&
                 onTrailing != null) ...[
@@ -75,6 +94,39 @@ class TillBar extends StatelessWidget {
               const SizedBox(width: 4),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  /// The refresh icon, in ink like the others: a way to act on the screen, not the screen's one
+  /// primary action.
+  ///
+  /// Named through [Semantics] and not only the tooltip: a tooltip is read as a hint, and the
+  /// icon alone says nothing.
+  Widget _refresh(BuildContext context, String label) {
+    final onPressed = isRefreshing ? null : onRefresh;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        label: label,
+        onTap: onPressed,
+        excludeSemantics: true,
+        child: IconButton(
+          onPressed: onPressed,
+          icon: _Turning(
+            turning: isRefreshing,
+            child: const Icon(Icons.refresh),
+          ),
+          style: IconButton.styleFrom(
+            foregroundColor: context.pn.ink,
+            minimumSize: const Size.square(PnTouch.min),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(PnRadius.control),
+            ),
+          ),
         ),
       ),
     );
@@ -121,4 +173,57 @@ class TillBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [child] turning once a second while [turning], and still otherwise. A device that asks for
+/// less motion gets it still: the disabled button already says a refresh is under way.
+class _Turning extends StatefulWidget {
+  const _Turning({required this.turning, required this.child});
+
+  final bool turning;
+  final Widget child;
+
+  @override
+  State<_Turning> createState() => _TurningState();
+}
+
+class _TurningState extends State<_Turning>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(_Turning oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _follow();
+  }
+
+  void _follow() {
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.turning && !still) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RotationTransition(turns: _controller, child: widget.child);
 }

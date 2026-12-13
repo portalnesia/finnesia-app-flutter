@@ -1,13 +1,13 @@
 {
   "@@locale": "id",
   "appName": "Finnesia POS",
-  "shiftLoadFailed": "Belum bisa membaca data shift. Periksa koneksi lalu coba lagi.",
+  "shiftLoadFailed": "Tablet belum terhubung ke server. Sambungkan ke internet, lalu coba lagi. Tanpa internet, kasir hanya bisa dibuka dari data shift yang dibaca di tablet ini dalam 12 jam terakhir.",
   "shiftRequiredTitle": "Buka shift dulu",
   "shiftRequiredDesc": "Hitung uang di laci, lalu masukkan sebagai modal awal sebelum mulai berjualan.",
   "shiftOpeningCashLabel": "Modal awal",
   "shiftOpenButton": "Buka shift",
   "shiftKeypadBackspace": "Hapus angka",
-  "shiftOpenUnavailable": "Belum bisa menghubungi server. Periksa koneksi lalu coba lagi.",
+  "shiftOpenUnavailable": "Membuka shift butuh koneksi ke server. Periksa internet, lalu coba lagi.",
   "shiftOpening": "Membuka shift…",
   "shiftOpenTitle": "Shift masih terbuka",
   "shiftOpenDesc": "Sudah ada shift terbuka di outlet ini. Lanjutkan shift itu untuk mulai berjualan.",
@@ -156,7 +156,7 @@
   "pairingDeviceNamePlaceholder": "Kasir 1",
   "pairingDeviceNameHint": "Tampil di dashboard agar setiap tablet mudah dikenali.",
   "pairingCodeLabel": "Kode pairing",
-  "pairingCodeHint": "Kode ada di dashboard Finnesia, menu Outlet.",
+  "pairingCodeHint": "Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.",
   "pairingSubmit": "Pasangkan",
   "pairingSubmitting": "Memasangkan…",
   "pairingScanButton": "Pindai QR",
@@ -590,6 +590,7 @@
   "posTenderMethodEDC": "EDC",
   "posTenderMethodQRIS": "QRIS",
   "posTenderMethodKOMPLIMEN": "Komplimen",
+  "posTenderMethodGIRO": "Giro",
   "posTenderAmount": "Jumlah Pembayaran",
   "posTenderReference": "Memo",
   "posCashTendered": "Bayar",
@@ -600,7 +601,7 @@
   "posConfirmPayment": "Selesaikan",
   "posTenderOverpaidNonCash": "Pembayaran non-tunai tidak boleh melebihi total belanja. Kembalian hanya dari tunai.",
   "posTenderEmptyCart": "Keranjang masih kosong",
-  "posInsufficientCash": "Uang kurang",
+  "posInsufficientCash": "Pembayaran belum menutup tagihan. Tambahkan kekurangannya.",
   "posPaymentSuccess": "Pembayaran berhasil",
   "posChangeTitle": "Kembalian",
   "posNewSale": "Transaksi Baru",
@@ -745,7 +746,7 @@
   "shiftDetailMoreFailed": "Belum bisa memuat lebih banyak. Ketuk untuk mencoba lagi.",
   "shiftDetailNoMovements": "Belum ada kas masuk atau keluar di shift ini.",
   "closeShiftTitle": "Tutup shift",
-  "closeShiftLoadFailed": "Angka shift belum bisa dibaca. Periksa koneksi, lalu coba lagi.",
+  "closeShiftLoadFailed": "Menutup shift butuh koneksi ke server. Periksa internet, lalu coba lagi.",
   "closeShiftOverrideNotice": "Anda menutup shift milik {cashier}. Catatan wajib diisi.",
   "@closeShiftOverrideNotice": {
     "placeholders": {
@@ -1105,7 +1106,23 @@
   },
   "tillBillDiscountRemove": "Hapus diskon",
   "tillBillDiscountPreview": "Potongan",
-  "tillBillDiscountAllExclusive": "Semua barang memakai promo yang tidak bisa digabung dengan diskon lain, jadi nota ini tidak bisa diberi diskon.",
+  "tillBillDiscountAllExclusive": "Semua barang sudah kena promo yang tidak bisa digabung, jadi nota ini tidak bisa diberi diskon tambahan.",
+  "tillBillDiscountPromoLocked": "Sudah kena promo {name}, jadi nota ini tidak bisa diberi diskon tambahan.",
+  "@tillBillDiscountPromoLocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillBillDiscountCapped": "Diskon nota paling besar {amount}, karena barang lain sudah kena promo yang tidak bisa digabung.",
+  "@tillBillDiscountCapped": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "tillPromoShort": "Promo",
   "tillPromoTransaction": "Promo Transaksi",
   "tillPromoTransactionDesc": "Promo yang dipakai bila syaratnya terpenuhi. Periksa syaratnya dulu, lalu pilih Gunakan.",
@@ -1119,7 +1136,7 @@
       }
     }
   },
-  "tillPromoExclusiveLocked": "{name} tidak bisa digabung dengan diskon lain, jadi baris ini tidak bisa diberi diskon.",
+  "tillPromoExclusiveLocked": "Sudah kena promo {name}, jadi barang ini tidak bisa diberi diskon tambahan.",
   "@tillPromoExclusiveLocked": {
     "placeholders": {
       "name": {
@@ -1127,6 +1144,58 @@
       }
     }
   },
+  "tillPromoTransactionAvailable": "Promo Transaksi, ada promo yang bisa dipakai",
+  "tillPromoTransactionInUse": "Promo Transaksi, ada promo terpasang",
+  "tillPromoTransactionInUseAvailable": "Promo Transaksi, ada promo terpasang dan ada promo lain yang bisa dipakai",
+  "tillLineDiscountPromoAvailable": "Diskon Baris, ada promo untuk barang ini",
+  "tillLineDiscountInUse": "Diskon Baris, sudah ada diskon",
+  "tillLineDiscountInUsePromoAvailable": "Diskon Baris, sudah ada diskon dan ada promo lain untuk barang ini",
+  "tillLineNoteFilled": "Catatan baris, sudah diisi",
+  "tillPromoReasonMinQty": "Beli minimal {need} {item} (baru {have})",
+  "@tillPromoReasonMinQty": {
+    "placeholders": {
+      "need": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      },
+      "have": {
+        "type": "String"
+      }
+    }
+  },
+  "tillPromoReasonItems": "barang promo ini",
+  "tillPromoReasonMinAmount": "Belanja minimal {need} (baru {have})",
+  "@tillPromoReasonMinAmount": {
+    "placeholders": {
+      "need": {
+        "type": "String"
+      },
+      "have": {
+        "type": "String"
+      }
+    }
+  },
+  "tillPromoReasonNotCombinable": "Barang ini sudah kena promo {name}, jadi promo ini tidak bisa ditambahkan",
+  "@tillPromoReasonNotCombinable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillPromoReasonNotCombinableBill": "Nota ini sudah kena promo {name}, jadi promo ini tidak bisa ditambahkan",
+  "@tillPromoReasonNotCombinableBill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillPromoReasonAllNotCombinable": "Semua barang sudah kena promo yang tidak bisa digabung, jadi promo ini tidak bisa ditambahkan",
+  "tillPromoReasonOtherLine": "Diskonnya diberikan ke barang lain yang lebih murah di keranjang",
+  "tillPromoReasonNotApplied": "Belum bisa dipakai di keranjang ini",
   "tillInitialDiscountChange": "Ubah",
   "tillInitialDiscountChangeTitle": "Ubah diskon awal",
   "tillInitialDiscountChangeDesc": "Diskon awal baru untuk {name}. Perubahan dicatat di riwayat penjualan.",
@@ -1136,5 +1205,370 @@
         "type": "String"
       }
     }
-  }
+  },
+  "serialKindUnique": "IMEI",
+  "serialKindBatch": "nomor produksi",
+  "serialLineUnique": "IMEI: {numbers}",
+  "@serialLineUnique": {
+    "placeholders": {
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "serialLineBatch": "No. Produksi: {numbers}",
+  "@serialLineBatch": {
+    "placeholders": {
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "serialLineMore": "+{count} lainnya",
+  "@serialLineMore": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "serialLineEmpty": "Isi {kind}",
+  "@serialLineEmpty": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "serialLineMissing": "kurang {count}",
+  "@serialLineMissing": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "serialLineOpen": "Isi {kind} {product}, terisi {filled} dari {quantity}",
+  "@serialLineOpen": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "product": {
+        "type": "String"
+      },
+      "filled": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "serialStepperLocked": "Jumlah {product} mengikuti IMEI-nya. Tambah dengan memindai IMEI atau mengetuk barangnya, kurangi dengan menghapus IMEI-nya.",
+  "@serialStepperLocked": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "serialPayMissing": "Lengkapi {kind} {product} ({filled} dari {quantity}).",
+  "@serialPayMissing": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "product": {
+        "type": "String"
+      },
+      "filled": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "serialPayExceeds": "{product} punya {filled} nomor untuk {quantity} barang. Hapus nomor yang berlebih.",
+  "@serialPayExceeds": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      },
+      "filled": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "serialNotAvailable": "Nomor {number} tidak ada di stok outlet ini, atau sudah dipakai di keranjang atau transaksi ditahan. Pilih nomor lain.",
+  "@serialNotAvailable": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialUnseen": "Belum terlihat di stok perangkat",
+  "serialDuplicateCart": "Nomor {number} sudah ada di keranjang ini.",
+  "@serialDuplicateCart": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialDuplicateHeld": "Nomor {number} sudah dipakai di transaksi yang ditahan. Lanjutkan transaksi itu, atau hapus nomornya dari sana dulu.",
+  "@serialDuplicateHeld": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialCountExceeds": "Nomor {number} melebihi jumlah barang di baris ini.",
+  "@serialCountExceeds": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialScanNoProduct": "Nomor {number} milik barang yang belum dimuat di perangkat ini. Cari barangnya dulu di katalog, lalu pindai lagi.",
+  "@serialScanNoProduct": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialAutofillShort": "Stok nomor produksi {product} di perangkat hanya cukup untuk {filled} dari {quantity}. Isi sisanya di dialog nomor.",
+  "@serialAutofillShort": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      },
+      "filled": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "mergeSerialConflict": "Tidak bisa digabung: IMEI {numbers} ada di kedua transaksi. Hapus IMEI itu dari salah satunya dulu.",
+  "@mergeSerialConflict": {
+    "placeholders": {
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "moveSerialConflict": "Tidak bisa dipindah: IMEI {numbers} sudah ada di {name}.",
+  "@moveSerialConflict": {
+    "placeholders": {
+      "numbers": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "splitSerialPick": "IMEI yang ikut dibayar",
+  "moveSerialPick": "IMEI yang ikut dipindah",
+  "receiptSerial": "SN",
+  "receiptBatch": "No. Produksi",
+  "receiptExpiry": "ED",
+  "receiptComponent": "Komponen",
+  "serialComponentTitle": "Komponen: {component} ({bundle})",
+  "@serialComponentTitle": {
+    "placeholders": {
+      "component": {
+        "type": "String"
+      },
+      "bundle": {
+        "type": "String"
+      }
+    }
+  },
+  "serialComponentLine": "{component}: {text}",
+  "@serialComponentLine": {
+    "placeholders": {
+      "component": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "serialBundleRecipeUnknown": "Komponen {bundle} belum bisa dibaca. Nomornya diisi nanti lewat Pengisian Nomor Seri di backoffice.",
+  "@serialBundleRecipeUnknown": {
+    "placeholders": {
+      "bundle": {
+        "type": "String"
+      }
+    }
+  },
+  "serialWarnedStatus": "Terkirim, ada nomor yang dilepas",
+  "serialWarnedSale": "Penjualan {number}",
+  "@serialWarnedSale": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialWarningRow": "{product}: nomor {number} dilepas, {reason}.",
+  "@serialWarningRow": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "serialWarningLine": "Baris {line}",
+  "@serialWarningLine": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "serialReasonNotAvailable": "tidak ada di stok gudang outlet",
+  "serialReasonFeatureOff": "add-on Nomor Seri/Produksi tidak aktif",
+  "serialReasonDuplicate": "tertulis dua kali di penjualan ini",
+  "serialReasonOther": "tidak bisa dicatat",
+  "serialWarnedHint": "Penjualan sudah tercatat tanpa nomor ini. Lengkapi nomornya lewat Pengisian Nomor Seri di backoffice.",
+  "serialWarnedDismiss": "Tutup catatan penjualan {number}",
+  "@serialWarnedDismiss": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialWarnedBadge": "Nomor belum lengkap",
+  "serialWarnedTitle": "Nomor yang dilepas saat penjualan dikirim",
+  "serialDialogTitle": "No. Seri/Produksi: {product}",
+  "@serialDialogTitle": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "serialCounter": "Terisi {filled} dari {quantity}",
+  "@serialCounter": {
+    "placeholders": {
+      "filled": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "serialNumberHint": "Ketik atau pindai nomor, lalu tekan Enter",
+  "serialAdd": "Tambah",
+  "serialQuantity": "Kuantitas",
+  "serialRemove": "Hapus nomor {number}",
+  "@serialRemove": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialEmpty": "Belum ada nomor di baris ini.",
+  "serialSave": "Simpan",
+  "serialCancel": "Batal",
+  "serialAutofill": "Isi otomatis",
+  "serialPick": "Pilih nomor dari gudang",
+  "serialSearchPlaceholder": "Cari nomor...",
+  "serialSearchEmpty": "Tidak ada nomor yang cocok di gudang ini.",
+  "serialAvailable": "Sisa {quantity}",
+  "@serialAvailable": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "serialExpired": "Kedaluwarsa",
+  "serialZeroQuantity": "Kuantitas nomor {number} masih 0. Isi jumlahnya, atau hapus nomornya.",
+  "@serialZeroQuantity": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "tillRefresh": "Perbarui data",
+  "tillRefreshFailed": "Belum bisa memperbarui {parts}. Kasir tetap memakai data terakhir; coba lagi saat koneksi kembali.",
+  "@tillRefreshFailed": {
+    "placeholders": {
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
+  "tillRefreshPartProducts": "produk",
+  "tillRefreshPartStock": "stok",
+  "tillRefreshPartPricing": "promo dan harga khusus",
+  "tillRefreshPartCustomers": "pelanggan",
+  "tillRefreshPartSettings": "pengaturan kasir",
+  "tillRefreshPartSerials": "nomor seri",
+  "tillRefreshPartPermissions": "izin kasir",
+  "tillRefreshPartPaymentMethods": "metode pembayaran",
+  "tillRefreshPartProfile": "profil",
+  "tillPricingStale": "Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.",
+  "tillStatusCopy": "Data terakhir diperbarui {time}",
+  "@tillStatusCopy": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tillStatusOfflineShift": "Offline, memakai shift terakhir ({time})",
+  "@tillStatusOfflineShift": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftEndedElsewhere": "Shift yang Anda pakai sudah ditutup di perangkat lain. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
+  "shiftEndedElsewhereCartHeld": "Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar disimpan sebagai pesanan tertahan: buka lagi lewat tombol Ditahan setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
+  "shiftEndedElsewhereCartNotStored": "Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
+  "tillDetailSalesChannel": "Saluran Penjualan",
+  "tillDetailSalesChannelLocked": "Mengganti saluran butuh izin Ganti Saluran Penjualan di Kasir. Minta pemilik toko memberikan izin itu.",
+  "tillSalesChannelMark": "Saluran penjualan: {name}",
+  "@tillSalesChannelMark": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillGridBasePrice": "Harga jual",
+  "quickProductNameRequired": "Nama produk (wajib)",
+  "quickCustomerNameRequired": "Nama pelanggan (wajib)",
+  "cashMovementAmountRequired": "Jumlah (wajib)",
+  "cashMovementAmountMissing": "Isi jumlah yang lebih dari nol.",
+  "cashMovementReasonMissing": "Tulis untuk apa uang ini.",
+  "cashMovementAccountMissing": "Pilih akun di sisi lain mutasi ini.",
+  "closeShiftNotesLabelRequired": "Catatan (wajib)",
+  "pairingCodeLabelRequired": "Kode pairing (wajib)"
 }

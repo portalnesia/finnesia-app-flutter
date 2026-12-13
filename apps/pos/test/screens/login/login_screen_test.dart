@@ -108,7 +108,7 @@ const _draft = POSCheckoutDTO(
       price: 15000,
     ),
   ],
-  payments: [POSTenderDTO(method: POSTenderMethod.cash, amount: 15000)],
+  payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
 );
 
 PendingSale _queuedSale() => PendingSale(
@@ -532,7 +532,14 @@ void main() {
 
       // No button was tapped: the boot picked up what was left behind, and the cashier never
       // had to walk to the dashboard again.
-      expect(rig.http.calls.single.request.path, '/api/auth/mobile/poll');
+      expect(
+        rig.http.calls
+            .where((c) => c.request.path != profilePath)
+            .single
+            .request
+            .path,
+        '/api/auth/mobile/poll',
+      );
     });
 
     // A resumed login can run for minutes. Nobody asked for it, so it must be stoppable.

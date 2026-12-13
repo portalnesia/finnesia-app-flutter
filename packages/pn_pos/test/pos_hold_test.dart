@@ -5,9 +5,12 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
+import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_hold_fake.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
@@ -517,12 +520,110 @@ void main() {
       );
     });
 
+    // The basket keeps the channel it was priced on; absent is the outlet's default, which is
+    // also how a basket held before channels reads.
+    test('keeps the sales channel with the basket, held and held again',
+        () async {
+      final onGoFood = draft().copyWith(salesChannelId: 'ch_gofood');
+      final held = await holdOrder(store, onGoFood);
+      expect(held.salesChannelId, 'ch_gofood');
+
+      await updateHeldOrder(
+        store,
+        held.id,
+        onGoFood.copyWith(salesChannelId: 'ch_online'),
+      );
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.salesChannelId,
+        'ch_online',
+      );
+
+      await updateHeldOrder(store, held.id, draft());
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.salesChannelId,
+        isNull,
+      );
+    });
+
     test('reads a basket held before promotions as an empty header', () async {
       await holdOrder(store, draft());
       expect(
         (await listHeldOrders(store, 'out_1')).single.promotionHeader,
         const CartPromotionHeader(),
       );
+    });
+  });
+
+  // `pos-hold.test.ts` "heldTakenSerials". The source reads storage itself; here it is a pure
+  // function over the baskets the caller already holds (`HoldController`), so the cases read the
+  // queue once and pass it in.
+  group('heldTakenSerials', () {
+    const phone = Product(
+      id: 'phone',
+      name: 'HP',
+      unitId: 'u',
+      serialTracking: SerialTracking.unique,
+    );
+    CartLine imeiLine(String id, String number) => CartLine(
+          id: id,
+          product: phone,
+          qty: 1,
+          serials: [CartSerial(number: number, quantity: 1)],
+        );
+
+    test(
+        'lists the numbers held at the outlet, leaving out the basket on screen',
+        () async {
+      final store = FakeHoldOrderStore();
+      final a = await holdOrder(
+        store,
+        draft(label: 'A', cartLines: [imeiLine('l1', 'A1')]),
+      );
+      await holdOrder(
+          store, draft(label: 'B', cartLines: [imeiLine('l2', 'B1')]));
+      await holdOrder(
+        store,
+        draft(label: 'C', outletId: 'out_2', cartLines: [imeiLine('l3', 'C1')]),
+      );
+      final orders = await store.readAll();
+      expect(
+        [for (final t in heldTakenSerials(orders, 'out_1')) t.number]..sort(),
+        ['A1', 'B1'],
+      );
+      expect(heldTakenSerials(orders, 'out_1', exceptId: a.id), const [
+        TakenSerial(productId: 'phone', number: 'B1', quantity: 1),
+      ]);
+    });
+
+    test("counts the IMEIs of a held bundle's components", () async {
+      final store = FakeHoldOrderStore();
+      await holdOrder(
+        store,
+        draft(
+          label: 'D',
+          cartLines: const [
+            CartLine(
+              id: 'l4',
+              product: Product(id: 'paket', name: 'Paket', unitId: 'u'),
+              qty: 1,
+              bundleComponents: [
+                BundleSerialComponent(
+                  productId: 'phone',
+                  name: 'HP',
+                  tracking: SerialTracking.unique,
+                  perUnit: 1,
+                ),
+              ],
+              componentSerials: {
+                'phone': [CartSerial(number: 'D1', quantity: 1)],
+              },
+            ),
+          ],
+        ),
+      );
+      expect(heldTakenSerials(await store.readAll(), 'out_1'), const [
+        TakenSerial(productId: 'phone', number: 'D1', quantity: 1),
+      ]);
     });
   });
 }
