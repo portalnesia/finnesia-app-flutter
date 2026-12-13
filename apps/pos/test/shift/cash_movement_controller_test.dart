@@ -124,20 +124,46 @@ void rules() {
       expect(controller.type, CashMovementType.drop);
     });
 
-    test('needs an amount above zero and a reason', () async {
+    test('says nothing is missing before the first try: a form that opens in '
+        'red scolds the cashier for a field they have not reached', () async {
       final (:controller, :transport, analytics: _) = rig();
       opening(transport);
       await controller.open();
-      expect(controller.canSubmit, isFalse);
+
+      expect(controller.missing, isEmpty);
+    });
+
+    test('saving with nothing entered names the amount and the reason, and '
+        'sends nothing', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      opening(transport);
+      await controller.open();
+
+      await controller.submit();
+
+      expect(controller.missing, {
+        CashMovementField.amount,
+        CashMovementField.reason,
+      });
+      expect(transport.requests, hasLength(2)); // only the opening reads
+      expect(controller.isRecorded, isFalse);
+    });
+
+    test('once named, a field stops being missing as soon as it is filled '
+        'in, and comes back when it is emptied', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      opening(transport);
+      await controller.open();
+      await controller.submit();
 
       controller.setAmount(5000);
-      expect(controller.canSubmit, isFalse); // no reason yet
+      expect(controller.missing, {CashMovementField.reason});
 
       controller.setReason('Beli galon');
-      expect(controller.canSubmit, isTrue);
+      expect(controller.missing, isEmpty);
 
       controller.setAmount(0);
-      expect(controller.canSubmit, isFalse);
+      expect(controller.missing, {CashMovementField.amount});
     });
 
     test('a reason of spaces is no reason', () async {
@@ -145,20 +171,24 @@ void rules() {
       opening(transport);
       await controller.open();
       controller.setAmount(5000);
-
       controller.setReason('   ');
 
-      expect(controller.canSubmit, isFalse);
+      await controller.submit();
+
+      expect(controller.missing, {CashMovementField.reason});
+      expect(transport.requests, hasLength(2));
     });
 
     test('waits for the settings: while the account looks optional, '
-        'submitting would be refused after everything was typed', () {
-      final (:controller, transport: _, analytics: _) = rig();
+        'submitting would be refused after everything was typed', () async {
+      final (:controller, :transport, analytics: _) = rig();
       controller.setAmount(5000);
       controller.setReason('Beli galon');
 
       // Not opened, so the setting that decides whether an account is required is unread.
-      expect(controller.canSubmit, isFalse);
+      expect(controller.isSettingsReady, isFalse);
+      await controller.submit();
+      expect(transport.requests, isEmpty);
     });
 
     test('once the company has a drawer account, the other side of the journal '
@@ -170,23 +200,31 @@ void rules() {
       controller.setReason('Beli galon');
 
       expect(controller.requireAccount, isTrue);
-      expect(controller.canSubmit, isFalse);
+      await controller.submit();
+      expect(controller.missing, {CashMovementField.account});
+      expect(transport.requests, hasLength(2));
 
       controller.pickAccount(
         ChartOfAccount.fromJson(accountJson('a1', '1-1000', 'Kas Kecil')),
       );
-      expect(controller.canSubmit, isTrue);
+      expect(controller.missing, isEmpty);
 
       controller.pickAccount(null);
-      expect(controller.canSubmit, isFalse);
+      expect(controller.missing, {CashMovementField.account});
     });
 
     test('a company with no drawer account does not require one', () async {
       final (:controller, :transport, analytics: _) = rig();
       opening(transport);
       await controller.open();
+      controller.setAmount(5000);
+      controller.setReason('Beli galon');
 
       expect(controller.requireAccount, isFalse);
+      transport.respond(ok(null));
+      await controller.submit();
+      expect(controller.missing, isEmpty);
+      expect(controller.isRecorded, isTrue);
     });
 
     test('settings that could not be read mean it cannot be submitted: not '
@@ -198,8 +236,74 @@ void rules() {
       controller.setAmount(5000);
       controller.setReason('Beli galon');
 
-      expect(controller.canSubmit, isFalse);
+      expect(controller.isSettingsReady, isFalse);
+      await controller.submit();
+      expect(transport.requests, hasLength(2));
     });
+  });
+
+  group('what the server says about a field', () {
+    TransportResponse fieldRefusal(List<Map<String, Object?>> details) =>
+        TransportResponse(
+          status: 422,
+          headers: _json,
+          body: jsonEncode({
+            'error': {'message': 'Ditolak', 'details': details},
+          }),
+        );
+
+    test('goes on that field, and the problem is placed', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      await ready(transport, controller);
+      transport.respond(
+        fieldRefusal([
+          {'field': 'reason', 'message': 'Alasan terlalu panjang'},
+        ]),
+      );
+
+      await controller.submit();
+
+      expect(controller.fieldErrors, {'reason': 'Alasan terlalu panjang'});
+      expect(controller.problem?.placedOnFields, isTrue);
+    });
+
+    test('a detail the form has no field for is not placed', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      await ready(transport, controller);
+      transport.respond(
+        fieldRefusal([
+          {'field': 'reason', 'message': 'Alasan terlalu panjang'},
+          {'message': 'Shift sudah ditutup'},
+        ]),
+      );
+
+      await controller.submit();
+
+      expect(controller.fieldErrors, {'reason': 'Alasan terlalu panjang'});
+      expect(controller.problem?.placedOnFields, isFalse);
+    });
+
+    test(
+      'editing the field takes its message away, and only its own',
+      () async {
+        final (:controller, :transport, analytics: _) = rig();
+        await ready(transport, controller);
+        transport.respond(
+          fieldRefusal([
+            {'field': 'reason', 'message': 'Alasan terlalu panjang'},
+            {'field': 'amount', 'message': 'Jumlah terlalu besar'},
+          ]),
+        );
+        await controller.submit();
+
+        controller.setReason('Beli galon');
+
+        expect(controller.fieldErrors, {'amount': 'Jumlah terlalu besar'});
+
+        controller.setAmount(1000);
+        expect(controller.fieldErrors, isEmpty);
+      },
+    );
   });
 }
 
@@ -252,18 +356,6 @@ void submitting() {
       await controller.submit();
 
       expect(bodyOf(transport.requests.last)['account_id'], 'a1');
-    });
-
-    test('refuses to send what the rules do not allow: the button is disabled, '
-        'so getting here is a bug', () async {
-      final (:controller, :transport, analytics: _) = rig();
-      opening(transport);
-      await controller.open();
-
-      await expectLater(controller.submit(), throwsStateError);
-
-      expect(transport.requests, hasLength(2)); // only the opening reads
-      expect(controller.isRecorded, isFalse);
     });
 
     test('asked again while it is sending, it sends nothing more: a double '

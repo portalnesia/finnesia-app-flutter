@@ -21,6 +21,7 @@ import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/receipt.dart' show receiptLabels;
@@ -33,6 +34,79 @@ import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
+
+/// The item count, and beside it the basket's sales channel when it is not the outlet's default
+/// ([CartController.salesChannelName] is empty then). The count never gives way: the channel is
+/// the part that is cut. One widget for the cart pane and the phone's cart bar, so both cut the
+/// same way (the web's `POSSalesChannelBadge`).
+class ItemCountWithChannel extends StatelessWidget {
+  const ItemCountWithChannel({
+    super.key,
+    required this.count,
+    required this.style,
+    required this.channelName,
+    required this.markKey,
+    required this.gap,
+  });
+
+  final String count;
+  final TextStyle? style;
+  final String channelName;
+  final Key markKey;
+  final double gap;
+
+  /// Less room than this beside the count and the mark is left out: below its padding, border
+  /// and an ellipsis the box would be drawn broken.
+  static const _shortestMark = 32.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final countText = Text(
+      count,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    if (channelName.isEmpty) return countText;
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (_countWidth(context) + gap + _shortestMark > box.maxWidth) {
+          return countText;
+        }
+        return Row(
+          children: [
+            countText,
+            SizedBox(width: gap),
+            Flexible(
+              child: PnBadge(
+                key: markKey,
+                text: channelName,
+                semanticsLabel: L10n.of(context)
+                    .tillSalesChannelMark(channelName),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  double _countWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: count,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+}
 
 /// What is in the basket, and what it comes to.
 ///
@@ -113,9 +187,12 @@ class CartPane extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      l10n.tillItemCount(cart.itemCount.toInt()),
+                    child: ItemCountWithChannel(
+                      count: l10n.tillItemCount(cart.itemCount.toInt()),
                       style: theme.titleMedium,
+                      channelName: cart.salesChannelName,
+                      markKey: const Key('cart-sales-channel'),
+                      gap: 8,
                     ),
                   ),
                   if (lines.isNotEmpty)
@@ -133,8 +210,12 @@ class CartPane extends StatelessWidget {
               isDefaultCustomer: _isDefaultCustomer(detail),
               showTableNumber: detail.showTableNumber,
               showQueueNumber: detail.showQueueNumber,
-              onOpen: () =>
-                  showTransactionDetailSheet(context, controller: detail),
+              onOpen: () => showTransactionDetailSheet(
+                context,
+                controller: detail,
+                cart: cart,
+                permissions: permissions,
+              ),
             ),
             Expanded(
               child: lines.isEmpty

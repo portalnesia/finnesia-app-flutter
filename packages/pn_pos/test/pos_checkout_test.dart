@@ -41,6 +41,7 @@ POSCheckoutDTO build({
   num discountAmount = 0,
   num discountPercent = 0,
   List<CartLine> lines = const [line],
+  String salesChannelId = '',
 }) =>
     buildCheckoutPayload(
       shiftId: shiftId,
@@ -54,6 +55,7 @@ POSCheckoutDTO build({
       transactionDate: '2026-09-18',
       lines: lines,
       payments: const [cash],
+      salesChannelId: salesChannelId,
     );
 
 POSCheckoutDTO buildWithTaxSettings({
@@ -104,6 +106,17 @@ void main() {
       expect(items[0].discountAmount, isNull);
       expect(items[1].discountAmount, 2000);
       expect(items[1].discountPercent, isNull);
+    });
+
+    test('sends the sales channel only when the cart has one', () {
+      // '' is customer pricing off or a sync without channels: the server then takes the
+      // outlet's default, as for a device from before channels.
+      final none = build();
+      expect(none.salesChannelId, isNull);
+      expect(none.toJson().containsKey('sales_channel_id'), isFalse);
+      final picked = build(salesChannelId: 'ch_x');
+      expect(picked.salesChannelId, 'ch_x');
+      expect(picked.toJson()['sales_channel_id'], 'ch_x');
     });
 
     test('leaves the shift out when the company runs without shifts', () {

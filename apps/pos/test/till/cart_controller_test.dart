@@ -1192,6 +1192,287 @@ void main() {
         expect(c.payable, 10000);
       });
     });
+
+    // `plan/saluran-penjualan` SPEC §A.9: the cart is priced and promoted on its channel, the one
+    // picked, else the outlet's default from the sync.
+    group('sales channel', () {
+      // Product a: 10.000 everywhere, 12.000 and a 5% starting discount on GoFood. Langsung is
+      // the outlet's default.
+      const adjustments = POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+        salesCategories: [POSSalesCategoryItem(id: 'umum', name: 'Umum')],
+        salesChannels: [
+          POSSalesChannelItem(
+            id: 'ch_direct',
+            name: 'Langsung',
+            isSystem: true,
+          ),
+          POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+        ],
+        defaultSalesChannelId: 'ch_direct',
+        priceRows: [
+          POSPriceCandidate(
+            categoryId: 'umum',
+            adjustmentId: 'adj_go',
+            effectiveDate: '2026-12-01',
+            productId: 'a',
+            price: 12000,
+            salesChannelId: 'ch_gofood',
+          ),
+        ],
+        discountRows: [
+          POSPriceCandidate(
+            categoryId: 'umum',
+            adjustmentId: 'adj_go_disc',
+            effectiveDate: '2026-12-01',
+            productId: 'a',
+            discountFormula: '5',
+            salesChannelId: 'ch_gofood',
+          ),
+        ],
+      );
+      // A promotion on the whole sale that only GoFood gets.
+      final goFoodPromo = promo(
+        resultType: 'TRANSACTION_DISCOUNT',
+        schedule: openSchedule.copyWith(salesChannelIds: ['ch_gofood']),
+      );
+      PricingSnapshot withChannels([List<POSPromotionRule>? rules]) =>
+          PricingSnapshot(
+            promotions: promos(rules ?? [goFoodPromo]).promotions,
+            priceAdjustments: adjustments,
+          );
+
+      test('starts on the outlet default, with the synced list', () {
+        final c = cart()..setPricing(withChannels());
+
+        expect(c.salesChannelId, 'ch_direct');
+        expect(c.salesChannelName, '');
+        expect(c.salesChannels.map((s) => s.id), ['ch_direct', 'ch_gofood']);
+        expect(c.cartPricing?.defaultSalesChannelId, 'ch_direct');
+      });
+
+      test('another channel prices the lines, the starting discount and the '
+          'promotions again, once', () {
+        final c = cart()
+          ..setPricing(withChannels())
+          ..add(product('a'));
+        expect(c.lines.single.unitPrice, 10000);
+        expect(c.lines.single.initialDiscount, isNull);
+        expect(c.transactionPromotions, isEmpty);
+        var told = 0;
+        c.addListener(() => told++);
+
+        c.setSalesChannel('ch_gofood');
+
+        expect(told, 1);
+        expect(c.salesChannelId, 'ch_gofood');
+        expect(c.salesChannelName, 'GoFood');
+        expect(c.lines.single.unitPrice, 12000);
+        expect(c.lines.single.initialDiscount?.formula, '5');
+        expect(c.lines.single.initialDiscount?.label, 'Umum · GoFood');
+        expect(c.transactionPromotions.single.promotionId, 'prm_1');
+
+        // The same channel again changes nothing and tells no one.
+        c.setSalesChannel('ch_gofood');
+        expect(told, 1);
+
+        // Back to the default.
+        c.setSalesChannel('');
+        expect(c.salesChannelId, 'ch_direct');
+        expect(c.lines.single.unitPrice, 10000);
+        expect(c.transactionPromotions, isEmpty);
+      });
+
+      test('the original starting discount and the offers read the cart\'s '
+          'channel', () {
+        final c = cart()
+          ..setPricing(
+            withChannels([
+              promo(
+                isManual: true,
+                schedule: openSchedule.copyWith(salesChannelIds: ['ch_gofood']),
+              ),
+            ]),
+          )
+          ..add(product('a'));
+        final id = c.lines.single.id;
+        expect(c.originalInitialDiscount(id), isNull);
+        expect(c.promotionOffers!.lines, isEmpty);
+
+        c.setSalesChannel('ch_gofood');
+        c.changeInitialDiscount(id, null);
+
+        expect(c.lines.single.initialDiscount, isNull);
+        expect(c.originalInitialDiscount(id)?.formula, '5');
+        expect(
+          c.promotionOffers!.lines[id]!.single.status,
+          PromotionOfferStatus.available,
+        );
+      });
+
+      test('without customer pricing there is no channel, and a promotion '
+          'limited to one does not apply', () {
+        final c = cart()
+          ..setPricing(promos([goFoodPromo]))
+          ..add(product('a'));
+
+        c.setSalesChannel('ch_gofood');
+
+        expect(c.salesChannelId, '');
+        expect(c.salesChannelName, '');
+        expect(c.salesChannels, isEmpty);
+        expect(c.cartPricing, isNull);
+        expect(c.transactionPromotions, isEmpty);
+        expect(c.payable, 10000);
+      });
+
+      test('a sync from before channels prices with the rows for every '
+          'channel', () {
+        final c = cart()
+          ..setPricing(
+            const PricingSnapshot(
+              priceAdjustments: POSPriceAdjustmentSyncResponse(
+                enabled: true,
+                generalCategoryId: 'umum',
+                priceRows: [
+                  POSPriceCandidate(
+                    categoryId: 'umum',
+                    adjustmentId: 'adj_1',
+                    effectiveDate: '2026-12-01',
+                    productId: 'a',
+                    price: 9000,
+                  ),
+                ],
+              ),
+            ),
+          )
+          ..add(product('a'));
+
+        expect(c.salesChannelId, '');
+        expect(c.salesChannels, isEmpty);
+        expect(c.lines.single.unitPrice, 9000);
+      });
+
+      test('a picked channel the sync no longer names keeps its id and shows '
+          'no name', () {
+        final c = cart()..setPricing(withChannels());
+
+        c.setSalesChannel('ch_gone');
+
+        expect(c.salesChannelId, 'ch_gone');
+        expect(c.salesChannelName, '');
+      });
+
+      group('summarizeBasket', () {
+        final basket = [CartLine(id: 'x', product: product('a'), qty: 1)];
+
+        test('a held basket is priced on its own channel', () {
+          final c = cart()..setPricing(withChannels());
+
+          final held = c.summarizeBasket(
+            basket,
+            billDiscount: const BillDiscount(),
+            salesChannelId: 'ch_gofood',
+          );
+
+          expect(held.lines.single.unitPrice, 12000);
+          // 12.000 less the 5% starting discount, less GoFood's 10% on the sale.
+          expect(held.summary.grandTotal, 10260);
+        });
+
+        test('none is the outlet default, not the channel on the till', () {
+          final c = cart()
+            ..setPricing(withChannels())
+            ..setSalesChannel('ch_gofood');
+
+          final held = c.summarizeBasket(
+            basket,
+            billDiscount: const BillDiscount(),
+          );
+
+          expect(held.lines.single.unitPrice, 10000);
+          expect(held.summary.grandTotal, 10000);
+        });
+      });
+
+      group('gridPricing', () {
+        test('is null while customer pricing is off', () {
+          final c = cart()..setPricing(promos([promo()]));
+          expect(c.gridPricing.value, isNull);
+        });
+
+        test('carries the day, the synced rows, the customer and the '
+            'channel', () {
+          const grosir = PricingCustomer(priceCategoryId: 'grosir');
+          final c = cart()
+            ..setPricing(withChannels())
+            ..setCustomer(grosir)
+            ..setSalesChannel('ch_gofood');
+
+          final ctx = c.gridPricing.value!;
+          expect(ctx.date, '2026-12-09');
+          expect(identical(ctx.pricing, c.cartPricing), isTrue);
+          expect(ctx.customer?.priceCategoryId, 'grosir');
+          expect(ctx.salesChannelId, 'ch_gofood');
+          expect(productUnitPrices([product('a'), product('b')], ctx), {
+            'a': 12000,
+            'b': 10000,
+          });
+        });
+
+        test('is not renewed by a new line or the next minute; it is by the '
+            'customer, the channel, the sync and the next day', () {
+          final c = cart()..setPricing(withChannels());
+          var told = 0;
+          c.gridPricing.addListener(() => told++);
+
+          c
+            ..add(product('a'))
+            ..setQty(c.lines.single.id, 3);
+          now = DateTime(2026, 12, 9, 10, 1);
+          c.refreshClock();
+          c.setCustomer(const PricingCustomer());
+          expect(told, 0);
+
+          c.setCustomer(const PricingCustomer(priceCategoryId: 'grosir'));
+          expect(told, 1);
+
+          c.setSalesChannel('ch_gofood');
+          expect(told, 2);
+          expect(c.gridPricing.value!.salesChannelId, 'ch_gofood');
+
+          c.setPricing(withChannels([promo()]));
+          expect(told, 2, reason: 'the rows are the same object');
+          c.setPricing(
+            PricingSnapshot(
+              priceAdjustments: adjustments.copyWith(syncedAt: 'later'),
+            ),
+          );
+          expect(told, 3);
+        });
+
+        test('the next day renews it, on an empty till too', () {
+          final c = cart()..setPricing(withChannels());
+          var told = 0;
+          c.gridPricing.addListener(() => told++);
+
+          now = DateTime(2026, 12, 10, 0, 1);
+          c.refreshClock();
+
+          expect(told, 1);
+          expect(c.gridPricing.value!.date, '2026-12-10');
+        });
+
+        test('goes back to null when customer pricing is switched off', () {
+          final c = cart()..setPricing(withChannels());
+
+          c.setPricing(promos([promo()]));
+
+          expect(c.gridPricing.value, isNull);
+        });
+      });
+    });
   });
 
   group('splitting a promoted cart', () {

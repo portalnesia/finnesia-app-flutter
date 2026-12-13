@@ -389,6 +389,10 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     @JsonKey(name: 'client_ref') String? clientRef,
     @JsonKey(name: 'paid_at') String? paidAt,
 
+    /// The sales channel of the cart. Absent: the outlet's default channel, else Langsung (an
+    /// older device never sends it).
+    @JsonKey(name: 'sales_channel_id') String? salesChannelId,
+
     /// The transaction promotions, in order; the server works out their amounts.
     List<POSAppliedPromotionInput>? promotions,
 

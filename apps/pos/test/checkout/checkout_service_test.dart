@@ -358,6 +358,26 @@ void main() {
       expect(sent(r.transport, 0)['client_ref'], 'REF-1');
       expect(sent(r.transport, 1)['client_ref'], 'REF-1');
     });
+
+    // `plan/saluran-penjualan` SPEC §A.9: the channel is part of the basket. The same goods sold
+    // on another channel are another sale, and under the old ref the server would answer with
+    // the sale on the first channel.
+    test('a basket that differs only in its sales channel gets a new ref; the '
+        'same channel keeps it', () async {
+      final r = rig();
+      final onGoFood = draft.copyWith(salesChannelId: 'ch_gofood');
+      await expectLater(send(r, onGoFood), throwsStateError);
+      await expectLater(send(r, onGoFood), throwsStateError);
+      r.transport.respond(json(200, '{"data":$saleJson}'));
+
+      await send(r, draft.copyWith(salesChannelId: 'ch_grab'));
+
+      expect(sent(r.transport, 0)['client_ref'], 'REF-1');
+      expect(sent(r.transport, 0)['sales_channel_id'], 'ch_gofood');
+      expect(sent(r.transport, 1)['client_ref'], 'REF-1');
+      expect(sent(r.transport, 2)['client_ref'], 'REF-2');
+      expect(sent(r.transport, 2)['sales_channel_id'], 'ch_grab');
+    });
   });
 
   group('a checkout whose outcome nobody knows', () {

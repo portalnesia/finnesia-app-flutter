@@ -240,8 +240,8 @@ class _TillScreenState extends State<TillScreen> {
     // Not awaited either: the row shows "-" until the queue number arrives.
     _detail!.loadQueueNumber();
 
-    // The customer's categories price the cart.
-    _detail!.addListener(_applyCustomer);
+    // The customer's categories and the picked channel price the cart.
+    _detail!.addListener(_applyDetail);
 
     _hold = HoldController(
       store: services.holdStore,
@@ -494,10 +494,16 @@ class _TillScreenState extends State<TillScreen> {
       store: store,
       companyId: services.session.current?.companyId ?? '',
       outletId: outletId,
-      fetchPromotions: () =>
-          PosApi.promotions(client, query: {'outlet_id': outletId}),
-      fetchPriceAdjustments: () =>
-          PosApi.priceAdjustments(client, query: {'outlet_id': outletId}),
+      // With the channel marker: the channel list, the outlet's default and the promotions of
+      // every channel come only to a device that asks for them.
+      fetchPromotions: () => PosApi.promotions(
+        client,
+        query: {'outlet_id': outletId, ...posSalesChannelsQuery},
+      ),
+      fetchPriceAdjustments: () => PosApi.priceAdjustments(
+        client,
+        query: {'outlet_id': outletId, ...posSalesChannelsQuery},
+      ),
       // A sync that reached the server is the till's sign the connection is back: a customer
       // that could not be read offline is read again, and their live pricing replaces the one
       // the sale carried.
@@ -519,7 +525,15 @@ class _TillScreenState extends State<TillScreen> {
     });
   }
 
-  void _applyCustomer() => _cart!.setCustomer(_detail!.detail.pricingCustomer);
+  /// The detail's customer and channel to the cart. The two controllers do not listen to each
+  /// other (`LAPORAN-A.md`), so this is the one wire between them; both setters are no-ops when
+  /// nothing changed.
+  void _applyDetail() {
+    final detail = _detail!.detail;
+    _cart!
+      ..setCustomer(detail.pricingCustomer)
+      ..setSalesChannel(detail.salesChannelId);
+  }
 
   /// The cashier's permissions arrived: the customer picker follows them, and the header and the
   /// catalogue redraw from [_access].
@@ -541,7 +555,7 @@ class _TillScreenState extends State<TillScreen> {
     _pricingSync?.dispose();
     _queueSync?.salesSent.removeListener(_onSalesSent);
     _serialSync?.dispose();
-    _detail?.removeListener(_applyCustomer);
+    _detail?.removeListener(_applyDetail);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _access?.removeListener(_applyAccess);
     _access?.dispose();
@@ -1001,6 +1015,8 @@ class _TillScreenState extends State<TillScreen> {
           cashierName: current.user?.name,
           outletName: outletName,
           detail: _detail!.detail,
+          // The effective channel, the outlet's default included: what the basket was priced on.
+          salesChannelId: cart.salesChannelId,
           onCancel: () => Navigator.of(context).pop(),
           submit: _checkout!.submit,
           serials: _serialsOn,
@@ -1291,6 +1307,7 @@ class _TillScreenState extends State<TillScreen> {
         onPick: _add,
         onCreateProduct: access.canAddProduct ? _addNewProduct : null,
         serverBase: session?.baseUrl,
+        pricing: cart.gridPricing,
       ),
     );
     final body = wide
@@ -1643,9 +1660,12 @@ class _SummaryBar extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          l10n.tillItemCount(cart.itemCount.toInt()),
+                        ItemCountWithChannel(
+                          count: l10n.tillItemCount(cart.itemCount.toInt()),
                           style: theme.bodySmall,
+                          channelName: cart.salesChannelName,
+                          markKey: const Key('summary-sales-channel'),
+                          gap: 6,
                         ),
                         FittedBox(
                           fit: BoxFit.scaleDown,

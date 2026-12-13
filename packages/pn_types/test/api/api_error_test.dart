@@ -380,4 +380,97 @@ void main() {
       );
     });
   });
+
+  group('apiFieldErrors', () {
+    test('maps each detail that names a field to its message', () {
+      final error = rejected([
+        {'field': 'name', 'message': 'Nama sudah dipakai'},
+        {'field': 'sell_price', 'message': 'Harga tidak valid'},
+      ]);
+
+      expect(apiFieldErrors(error), {
+        'name': 'Nama sudah dipakai',
+        'sell_price': 'Harga tidak valid',
+      });
+    });
+
+    test('keeps the first message when a field is named twice', () {
+      final error = rejected([
+        {'field': 'name', 'message': 'first'},
+        {'field': 'name', 'message': 'second'},
+      ]);
+
+      expect(apiFieldErrors(error), {'name': 'first'});
+    });
+
+    test('leaves out a detail without a field, or with an empty one', () {
+      final error = rejected([
+        {'message': 'no field'},
+        {'field': '', 'message': 'empty field'},
+        {'id': 'doc-7', 'message': 'a record'},
+      ]);
+
+      expect(apiFieldErrors(error), isEmpty);
+    });
+
+    test('is empty when the body has no error object', () {
+      expect(apiFieldErrors(ApiError('boom', status: 422)), isEmpty);
+    });
+  });
+
+  // Ported from `hasUnplacedDetails` in `finnesia-monorepo/apps/web/src/lib/form.ts`.
+  group('hasUnplacedDetails', () {
+    test('no details at all: nothing to place, so the message stays', () {
+      expect(hasUnplacedDetails(rejected([]), ['name']), isTrue);
+      expect(
+        hasUnplacedDetails(ApiError('boom', status: 422), ['name']),
+        isTrue,
+      );
+    });
+
+    test('every detail names a field the form shows', () {
+      final error = rejected([
+        {'field': 'name', 'message': 'a'},
+        {'field': 'phone', 'message': 'b'},
+      ]);
+
+      expect(hasUnplacedDetails(error, ['name', 'phone', 'email']), isFalse);
+    });
+
+    test('one detail names a field the form does not show', () {
+      final error = rejected([
+        {'field': 'name', 'message': 'a'},
+        {'field': 'outlet_id', 'message': 'b'},
+      ]);
+
+      expect(hasUnplacedDetails(error, ['name']), isTrue);
+    });
+
+    test('a detail with no field, or an empty one, cannot be placed', () {
+      expect(
+        hasUnplacedDetails(
+          rejected([
+            {'message': 'a'},
+          ]),
+          ['name'],
+        ),
+        isTrue,
+      );
+      expect(
+        hasUnplacedDetails(
+          rejected([
+            {'field': '', 'message': 'a'},
+          ]),
+          ['name'],
+        ),
+        isTrue,
+      );
+    });
+  });
 }
+
+ApiError rejected(List<Map<String, Object?>> details) => ApiError(
+  'Ditolak',
+  status: 422,
+  errorData: ApiErrorTypes.fromJson({'message': 'Ditolak', 'details': details}),
+);

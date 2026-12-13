@@ -81,6 +81,12 @@ abstract class POSPromotionSchedule with _$POSPromotionSchedule {
     @JsonKey(name: 'channel_sales') @Default(false) bool channelSales,
     @JsonKey(name: 'branch_ids') @Default(<String>[]) List<String> branchIds,
     @JsonKey(name: 'outlet_ids') @Default(<String>[]) List<String> outletIds,
+
+    /// The sales channels (Saluran Penjualan) the promotion is limited to; empty or absent is
+    /// every channel. Only sent with `?sales_channels=1`.
+    @JsonKey(name: 'sales_channel_ids')
+    @Default(<String>[])
+    List<String> salesChannelIds,
   }) = _POSPromotionSchedule;
 
   factory POSPromotionSchedule.fromJson(Map<String, dynamic> json) =>
@@ -169,6 +175,10 @@ abstract class POSPriceCandidate with _$POSPriceCandidate {
 
     /// Canonical step formula on a discount row.
     @JsonKey(name: 'discount_formula') String? discountFormula,
+
+    /// The sales channel the row is limited to; null or absent is every channel. Only sent to a
+    /// device that asks with `?sales_channels=1`; without it the rows of a channel are left out.
+    @JsonKey(name: 'sales_channel_id') String? salesChannelId,
   }) = _POSPriceCandidate;
 
   factory POSPriceCandidate.fromJson(Map<String, dynamic> json) =>
@@ -184,6 +194,19 @@ abstract class POSSalesCategoryItem with _$POSSalesCategoryItem {
 
   factory POSSalesCategoryItem.fromJson(Map<String, dynamic> json) =>
       _$POSSalesCategoryItemFromJson(json);
+}
+
+/// A sales channel the till may pick.
+@freezed
+abstract class POSSalesChannelItem with _$POSSalesChannelItem {
+  const factory POSSalesChannelItem({
+    required String id,
+    @Default('') String name,
+    @JsonKey(name: 'is_system') @Default(false) bool isSystem,
+  }) = _POSSalesChannelItem;
+
+  factory POSSalesChannelItem.fromJson(Map<String, dynamic> json) =>
+      _$POSSalesChannelItemFromJson(json);
 }
 
 /// `GET /api/v1/pos/price-adjustments?outlet_id=`
@@ -207,6 +230,16 @@ abstract class POSPriceAdjustmentSyncResponse
     @JsonKey(name: 'discount_rows')
     @Default(<POSPriceCandidate>[])
     List<POSPriceCandidate> discountRows,
+
+    /// The company's live sales channels; only with `?sales_channels=1`.
+    @JsonKey(name: 'sales_channels')
+    @Default(<POSSalesChannelItem>[])
+    List<POSSalesChannelItem> salesChannels,
+
+    /// The outlet's default channel, else the id of Langsung; only with `?sales_channels=1`.
+    @JsonKey(name: 'default_sales_channel_id')
+    @Default('')
+    String defaultSalesChannelId,
   }) = _POSPriceAdjustmentSyncResponse;
 
   factory POSPriceAdjustmentSyncResponse.fromJson(Map<String, dynamic> json) =>

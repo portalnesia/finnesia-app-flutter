@@ -339,6 +339,32 @@ void main() {
       }
     });
 
+    // An entry queued before sales channels has no key in its payload: it replays without a
+    // channel, so the server takes the outlet's default, as it did when the sale was rung up.
+    test('reads an entry queued before sales channels as sent without one', () {
+      final json =
+          jsonDecode(jsonEncode(sale().toJson())) as Map<String, dynamic>;
+      expect(
+        (json['payload'] as Map<String, dynamic>)
+            .containsKey('sales_channel_id'),
+        isFalse,
+      );
+      final out = toCheckoutPayload(PendingSale.fromJson(json)).toJson();
+      expect(out.containsKey('sales_channel_id'), isFalse);
+    });
+
+    test('keeps the sales channel through the store and the replay', () {
+      final plain = sale();
+      final entry = plain.copyWith(
+        payload: plain.payload.copyWith(salesChannelId: 'ch_gofood'),
+      );
+      final read = PendingSale.fromJson(
+        jsonDecode(jsonEncode(entry.toJson())) as Map<String, dynamic>,
+      );
+      expect(read, entry);
+      expect(toCheckoutPayload(read).toJson()['sales_channel_id'], 'ch_gofood');
+    });
+
     test('starts at zero attempts and keeps a failed sale with its reason', () {
       // A failed entry stays in the queue with the server's own sentence: the goods have
       // already left the shop, so the cashier has to see it and decide.
@@ -1103,6 +1129,7 @@ void main() {
       DateTime? now,
       List<AppliedTransactionPromo> transactionPromotions = const [],
       List<CartDiscountOverride> discountOverrides = const [],
+      String salesChannelId = '',
     }) =>
         buildPendingSale(
           transactionPromotions: transactionPromotions,
@@ -1125,7 +1152,20 @@ void main() {
           payments:
               payments ?? [POSTenderDTO(method: 'CASH', amount: tendered)],
           now: now,
+          salesChannelId: salesChannelId,
         );
+
+    test('queues the sales channel of the cart, none when it has none', () {
+      final picked = build(salesChannelId: 'ch_gofood');
+      expect(picked.payload.salesChannelId, 'ch_gofood');
+      expect(
+          toCheckoutPayload(picked).toJson()['sales_channel_id'], 'ch_gofood');
+      expect(build().payload.salesChannelId, isNull);
+      expect(
+        toCheckoutPayload(build()).toJson().containsKey('sales_channel_id'),
+        isFalse,
+      );
+    });
 
     test('carries the basket, the payments and who rang it up', () {
       final entry = build();

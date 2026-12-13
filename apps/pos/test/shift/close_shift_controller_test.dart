@@ -198,15 +198,61 @@ void closing() {
       expect(bodyOf(transport.requests.single).containsKey('notes'), isFalse);
     });
 
-    test('refuses to send a count the rule does not allow: the screen has '
-        'disabled the button, so getting here is a bug', () async {
+    test('a count the rule does not allow is not sent: the note is named as '
+        'missing instead', () async {
       final (:controller, :transport, analytics: _) = rig();
       controller.setCountedCash(270000); // short, and no note
+      expect(controller.noteMissing, isFalse);
 
-      await expectLater(controller.submit(), throwsStateError);
+      await controller.submit();
 
       expect(transport.requests, isEmpty);
       expect(controller.isClosed, isFalse);
+      expect(controller.noteMissing, isTrue);
+    });
+
+    test('once named, the note stops being missing as soon as it is written, '
+        'or the count comes out exact', () async {
+      final (:controller, transport: _, analytics: _) = rig();
+      controller.setCountedCash(270000);
+      await controller.submit();
+
+      controller.setNotes('Uang receh kurang');
+      expect(controller.noteMissing, isFalse);
+
+      controller.setNotes('');
+      expect(controller.noteMissing, isTrue);
+
+      controller.setCountedCash(275000);
+      expect(controller.noteMissing, isFalse);
+    });
+
+    test('what the server says about a field goes on that field, and editing '
+        'it takes the message away', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      transport.respond(
+        TransportResponse(
+          status: 422,
+          headers: _json,
+          body: jsonEncode({
+            'error': {
+              'message': 'Ditolak',
+              'details': [
+                {'field': 'counted_cash', 'message': 'Tidak boleh negatif'},
+              ],
+            },
+          }),
+        ),
+      );
+      controller.setCountedCash(275000);
+
+      await controller.submit();
+
+      expect(controller.fieldErrors, {'counted_cash': 'Tidak boleh negatif'});
+      expect(controller.problem?.placedOnFields, isTrue);
+
+      controller.setCountedCash(275000);
+      expect(controller.fieldErrors, isEmpty);
     });
 
     test(

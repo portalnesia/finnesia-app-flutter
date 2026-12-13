@@ -195,7 +195,9 @@ class _CloseFormState extends State<_CloseForm> {
         ListenableBuilder(
           listenable: controller,
           builder: (context, _) => _CloseBar(
-            enabled: controller.close.canClose && !controller.isClosing,
+            // Pressable before the note is written: pressing is what turns the note's reason into
+            // an error on the field.
+            enabled: !controller.isClosing,
             isClosing: controller.isClosing,
             problem: controller.problem,
             onClose: _close,
@@ -245,10 +247,14 @@ class _CloseFormState extends State<_CloseForm> {
   }
 
   List<Widget> _counting(L10n l10n, CloseShiftController controller) => [
-    AmountEntry(
-      label: l10n.shiftDetailCountedCash,
-      backspaceLabel: l10n.shiftKeypadBackspace,
-      onChanged: controller.setCountedCash,
+    ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => AmountEntry(
+        label: l10n.shiftDetailCountedCash,
+        backspaceLabel: l10n.shiftKeypadBackspace,
+        onChanged: controller.setCountedCash,
+        errorText: controller.fieldErrors['counted_cash'],
+      ),
     ),
     const SizedBox(height: 16),
     ListenableBuilder(
@@ -267,8 +273,9 @@ class _CloseFormState extends State<_CloseForm> {
   ];
 }
 
-/// The note, with the reason it is needed written beside it: a field the button waits on has to
-/// say so, or the cashier is left guessing what is wrong with a drawer they have just counted.
+/// The note, with the reason it is needed written beside it: a field the close needs has to say
+/// so, or the cashier is left guessing what is wrong with a drawer they have just counted. After a
+/// close that was stopped for it, the same reason is the field's error.
 class _Notes extends StatelessWidget {
   const _Notes({required this.controller});
 
@@ -291,9 +298,15 @@ class _Notes extends StatelessWidget {
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          labelText: l10n.closeShiftNotesLabel,
+          labelText: state.needsNote
+              ? l10n.closeShiftNotesLabelRequired
+              : l10n.closeShiftNotesLabel,
           helperText: helper,
           helperMaxLines: 3,
+          errorText:
+              controller.fieldErrors['notes'] ??
+              (controller.noteMissing ? helper : null),
+          errorMaxLines: 3,
         ),
         onChanged: controller.setNotes,
       ),
@@ -321,7 +334,8 @@ class _CloseBar extends StatelessWidget {
     final l10n = L10n.of(context);
     final pn = context.pn;
     final scheme = Theme.of(context).colorScheme;
-    final shown = problem;
+    // A refusal that stands entirely under the fields is already said there.
+    final shown = (problem?.showsMessage ?? false) ? problem : null;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: pn.border)),

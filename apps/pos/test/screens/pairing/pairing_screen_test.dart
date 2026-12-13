@@ -16,6 +16,7 @@ import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/public_http_port.dart';
 import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pn_ui/src/widgets/segmented_code_field.dart';
 import 'package:pos/app/finnesia_logo.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/bootstrap.dart';
@@ -91,8 +92,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Nama tablet'), findsOneWidget);
-      expect(find.text('Kode pairing'), findsWidgets);
       expect(find.widgetWithText(FilledButton, 'Pasangkan'), findsOneWidget);
+    });
+
+    // The code is what the server cannot do without; the tablet name is filled in by the app
+    // when left empty, so it carries no mark.
+    testWidgets('marks the code required, and only the code', (tester) async {
+      await pumpScreen(tester, Rig());
+
+      expect(find.text('Kode pairing (wajib)'), findsOneWidget);
+      expect(find.text('Kode pairing'), findsNothing);
+      expect(find.textContaining('(wajib)'), findsOneWidget);
     });
 
     testWidgets('says how the fields are used', (tester) async {
@@ -416,6 +426,26 @@ void main() {
         findsOneWidget,
       );
       expect(rig.http.calls, isEmpty);
+    });
+
+    testWidgets('an empty code is said under the code, above its hint, and '
+        'nothing is sent', (tester) async {
+      final rig = Rig();
+      await pumpScreen(tester, rig);
+
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      final message = find.text('Kode terdiri dari 6 huruf atau angka.');
+      expect(message, findsOneWidget);
+      expect(rig.http.calls, isEmpty);
+      final cells = tester.getRect(find.byType(SegmentedCodeField));
+      final hint = tester.getRect(
+        find.text('Kode ada di dashboard Finnesia, menu Outlet.'),
+      );
+      final shown = tester.getRect(message);
+      expect(shown.top, greaterThanOrEqualTo(cells.bottom));
+      expect(shown.bottom, lessThanOrEqualTo(hint.top));
     });
 
     testWidgets('says the server did not accept the code', (tester) async {

@@ -103,8 +103,10 @@ Widget paymentScreen({
   List<CartDiscountOverride> discountOverrides = const [],
   bool? serials,
   List<TenderMethodOption>? methods,
+  String salesChannelId = '',
 }) => harness(
   PaymentScreen(
+    salesChannelId: salesChannelId,
     methods: methods,
     transactionPromotions: transactionPromotions,
     discountOverrides: discountOverrides,
@@ -807,6 +809,58 @@ void main() {
 
       expect(r.payload.discountAmount, isNull);
       expect(r.payload.discountPercent, isNull);
+    });
+  });
+
+  // `plan/saluran-penjualan` SPEC §A.9: the cart's channel goes with the sale and with its
+  // queued copy, so the replay posts the channel the sale was rung up on. '' (customer pricing
+  // off, or a sync without channels) sends no key: the server books the outlet's default.
+  group('sales channel', () {
+    Future<({POSCheckoutDTO payload, PendingSale entry})> pay(
+      WidgetTester tester,
+      String salesChannelId,
+    ) async {
+      late POSCheckoutDTO sent;
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          salesChannelId: salesChannelId,
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+      return (payload: sent, entry: queued);
+    }
+
+    testWidgets('the payload and the queued copy carry the channel', (
+      tester,
+    ) async {
+      final r = await pay(tester, 'ch_gofood');
+
+      expect(r.payload.toJson()['sales_channel_id'], 'ch_gofood');
+      expect(r.entry.payload.salesChannelId, 'ch_gofood');
+      expect(
+        toCheckoutPayload(r.entry).toJson()['sales_channel_id'],
+        'ch_gofood',
+      );
+    });
+
+    testWidgets('no channel sends no key, now or from the queue', (
+      tester,
+    ) async {
+      final r = await pay(tester, '');
+
+      expect(r.payload.toJson().containsKey('sales_channel_id'), isFalse);
+      expect(
+        toCheckoutPayload(r.entry).toJson().containsKey('sales_channel_id'),
+        isFalse,
+      );
     });
   });
 

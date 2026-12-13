@@ -432,6 +432,40 @@ void main() {
       expect((result as QuickCreateRejected).message, 'Nama sudah dipakai');
     });
 
+    test('a refusal about the form fields lands on those fields, not in the banner too', () async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      await controller.open();
+      transport.respond(
+        TransportResponse(
+          status: 422,
+          headers: _json,
+          body: jsonEncode({
+            'error': {
+              'message': 'Ditolak',
+              'details': [
+                {'field': 'name', 'message': 'Nama sudah dipakai'},
+                {'field': 'email', 'message': 'Email tidak valid'},
+              ],
+            },
+          }),
+        ),
+      );
+
+      final result = await controller.create(
+        name: 'Sari',
+        phone: '',
+        email: 'x',
+      );
+
+      final rejected = result as QuickCreateRejected;
+      expect(rejected.fieldErrors, {
+        'name': 'Nama sudah dipakai',
+        'email': 'Email tidak valid',
+      });
+      expect(rejected.placedOnFields, isTrue);
+    });
+
     test('no answer at all is a different answer from a refusal', () async {
       final (:controller, :transport) = rig();
       opening(transport);
@@ -650,6 +684,59 @@ void main() {
       controller.setMemo('tanpa gula');
 
       expect(told, 1);
+    });
+  });
+
+  // `plan/saluran-penjualan` SPEC §A.9: the picked channel is part of the detail. `''` is the
+  // outlet's default, where every sale starts.
+  group('the sales channel', () {
+    test('a picked channel is kept and told, the other fields stay', () {
+      final (:controller, :transport) = rig();
+      controller.setTableNumber('4');
+      var told = 0;
+      controller.addListener(() => told++);
+
+      controller.setSalesChannel('ch_gofood');
+
+      expect(controller.detail.salesChannelId, 'ch_gofood');
+      expect(controller.detail.tableNumber, '4');
+      expect(told, 1);
+    });
+
+    test('the next sale starts on the outlet default again, with the '
+        'default customer', () {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      controller.setSalesChannel('ch_gofood');
+
+      controller.reset();
+
+      expect(controller.detail.salesChannelId, '');
+      expect(controller.detail.customerId, 'c9');
+    });
+
+    test('picking another customer keeps the channel', () {
+      final (:controller, :transport) = rig();
+      controller.setSalesChannel('ch_gofood');
+
+      controller.pickCustomer(
+        const TransactionDetail(customerId: 'c5', customerName: 'Sari'),
+      );
+
+      expect(controller.detail.salesChannelId, 'ch_gofood');
+    });
+
+    test('a resumed basket brings its channel, and one without brings the '
+        'default', () async {
+      final (:controller, :transport) = rig();
+      controller.setSalesChannel('ch_grab');
+
+      await controller.restore(
+        const TransactionDetail(tableNumber: '4', salesChannelId: 'ch_gofood'),
+      );
+      expect(controller.detail.salesChannelId, 'ch_gofood');
+
+      await controller.restore(const TransactionDetail(tableNumber: '5'));
+      expect(controller.detail.salesChannelId, '');
     });
   });
 

@@ -191,6 +191,33 @@ class ApiError implements Exception {
   String toString() => 'ApiError($status): $message';
 }
 
+/// The server's message for each form field a rejection names, from `error.details`.
+///
+/// The first message wins when a field is named twice, so the field shows one sentence. A detail
+/// without a field (it names a record, or nothing) is left out: it has no field to stand under,
+/// and [hasUnplacedDetails] is what keeps it on screen.
+Map<String, String> apiFieldErrors(ApiError error) {
+  final errors = <String, String>{};
+  for (final detail in error.errorData?.details ?? const <ApiErrorDetail>[]) {
+    final field = detail.field;
+    if (field == null || field.isEmpty) continue;
+    errors.putIfAbsent(field, () => detail.message);
+  }
+  return errors;
+}
+
+/// Whether a rejection has a part that none of the form's [fields] can show.
+///
+/// Ported from `hasUnplacedDetails` in `finnesia-monorepo/apps/web/src/lib/form.ts`. No details
+/// at all, a detail without a field, or one for something the form has no control for: each has
+/// to stay in the form's own message, or the cashier is left with nothing to correct.
+bool hasUnplacedDetails(ApiError error, Iterable<String> fields) {
+  final details = error.errorData?.details ?? const <ApiErrorDetail>[];
+  if (details.isEmpty) return true;
+  final shown = fields.toSet();
+  return details.any((detail) => !shown.contains(detail.field ?? ''));
+}
+
 // JavaScript's `parseInt` skips leading whitespace and reads a numeric prefix, so
 // `' 30'` and `'30abc'` are both 30 in the web app. `int.tryParse` is strict and would
 // reject them, which would make the cashier's "wait N seconds" differ between clients.

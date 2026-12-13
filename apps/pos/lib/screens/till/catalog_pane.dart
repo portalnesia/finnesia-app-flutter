@@ -5,9 +5,11 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_product_stock.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/palette.dart';
@@ -32,10 +34,17 @@ class CatalogPane extends StatelessWidget {
     required this.onPick,
     this.onCreateProduct,
     this.serverBase,
+    this.pricing,
   });
 
   final CatalogController catalog;
   final ValueChanged<Product> onPick;
+
+  /// What the cards are priced for: the day, the customer and the channel of the cart
+  /// (`CartController.gridPricing`). It changes only when one of those does, not when a line is
+  /// added, so the grid still does not follow the cart. Null, or a null value, shows the selling
+  /// price.
+  final ValueListenable<PriceCartContext?>? pricing;
 
   /// The server this device is paired with: product photos come signed as `/static/...` paths,
   /// which the web loads from its own origin and the till from here.
@@ -55,6 +64,7 @@ class CatalogPane extends StatelessWidget {
           onPick: onPick,
           onCreateProduct: onCreateProduct,
           serverBase: serverBase,
+          pricing: pricing,
         ),
       ),
     ],
@@ -144,12 +154,14 @@ class _Grid extends StatelessWidget {
     required this.onPick,
     required this.onCreateProduct,
     required this.serverBase,
+    required this.pricing,
   });
 
   final CatalogController catalog;
   final ValueChanged<Product> onPick;
   final ValueChanged<String>? onCreateProduct;
   final String? serverBase;
+  final ValueListenable<PriceCartContext?>? pricing;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +213,25 @@ class _Grid extends StatelessWidget {
       _ => null,
     };
 
+    final pricing = this.pricing;
+    return pricing == null
+        ? _grid(products, stock, const {})
+        : ValueListenableBuilder<PriceCartContext?>(
+            valueListenable: pricing,
+            // Priced once per build of the page, with one index of the rows, not per card.
+            builder: (context, ctx, _) => _grid(
+              products,
+              stock,
+              ctx == null ? const {} : productUnitPrices(products, ctx),
+            ),
+          );
+  }
+
+  Widget _grid(
+    List<Product> products,
+    Map<String, num>? stock,
+    Map<String, num> prices,
+  ) {
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         // Near the end, ask for the next page. The controller ignores it when there is none, or
@@ -227,6 +258,7 @@ class _Grid extends StatelessWidget {
           stock: stock?[products[i].id],
           onPick: onPick,
           serverBase: serverBase,
+          price: prices[products[i].id],
         ),
       ),
     );
@@ -242,9 +274,13 @@ class ProductCard extends StatelessWidget {
     required this.stock,
     required this.onPick,
     this.serverBase,
+    this.price,
   });
 
   final Product product;
+
+  /// What one of it costs the cart's customer on the cart's channel. Absent, the selling price.
+  final num? price;
 
   /// The paired server the photo's signed path is resolved against ([FileRef.renderableUrlOn]).
   final String? serverBase;
@@ -328,15 +364,42 @@ class ProductCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: MoneyText(
-                  formatCurrency(product.sellPrice ?? 0),
-                  style: theme.titleMedium,
-                ),
+                child: _price(l10n, theme, pn),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// The price a line of one would take, and the selling price struck through before it when the
+  /// two differ, as the web grid does. Both in the one row the price already had: the tile keeps
+  /// its 240, and the struck price is small and muted so the price charged is what is read.
+  Widget _price(L10n l10n, TextTheme theme, PnPalette pn) {
+    final sellPrice = product.sellPrice ?? 0;
+    final shown = price ?? sellPrice;
+    final charged = MoneyText(formatCurrency(shown), style: theme.titleMedium);
+    if (shown == sellPrice) return charged;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Semantics(
+          label: l10n.tillGridBasePrice,
+          child: Text(
+            formatCurrency(sellPrice),
+            maxLines: 1,
+            style: theme.bodySmall!.copyWith(
+              color: pn.inkMuted,
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        charged,
+      ],
     );
   }
 

@@ -2285,4 +2285,222 @@ void main() {
       },
     );
   });
+
+  // `plan/saluran-penjualan` SPEC §A.9, §D.3: a basket keeps its sales channel through a hold, a
+  // resume, a merge, a move and a split, and a held basket is priced on its own channel.
+  group('sales channel', () {
+    // Product a: 10.000 everywhere, 12.000 on GoFood. Langsung is the outlet's default.
+    const channels = PricingSnapshot(
+      priceAdjustments: POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+        salesChannels: [
+          POSSalesChannelItem(
+            id: 'ch_direct',
+            name: 'Langsung',
+            isSystem: true,
+          ),
+          POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+          POSSalesChannelItem(id: 'ch_grab', name: 'GrabFood'),
+        ],
+        defaultSalesChannelId: 'ch_direct',
+        priceRows: [
+          POSPriceCandidate(
+            categoryId: 'umum',
+            adjustmentId: 'adj_go',
+            effectiveDate: '2026-09-01',
+            productId: 'a',
+            price: 12000,
+            salesChannelId: 'ch_gofood',
+          ),
+        ],
+      ),
+    );
+
+    /// A till priced with [channels], its detail wired to its cart as the till screen wires it.
+    Rig channelRig({List<HeldOrder>? seed}) {
+      final r = rig(seed: seed, clock: () => DateTime(2026, 9, 21, 12));
+      r.cart.setPricing(channels);
+      r.detail.addListener(
+        () => r.cart
+          ..setCustomer(r.detail.detail.pricingCustomer)
+          ..setSalesChannel(r.detail.detail.salesChannelId),
+      );
+      return r;
+    }
+
+    test('holding keeps the picked channel, and resuming brings it back '
+        'priced on it', () async {
+      final r = channelRig();
+      r.cart.add(product('a'));
+      r.detail.setSalesChannel('ch_gofood');
+      expect(r.cart.lines.single.unitPrice, 12000);
+
+      expect(await r.hold.hold(), HoldOutcome.held);
+
+      expect((await r.store.readAll()).single.salesChannelId, 'ch_gofood');
+      // The next sale starts on the outlet's default.
+      expect(r.detail.detail.salesChannelId, '');
+      expect(r.cart.salesChannelId, 'ch_direct');
+
+      await r.hold.resume(r.hold.waiting.single);
+
+      expect(r.detail.detail.salesChannelId, 'ch_gofood');
+      expect(r.cart.salesChannelId, 'ch_gofood');
+      expect(r.cart.lines.single.unitPrice, 12000);
+    });
+
+    test('a basket on the outlet default is held without a channel, and a '
+        'basket held before channels resumes on the default', () async {
+      final r = channelRig(seed: [heldOrder('old')]);
+      await r.hold.refresh();
+      r.cart.add(product('b'));
+
+      await r.hold.hold();
+      final parked = (await r.store.readAll()).where((o) => o.id != 'old');
+      expect(parked.single.salesChannelId, isNull);
+
+      r.detail.setSalesChannel('ch_gofood');
+      await r.hold.resume(r.hold.waiting.firstWhere((o) => o.id == 'old'));
+
+      expect(r.detail.detail.salesChannelId, '');
+      expect(r.cart.salesChannelId, 'ch_direct');
+      expect(r.cart.lines.single.unitPrice, 10000);
+    });
+
+    test('the list and the bill price a held basket on its own channel, not '
+        'the till\'s', () async {
+      final onGoFood = heldOrder('go').copyWith(salesChannelId: 'ch_gofood');
+      final plain = heldOrder('plain');
+      final r = channelRig(seed: [onGoFood, plain]);
+      r.detail.setSalesChannel('ch_grab');
+
+      expect(r.hold.summarize(onGoFood).summary.grandTotal, 12000);
+      expect(r.hold.summarize(plain).summary.grandTotal, 10000);
+      expect(heldTransactionDetail(onGoFood).salesChannelId, 'ch_gofood');
+      expect(heldTransactionDetail(plain).salesChannelId, '');
+    });
+
+    test('a merge keeps the till\'s channel and prices the merged basket on '
+        'it', () async {
+      final source = heldOrder('src').copyWith(salesChannelId: 'ch_grab');
+      final r = channelRig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.detail.setSalesChannel('ch_gofood');
+
+      expect(await r.hold.merge(source), MergeOutcome.merged);
+
+      expect((await r.store.readAll()).single.salesChannelId, 'ch_gofood');
+      expect(r.detail.detail.salesChannelId, 'ch_gofood');
+      expect(r.cart.lines.single.qty, 2);
+      expect(r.cart.lines.single.unitPrice, 12000);
+    });
+
+    test('a till on the default stays there after merging a basket on '
+        'another channel', () async {
+      final source = heldOrder('src').copyWith(salesChannelId: 'ch_gofood');
+      final r = channelRig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+
+      await r.hold.merge(source);
+
+      expect((await r.store.readAll()).single.salesChannelId, isNull);
+      expect(r.detail.detail.salesChannelId, '');
+      expect(r.cart.lines.single.unitPrice, 10000);
+    });
+
+    test('a merge that brings the source\'s customer keeps the till\'s '
+        'channel', () async {
+      final source = heldOrder('src')
+          .copyWith(customerId: 'c1', salesChannelId: 'ch_grab');
+      final r = channelRig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.detail.setSalesChannel('ch_gofood');
+      r.transport.fail(TransportException('offline'));
+
+      await r.hold.merge(source);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(r.detail.detail.customerId, 'c1');
+      expect(r.detail.detail.salesChannelId, 'ch_gofood');
+      expect(r.cart.lines.single.unitPrice, 12000);
+    });
+
+    test('lines moved to a new basket take the till\'s channel; what is left '
+        'of a resumed till keeps it too', () async {
+      final mine = heldOrder(
+        'mine',
+        goods: [product('a'), product('b')],
+      ).copyWith(salesChannelId: 'ch_gofood');
+      final r = channelRig(seed: [mine]);
+      await r.hold.refresh();
+      await r.hold.resume(r.hold.waiting.single);
+      final b = r.cart.lines.firstWhere((l) => l.product.id == 'b');
+
+      final result = await r.hold.moveLines({b.id: 1}, newLabel: 'Meja 9');
+
+      expect(result.outcome, MoveOutcome.moved);
+      final stored = await r.store.readAll();
+      expect(
+        stored.firstWhere((o) => o.label == 'Meja 9').salesChannelId,
+        'ch_gofood',
+      );
+      expect(
+        stored.firstWhere((o) => o.id == 'mine').salesChannelId,
+        'ch_gofood',
+      );
+    });
+
+    test('lines moved into a basket that exists take its channel, and one '
+        'without stays on the default', () async {
+      final onGrab = heldOrder(
+        'grab',
+        label: 'Meja 2',
+        goods: [product('c')],
+      ).copyWith(salesChannelId: 'ch_grab');
+      final plain = heldOrder('plain', label: 'Meja 3', goods: [product('c')]);
+      final r = channelRig(seed: [onGrab, plain]);
+      await r.hold.refresh();
+      r.cart
+        ..add(product('a'))
+        ..add(product('b'));
+      r.detail.setSalesChannel('ch_gofood');
+
+      await r.hold.moveLines({r.cart.lines.first.id: 1}, targetId: 'grab');
+      await r.hold.moveLines({r.cart.lines.first.id: 1}, targetId: 'plain');
+
+      final stored = {for (final o in await r.store.readAll()) o.id: o};
+      expect(stored['grab']!.salesChannelId, 'ch_grab');
+      expect(stored['plain']!.salesChannelId, isNull);
+    });
+
+    test(
+      'what is left of a split bill keeps the channel in its slot',
+      () async {
+        final r = channelRig(
+          seed: [
+            heldOrder(
+              'a',
+              goods: [product('a'), product('b')],
+            ).copyWith(salesChannelId: 'ch_gofood'),
+          ],
+        );
+        await r.hold.refresh();
+        await r.hold.resume(r.hold.waiting.single);
+        final first = r.cart.lines.first.id;
+        r.cart.applyPaidPart(
+          planSplit(r.cart.lines.toList(), {first: 1}, r.cart.billDiscount),
+        );
+
+        await r.hold.keepRemaining();
+
+        final stored = (await r.store.readAll()).single;
+        expect(stored.lines.map((l) => l.product.id), ['b']);
+        expect(stored.salesChannelId, 'ch_gofood');
+      },
+    );
+  });
 }

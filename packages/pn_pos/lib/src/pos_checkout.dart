@@ -68,6 +68,11 @@ POSCheckoutDTO buildCheckoutPayload({
   /// Whether the serial number add-on is on at this till (`SerialSync.enabled`). False sends no
   /// `serial_numbers` key on any line; see `posCheckoutItem`.
   bool serials = true,
+
+  /// The cart's sales channel (`effectiveSalesChannelId`); '' while customer pricing is off or
+  /// the sync carries no channels, which sends no channel and leaves the outlet's default to the
+  /// server.
+  String salesChannelId = '',
 }) {
   final hasPercent = discountPercent > 0;
   final header = posCheckoutHeader(
@@ -87,6 +92,7 @@ POSCheckoutDTO buildCheckoutPayload({
     tableNumber: orAbsent(tableNumber.trim()),
     queueNumber: orAbsent(queueNumber.trim()),
     notes: orAbsent(notes.trim()),
+    salesChannelId: orAbsent(salesChannelId),
     items: [
       // A plain line goes exactly as before; a priced or promoted one by its parts.
       for (final line in lines)

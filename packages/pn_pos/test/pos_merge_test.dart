@@ -413,6 +413,41 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+        'keeps the sales channel of the kept basket, an old basket without one reading as the outlet default',
+        () {
+      expect(
+        mergeHeldHeader(
+          target().copyWith(salesChannelId: 'ch_gofood'),
+          source().copyWith(salesChannelId: 'ch_online'),
+        ).header.salesChannelId,
+        'ch_gofood',
+      );
+      // The kept basket on the outlet default stays there: the source's channel does not fill
+      // it in, not even when the source's customer does.
+      expect(
+        mergeHeldHeader(
+          target(),
+          source().copyWith(salesChannelId: 'ch_online'),
+        ).header.salesChannelId,
+        isNull,
+      );
+      expect(
+        mergeHeldHeader(
+          target(),
+          source(customerId: 'c2').copyWith(salesChannelId: 'ch_online'),
+        ).header.salesChannelId,
+        isNull,
+      );
+      expect(
+        mergeHeldHeader(
+          target().copyWith(salesChannelId: 'ch_online'),
+          source(),
+        ).header.salesChannelId,
+        'ch_online',
+      );
+    });
   });
 
   group('canFoldLines - lines that carry a formula', () {

@@ -28,6 +28,7 @@ import 'package:pn_types/src/product.dart' as model;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
@@ -4130,6 +4131,330 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(services.shiftRecheck.value, before + 1);
+    });
+  });
+
+  // SPEC §A.10 and §B: the till sells on a sales channel, picked offline from the synced list.
+  group('sales channels at the till', () {
+    const checkoutPath = '/api/v1/pos/sales/checkout';
+    const langsung = POSSalesChannelItem(
+      id: 'ch_direct',
+      name: 'Langsung',
+      isSystem: true,
+    );
+    const goFood = POSSalesChannelItem(
+      id: 'ch_gofood',
+      name: 'GoFood Kuta Utara',
+    );
+    const mayChange = ['pos.cashier.access', 'sales.sales_channel.override'];
+    TransportResponse saleBody() => ok({
+      'id': 'x1',
+      'number': 'POS-0001',
+      'shift_id': 's1',
+      'outlet_id': 'out_1',
+      'cashier_id': 'user_1',
+      'transaction_date': '2026-09-20',
+      'subtotal': 12000,
+      'discount_amount': 0,
+      'tax_amount': 0,
+      'grand_total': 12000,
+      'tendered_amount': 12000,
+      'change_amount': 0,
+      'status': 'POSTED',
+      'created_at': '2026-09-20T03:00:00Z',
+    });
+    const tableAndQueue = POSPreferences(
+      requireShift: false,
+      showTableNumber: true,
+      showQueueNumber: true,
+    );
+
+    PricingSnapshot channelPricing({
+      List<POSSalesChannelItem> channels = const [langsung, goFood],
+    }) => PricingSnapshot(
+      priceAdjustments: POSPriceAdjustmentSyncResponse(
+        enabled: true,
+        generalCategoryId: 'umum',
+        salesChannels: channels,
+        defaultSalesChannelId: 'ch_direct',
+        // Kopi is cheaper on GoFood, for every customer.
+        priceRows: const [
+          POSPriceCandidate(
+            categoryId: 'umum',
+            adjustmentId: 'adj_gofood',
+            effectiveDate: '2026-01-01',
+            productId: 'a',
+            price: 12000,
+            salesChannelId: 'ch_gofood',
+          ),
+        ],
+      ),
+    );
+
+    Rig rigWith(PricingSnapshot snapshot) {
+      final store = FakePricingCacheStore();
+      store.write('comp_1', 'out_1', snapshot);
+      return Rig(storedSession(signedIn))..pricingCacheStore = store;
+    }
+
+    final field = find.byKey(const Key('sales-channel-field'));
+
+    /// Opens the detail sheet; its customer picker reads the contacts as it opens.
+    Future<void> openDetail(WidgetTester tester, RoutedHttp http) async {
+      http.respond(contactsPath, ok(<Object?>[]));
+      await tester.tap(find.byKey(const Key('transaction-detail-row')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickGoFood(WidgetTester tester, RoutedHttp http) async {
+      await openDetail(tester, http);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('GoFood Kuta Utara').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('detail-done')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('both syncs ask the server for the channels', (tester) async {
+      final rig = Rig(storedSession(signedIn))
+        ..pricingCacheStore = FakePricingCacheStore();
+      final http = RoutedHttp()
+        ..respond('/api/v1/pos/promotions', ok(<Object?>[]))
+        ..respond('/api/v1/pos/price-adjustments', ok(<Object?>[]));
+      catalog(http);
+
+      await pumpTill(tester, http, rig: rig);
+
+      for (final path in [
+        '/api/v1/pos/promotions',
+        '/api/v1/pos/price-adjustments',
+      ]) {
+        final asked = Uri.parse(
+          http.calls.firstWhere((c) => c.path.startsWith(path)).path,
+        ).queryParameters;
+        expect(asked['sales_channels'], '1', reason: path);
+        expect(asked['outlet_id'], 'out_1', reason: path);
+      }
+    });
+
+    testWidgets('a channel picked in the detail reprices the line and the '
+        'grid, and goes out with the sale', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing()),
+        granted: mayChange,
+      );
+      await tapProduct(tester, 'Kopi');
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 15.000');
+
+      await pickGoFood(tester, http);
+
+      expect(tester.widget<Text>(cartTotal).data, 'Rp 12.000');
+      // The card: the channel's price, the selling price struck through beside it.
+      expect(
+        find.descendant(of: card('Kopi'), matching: find.text('Rp 12.000')),
+        findsOneWidget,
+      );
+      final struck = tester.widget<Text>(
+        find.descendant(of: card('Kopi'), matching: find.text('Rp 15.000')),
+      );
+      expect(struck.style!.decoration, TextDecoration.lineThrough);
+      expect(
+        tester
+            .widget<PnBadge>(find.byKey(const Key('cart-sales-channel')))
+            .text,
+        'GoFood Kuta Utara',
+      );
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final sent = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
+      expect(sent['sales_channel_id'], 'ch_gofood');
+    });
+
+    testWidgets('a sale on the outlet default sends the default channel', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      http.respond(checkoutPath, saleBody());
+      await pumpTill(tester, http, rig: rigWith(channelPricing()));
+      await tapProduct(tester, 'Kopi');
+
+      expect(find.byKey(const Key('cart-sales-channel')), findsNothing);
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final sent = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
+      expect(sent['sales_channel_id'], 'ch_direct');
+    });
+
+    testWidgets('a cashier without the permission sees the channel locked', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http, rig: rigWith(channelPricing()));
+
+      await openDetail(tester, http);
+
+      expect(field, findsOneWidget);
+      expect(
+        tester
+            .widget<DropdownButton<String>>(
+              find.descendant(
+                of: field,
+                matching: find.byType(DropdownButton<String>),
+              ),
+            )
+            .onChanged,
+        isNull,
+      );
+      expect(find.text(l10n.tillDetailSalesChannelLocked), findsOneWidget);
+    });
+
+    testWidgets('a grant of everything, as the owner has, opens the picker', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing()),
+        granted: const ['*'],
+      );
+
+      await openDetail(tester, http);
+
+      expect(find.text(l10n.tillDetailSalesChannelLocked), findsNothing);
+    });
+
+    testWidgets('an outlet with one channel has no picker', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing(channels: const [langsung])),
+        granted: mayChange,
+      );
+
+      await openDetail(tester, http);
+
+      expect(field, findsNothing);
+    });
+
+    // The layout with the longest names the till meets: the customer and the channel both cut,
+    // the count, Meja, Antrian and the total whole (SPEC §B.2, §B.3).
+    const shapes = {
+      'tablet landscape': Size(1280, 800),
+      'tablet portrait': Size(800, 1280),
+      '360 dp phone': Size(360, 800),
+      '412 dp phone': Size(412, 915),
+    };
+    for (final MapEntry(key: name, value: size) in shapes.entries) {
+      for (final scale in const [1.0, 1.3]) {
+        testWidgets('fits a $name at text ${scale}x with long names', (
+          tester,
+        ) async {
+          final http = RoutedHttp();
+          catalog(http);
+          await pumpTill(
+            tester,
+            http,
+            rig: rigWith(channelPricing()),
+            granted: mayChange,
+            size: size,
+            textScale: scale,
+            preferences: tableAndQueue,
+          );
+          await tapProduct(tester, 'Kopi');
+          await tapProduct(tester, 'Teh');
+          // Below the wide layout the cart is a sheet behind the bar.
+          final phone = find.byType(CartPane).evaluate().isEmpty;
+          if (phone) {
+            await tester.tap(find.text(l10n.tillCartTitle));
+            await tester.pumpAndSettle();
+          }
+          tester.widget<CartPane>(find.byType(CartPane)).detail
+            ..pickCustomer(
+              const TransactionDetail(
+                customerId: 'c9',
+                customerName: 'Putu Aditya Pratama',
+              ),
+            )
+            ..setTableNumber('12')
+            ..setQueueNumber('7')
+            ..setSalesChannel('ch_gofood');
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          // In the test font (twice Roboto's width) the phone sheet at 1.3 leaves no room.
+          if (!phone || scale == 1.0) {
+            expect(find.byKey(const Key('cart-sales-channel')), findsOneWidget);
+          }
+          // Whole at every width a till has, in real glyphs; the test font is twice as wide,
+          // so on a phone they can be the one line the row falls back to.
+          expect(find.textContaining('Meja: 12'), findsOneWidget);
+          expect(find.textContaining('Antrian: 7'), findsOneWidget);
+          expect(find.text('2 item'), findsWidgets);
+
+          if (!phone) return;
+          Navigator.of(tester.element(find.byType(CartPane))).pop();
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          final mark = find.byKey(const Key('summary-sales-channel'));
+          // The test font is about twice as wide as Roboto, so on the narrowest bar the count
+          // leaves no room for the mark and it is left out rather than shown as an ellipsis.
+          if (size.width >= 800) expect(mark, findsOneWidget);
+          if (mark.evaluate().isNotEmpty) {
+            expect(tester.widget<PnBadge>(mark).text, 'GoFood Kuta Utara');
+            expect(
+              tester.getTopRight(mark).dx,
+              lessThanOrEqualTo(
+                tester.getTopLeft(find.text(l10n.tillCartTitle)).dx,
+              ),
+            );
+          }
+          // The total is never what gives way.
+          final total = find.text('Rp 20.000');
+          expect(total, findsOneWidget);
+          expect(
+            tester.getTopRight(total).dx,
+            lessThanOrEqualTo(
+              tester.getTopLeft(find.text(l10n.tillCartTitle)).dx,
+            ),
+          );
+        });
+      }
+    }
+
+    testWidgets('the phone bar has no mark on the outlet default', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(
+        tester,
+        http,
+        rig: rigWith(channelPricing()),
+        size: const Size(360, 800),
+      );
+      await tapProduct(tester, 'Kopi');
+
+      expect(find.byKey(const Key('summary-sales-channel')), findsNothing);
     });
   });
 }

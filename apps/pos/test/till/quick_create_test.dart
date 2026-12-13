@@ -19,6 +19,12 @@ import 'package:pos/till/quick_create.dart';
 ApiError failure(int status, String message) =>
     ApiError(message, status: status);
 
+ApiError fieldFailure(List<Map<String, Object?>> details) => ApiError(
+  'Ditolak',
+  status: 422,
+  errorData: ApiErrorTypes.fromJson({'details': details}),
+);
+
 void main() {
   group('running a create', () {
     test('hands back what was created', () async {
@@ -36,6 +42,46 @@ void main() {
         (outcome as QuickCreateRejected<String>).message,
         'Nama sudah dipakai',
       );
+    });
+
+    test('a refusal names the fields it is about, and is placed on them when '
+        'the form shows every one', () async {
+      final outcome = await QuickCreateRunner<String>().run(
+        () async => throw fieldFailure([
+          {'field': 'name', 'message': 'Nama sudah dipakai'},
+        ]),
+        fields: const ['name', 'phone', 'email'],
+      );
+
+      final rejected = outcome as QuickCreateRejected<String>;
+      expect(rejected.fieldErrors, {'name': 'Nama sudah dipakai'});
+      expect(rejected.placedOnFields, isTrue);
+    });
+
+    test('a refusal about something the form does not show is not placed, so '
+        'its message stays where the cashier reads it', () async {
+      final outcome = await QuickCreateRunner<String>().run(
+        () async => throw fieldFailure([
+          {'field': 'name', 'message': 'Nama sudah dipakai'},
+          {'message': 'Kuota produk habis'},
+        ]),
+        fields: const ['name'],
+      );
+
+      final rejected = outcome as QuickCreateRejected<String>;
+      expect(rejected.fieldErrors, {'name': 'Nama sudah dipakai'});
+      expect(rejected.placedOnFields, isFalse);
+    });
+
+    test('a refusal without details has nothing to place', () async {
+      final outcome = await QuickCreateRunner<String>().run(
+        () async => throw failure(422, 'Kuota produk habis'),
+        fields: const ['name'],
+      );
+
+      final rejected = outcome as QuickCreateRejected<String>;
+      expect(rejected.fieldErrors, isEmpty);
+      expect(rejected.placedOnFields, isFalse);
     });
 
     test('a 5xx is not a refusal: it may have been saved', () async {

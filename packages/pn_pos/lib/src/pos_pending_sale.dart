@@ -304,6 +304,10 @@ PendingSale buildPendingSale({
   /// Whether the serial number add-on is on at this till; see `buildCheckoutPayload`. The numbers
   /// are queued inside the payload's lines, so the replay posts them.
   bool serials = true,
+
+  /// The cart's sales channel; see `buildCheckoutPayload`. Queued inside the payload, so the
+  /// replay posts the channel the sale was rung up on.
+  String salesChannelId = '',
 }) {
   final at = (now ?? DateTime.now()).toUtc().toIso8601String();
   final tendered = _tendered(payments);
@@ -361,6 +365,7 @@ PendingSale buildPendingSale({
       transactionPromotions: transactionPromotions,
       discountOverrides: discountOverrides,
       serials: serials,
+      salesChannelId: salesChannelId,
     ),
     receipt: PendingSaleReceipt(
       outletName: outletName,

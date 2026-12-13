@@ -74,6 +74,18 @@ Uri uriOf(TransportRequest request) => Uri.parse(request.path);
 Iterable<TransportRequest> posts(FakeApiTransport t) =>
     t.requests.where((r) => r.method.wire == 'POST');
 
+/// Fills in the form the way the sheet does, then saves.
+Future<QuickCreateOutcome<Product>> save(
+  QuickProductController controller,
+  String name,
+  int sellPrice,
+) {
+  controller
+    ..setName(name)
+    ..setSellPrice(sellPrice);
+  return controller.submit();
+}
+
 void main() {
   group('opening the form', () {
     test(
@@ -188,10 +200,7 @@ void main() {
       await controller.open();
       transport.respond(ok(productJson('p9', 'Es Teh', 5000)));
 
-      final outcome = await controller.create(
-        name: '  Es Teh ',
-        sellPrice: 5000,
-      );
+      final outcome = await save(controller, '  Es Teh ', 5000);
 
       expect(outcome, isA<QuickCreateOk<Product>>());
       expect((outcome as QuickCreateOk<Product>).created.id, 'p9');
@@ -207,7 +216,7 @@ void main() {
       controller.pickUnit(const QuickUnitExisting(box));
       transport.respond(ok(productJson('p9', 'Es Teh', 0)));
 
-      await controller.create(name: 'Es Teh', sellPrice: 0);
+      await save(controller, 'Es Teh', 0);
 
       expect(jsonDecode(posts(transport).single.body!), {
         'name': 'Es Teh',
@@ -216,15 +225,91 @@ void main() {
       });
     });
 
-    test('a name of only spaces is not sent', () async {
+    test(
+      'a name of only spaces is not sent, and the name is called missing',
+      () async {
+        final (:controller, :transport) = rig();
+        opening(transport);
+        await controller.open();
+        expect(controller.nameMissing, isFalse);
+
+        final outcome = await save(controller, '   ', 1000);
+
+        expect(outcome, isA<QuickCreateInvalid<Product>>());
+        expect(posts(transport), isEmpty);
+        expect(controller.nameMissing, isTrue);
+        expect(controller.problem, isNull);
+
+        controller.setName('Es Teh');
+        expect(controller.nameMissing, isFalse);
+      },
+    );
+
+    test('starts from the name the cashier was searching for', () {
+      final transport = FakeApiTransport();
+      final controller = QuickProductController(
+        client: ApiClient(transport: transport, language: () => 'id'),
+        initialName: '  Es Teh ',
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.name, 'Es Teh');
+    });
+
+    test('what the server says about a field goes on that field, and editing '
+        'it takes the message away', () async {
       final (:controller, :transport) = rig();
       opening(transport);
       await controller.open();
+      transport.respond(
+        TransportResponse(
+          status: 422,
+          headers: _json,
+          body: jsonEncode({
+            'error': {
+              'message': 'Ditolak',
+              'details': [
+                {'field': 'name', 'message': 'Nama sudah dipakai'},
+                {'field': 'sell_price', 'message': 'Harga tidak valid'},
+              ],
+            },
+          }),
+        ),
+      );
 
-      final outcome = await controller.create(name: '   ', sellPrice: 1000);
+      await save(controller, 'Es Teh', 0);
 
-      expect(outcome, isA<QuickCreateInvalid<Product>>());
-      expect(posts(transport), isEmpty);
+      expect(controller.fieldErrors, {
+        'name': 'Nama sudah dipakai',
+        'sell_price': 'Harga tidak valid',
+      });
+      expect(controller.problem?.placedOnFields, isTrue);
+
+      controller.setName('Es Teh Manis');
+      expect(controller.fieldErrors, {'sell_price': 'Harga tidak valid'});
+      controller.setSellPrice(5000);
+      expect(controller.fieldErrors, isEmpty);
+    });
+
+    test('a refusal with nothing to place is the problem to show', () async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      await controller.open();
+      transport.respond(
+        TransportResponse(
+          status: 402,
+          headers: _json,
+          body: jsonEncode({
+            'error': {'message': 'Kuota produk habis'},
+          }),
+        ),
+      );
+
+      await save(controller, 'Es Teh', 0);
+
+      expect(controller.problem?.message, 'Kuota produk habis');
+      expect(controller.problem?.placedOnFields, isFalse);
+      expect(controller.isSaving, isFalse);
     });
 
     test('the server refusing is reported with its own sentence', () async {
@@ -241,7 +326,7 @@ void main() {
         ),
       );
 
-      final outcome = await controller.create(name: 'Es Teh', sellPrice: 0);
+      final outcome = await save(controller, 'Es Teh', 0);
 
       expect(
         (outcome as QuickCreateRejected<Product>).message,
@@ -263,7 +348,7 @@ void main() {
         ),
       );
 
-      final outcome = await controller.create(name: 'Es Teh', sellPrice: 0);
+      final outcome = await save(controller, 'Es Teh', 0);
 
       expect(outcome, isA<QuickCreateUnavailable<Product>>());
     });
@@ -274,7 +359,7 @@ void main() {
       await controller.open();
       transport.fail(TransportException('offline'));
 
-      final outcome = await controller.create(name: 'Es Teh', sellPrice: 0);
+      final outcome = await save(controller, 'Es Teh', 0);
 
       expect(outcome, isA<QuickCreateUnavailable<Product>>());
     });
@@ -286,8 +371,8 @@ void main() {
       transport.respond(ok(productJson('p9', 'Es Teh', 0)));
 
       await Future.wait([
-        controller.create(name: 'Es Teh', sellPrice: 0),
-        controller.create(name: 'Es Teh', sellPrice: 0),
+        save(controller, 'Es Teh', 0),
+        save(controller, 'Es Teh', 0),
       ]);
 
       expect(posts(transport), hasLength(1));
@@ -297,7 +382,7 @@ void main() {
       final (:controller, :transport) = rig();
       transport.respond(ok(productJson('p9', 'Es Teh', 0)));
 
-      await controller.create(name: 'Es Teh', sellPrice: 0);
+      await save(controller, 'Es Teh', 0);
 
       expect(jsonDecode(posts(transport).single.body!), {
         'name': 'Es Teh',

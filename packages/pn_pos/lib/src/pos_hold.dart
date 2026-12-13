@@ -48,6 +48,10 @@ abstract class HeldOrder with _$HeldOrder {
     String? tableNumber,
     String? queueNumber,
 
+    /// The sales channel the cashier picked for the basket. Absent is the outlet's default
+    /// channel, which is also how a basket held before channels reads.
+    String? salesChannelId,
+
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
 
@@ -92,6 +96,9 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
     String? customerMemo,
     String? tableNumber,
     String? queueNumber,
+
+    /// The picked sales channel; see [HeldOrder.salesChannelId].
+    String? salesChannelId,
 
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
@@ -213,6 +220,7 @@ Future<HeldOrder> holdOrder(
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
+    salesChannelId: draft.salesChannelId,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -276,6 +284,7 @@ Future<HeldOrder?> updateHeldOrder(
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
+    salesChannelId: draft.salesChannelId,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,

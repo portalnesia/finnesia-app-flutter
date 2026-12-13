@@ -59,7 +59,14 @@ class PaymentScreen extends StatefulWidget {
     this.onDone,
     this.serials = false,
     this.methods,
+    this.salesChannelId = '',
   });
+
+  /// The cart's sales channel (`CartController.salesChannelId`), sent with the sale and kept in
+  /// its queued copy so the replay posts the channel it was rung up on. `''` while customer pricing
+  /// is off or the sync carries no channels: no channel is sent and the server books the outlet's
+  /// default.
+  final String salesChannelId;
 
   /// The company's payment methods for the till, as last loaded, in button order. Null when
   /// this device never loaded a list: the screen then offers the five methods the server has
@@ -295,6 +302,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       transactionPromotions: widget.transactionPromotions,
       discountOverrides: widget.discountOverrides,
       serials: widget.serials,
+      salesChannelId: widget.salesChannelId,
     );
     widget.onSent?.call(payload);
 
@@ -326,6 +334,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             transactionPromotions: widget.transactionPromotions,
             discountOverrides: widget.discountOverrides,
             serials: widget.serials,
+            salesChannelId: widget.salesChannelId,
           ),
         ),
         payload: payload,

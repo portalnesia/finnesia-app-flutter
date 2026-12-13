@@ -33,6 +33,8 @@ const noTax = POSPreferences(requireShift: false);
 
 Product product({
   String id = 'prd_kopi',
+  String name = 'Kopi',
+  num sellPrice = 15000,
   bool wholesaleEnabled = false,
   String? defaultDiscountFormula,
   String? taxId,
@@ -40,8 +42,8 @@ Product product({
 }) =>
     Product(
       id: id,
-      name: 'Kopi',
-      sellPrice: 15000,
+      name: name,
+      sellPrice: sellPrice,
       unitId: 'unt_pcs',
       unit: const ProductUnit(id: 'unt_pcs', conversionRatio: 1),
       categoryId: 'cat_minum',
@@ -104,6 +106,7 @@ PromotionContext ctx({
   String clock = '10:00:00',
   List<String> manualPromotionIds = const [],
   List<String> excludedPromotionIds = const [],
+  String salesChannelId = '',
 }) =>
     PromotionContext(
       date: '2026-12-08',
@@ -114,33 +117,41 @@ PromotionContext ctx({
       taxInclusive: false,
       manualPromotionIds: manualPromotionIds,
       excludedPromotionIds: excludedPromotionIds,
+      salesChannelId: salesChannelId,
     );
 
 POSPriceAdjustmentSyncResponse sync({
   bool enabled = true,
   List<POSPriceCandidate> priceRows = const [],
   List<POSPriceCandidate> discountRows = const [],
+  List<POSSalesCategoryItem> salesCategories = const [
+    POSSalesCategoryItem(id: 'sc_umum', name: 'Umum'),
+    POSSalesCategoryItem(id: 'sc_grosir', name: 'Grosir'),
+  ],
+  List<POSSalesChannelItem> salesChannels = const [],
+  String defaultSalesChannelId = '',
 }) =>
     POSPriceAdjustmentSyncResponse(
       enabled: enabled,
       syncedAt: '2026-12-08T00:00:00Z',
       branchId: 'br_1',
       generalCategoryId: 'sc_umum',
-      salesCategories: const [
-        POSSalesCategoryItem(id: 'sc_umum', name: 'Umum'),
-        POSSalesCategoryItem(id: 'sc_grosir', name: 'Grosir'),
-      ],
+      salesCategories: salesCategories,
       priceRows: priceRows,
       discountRows: discountRows,
+      salesChannels: salesChannels,
+      defaultSalesChannelId: defaultSalesChannelId,
     );
 
 POSPriceCandidate row({
   String categoryId = 'sc_grosir',
   String adjustmentId = 'adj_1',
   String effectiveDate = '2026-12-01',
+  String productId = 'prd_kopi',
   num? minQty,
   num? price,
   String? discountFormula,
+  String? salesChannelId,
 }) =>
     POSPriceCandidate(
       categoryId: categoryId,
@@ -148,11 +159,73 @@ POSPriceCandidate row({
       number: 'PHD/1',
       effectiveDate: effectiveDate,
       createdAt: '2026-12-01T00:00:00Z',
-      productId: 'prd_kopi',
+      productId: productId,
       minQty: minQty,
       price: price,
       discountFormula: discountFormula,
+      salesChannelId: salesChannelId,
     );
+
+// A row that counts the reads of its product id, the source's `Object.defineProperty` getter:
+// grouping reads it once per row, while a filter per line or per card reads every row again for
+// each of them. Only the fields the cart reads are forwarded.
+final class _CountedRow implements POSPriceCandidate {
+  _CountedRow(this._row, this._onRead);
+
+  final POSPriceCandidate _row;
+  final void Function() _onRead;
+
+  @override
+  String get productId {
+    _onRead();
+    return _row.productId;
+  }
+
+  @override
+  String get categoryId => _row.categoryId;
+  @override
+  String get adjustmentId => _row.adjustmentId;
+  @override
+  String get number => _row.number;
+  @override
+  String get effectiveDate => _row.effectiveDate;
+  @override
+  String get createdAt => _row.createdAt;
+  @override
+  num? get minQty => _row.minQty;
+  @override
+  num? get price => _row.price;
+  @override
+  num? get minPrice => _row.minPrice;
+  @override
+  String? get discountFormula => _row.discountFormula;
+  @override
+  String? get salesChannelId => _row.salesChannelId;
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+({CartPricing pricing, int Function() reads}) countedPricing(int rowCount) {
+  var reads = 0;
+  final base = cartPricingFromSync(sync())!;
+  final rows = <POSPriceCandidate>[
+    for (var i = 0; i < rowCount; i++)
+      _CountedRow(
+        row(categoryId: 'sc_umum', adjustmentId: 'adj_$i', price: 14000),
+        () => reads++,
+      ),
+  ];
+  return (
+    pricing: CartPricing(
+      generalCategoryId: base.generalCategoryId,
+      categoryNames: base.categoryNames,
+      priceRows: rows,
+      discountRows: rows,
+    ),
+    reads: () => reads,
+  );
+}
 
 const grosir = PricingCustomer(
   priceCategoryId: 'sc_grosir',
@@ -178,6 +251,40 @@ void main() {
       final pricing = cartPricingFromSync(sync());
       expect(pricing?.categoryNames['sc_grosir'], 'Grosir');
       expect(pricing?.generalCategoryId, 'sc_umum');
+    });
+
+    test(
+        'keeps the sales channels and the outlet default a server that knows channels sends',
+        () {
+      final pricing = cartPricingFromSync(
+        sync(
+          salesChannels: const [
+            POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+            POSSalesChannelItem(
+              id: 'ch_langsung',
+              name: 'Langsung',
+              isSystem: true,
+            ),
+          ],
+          defaultSalesChannelId: 'ch_langsung',
+        ),
+      );
+      expect(pricing?.salesChannels, const [
+        POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+        POSSalesChannelItem(
+            id: 'ch_langsung', name: 'Langsung', isSystem: true),
+      ]);
+      expect(pricing?.channelNames['ch_gofood'], 'GoFood');
+      expect(pricing?.defaultSalesChannelId, 'ch_langsung');
+    });
+
+    test(
+        'reads an answer without channels (an older server or cache) as no channel at all',
+        () {
+      final pricing = cartPricingFromSync(sync());
+      expect(pricing?.salesChannels, isEmpty);
+      expect(pricing?.channelNames, isEmpty);
+      expect(pricing?.defaultSalesChannelId, '');
     });
   });
 
@@ -303,9 +410,305 @@ void main() {
       expect(out[0].initialDiscount?.formula, '2');
       expect(out[1].initialDiscount, isNull);
     });
+
+    group('sales channel', () {
+      CartPricing channelSync() => cartPricingFromSync(
+            sync(
+              salesChannels: const [
+                POSSalesChannelItem(
+                  id: 'ch_langsung',
+                  name: 'Langsung',
+                  isSystem: true,
+                ),
+                POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+              ],
+              defaultSalesChannelId: 'ch_langsung',
+              priceRows: [
+                row(categoryId: 'sc_umum', price: 14000),
+                row(
+                  categoryId: 'sc_umum',
+                  adjustmentId: 'adj_go',
+                  price: 18000,
+                  salesChannelId: 'ch_gofood',
+                ),
+              ],
+              discountRows: [
+                row(adjustmentId: 'adj_d1', discountFormula: '5'),
+                row(
+                  categoryId: 'sc_umum',
+                  adjustmentId: 'adj_d2',
+                  discountFormula: '10',
+                  salesChannelId: 'ch_gofood',
+                ),
+              ],
+            ),
+          )!;
+
+      test('prices with the rows of the cart channel', () {
+        final out = priceCart(
+          [line('a')],
+          date: '2026-12-08',
+          pricing: channelSync(),
+          salesChannelId: 'ch_gofood',
+        );
+        expect(out.single.unitPrice, 18000);
+      });
+
+      test(
+          'never uses another channel row, and no channel takes only every-channel rows',
+          () {
+        final pricing = channelSync();
+        expect(
+          priceCart(
+            [line('a')],
+            date: '2026-12-08',
+            pricing: pricing,
+            salesChannelId: 'ch_langsung',
+          ).single.unitPrice,
+          14000,
+        );
+        expect(
+          priceCart([line('a')], date: '2026-12-08', pricing: pricing)
+              .single
+              .unitPrice,
+          14000,
+        );
+      });
+
+      test(
+          'labels the starting discount by the row that gave it, with its channel',
+          () {
+        final pricing = channelSync();
+        final onGoFood = priceCart(
+          [line('a')],
+          date: '2026-12-08',
+          pricing: pricing,
+          customer: grosir,
+          salesChannelId: 'ch_gofood',
+        );
+        // Umum for the channel beats Grosir for every channel: the label names the row used,
+        // not the customer.
+        expect(
+          onGoFood.single.initialDiscount,
+          initial('10', POSInitialDiscountSource.adjustment, 'Umum · GoFood'),
+        );
+        final direct = priceCart(
+          [line('a')],
+          date: '2026-12-08',
+          pricing: pricing,
+          customer: grosir,
+          salesChannelId: 'ch_langsung',
+        );
+        expect(
+          direct.single.initialDiscount,
+          initial('5', POSInitialDiscountSource.adjustment, 'Grosir'),
+        );
+      });
+    });
+  });
+
+  group('productUnitPrices', () {
+    const putu = PricingCustomer(
+      priceCategoryId: 'sc_member',
+      discountCategoryId: 'sc_member',
+      defaultDiscountFormula: '10',
+    );
+    CartPricing channelPricing() => cartPricingFromSync(
+          sync(
+            salesCategories: const [
+              POSSalesCategoryItem(id: 'sc_umum', name: 'Umum'),
+              POSSalesCategoryItem(id: 'sc_member', name: 'Member'),
+            ],
+            salesChannels: const [
+              POSSalesChannelItem(
+                id: 'ch_langsung',
+                name: 'Langsung',
+                isSystem: true,
+              ),
+              POSSalesChannelItem(id: 'ch_online', name: 'Online'),
+            ],
+            defaultSalesChannelId: 'ch_langsung',
+            priceRows: [
+              row(categoryId: 'sc_umum', price: 26000),
+              row(
+                categoryId: 'sc_member',
+                adjustmentId: 'adj_on',
+                price: 28000,
+                salesChannelId: 'ch_online',
+              ),
+              row(
+                categoryId: 'sc_member',
+                adjustmentId: 'adj_w',
+                price: 20000,
+                minQty: 10,
+                salesChannelId: 'ch_online',
+              ),
+              row(
+                categoryId: 'sc_umum',
+                adjustmentId: 'adj_late',
+                productId: 'prd_teh',
+                price: 9000,
+                effectiveDate: '2026-12-09',
+              ),
+            ],
+            discountRows: [
+              row(
+                categoryId: 'sc_member',
+                adjustmentId: 'adj_d',
+                discountFormula: '50',
+              ),
+            ],
+          ),
+        )!;
+    final kopi = product(sellPrice: 25000, wholesaleEnabled: true);
+    final teh = product(id: 'prd_teh', name: 'Teh', sellPrice: 8000);
+
+    test(
+        'is empty while customer pricing is off, so the grid keeps the selling price',
+        () {
+      expect(
+        productUnitPrices(
+          [kopi],
+          const PriceCartContext(date: '2026-12-08', customer: putu),
+        ),
+        isEmpty,
+      );
+    });
+
+    test(
+        'prices one unit for the customer and the channel, without the starting discount or a wholesale tier',
+        () {
+      final prices = productUnitPrices(
+        [kopi, teh],
+        PriceCartContext(
+          date: '2026-12-08',
+          pricing: channelPricing(),
+          customer: putu,
+          salesChannelId: 'ch_online',
+        ),
+      );
+      // Member on Online, not the 20.000 tier for more than 10 and not less the 50% starting
+      // discount.
+      expect(prices['prd_kopi'], 28000);
+      // Its only row starts tomorrow: the selling price.
+      expect(prices['prd_teh'], 8000);
+    });
+
+    test('follows the channel and the customer like the cart', () {
+      final pricing = channelPricing();
+      expect(
+        productUnitPrices(
+          [kopi],
+          PriceCartContext(
+            date: '2026-12-08',
+            pricing: pricing,
+            customer: putu,
+            salesChannelId: 'ch_langsung',
+          ),
+        )['prd_kopi'],
+        26000,
+      );
+      expect(
+        productUnitPrices(
+          [kopi],
+          PriceCartContext(
+            date: '2026-12-08',
+            pricing: pricing,
+            salesChannelId: 'ch_online',
+          ),
+        )['prd_kopi'],
+        26000,
+      );
+    });
+
+    test('gives the same unit price the cart gives a line of one', () {
+      final pricing = channelPricing();
+      for (final salesChannelId in ['', 'ch_langsung', 'ch_online']) {
+        for (final customer in [null, putu]) {
+          final c = PriceCartContext(
+            date: '2026-12-08',
+            pricing: pricing,
+            customer: customer,
+            salesChannelId: salesChannelId,
+          );
+          final prices = productUnitPrices([kopi, teh], c);
+          final lines = priceCart(
+            [line('a', p: kopi), line('b', p: teh)],
+            date: c.date,
+            pricing: c.pricing,
+            customer: c.customer,
+            salesChannelId: c.salesChannelId,
+          );
+          expect(prices['prd_kopi'], lines[0].unitPrice);
+          expect(prices['prd_teh'], lines[1].unitPrice);
+        }
+      }
+    });
+
+    test('groups the rows by product once, whatever the number of cards', () {
+      final few = countedPricing(20);
+      productUnitPrices(
+        [kopi, teh],
+        PriceCartContext(
+          date: '2026-12-08',
+          pricing: few.pricing,
+          customer: putu,
+        ),
+      );
+      final many = countedPricing(20);
+      final cards = [for (var i = 0; i < 50; i++) product(id: 'prd_$i')];
+      productUnitPrices(
+        [kopi, teh, ...cards],
+        PriceCartContext(
+          date: '2026-12-08',
+          pricing: many.pricing,
+          customer: putu,
+        ),
+      );
+      expect(few.reads(), greaterThan(0));
+      expect(many.reads(), few.reads());
+    });
+  });
+
+  group('priceCart: one pass over the rows', () {
+    test('groups the rows by product once, whatever the number of lines', () {
+      final few = countedPricing(20);
+      priceCart([line('a')], date: '2026-12-08', pricing: few.pricing);
+      final many = countedPricing(20);
+      final others = [
+        for (var i = 0; i < 50; i++) line('l$i', p: product(id: 'prd_$i')),
+      ];
+      priceCart(
+        [line('a'), ...others],
+        date: '2026-12-08',
+        pricing: many.pricing,
+      );
+      expect(few.reads(), greaterThan(0));
+      expect(many.reads(), few.reads());
+    });
   });
 
   group('applyCartPromotions', () {
+    test(
+        'lands a promotion limited to sales channels only on a cart sold on one of them',
+        () {
+      final goFoodOnly = rule(
+        schedule: openSchedule.copyWith(salesChannelIds: const ['ch_gofood']),
+      );
+      final onGoFood = applyCartPromotions(
+        [line('a', qty: 2)],
+        [goFoodOnly],
+        ctx(salesChannelId: 'ch_gofood'),
+      );
+      expect(onGoFood.lines.single.promotions, isNotNull);
+      final direct = applyCartPromotions(
+        [line('a', qty: 2)],
+        [goFoodOnly],
+        ctx(salesChannelId: 'ch_langsung'),
+      );
+      expect(direct.lines.single.promotions, isNull);
+    });
+
     test(
         'composes the starting discount and the cashier step when promotions are off',
         () {
@@ -1858,6 +2261,19 @@ void main() {
     test('a wildcard grant allows both', () {
       expect(canOverridePromotion(granted(['*'])), isTrue);
       expect(canOverrideInitialDiscount(granted(['*'])), isTrue);
+    });
+
+    test('changing the sales channel needs sales.sales_channel.override', () {
+      expect(
+        canOverrideSalesChannel(granted(['sales.sales_channel.override'])),
+        isTrue,
+      );
+      expect(
+        canOverrideSalesChannel(granted(['sales.initial_discount.override'])),
+        isFalse,
+      );
+      expect(canOverrideSalesChannel(granted(const [])), isFalse);
+      expect(canOverrideSalesChannel(granted(['*'])), isTrue);
     });
   });
 

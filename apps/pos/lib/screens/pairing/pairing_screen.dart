@@ -207,7 +207,7 @@ class _Form extends StatelessWidget {
           onChanged: controller.setDeviceName,
         ),
         const SizedBox(height: 24),
-        Text(l10n.pairingCodeLabel, style: theme.labelLarge),
+        Text(l10n.pairingCodeLabelRequired, style: theme.labelLarge),
         const SizedBox(height: 8),
         SegmentedCodeField(
           length: pairingCodeLength,
@@ -215,10 +215,23 @@ class _Form extends StatelessWidget {
           filter: applyPairingCodeInput,
           onChanged: controller.setCode,
           onSubmitted: controller.submit,
-          label: l10n.pairingCodeLabel,
+          label: l10n.pairingCodeLabelRequired,
           hasError: problem != null,
           enabled: !controller.isSubmitting,
         ),
+        // Right under the cells, the way a field's error sits under the field. A live region: a
+        // screen reader says it when it appears, without the cashier having to find it. It is
+        // words, not only red.
+        if (problem != null) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _messageOf(l10n, problem),
+              style: theme.bodyMedium!.copyWith(color: pn.errorText),
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
         Text(
           l10n.pairingCodeHint,
@@ -238,18 +251,6 @@ class _Form extends StatelessWidget {
                   ),
             icon: const Icon(Icons.qr_code_scanner),
             label: Text(l10n.pairingScanButton),
-          ),
-        ],
-        if (problem != null) ...[
-          const SizedBox(height: 16),
-          // A live region: a screen reader says it when it appears, without the cashier having
-          // to find it. It is words, not only red.
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _messageOf(l10n, problem),
-              style: theme.bodyMedium!.copyWith(color: pn.errorText),
-            ),
           ),
         ],
         const SizedBox(height: 24),

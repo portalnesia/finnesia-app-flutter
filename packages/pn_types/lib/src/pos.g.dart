@@ -312,6 +312,7 @@ _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
       queueNumber: json['queue_number'] as String?,
       clientRef: json['client_ref'] as String?,
       paidAt: json['paid_at'] as String?,
+      salesChannelId: json['sales_channel_id'] as String?,
       promotions: (json['promotions'] as List<dynamic>?)
           ?.map(
             (e) => POSAppliedPromotionInput.fromJson(e as Map<String, dynamic>),
@@ -338,6 +339,7 @@ Map<String, dynamic> _$POSCheckoutDTOToJson(_POSCheckoutDTO instance) =>
       'queue_number': ?instance.queueNumber,
       'client_ref': ?instance.clientRef,
       'paid_at': ?instance.paidAt,
+      'sales_channel_id': ?instance.salesChannelId,
       'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
       'discount_overrides': ?instance.discountOverrides
           ?.map((e) => e.toJson())

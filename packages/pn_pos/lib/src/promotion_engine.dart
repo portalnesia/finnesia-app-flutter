@@ -660,7 +660,9 @@ final class _PromoEval {
 
 /// When and where a promotion applies. [startAt] and [endAt] are YYYY-MM-DD, "" for no limit;
 /// [timeFrom] and [timeTo] are "" or HH:MM[:SS]; empty [branchIds] and [outletIds] mean
-/// everywhere.
+/// everywhere. [salesChannelIds] are the sales channels (Saluran Penjualan) the promotion is
+/// limited to, empty for every channel; they are not [channelPos]/[channelSales], which say
+/// whether the cashier or the back office may use it.
 final class PromoSchedule {
   const PromoSchedule({
     required this.startAt,
@@ -673,6 +675,7 @@ final class PromoSchedule {
     required this.channelSales,
     required this.branchIds,
     required this.outletIds,
+    required this.salesChannelIds,
   });
 
   final String startAt;
@@ -685,9 +688,11 @@ final class PromoSchedule {
   final bool channelSales;
   final List<String> branchIds;
   final List<String> outletIds;
+  final List<String> salesChannelIds;
 }
 
-/// A synced schedule as [promoScheduleMatches] reads it: null dates and hours are no limit.
+/// A synced schedule as [promoScheduleMatches] reads it: null dates and hours are no limit, and
+/// an absent channel list (a server that does not send it) is every channel.
 PromoSchedule promoScheduleFromSync(POSPromotionSchedule s) => PromoSchedule(
       startAt: s.startAt ?? '',
       endAt: s.endAt ?? '',
@@ -701,6 +706,7 @@ PromoSchedule promoScheduleFromSync(POSPromotionSchedule s) => PromoSchedule(
       channelSales: s.channelSales,
       branchIds: List.unmodifiable(s.branchIds),
       outletIds: List.unmodifiable(s.outletIds),
+      salesChannelIds: List.unmodifiable(s.salesChannelIds),
     );
 
 bool _isLeapYear(int year) =>
@@ -752,12 +758,16 @@ String _promoClock(String text) {
 
 /// Whether a promotion with schedule [s] applies on [date] (YYYY-MM-DD) at [clock] ("" for a
 /// back-office document, which has no hour) in [channel] (POS or SALES) at the given branch and
-/// outlet.
+/// outlet, for a transaction sold on [salesChannelId].
 ///
 /// Every limit that is set has to hold. A promotion with hours only applies at the cashier, so a
 /// document without a clock never matches it; hours with from after to run past midnight, and
 /// both ends are included. A day range that runs past the end of the month stops at the month's
 /// last day.
+///
+/// The caller resolves [salesChannelId] before asking: a transaction that names no channel, and
+/// every transaction while the customer pricing add-on is off, is the company's Langsung. The
+/// engine only compares ids, so "" never matches a promotion limited to channels.
 bool promoScheduleMatches(
   PromoSchedule s, {
   required String date,
@@ -765,6 +775,7 @@ bool promoScheduleMatches(
   required String channel,
   required String branchId,
   required String outletId,
+  required String salesChannelId,
 }) {
   final open = switch (channel) {
     channelPos => s.channelPos,
@@ -779,6 +790,10 @@ bool promoScheduleMatches(
   if (s.branchIds.isNotEmpty && !s.branchIds.contains(branchId)) return false;
   if (s.outletIds.isNotEmpty &&
       (outletId.isEmpty || !s.outletIds.contains(outletId))) {
+    return false;
+  }
+  if (s.salesChannelIds.isNotEmpty &&
+      (salesChannelId.isEmpty || !s.salesChannelIds.contains(salesChannelId))) {
     return false;
   }
   return true;

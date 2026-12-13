@@ -20,6 +20,7 @@ import 'dart:math' show max, min;
 
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
+import 'package:pn_types/src/product.dart';
 
 import 'discount_formula.dart';
 import 'permissions.dart';
@@ -39,22 +40,42 @@ bool canOverridePromotion(Permissions permissions) =>
 bool canOverrideInitialDiscount(Permissions permissions) =>
     permissions.can('sales.initial_discount.override');
 
+/// Picking a sales channel other than the outlet's default at the till.
+bool canOverrideSalesChannel(Permissions permissions) =>
+    permissions.can('sales.sales_channel.override');
+
 /// The checkout DTO's own limit on the override log.
 const maxDiscountOverrides = 50;
 
-/// The synced adjustments of the outlet's branch, ready for the resolver.
+/// The synced adjustments of the outlet's branch, ready for the resolver. [salesChannels] and
+/// [defaultSalesChannelId] are empty when the answer carries no channels (a server or a cached
+/// answer from before sales channels): the cart then prices with the rows made for every
+/// channel.
+///
+/// The source's `CartSalesChannel` is not ported: its fields are [POSSalesChannelItem]'s, so the
+/// synced item is kept as it is.
 final class CartPricing {
   const CartPricing({
     required this.generalCategoryId,
     required this.categoryNames,
     required this.priceRows,
     required this.discountRows,
+    this.salesChannels = const [],
+    this.channelNames = const {},
+    this.defaultSalesChannelId = '',
   });
 
   final String generalCategoryId;
   final Map<String, String> categoryNames;
   final List<POSPriceCandidate> priceRows;
   final List<POSPriceCandidate> discountRows;
+  final List<POSSalesChannelItem> salesChannels;
+
+  /// Channel id to its name, for the starting-discount label.
+  final Map<String, String> channelNames;
+
+  /// The outlet's default channel, else Langsung; '' when no channel was synced.
+  final String defaultSalesChannelId;
 }
 
 /// The customer's side of pricing; an empty category reads as Umum.
@@ -81,6 +102,7 @@ final class PromotionContext {
     required this.taxInclusive,
     this.manualPromotionIds = const [],
     this.excludedPromotionIds = const [],
+    this.salesChannelId = '',
   });
 
   /// The device's date and clock: a promotion with hours is the till's own business.
@@ -92,6 +114,35 @@ final class PromotionContext {
   final bool taxInclusive;
   final List<String> manualPromotionIds;
   final List<String> excludedPromotionIds;
+
+  /// The cart's sales channel, resolved as for [PriceCartContext]. A promotion limited to
+  /// channels applies only when it is one of them; '' matches no such promotion.
+  final String salesChannelId;
+}
+
+/// What pricing a product reads besides the product: the day, the synced adjustments, the
+/// customer and the channel. One per grid build, so the grid prices every card with one
+/// [indexPriceRows].
+final class PriceCartContext {
+  const PriceCartContext({
+    required this.date,
+    this.pricing,
+    this.customer,
+    this.salesChannelId = '',
+  });
+
+  /// YYYY-MM-DD; rows effective after it are not used.
+  final String date;
+
+  /// null while customer pricing is off.
+  final CartPricing? pricing;
+
+  /// null for a walk-in sale.
+  final PricingCustomer? customer;
+
+  /// The cart's sales channel, already the outlet's default (or Langsung) when none was picked.
+  /// '' prices with the rows made for every channel only, as before channels.
+  final String salesChannelId;
 }
 
 final class CartPromotionResult {
@@ -116,6 +167,9 @@ CartPricing? cartPricingFromSync(POSPriceAdjustmentSyncResponse? r) {
     categoryNames: {for (final c in r.salesCategories) c.id: c.name},
     priceRows: r.priceRows,
     discountRows: r.discountRows,
+    salesChannels: r.salesChannels,
+    channelNames: {for (final c in r.salesChannels) c.id: c.name},
+    defaultSalesChannelId: r.defaultSalesChannelId,
   );
 }
 
@@ -153,50 +207,37 @@ bool _hasPricing(CartLine l) =>
 /// the product's own on the till, so its quantity is what the tiers are compared with.
 ///
 /// [pricing] is null while customer pricing is off; [customer] is null for a walk-in sale.
+/// [salesChannelId] is the cart's channel, already the outlet's default when none was picked;
+/// '' prices with the rows made for every channel only.
 List<CartLine> priceCart(
   List<CartLine> lines, {
   required String date,
   CartPricing? pricing,
   PricingCustomer? customer,
+  String salesChannelId = '',
 }) {
   if (pricing == null) {
     return [for (final l in lines) _hasPricing(l) ? _withoutPricing(l) : l];
   }
-  final priceRows = effectiveCandidates(pricing.priceRows, date);
-  final discountRows = effectiveCandidates(pricing.discountRows, date);
+  final index = indexPriceRows(pricing, date);
   return [
     for (final line in lines)
-      _priceLine(line, pricing, customer, priceRows, discountRows),
+      _priceLine(
+        line,
+        pricing,
+        quoteProduct(
+          pricing,
+          index,
+          line.product,
+          line.qty,
+          customer: customer,
+          salesChannelId: salesChannelId,
+        ),
+      ),
   ];
 }
 
-CartLine _priceLine(
-  CartLine line,
-  CartPricing pricing,
-  PricingCustomer? customer,
-  List<POSPriceCandidate> priceRows,
-  List<POSPriceCandidate> discountRows,
-) {
-  final p = line.product;
-  List<POSPriceCandidate> forProduct(List<POSPriceCandidate> rows) => [
-        for (final r in rows)
-          if (r.productId == p.id) r,
-      ];
-  final quote = resolvePrice(
-    PriceQuoteInput(
-      productId: p.id,
-      quantity: line.qty,
-      sellPrice: p.sellPrice ?? 0,
-      wholesaleEnabled: p.wholesaleEnabled,
-      productDiscountFormula: p.defaultDiscountFormula,
-      customerDiscountFormula: customer?.defaultDiscountFormula,
-      priceCategoryId: customer?.priceCategoryId ?? '',
-      discountCategoryId: customer?.discountCategoryId ?? '',
-      generalCategoryId: pricing.generalCategoryId,
-    ),
-    forProduct(priceRows),
-    forProduct(discountRows),
-  );
+CartLine _priceLine(CartLine line, CartPricing pricing, PriceQuote quote) {
   final priced = line.copyWith(
     unitPrice: quote.price,
     priceSource: quote.priceSource,
@@ -207,13 +248,11 @@ CartLine _priceLine(
   if (formula.isEmpty || source == null) {
     return priced.copyWith(initialDiscount: null);
   }
-  // The category's name is copied so a reprint still names it after the master changes.
-  final discountCategory = customer?.discountCategoryId ?? '';
-  final categoryId = discountCategory.isNotEmpty
-      ? discountCategory
-      : pricing.generalCategoryId;
+  // The label names the adjustment row the discount came from (its category, and its channel
+  // when the row is limited to one), copied so a reprint still names it after the master
+  // changes.
   final label = source == POSInitialDiscountSource.adjustment
-      ? (pricing.categoryNames[categoryId] ?? '')
+      ? _initialDiscountLabel(pricing, quote)
       : '';
   return priced.copyWith(
     initialDiscount: LineInitialDiscount(
@@ -222,6 +261,94 @@ CartLine _priceLine(
       label: label,
     ),
   );
+}
+
+/// The adjustment rows in effect on one day, grouped by product id.
+final class PriceRowIndex {
+  const PriceRowIndex({required this.priceRows, required this.discountRows});
+
+  final Map<String, List<POSPriceCandidate>> priceRows;
+  final Map<String, List<POSPriceCandidate>> discountRows;
+}
+
+/// Groups the rows in effect on [date] by product in one pass over them, so pricing many lines
+/// or many grid cards looks a product's rows up instead of reading every row again for each of
+/// them.
+PriceRowIndex indexPriceRows(CartPricing pricing, String date) => PriceRowIndex(
+      priceRows: _groupByProduct(effectiveCandidates(pricing.priceRows, date)),
+      discountRows: _groupByProduct(
+        effectiveCandidates(pricing.discountRows, date),
+      ),
+    );
+
+Map<String, List<POSPriceCandidate>> _groupByProduct(
+  List<POSPriceCandidate> rows,
+) {
+  final out = <String, List<POSPriceCandidate>>{};
+  for (final r in rows) {
+    (out[r.productId] ??= []).add(r);
+  }
+  return out;
+}
+
+/// The price and starting discount of [quantity] units of [product], for the customer and
+/// channel given. The one place production code asks the resolver.
+PriceQuote quoteProduct(
+  CartPricing pricing,
+  PriceRowIndex index,
+  Product product,
+  num quantity, {
+  PricingCustomer? customer,
+  String salesChannelId = '',
+}) =>
+    resolvePrice(
+      PriceQuoteInput(
+        productId: product.id,
+        quantity: quantity,
+        sellPrice: product.sellPrice ?? 0,
+        wholesaleEnabled: product.wholesaleEnabled,
+        productDiscountFormula: product.defaultDiscountFormula,
+        customerDiscountFormula: customer?.defaultDiscountFormula,
+        priceCategoryId: customer?.priceCategoryId ?? '',
+        discountCategoryId: customer?.discountCategoryId ?? '',
+        generalCategoryId: pricing.generalCategoryId,
+        salesChannelId: salesChannelId,
+      ),
+      index.priceRows[product.id] ?? const [],
+      index.discountRows[product.id] ?? const [],
+    );
+
+/// The unit price of one of each product, priced as the cart prices a line of one: the same
+/// date, customer, channel and rows. Starting discounts and promotions stay the cart's. Empty
+/// while customer pricing is off, which leaves every product at its selling price.
+Map<String, num> productUnitPrices(
+  List<Product> products,
+  PriceCartContext ctx,
+) {
+  final pricing = ctx.pricing;
+  if (pricing == null) return const {};
+  final index = indexPriceRows(pricing, ctx.date);
+  return {
+    for (final p in products)
+      p.id: quoteProduct(
+        pricing,
+        index,
+        p,
+        1,
+        customer: ctx.customer,
+        salesChannelId: ctx.salesChannelId,
+      ).price,
+  };
+}
+
+/// "Grosir", or "Umum · GoFood" for a row limited to a channel.
+String _initialDiscountLabel(CartPricing pricing, PriceQuote quote) {
+  final category = pricing.categoryNames[quote.categoryId] ?? '';
+  final channel = quote.salesChannelId.isEmpty
+      ? ''
+      : (pricing.channelNames[quote.salesChannelId] ?? '');
+  if (category.isNotEmpty && channel.isNotEmpty) return '$category · $channel';
+  return category.isNotEmpty ? category : channel;
 }
 
 /// The cashier's own step as a formula step: a percent "p" or a whole-line amount "#n".
@@ -256,6 +383,7 @@ bool promotionScheduleApplies(POSPromotionRule r, PromotionContext ctx) =>
       channel: channelPos,
       branchId: ctx.branchId,
       outletId: ctx.outletId,
+      salesChannelId: ctx.salesChannelId,
     );
 
 CartLine _withoutPromotions(CartLine line) => line.copyWith(

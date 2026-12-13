@@ -541,6 +541,50 @@ void main() {
       },
     );
   });
+
+  // `plan/saluran-penjualan` SPEC §A.9, K6: the picked channel lives in the lines JSON, for the
+  // reason the percent does; absent is the outlet's default.
+  group('sales channel', () {
+    test('a picked channel comes back with its basket', () async {
+      final s = await store();
+      final picked = order('o1').copyWith(salesChannelId: 'ch_gofood');
+
+      await s.writeAll([picked, order('o2')]);
+
+      final back = await s.readAll();
+      expect(back.first, picked);
+      expect(back.first.salesChannelId, 'ch_gofood');
+      expect(back.last.salesChannelId, isNull);
+    });
+
+    test('a basket held before channels reads as the outlet default', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      await sqlite.insert('held_orders', {
+        'id': 'old',
+        'label': 'Lama',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines':
+            '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}],'
+            '"header_discount_percent":null}',
+      });
+      await sqlite.insert('held_orders', {
+        'id': 'older',
+        'label': 'Lebih lama',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}]',
+      });
+
+      final back = await s.readAll();
+
+      expect(back.map((o) => o.id), ['old', 'older']);
+      expect(back.map((o) => o.salesChannelId), [null, null]);
+    });
+  });
 }
 
 Future<Database> _database() async {

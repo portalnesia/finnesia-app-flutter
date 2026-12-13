@@ -287,6 +287,21 @@ void main() {
       );
     });
 
+    test('sends the sales channel only when the till names one', () {
+      // Absent: the server takes the outlet's default channel, else Langsung, which is also
+      // what a device from before channels gets.
+      expect(minimal.toJson().containsKey('sales_channel_id'), isFalse);
+      final json = minimal.copyWith(salesChannelId: 'gofood').toJson();
+      expect(json['sales_channel_id'], 'gofood');
+      expect(
+        POSCheckoutDTO.fromJson(
+          jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
+        ).salesChannelId,
+        'gofood',
+      );
+      expect(POSCheckoutDTO.fromJson(minimal.toJson()).salesChannelId, isNull);
+    });
+
     test('sends the optional fields that were set, including client_ref', () {
       final json = minimal
           .copyWith(

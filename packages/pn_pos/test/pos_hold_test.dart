@@ -520,6 +520,31 @@ void main() {
       );
     });
 
+    // The basket keeps the channel it was priced on; absent is the outlet's default, which is
+    // also how a basket held before channels reads.
+    test('keeps the sales channel with the basket, held and held again',
+        () async {
+      final onGoFood = draft().copyWith(salesChannelId: 'ch_gofood');
+      final held = await holdOrder(store, onGoFood);
+      expect(held.salesChannelId, 'ch_gofood');
+
+      await updateHeldOrder(
+        store,
+        held.id,
+        onGoFood.copyWith(salesChannelId: 'ch_online'),
+      );
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.salesChannelId,
+        'ch_online',
+      );
+
+      await updateHeldOrder(store, held.id, draft());
+      expect(
+        (await listHeldOrders(store, 'out_1')).single.salesChannelId,
+        isNull,
+      );
+    });
+
     test('reads a basket held before promotions as an empty header', () async {
       await holdOrder(store, draft());
       expect(

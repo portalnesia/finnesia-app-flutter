@@ -237,6 +237,9 @@ class HoldController extends ChangeNotifier {
       customerMemo: _orNull(d.customerMemo),
       tableNumber: _orNull(d.tableNumber),
       queueNumber: _orNull(d.queueNumber),
+      // Only when picked, so a basket on the outlet's default stays on whatever default the
+      // outlet has when it is resumed.
+      salesChannelId: heldSalesChannel(d),
       headerDiscount: percent > 0 ? 0 : bill.amount ?? 0,
       headerDiscountPercent: percent > 0 ? percent : null,
       lines: lines ?? cart.inputLines.toList(),
@@ -295,6 +298,7 @@ class HoldController extends ChangeNotifier {
     customerMemo: draft.customerMemo,
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
+    salesChannelId: draft.salesChannelId,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -388,6 +392,8 @@ class HoldController extends ChangeNotifier {
             customerMemo: header.customerMemo ?? '',
             tableNumber: header.tableNumber ?? '',
             queueNumber: header.queueNumber ?? '',
+            // The kept basket's channel ([mergeHeldHeader]): the till's own.
+            salesChannelId: header.salesChannelId ?? '',
           ),
         ),
       );
@@ -395,7 +401,8 @@ class HoldController extends ChangeNotifier {
       detail
         ..setMemo(header.customerMemo ?? '')
         ..setTableNumber(header.tableNumber ?? '')
-        ..setQueueNumber(header.queueNumber ?? '');
+        ..setQueueNumber(header.queueNumber ?? '')
+        ..setSalesChannel(header.salesChannelId ?? '');
     }
     _resumed = saved;
     await refresh();
@@ -464,6 +471,8 @@ class HoldController extends ChangeNotifier {
       idMap: joined.idMap,
     );
     final named = newLabel.trim();
+    // A basket that exists keeps its own channel, and the moved lines are priced on it once it is
+    // on the till; a new one carries on on the till's.
     final target = existing != null
         ? existing.copyWith(lines: moved, promotionHeader: headers.target)
         : _entry(
@@ -471,6 +480,7 @@ class HoldController extends ChangeNotifier {
             HeldOrderDraft(
               label: named.isNotEmpty ? named : _timeLabel(),
               outletId: outletId,
+              salesChannelId: heldSalesChannel(detail.detail),
               headerDiscount: 0,
               lines: moved,
               promotionHeader: headers.target,
@@ -518,8 +528,9 @@ class HoldController extends ChangeNotifier {
   }
 
   /// What [order] comes to on this till now, as resuming it would show it: its lines priced for
-  /// the customer it was held with, its promotions and its bill discount. The list's figure and
-  /// the basket's bill both read this, so they print the total the till will ask for.
+  /// the customer it was held with and on its own sales channel, its promotions and its bill
+  /// discount. The list's figure and the basket's bill both read this, so they print the total
+  /// the till will ask for.
   ({
     List<CartLine> lines,
     List<AppliedTransactionPromo> transactionPromotions,
@@ -530,6 +541,7 @@ class HoldController extends ChangeNotifier {
     billDiscount: heldBillDiscount(order),
     header: order.promotionHeader,
     customer: heldTransactionDetail(order).pricingCustomer,
+    salesChannelId: order.salesChannelId ?? '',
   );
 
   /// The customer named on [order]'s bill: the name it was held with; for a basket held before
@@ -588,6 +600,8 @@ TransactionDetail heldTransactionDetail(HeldOrder order) => TransactionDetail(
   customerMemo: order.customerMemo ?? '',
   tableNumber: order.tableNumber ?? '',
   queueNumber: order.queueNumber ?? '',
+  // A basket held before channels has none: it reads as the outlet's default.
+  salesChannelId: order.salesChannelId ?? '',
 );
 
 String? _orNull(String text) {

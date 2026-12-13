@@ -38,13 +38,28 @@ class CloseShiftController extends ChangeNotifier {
 
   void setCountedCash(num value) {
     countedCash = value;
-    notifyListeners();
+    _edited('counted_cash');
   }
 
   void setNotes(String value) {
     notes = value;
+    _edited('notes');
+  }
+
+  void _edited(String field) {
+    problem = problem?.withoutField(field);
     notifyListeners();
   }
+
+  /// Whether a close has been tried: the note is called missing only from then on, so the screen
+  /// does not open in red over a drawer that has not been counted yet.
+  bool showErrors = false;
+
+  /// The rule needs a note and there is none, once a close has been tried.
+  bool get noteMissing => showErrors && !close.canClose;
+
+  /// The server's message for each field it refused, by its JSON name.
+  Map<String, String> get fieldErrors => problem?.fieldErrors ?? const {};
 
   /// The rule (`shiftCloseState`), applied to what is entered now.
   ShiftCloseState get close => shiftCloseState(
@@ -61,17 +76,16 @@ class CloseShiftController extends ChangeNotifier {
 
   /// Closes the drawer with what is entered now.
   ///
-  /// Throws a [StateError] when the rule does not allow it. The screen keeps the button disabled
-  /// until it does, so arriving here means something skipped that, and a drawer closed on a count
-  /// nobody explained is not something to send anyway.
+  /// When the rule does not allow it nothing is sent, and [noteMissing] turns on: a drawer closed
+  /// on a count nobody explained is not something to send.
   Future<void> submit() async {
-    if (!close.canClose) {
-      throw StateError(
-        'The count is not ready to be closed: ${close.variance}',
-      );
-    }
     // Asked again while one is on its way, it does nothing: a double tap must not close twice.
     if (isClosing) return;
+    if (!close.canClose) {
+      showErrors = true;
+      notifyListeners();
+      return;
+    }
     final note = notes.trim();
     isClosing = true;
     problem = null;
@@ -88,7 +102,10 @@ class CloseShiftController extends ChangeNotifier {
       isClosed = true;
       await _analytics.logEvent('tenant_shift_close');
     } on ApiError catch (failure) {
-      problem = SubmitProblem.answered(failure);
+      problem = SubmitProblem.answered(
+        failure,
+        fields: const ['counted_cash', 'notes'],
+      );
     } on TransportException {
       problem = const SubmitProblem.noAnswer();
     } finally {

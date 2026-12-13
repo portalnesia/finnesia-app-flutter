@@ -189,6 +189,29 @@ void main() {
       expect(stored.paidAt, '2026-09-21T03:00:00.000Z');
     });
 
+    // `plan/saluran-penjualan` SPEC §A.9: the replay posts the channel the sale was rung up on;
+    // a sale queued before channels has none and goes out without the key.
+    test('the sales channel of a queued sale survives, and a sale without '
+        'one goes out without the key', () async {
+      final s = await store();
+      final onChannel = sale(clientRef: 'A').copyWith
+          .payload(salesChannelId: 'ch_gofood');
+
+      await s.enqueue(onChannel);
+      await s.enqueue(sale(clientRef: 'B'));
+
+      final back = await s.readAll();
+      expect(back.first, onChannel);
+      expect(
+        toCheckoutPayload(back.first).toJson()['sales_channel_id'],
+        'ch_gofood',
+      );
+      expect(
+        toCheckoutPayload(back.last).toJson().containsKey('sales_channel_id'),
+        isFalse,
+      );
+    });
+
     test('the goods of the temporary receipt survive: the printed copy comes '
         'from here, not from the server', () async {
       // A sale that has not been sent has no server record to print from, so this copy is the

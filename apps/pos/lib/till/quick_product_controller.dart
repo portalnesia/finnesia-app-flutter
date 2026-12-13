@@ -12,6 +12,7 @@ import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/till/quick_create.dart';
 
@@ -29,9 +30,45 @@ const _unitPageSize = 50;
 /// The unit always starts on PCS. When the company has no PCS yet, the choice says it will be
 /// created, and the request goes without a unit so the server creates it in the same save.
 class QuickProductController extends ChangeNotifier {
-  QuickProductController({required this.client});
+  QuickProductController({required this.client, String initialName = ''})
+    : name = initialName.trim();
 
   final ApiClient client;
+
+  /// The server field names the form shows a message under (`POSQuickProductDTO`).
+  static const fields = ['name', 'unit_id', 'sell_price'];
+
+  String name;
+  int sellPrice = 0;
+
+  void setName(String value) {
+    name = value;
+    _edited('name');
+  }
+
+  void setSellPrice(int value) {
+    sellPrice = value;
+    _edited('sell_price');
+  }
+
+  void _edited(String field) {
+    problem = problem?.withoutField(field);
+    notifyListeners();
+  }
+
+  /// Whether a save has been tried: the name is called missing only from then on.
+  bool showErrors = false;
+
+  /// The name is empty once trimmed, after a save was tried.
+  bool get nameMissing => showErrors && name.trim().isEmpty;
+
+  bool isSaving = false;
+
+  /// Why the last save did not work. Null when there is nothing to say.
+  SubmitProblem? problem;
+
+  /// The server's message for each field it refused, by its JSON name.
+  Map<String, String> get fieldErrors => problem?.fieldErrors ?? const {};
 
   final _creating = QuickCreateRunner<Product>();
 
@@ -59,7 +96,7 @@ class QuickProductController extends ChangeNotifier {
 
   void pickUnit(QuickUnitChoice choice) {
     _picked = choice;
-    notifyListeners();
+    _edited('unit_id');
   }
 
   /// Reads the units once: the company PCS by symbol, and the picker's page.
@@ -89,21 +126,33 @@ class QuickProductController extends ChangeNotifier {
     }
   }
 
-  /// Saves the product. A name of nothing but spaces is refused here, before it leaves; one save
-  /// goes out at a time ([QuickCreateRunner]).
-  Future<QuickCreateOutcome<Product>> create({
-    required String name,
-    required int sellPrice,
-  }) async {
+  /// Saves the product with what is entered now. A name of nothing but spaces is refused here,
+  /// before it leaves, and turns [showErrors] on; one save goes out at a time
+  /// ([QuickCreateRunner]).
+  Future<QuickCreateOutcome<Product>> submit() async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) return const QuickCreateInvalid();
+    if (trimmed.isEmpty) {
+      showErrors = true;
+      notifyListeners();
+      return const QuickCreateInvalid();
+    }
     final unitId = quickUnitPayload(unit);
-    return _creating.run(
+    isSaving = true;
+    problem = null;
+    notifyListeners();
+    final outcome = await _creating.run(
       () => PosApi.productsCreate(
         client,
         POSQuickProductDTO(name: trimmed, sellPrice: sellPrice, unitId: unitId),
       ),
+      fields: fields,
     );
+    // The sheet closes on a product, and a closed sheet has disposed this.
+    if (_disposed) return outcome;
+    isSaving = false;
+    problem = submitProblemOf(outcome);
+    notifyListeners();
+    return outcome;
   }
 
   @override

@@ -622,7 +622,9 @@ mixin _$POSPromotionSchedule {
 @JsonKey(name: 'start_at') String? get startAt;/// YYYY-MM-DD
 @JsonKey(name: 'end_at') String? get endAt;/// ISO weekdays, 1 Monday to 7 Sunday.
 @JsonKey(name: 'days_of_week') List<int> get daysOfWeek;@JsonKey(name: 'month_day_ranges') List<POSPromotionMonthDayRange> get monthDayRanges;/// HH:MM or HH:MM:SS; from after to runs past midnight. Only the till knows the hour.
-@JsonKey(name: 'time_from') String? get timeFrom;@JsonKey(name: 'time_to') String? get timeTo;@JsonKey(name: 'channel_pos') bool get channelPos;@JsonKey(name: 'channel_sales') bool get channelSales;@JsonKey(name: 'branch_ids') List<String> get branchIds;@JsonKey(name: 'outlet_ids') List<String> get outletIds;
+@JsonKey(name: 'time_from') String? get timeFrom;@JsonKey(name: 'time_to') String? get timeTo;@JsonKey(name: 'channel_pos') bool get channelPos;@JsonKey(name: 'channel_sales') bool get channelSales;@JsonKey(name: 'branch_ids') List<String> get branchIds;@JsonKey(name: 'outlet_ids') List<String> get outletIds;/// The sales channels (Saluran Penjualan) the promotion is limited to; empty or absent is
+/// every channel. Only sent with `?sales_channels=1`.
+@JsonKey(name: 'sales_channel_ids') List<String> get salesChannelIds;
 /// Create a copy of POSPromotionSchedule
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -636,20 +638,20 @@ $POSPromotionScheduleCopyWith<POSPromotionSchedule> get copyWith => _$POSPromoti
 @override
 bool operator ==(Object other) {
   final _this = this as POSPromotionSchedule;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPromotionSchedule&&(identical(other.startAt, _this.startAt) || other.startAt == _this.startAt)&&(identical(other.endAt, _this.endAt) || other.endAt == _this.endAt)&&const DeepCollectionEquality().equals(other.daysOfWeek, _this.daysOfWeek)&&const DeepCollectionEquality().equals(other.monthDayRanges, _this.monthDayRanges)&&(identical(other.timeFrom, _this.timeFrom) || other.timeFrom == _this.timeFrom)&&(identical(other.timeTo, _this.timeTo) || other.timeTo == _this.timeTo)&&(identical(other.channelPos, _this.channelPos) || other.channelPos == _this.channelPos)&&(identical(other.channelSales, _this.channelSales) || other.channelSales == _this.channelSales)&&const DeepCollectionEquality().equals(other.branchIds, _this.branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _this.outletIds));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPromotionSchedule&&(identical(other.startAt, _this.startAt) || other.startAt == _this.startAt)&&(identical(other.endAt, _this.endAt) || other.endAt == _this.endAt)&&const DeepCollectionEquality().equals(other.daysOfWeek, _this.daysOfWeek)&&const DeepCollectionEquality().equals(other.monthDayRanges, _this.monthDayRanges)&&(identical(other.timeFrom, _this.timeFrom) || other.timeFrom == _this.timeFrom)&&(identical(other.timeTo, _this.timeTo) || other.timeTo == _this.timeTo)&&(identical(other.channelPos, _this.channelPos) || other.channelPos == _this.channelPos)&&(identical(other.channelSales, _this.channelSales) || other.channelSales == _this.channelSales)&&const DeepCollectionEquality().equals(other.branchIds, _this.branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _this.outletIds)&&const DeepCollectionEquality().equals(other.salesChannelIds, _this.salesChannelIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSPromotionSchedule;
-  return Object.hash(runtimeType,_this.startAt,_this.endAt,const DeepCollectionEquality().hash(_this.daysOfWeek),const DeepCollectionEquality().hash(_this.monthDayRanges),_this.timeFrom,_this.timeTo,_this.channelPos,_this.channelSales,const DeepCollectionEquality().hash(_this.branchIds),const DeepCollectionEquality().hash(_this.outletIds));
+  return Object.hash(runtimeType,_this.startAt,_this.endAt,const DeepCollectionEquality().hash(_this.daysOfWeek),const DeepCollectionEquality().hash(_this.monthDayRanges),_this.timeFrom,_this.timeTo,_this.channelPos,_this.channelSales,const DeepCollectionEquality().hash(_this.branchIds),const DeepCollectionEquality().hash(_this.outletIds),const DeepCollectionEquality().hash(_this.salesChannelIds));
 }
 
 @override
 String toString() {
   final _this = this as POSPromotionSchedule;
-  return 'POSPromotionSchedule(startAt: ${_this.startAt}, endAt: ${_this.endAt}, daysOfWeek: ${_this.daysOfWeek}, monthDayRanges: ${_this.monthDayRanges}, timeFrom: ${_this.timeFrom}, timeTo: ${_this.timeTo}, channelPos: ${_this.channelPos}, channelSales: ${_this.channelSales}, branchIds: ${_this.branchIds}, outletIds: ${_this.outletIds})';
+  return 'POSPromotionSchedule(startAt: ${_this.startAt}, endAt: ${_this.endAt}, daysOfWeek: ${_this.daysOfWeek}, monthDayRanges: ${_this.monthDayRanges}, timeFrom: ${_this.timeFrom}, timeTo: ${_this.timeTo}, channelPos: ${_this.channelPos}, channelSales: ${_this.channelSales}, branchIds: ${_this.branchIds}, outletIds: ${_this.outletIds}, salesChannelIds: ${_this.salesChannelIds})';
 }
 
 
@@ -660,7 +662,7 @@ abstract mixin class $POSPromotionScheduleCopyWith<$Res>  {
   factory $POSPromotionScheduleCopyWith(POSPromotionSchedule value, $Res Function(POSPromotionSchedule) _then) = _$POSPromotionScheduleCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'start_at') String? startAt,@JsonKey(name: 'end_at') String? endAt,@JsonKey(name: 'days_of_week') List<int> daysOfWeek,@JsonKey(name: 'month_day_ranges') List<POSPromotionMonthDayRange> monthDayRanges,@JsonKey(name: 'time_from') String? timeFrom,@JsonKey(name: 'time_to') String? timeTo,@JsonKey(name: 'channel_pos') bool channelPos,@JsonKey(name: 'channel_sales') bool channelSales,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds
+@JsonKey(name: 'start_at') String? startAt,@JsonKey(name: 'end_at') String? endAt,@JsonKey(name: 'days_of_week') List<int> daysOfWeek,@JsonKey(name: 'month_day_ranges') List<POSPromotionMonthDayRange> monthDayRanges,@JsonKey(name: 'time_from') String? timeFrom,@JsonKey(name: 'time_to') String? timeTo,@JsonKey(name: 'channel_pos') bool channelPos,@JsonKey(name: 'channel_sales') bool channelSales,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds,@JsonKey(name: 'sales_channel_ids') List<String> salesChannelIds
 });
 
 
@@ -677,7 +679,7 @@ class _$POSPromotionScheduleCopyWithImpl<$Res>
 
 /// Create a copy of POSPromotionSchedule
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? startAt = freezed,Object? endAt = freezed,Object? daysOfWeek = null,Object? monthDayRanges = null,Object? timeFrom = freezed,Object? timeTo = freezed,Object? channelPos = null,Object? channelSales = null,Object? branchIds = null,Object? outletIds = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? startAt = freezed,Object? endAt = freezed,Object? daysOfWeek = null,Object? monthDayRanges = null,Object? timeFrom = freezed,Object? timeTo = freezed,Object? channelPos = null,Object? channelSales = null,Object? branchIds = null,Object? outletIds = null,Object? salesChannelIds = null,}) {
   return _then(POSPromotionSchedule(
 startAt: freezed == startAt ? _self.startAt : startAt // ignore: cast_nullable_to_non_nullable
 as String?,endAt: freezed == endAt ? _self.endAt : endAt // ignore: cast_nullable_to_non_nullable
@@ -689,6 +691,7 @@ as String?,channelPos: null == channelPos ? _self.channelPos : channelPos // ign
 as bool,channelSales: null == channelSales ? _self.channelSales : channelSales // ignore: cast_nullable_to_non_nullable
 as bool,branchIds: null == branchIds ? _self.branchIds : branchIds // ignore: cast_nullable_to_non_nullable
 as List<String>,outletIds: null == outletIds ? _self.outletIds : outletIds // ignore: cast_nullable_to_non_nullable
+as List<String>,salesChannelIds: null == salesChannelIds ? _self.salesChannelIds : salesChannelIds // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }
@@ -774,10 +777,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'start_at')  String? startAt, @JsonKey(name: 'end_at')  String? endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek, @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges, @JsonKey(name: 'time_from')  String? timeFrom, @JsonKey(name: 'time_to')  String? timeTo, @JsonKey(name: 'channel_pos')  bool channelPos, @JsonKey(name: 'channel_sales')  bool channelSales, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'start_at')  String? startAt, @JsonKey(name: 'end_at')  String? endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek, @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges, @JsonKey(name: 'time_from')  String? timeFrom, @JsonKey(name: 'time_to')  String? timeTo, @JsonKey(name: 'channel_pos')  bool channelPos, @JsonKey(name: 'channel_sales')  bool channelSales, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(name: 'sales_channel_ids')  List<String> salesChannelIds)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSPromotionSchedule() when $default != null:
-return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,_that.timeFrom,_that.timeTo,_that.channelPos,_that.channelSales,_that.branchIds,_that.outletIds);case _:
+return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,_that.timeFrom,_that.timeTo,_that.channelPos,_that.channelSales,_that.branchIds,_that.outletIds,_that.salesChannelIds);case _:
   return orElse();
 
 }
@@ -795,10 +798,10 @@ return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'start_at')  String? startAt, @JsonKey(name: 'end_at')  String? endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek, @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges, @JsonKey(name: 'time_from')  String? timeFrom, @JsonKey(name: 'time_to')  String? timeTo, @JsonKey(name: 'channel_pos')  bool channelPos, @JsonKey(name: 'channel_sales')  bool channelSales, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'start_at')  String? startAt, @JsonKey(name: 'end_at')  String? endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek, @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges, @JsonKey(name: 'time_from')  String? timeFrom, @JsonKey(name: 'time_to')  String? timeTo, @JsonKey(name: 'channel_pos')  bool channelPos, @JsonKey(name: 'channel_sales')  bool channelSales, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(name: 'sales_channel_ids')  List<String> salesChannelIds)  $default,) {final _that = this;
 switch (_that) {
 case _POSPromotionSchedule():
-return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,_that.timeFrom,_that.timeTo,_that.channelPos,_that.channelSales,_that.branchIds,_that.outletIds);case _:
+return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,_that.timeFrom,_that.timeTo,_that.channelPos,_that.channelSales,_that.branchIds,_that.outletIds,_that.salesChannelIds);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -815,10 +818,10 @@ return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'start_at')  String? startAt, @JsonKey(name: 'end_at')  String? endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek, @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges, @JsonKey(name: 'time_from')  String? timeFrom, @JsonKey(name: 'time_to')  String? timeTo, @JsonKey(name: 'channel_pos')  bool channelPos, @JsonKey(name: 'channel_sales')  bool channelSales, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'start_at')  String? startAt, @JsonKey(name: 'end_at')  String? endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek, @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges, @JsonKey(name: 'time_from')  String? timeFrom, @JsonKey(name: 'time_to')  String? timeTo, @JsonKey(name: 'channel_pos')  bool channelPos, @JsonKey(name: 'channel_sales')  bool channelSales, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(name: 'sales_channel_ids')  List<String> salesChannelIds)?  $default,) {final _that = this;
 switch (_that) {
 case _POSPromotionSchedule() when $default != null:
-return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,_that.timeFrom,_that.timeTo,_that.channelPos,_that.channelSales,_that.branchIds,_that.outletIds);case _:
+return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,_that.timeFrom,_that.timeTo,_that.channelPos,_that.channelSales,_that.branchIds,_that.outletIds,_that.salesChannelIds);case _:
   return null;
 
 }
@@ -830,7 +833,7 @@ return $default(_that.startAt,_that.endAt,_that.daysOfWeek,_that.monthDayRanges,
 @JsonSerializable()
 
 class _POSPromotionSchedule implements POSPromotionSchedule {
-  const _POSPromotionSchedule({@JsonKey(name: 'start_at') this.startAt, @JsonKey(name: 'end_at') this.endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek = const <int>[], @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges = const <POSPromotionMonthDayRange>[], @JsonKey(name: 'time_from') this.timeFrom, @JsonKey(name: 'time_to') this.timeTo, @JsonKey(name: 'channel_pos') this.channelPos = false, @JsonKey(name: 'channel_sales') this.channelSales = false, @JsonKey(name: 'branch_ids')  List<String> branchIds = const <String>[], @JsonKey(name: 'outlet_ids')  List<String> outletIds = const <String>[]}): _daysOfWeek = daysOfWeek,_monthDayRanges = monthDayRanges,_branchIds = branchIds,_outletIds = outletIds;
+  const _POSPromotionSchedule({@JsonKey(name: 'start_at') this.startAt, @JsonKey(name: 'end_at') this.endAt, @JsonKey(name: 'days_of_week')  List<int> daysOfWeek = const <int>[], @JsonKey(name: 'month_day_ranges')  List<POSPromotionMonthDayRange> monthDayRanges = const <POSPromotionMonthDayRange>[], @JsonKey(name: 'time_from') this.timeFrom, @JsonKey(name: 'time_to') this.timeTo, @JsonKey(name: 'channel_pos') this.channelPos = false, @JsonKey(name: 'channel_sales') this.channelSales = false, @JsonKey(name: 'branch_ids')  List<String> branchIds = const <String>[], @JsonKey(name: 'outlet_ids')  List<String> outletIds = const <String>[], @JsonKey(name: 'sales_channel_ids')  List<String> salesChannelIds = const <String>[]}): _daysOfWeek = daysOfWeek,_monthDayRanges = monthDayRanges,_branchIds = branchIds,_outletIds = outletIds,_salesChannelIds = salesChannelIds;
   factory _POSPromotionSchedule.fromJson(Map<String, dynamic> json) => _$POSPromotionScheduleFromJson(json);
 
 /// YYYY-MM-DD
@@ -872,6 +875,17 @@ class _POSPromotionSchedule implements POSPromotionSchedule {
   return EqualUnmodifiableListView(_outletIds);
 }
 
+/// The sales channels (Saluran Penjualan) the promotion is limited to; empty or absent is
+/// every channel. Only sent with `?sales_channels=1`.
+ final  List<String> _salesChannelIds;
+/// The sales channels (Saluran Penjualan) the promotion is limited to; empty or absent is
+/// every channel. Only sent with `?sales_channels=1`.
+@override@JsonKey(name: 'sales_channel_ids') List<String> get salesChannelIds {
+  if (_salesChannelIds is EqualUnmodifiableListView) return _salesChannelIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_salesChannelIds);
+}
+
 
 /// Create a copy of POSPromotionSchedule
 /// with the given fields replaced by the non-null parameter values.
@@ -886,18 +900,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPromotionSchedule&&(identical(other.startAt, startAt) || other.startAt == startAt)&&(identical(other.endAt, endAt) || other.endAt == endAt)&&const DeepCollectionEquality().equals(other.daysOfWeek, _daysOfWeek)&&const DeepCollectionEquality().equals(other.monthDayRanges, _monthDayRanges)&&(identical(other.timeFrom, timeFrom) || other.timeFrom == timeFrom)&&(identical(other.timeTo, timeTo) || other.timeTo == timeTo)&&(identical(other.channelPos, channelPos) || other.channelPos == channelPos)&&(identical(other.channelSales, channelSales) || other.channelSales == channelSales)&&const DeepCollectionEquality().equals(other.branchIds, _branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _outletIds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPromotionSchedule&&(identical(other.startAt, startAt) || other.startAt == startAt)&&(identical(other.endAt, endAt) || other.endAt == endAt)&&const DeepCollectionEquality().equals(other.daysOfWeek, _daysOfWeek)&&const DeepCollectionEquality().equals(other.monthDayRanges, _monthDayRanges)&&(identical(other.timeFrom, timeFrom) || other.timeFrom == timeFrom)&&(identical(other.timeTo, timeTo) || other.timeTo == timeTo)&&(identical(other.channelPos, channelPos) || other.channelPos == channelPos)&&(identical(other.channelSales, channelSales) || other.channelSales == channelSales)&&const DeepCollectionEquality().equals(other.branchIds, _branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _outletIds)&&const DeepCollectionEquality().equals(other.salesChannelIds, _salesChannelIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,startAt,endAt,const DeepCollectionEquality().hash(_daysOfWeek),const DeepCollectionEquality().hash(_monthDayRanges),timeFrom,timeTo,channelPos,channelSales,const DeepCollectionEquality().hash(_branchIds),const DeepCollectionEquality().hash(_outletIds));
+    return Object.hash(runtimeType,startAt,endAt,const DeepCollectionEquality().hash(_daysOfWeek),const DeepCollectionEquality().hash(_monthDayRanges),timeFrom,timeTo,channelPos,channelSales,const DeepCollectionEquality().hash(_branchIds),const DeepCollectionEquality().hash(_outletIds),const DeepCollectionEquality().hash(_salesChannelIds));
 }
 
 @override
 String toString() {
-    return 'POSPromotionSchedule(startAt: $startAt, endAt: $endAt, daysOfWeek: $daysOfWeek, monthDayRanges: $monthDayRanges, timeFrom: $timeFrom, timeTo: $timeTo, channelPos: $channelPos, channelSales: $channelSales, branchIds: $branchIds, outletIds: $outletIds)';
+    return 'POSPromotionSchedule(startAt: $startAt, endAt: $endAt, daysOfWeek: $daysOfWeek, monthDayRanges: $monthDayRanges, timeFrom: $timeFrom, timeTo: $timeTo, channelPos: $channelPos, channelSales: $channelSales, branchIds: $branchIds, outletIds: $outletIds, salesChannelIds: $salesChannelIds)';
 }
 
 
@@ -908,7 +922,7 @@ abstract mixin class _$POSPromotionScheduleCopyWith<$Res> implements $POSPromoti
   factory _$POSPromotionScheduleCopyWith(_POSPromotionSchedule value, $Res Function(_POSPromotionSchedule) _then) = __$POSPromotionScheduleCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'start_at') String? startAt,@JsonKey(name: 'end_at') String? endAt,@JsonKey(name: 'days_of_week') List<int> daysOfWeek,@JsonKey(name: 'month_day_ranges') List<POSPromotionMonthDayRange> monthDayRanges,@JsonKey(name: 'time_from') String? timeFrom,@JsonKey(name: 'time_to') String? timeTo,@JsonKey(name: 'channel_pos') bool channelPos,@JsonKey(name: 'channel_sales') bool channelSales,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds
+@JsonKey(name: 'start_at') String? startAt,@JsonKey(name: 'end_at') String? endAt,@JsonKey(name: 'days_of_week') List<int> daysOfWeek,@JsonKey(name: 'month_day_ranges') List<POSPromotionMonthDayRange> monthDayRanges,@JsonKey(name: 'time_from') String? timeFrom,@JsonKey(name: 'time_to') String? timeTo,@JsonKey(name: 'channel_pos') bool channelPos,@JsonKey(name: 'channel_sales') bool channelSales,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds,@JsonKey(name: 'sales_channel_ids') List<String> salesChannelIds
 });
 
 
@@ -925,7 +939,7 @@ class __$POSPromotionScheduleCopyWithImpl<$Res>
 
 /// Create a copy of POSPromotionSchedule
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? startAt = freezed,Object? endAt = freezed,Object? daysOfWeek = null,Object? monthDayRanges = null,Object? timeFrom = freezed,Object? timeTo = freezed,Object? channelPos = null,Object? channelSales = null,Object? branchIds = null,Object? outletIds = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? startAt = freezed,Object? endAt = freezed,Object? daysOfWeek = null,Object? monthDayRanges = null,Object? timeFrom = freezed,Object? timeTo = freezed,Object? channelPos = null,Object? channelSales = null,Object? branchIds = null,Object? outletIds = null,Object? salesChannelIds = null,}) {
   return _then(_POSPromotionSchedule(
 startAt: freezed == startAt ? _self.startAt : startAt // ignore: cast_nullable_to_non_nullable
 as String?,endAt: freezed == endAt ? _self.endAt : endAt // ignore: cast_nullable_to_non_nullable
@@ -937,6 +951,7 @@ as String?,channelPos: null == channelPos ? _self.channelPos : channelPos // ign
 as bool,channelSales: null == channelSales ? _self.channelSales : channelSales // ignore: cast_nullable_to_non_nullable
 as bool,branchIds: null == branchIds ? _self._branchIds : branchIds // ignore: cast_nullable_to_non_nullable
 as List<String>,outletIds: null == outletIds ? _self._outletIds : outletIds // ignore: cast_nullable_to_non_nullable
+as List<String>,salesChannelIds: null == salesChannelIds ? _self._salesChannelIds : salesChannelIds // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }
@@ -1633,7 +1648,9 @@ mixin _$POSPriceCandidate {
 @JsonKey(name: 'effective_date') String get effectiveDate;/// RFC3339Nano, UTC.
 @JsonKey(name: 'created_at') String get createdAt;@JsonKey(name: 'product_id') String get productId;/// null is the base tier; m applies above m (wholesale).
 @JsonKey(name: 'min_qty') num? get minQty; num? get price;@JsonKey(name: 'min_price') num? get minPrice;/// Canonical step formula on a discount row.
-@JsonKey(name: 'discount_formula') String? get discountFormula;
+@JsonKey(name: 'discount_formula') String? get discountFormula;/// The sales channel the row is limited to; null or absent is every channel. Only sent to a
+/// device that asks with `?sales_channels=1`; without it the rows of a channel are left out.
+@JsonKey(name: 'sales_channel_id') String? get salesChannelId;
 /// Create a copy of POSPriceCandidate
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1647,20 +1664,20 @@ $POSPriceCandidateCopyWith<POSPriceCandidate> get copyWith => _$POSPriceCandidat
 @override
 bool operator ==(Object other) {
   final _this = this as POSPriceCandidate;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPriceCandidate&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.adjustmentId, _this.adjustmentId) || other.adjustmentId == _this.adjustmentId)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.effectiveDate, _this.effectiveDate) || other.effectiveDate == _this.effectiveDate)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.productId, _this.productId) || other.productId == _this.productId)&&(identical(other.minQty, _this.minQty) || other.minQty == _this.minQty)&&(identical(other.price, _this.price) || other.price == _this.price)&&(identical(other.minPrice, _this.minPrice) || other.minPrice == _this.minPrice)&&(identical(other.discountFormula, _this.discountFormula) || other.discountFormula == _this.discountFormula));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPriceCandidate&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.adjustmentId, _this.adjustmentId) || other.adjustmentId == _this.adjustmentId)&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.effectiveDate, _this.effectiveDate) || other.effectiveDate == _this.effectiveDate)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.productId, _this.productId) || other.productId == _this.productId)&&(identical(other.minQty, _this.minQty) || other.minQty == _this.minQty)&&(identical(other.price, _this.price) || other.price == _this.price)&&(identical(other.minPrice, _this.minPrice) || other.minPrice == _this.minPrice)&&(identical(other.discountFormula, _this.discountFormula) || other.discountFormula == _this.discountFormula)&&(identical(other.salesChannelId, _this.salesChannelId) || other.salesChannelId == _this.salesChannelId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSPriceCandidate;
-  return Object.hash(runtimeType,_this.categoryId,_this.adjustmentId,_this.number,_this.effectiveDate,_this.createdAt,_this.productId,_this.minQty,_this.price,_this.minPrice,_this.discountFormula);
+  return Object.hash(runtimeType,_this.categoryId,_this.adjustmentId,_this.number,_this.effectiveDate,_this.createdAt,_this.productId,_this.minQty,_this.price,_this.minPrice,_this.discountFormula,_this.salesChannelId);
 }
 
 @override
 String toString() {
   final _this = this as POSPriceCandidate;
-  return 'POSPriceCandidate(categoryId: ${_this.categoryId}, adjustmentId: ${_this.adjustmentId}, number: ${_this.number}, effectiveDate: ${_this.effectiveDate}, createdAt: ${_this.createdAt}, productId: ${_this.productId}, minQty: ${_this.minQty}, price: ${_this.price}, minPrice: ${_this.minPrice}, discountFormula: ${_this.discountFormula})';
+  return 'POSPriceCandidate(categoryId: ${_this.categoryId}, adjustmentId: ${_this.adjustmentId}, number: ${_this.number}, effectiveDate: ${_this.effectiveDate}, createdAt: ${_this.createdAt}, productId: ${_this.productId}, minQty: ${_this.minQty}, price: ${_this.price}, minPrice: ${_this.minPrice}, discountFormula: ${_this.discountFormula}, salesChannelId: ${_this.salesChannelId})';
 }
 
 
@@ -1671,7 +1688,7 @@ abstract mixin class $POSPriceCandidateCopyWith<$Res>  {
   factory $POSPriceCandidateCopyWith(POSPriceCandidate value, $Res Function(POSPriceCandidate) _then) = _$POSPriceCandidateCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'category_id') String categoryId,@JsonKey(name: 'adjustment_id') String adjustmentId, String number,@JsonKey(name: 'effective_date') String effectiveDate,@JsonKey(name: 'created_at') String createdAt,@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'min_qty') num? minQty, num? price,@JsonKey(name: 'min_price') num? minPrice,@JsonKey(name: 'discount_formula') String? discountFormula
+@JsonKey(name: 'category_id') String categoryId,@JsonKey(name: 'adjustment_id') String adjustmentId, String number,@JsonKey(name: 'effective_date') String effectiveDate,@JsonKey(name: 'created_at') String createdAt,@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'min_qty') num? minQty, num? price,@JsonKey(name: 'min_price') num? minPrice,@JsonKey(name: 'discount_formula') String? discountFormula,@JsonKey(name: 'sales_channel_id') String? salesChannelId
 });
 
 
@@ -1688,7 +1705,7 @@ class _$POSPriceCandidateCopyWithImpl<$Res>
 
 /// Create a copy of POSPriceCandidate
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? categoryId = null,Object? adjustmentId = null,Object? number = null,Object? effectiveDate = null,Object? createdAt = null,Object? productId = null,Object? minQty = freezed,Object? price = freezed,Object? minPrice = freezed,Object? discountFormula = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? categoryId = null,Object? adjustmentId = null,Object? number = null,Object? effectiveDate = null,Object? createdAt = null,Object? productId = null,Object? minQty = freezed,Object? price = freezed,Object? minPrice = freezed,Object? discountFormula = freezed,Object? salesChannelId = freezed,}) {
   return _then(POSPriceCandidate(
 categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
 as String,adjustmentId: null == adjustmentId ? _self.adjustmentId : adjustmentId // ignore: cast_nullable_to_non_nullable
@@ -1700,6 +1717,7 @@ as String,minQty: freezed == minQty ? _self.minQty : minQty // ignore: cast_null
 as num?,price: freezed == price ? _self.price : price // ignore: cast_nullable_to_non_nullable
 as num?,minPrice: freezed == minPrice ? _self.minPrice : minPrice // ignore: cast_nullable_to_non_nullable
 as num?,discountFormula: freezed == discountFormula ? _self.discountFormula : discountFormula // ignore: cast_nullable_to_non_nullable
+as String?,salesChannelId: freezed == salesChannelId ? _self.salesChannelId : salesChannelId // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -1785,10 +1803,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'category_id')  String categoryId, @JsonKey(name: 'adjustment_id')  String adjustmentId,  String number, @JsonKey(name: 'effective_date')  String effectiveDate, @JsonKey(name: 'created_at')  String createdAt, @JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'min_qty')  num? minQty,  num? price, @JsonKey(name: 'min_price')  num? minPrice, @JsonKey(name: 'discount_formula')  String? discountFormula)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'category_id')  String categoryId, @JsonKey(name: 'adjustment_id')  String adjustmentId,  String number, @JsonKey(name: 'effective_date')  String effectiveDate, @JsonKey(name: 'created_at')  String createdAt, @JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'min_qty')  num? minQty,  num? price, @JsonKey(name: 'min_price')  num? minPrice, @JsonKey(name: 'discount_formula')  String? discountFormula, @JsonKey(name: 'sales_channel_id')  String? salesChannelId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSPriceCandidate() when $default != null:
-return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effectiveDate,_that.createdAt,_that.productId,_that.minQty,_that.price,_that.minPrice,_that.discountFormula);case _:
+return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effectiveDate,_that.createdAt,_that.productId,_that.minQty,_that.price,_that.minPrice,_that.discountFormula,_that.salesChannelId);case _:
   return orElse();
 
 }
@@ -1806,10 +1824,10 @@ return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effective
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'category_id')  String categoryId, @JsonKey(name: 'adjustment_id')  String adjustmentId,  String number, @JsonKey(name: 'effective_date')  String effectiveDate, @JsonKey(name: 'created_at')  String createdAt, @JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'min_qty')  num? minQty,  num? price, @JsonKey(name: 'min_price')  num? minPrice, @JsonKey(name: 'discount_formula')  String? discountFormula)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'category_id')  String categoryId, @JsonKey(name: 'adjustment_id')  String adjustmentId,  String number, @JsonKey(name: 'effective_date')  String effectiveDate, @JsonKey(name: 'created_at')  String createdAt, @JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'min_qty')  num? minQty,  num? price, @JsonKey(name: 'min_price')  num? minPrice, @JsonKey(name: 'discount_formula')  String? discountFormula, @JsonKey(name: 'sales_channel_id')  String? salesChannelId)  $default,) {final _that = this;
 switch (_that) {
 case _POSPriceCandidate():
-return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effectiveDate,_that.createdAt,_that.productId,_that.minQty,_that.price,_that.minPrice,_that.discountFormula);case _:
+return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effectiveDate,_that.createdAt,_that.productId,_that.minQty,_that.price,_that.minPrice,_that.discountFormula,_that.salesChannelId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1826,10 +1844,10 @@ return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effective
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'category_id')  String categoryId, @JsonKey(name: 'adjustment_id')  String adjustmentId,  String number, @JsonKey(name: 'effective_date')  String effectiveDate, @JsonKey(name: 'created_at')  String createdAt, @JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'min_qty')  num? minQty,  num? price, @JsonKey(name: 'min_price')  num? minPrice, @JsonKey(name: 'discount_formula')  String? discountFormula)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'category_id')  String categoryId, @JsonKey(name: 'adjustment_id')  String adjustmentId,  String number, @JsonKey(name: 'effective_date')  String effectiveDate, @JsonKey(name: 'created_at')  String createdAt, @JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'min_qty')  num? minQty,  num? price, @JsonKey(name: 'min_price')  num? minPrice, @JsonKey(name: 'discount_formula')  String? discountFormula, @JsonKey(name: 'sales_channel_id')  String? salesChannelId)?  $default,) {final _that = this;
 switch (_that) {
 case _POSPriceCandidate() when $default != null:
-return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effectiveDate,_that.createdAt,_that.productId,_that.minQty,_that.price,_that.minPrice,_that.discountFormula);case _:
+return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effectiveDate,_that.createdAt,_that.productId,_that.minQty,_that.price,_that.minPrice,_that.discountFormula,_that.salesChannelId);case _:
   return null;
 
 }
@@ -1841,7 +1859,7 @@ return $default(_that.categoryId,_that.adjustmentId,_that.number,_that.effective
 @JsonSerializable()
 
 class _POSPriceCandidate implements POSPriceCandidate {
-  const _POSPriceCandidate({@JsonKey(name: 'category_id') this.categoryId = '', @JsonKey(name: 'adjustment_id') this.adjustmentId = '', this.number = '', @JsonKey(name: 'effective_date') this.effectiveDate = '', @JsonKey(name: 'created_at') this.createdAt = '', @JsonKey(name: 'product_id') this.productId = '', @JsonKey(name: 'min_qty') this.minQty, this.price, @JsonKey(name: 'min_price') this.minPrice, @JsonKey(name: 'discount_formula') this.discountFormula});
+  const _POSPriceCandidate({@JsonKey(name: 'category_id') this.categoryId = '', @JsonKey(name: 'adjustment_id') this.adjustmentId = '', this.number = '', @JsonKey(name: 'effective_date') this.effectiveDate = '', @JsonKey(name: 'created_at') this.createdAt = '', @JsonKey(name: 'product_id') this.productId = '', @JsonKey(name: 'min_qty') this.minQty, this.price, @JsonKey(name: 'min_price') this.minPrice, @JsonKey(name: 'discount_formula') this.discountFormula, @JsonKey(name: 'sales_channel_id') this.salesChannelId});
   factory _POSPriceCandidate.fromJson(Map<String, dynamic> json) => _$POSPriceCandidateFromJson(json);
 
 @override@JsonKey(name: 'category_id') final  String categoryId;
@@ -1858,6 +1876,9 @@ class _POSPriceCandidate implements POSPriceCandidate {
 @override@JsonKey(name: 'min_price') final  num? minPrice;
 /// Canonical step formula on a discount row.
 @override@JsonKey(name: 'discount_formula') final  String? discountFormula;
+/// The sales channel the row is limited to; null or absent is every channel. Only sent to a
+/// device that asks with `?sales_channels=1`; without it the rows of a channel are left out.
+@override@JsonKey(name: 'sales_channel_id') final  String? salesChannelId;
 
 /// Create a copy of POSPriceCandidate
 /// with the given fields replaced by the non-null parameter values.
@@ -1872,18 +1893,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPriceCandidate&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.adjustmentId, adjustmentId) || other.adjustmentId == adjustmentId)&&(identical(other.number, number) || other.number == number)&&(identical(other.effectiveDate, effectiveDate) || other.effectiveDate == effectiveDate)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.productId, productId) || other.productId == productId)&&(identical(other.minQty, minQty) || other.minQty == minQty)&&(identical(other.price, price) || other.price == price)&&(identical(other.minPrice, minPrice) || other.minPrice == minPrice)&&(identical(other.discountFormula, discountFormula) || other.discountFormula == discountFormula));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPriceCandidate&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.adjustmentId, adjustmentId) || other.adjustmentId == adjustmentId)&&(identical(other.number, number) || other.number == number)&&(identical(other.effectiveDate, effectiveDate) || other.effectiveDate == effectiveDate)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.productId, productId) || other.productId == productId)&&(identical(other.minQty, minQty) || other.minQty == minQty)&&(identical(other.price, price) || other.price == price)&&(identical(other.minPrice, minPrice) || other.minPrice == minPrice)&&(identical(other.discountFormula, discountFormula) || other.discountFormula == discountFormula)&&(identical(other.salesChannelId, salesChannelId) || other.salesChannelId == salesChannelId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,categoryId,adjustmentId,number,effectiveDate,createdAt,productId,minQty,price,minPrice,discountFormula);
+    return Object.hash(runtimeType,categoryId,adjustmentId,number,effectiveDate,createdAt,productId,minQty,price,minPrice,discountFormula,salesChannelId);
 }
 
 @override
 String toString() {
-    return 'POSPriceCandidate(categoryId: $categoryId, adjustmentId: $adjustmentId, number: $number, effectiveDate: $effectiveDate, createdAt: $createdAt, productId: $productId, minQty: $minQty, price: $price, minPrice: $minPrice, discountFormula: $discountFormula)';
+    return 'POSPriceCandidate(categoryId: $categoryId, adjustmentId: $adjustmentId, number: $number, effectiveDate: $effectiveDate, createdAt: $createdAt, productId: $productId, minQty: $minQty, price: $price, minPrice: $minPrice, discountFormula: $discountFormula, salesChannelId: $salesChannelId)';
 }
 
 
@@ -1894,7 +1915,7 @@ abstract mixin class _$POSPriceCandidateCopyWith<$Res> implements $POSPriceCandi
   factory _$POSPriceCandidateCopyWith(_POSPriceCandidate value, $Res Function(_POSPriceCandidate) _then) = __$POSPriceCandidateCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'category_id') String categoryId,@JsonKey(name: 'adjustment_id') String adjustmentId, String number,@JsonKey(name: 'effective_date') String effectiveDate,@JsonKey(name: 'created_at') String createdAt,@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'min_qty') num? minQty, num? price,@JsonKey(name: 'min_price') num? minPrice,@JsonKey(name: 'discount_formula') String? discountFormula
+@JsonKey(name: 'category_id') String categoryId,@JsonKey(name: 'adjustment_id') String adjustmentId, String number,@JsonKey(name: 'effective_date') String effectiveDate,@JsonKey(name: 'created_at') String createdAt,@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'min_qty') num? minQty, num? price,@JsonKey(name: 'min_price') num? minPrice,@JsonKey(name: 'discount_formula') String? discountFormula,@JsonKey(name: 'sales_channel_id') String? salesChannelId
 });
 
 
@@ -1911,7 +1932,7 @@ class __$POSPriceCandidateCopyWithImpl<$Res>
 
 /// Create a copy of POSPriceCandidate
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? categoryId = null,Object? adjustmentId = null,Object? number = null,Object? effectiveDate = null,Object? createdAt = null,Object? productId = null,Object? minQty = freezed,Object? price = freezed,Object? minPrice = freezed,Object? discountFormula = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? categoryId = null,Object? adjustmentId = null,Object? number = null,Object? effectiveDate = null,Object? createdAt = null,Object? productId = null,Object? minQty = freezed,Object? price = freezed,Object? minPrice = freezed,Object? discountFormula = freezed,Object? salesChannelId = freezed,}) {
   return _then(_POSPriceCandidate(
 categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
 as String,adjustmentId: null == adjustmentId ? _self.adjustmentId : adjustmentId // ignore: cast_nullable_to_non_nullable
@@ -1923,6 +1944,7 @@ as String,minQty: freezed == minQty ? _self.minQty : minQty // ignore: cast_null
 as num?,price: freezed == price ? _self.price : price // ignore: cast_nullable_to_non_nullable
 as num?,minPrice: freezed == minPrice ? _self.minPrice : minPrice // ignore: cast_nullable_to_non_nullable
 as num?,discountFormula: freezed == discountFormula ? _self.discountFormula : discountFormula // ignore: cast_nullable_to_non_nullable
+as String?,salesChannelId: freezed == salesChannelId ? _self.salesChannelId : salesChannelId // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -2205,11 +2227,289 @@ as String,
 
 
 /// @nodoc
+mixin _$POSSalesChannelItem {
+
+ String get id; String get name;@JsonKey(name: 'is_system') bool get isSystem;
+/// Create a copy of POSSalesChannelItem
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$POSSalesChannelItemCopyWith<POSSalesChannelItem> get copyWith => _$POSSalesChannelItemCopyWithImpl<POSSalesChannelItem>(this as POSSalesChannelItem, _$identity);
+
+  /// Serializes this POSSalesChannelItem to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as POSSalesChannelItem;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSSalesChannelItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.isSystem, _this.isSystem) || other.isSystem == _this.isSystem));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as POSSalesChannelItem;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.isSystem);
+}
+
+@override
+String toString() {
+  final _this = this as POSSalesChannelItem;
+  return 'POSSalesChannelItem(id: ${_this.id}, name: ${_this.name}, isSystem: ${_this.isSystem})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $POSSalesChannelItemCopyWith<$Res>  {
+  factory $POSSalesChannelItemCopyWith(POSSalesChannelItem value, $Res Function(POSSalesChannelItem) _then) = _$POSSalesChannelItemCopyWithImpl;
+@useResult
+$Res call({
+ String id, String name,@JsonKey(name: 'is_system') bool isSystem
+});
+
+
+
+
+}
+/// @nodoc
+class _$POSSalesChannelItemCopyWithImpl<$Res>
+    implements $POSSalesChannelItemCopyWith<$Res> {
+  _$POSSalesChannelItemCopyWithImpl(this._self, this._then);
+
+  final POSSalesChannelItem _self;
+  final $Res Function(POSSalesChannelItem) _then;
+
+/// Create a copy of POSSalesChannelItem
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? isSystem = null,}) {
+  return _then(POSSalesChannelItem(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,isSystem: null == isSystem ? _self.isSystem : isSystem // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [POSSalesChannelItem].
+extension POSSalesChannelItemPatterns on POSSalesChannelItem {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _POSSalesChannelItem value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _POSSalesChannelItem() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _POSSalesChannelItem value)  $default,){
+final _that = this;
+switch (_that) {
+case _POSSalesChannelItem():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _POSSalesChannelItem value)?  $default,){
+final _that = this;
+switch (_that) {
+case _POSSalesChannelItem() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'is_system')  bool isSystem)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _POSSalesChannelItem() when $default != null:
+return $default(_that.id,_that.name,_that.isSystem);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'is_system')  bool isSystem)  $default,) {final _that = this;
+switch (_that) {
+case _POSSalesChannelItem():
+return $default(_that.id,_that.name,_that.isSystem);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'is_system')  bool isSystem)?  $default,) {final _that = this;
+switch (_that) {
+case _POSSalesChannelItem() when $default != null:
+return $default(_that.id,_that.name,_that.isSystem);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _POSSalesChannelItem implements POSSalesChannelItem {
+  const _POSSalesChannelItem({required this.id, this.name = '', @JsonKey(name: 'is_system') this.isSystem = false});
+  factory _POSSalesChannelItem.fromJson(Map<String, dynamic> json) => _$POSSalesChannelItemFromJson(json);
+
+@override final  String id;
+@override@JsonKey() final  String name;
+@override@JsonKey(name: 'is_system') final  bool isSystem;
+
+/// Create a copy of POSSalesChannelItem
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$POSSalesChannelItemCopyWith<_POSSalesChannelItem> get copyWith => __$POSSalesChannelItemCopyWithImpl<_POSSalesChannelItem>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$POSSalesChannelItemToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSSalesChannelItem&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.isSystem, isSystem) || other.isSystem == isSystem));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,name,isSystem);
+}
+
+@override
+String toString() {
+    return 'POSSalesChannelItem(id: $id, name: $name, isSystem: $isSystem)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$POSSalesChannelItemCopyWith<$Res> implements $POSSalesChannelItemCopyWith<$Res> {
+  factory _$POSSalesChannelItemCopyWith(_POSSalesChannelItem value, $Res Function(_POSSalesChannelItem) _then) = __$POSSalesChannelItemCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String name,@JsonKey(name: 'is_system') bool isSystem
+});
+
+
+
+
+}
+/// @nodoc
+class __$POSSalesChannelItemCopyWithImpl<$Res>
+    implements _$POSSalesChannelItemCopyWith<$Res> {
+  __$POSSalesChannelItemCopyWithImpl(this._self, this._then);
+
+  final _POSSalesChannelItem _self;
+  final $Res Function(_POSSalesChannelItem) _then;
+
+/// Create a copy of POSSalesChannelItem
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? isSystem = null,}) {
+  return _then(_POSSalesChannelItem(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,isSystem: null == isSystem ? _self.isSystem : isSystem // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$POSPriceAdjustmentSyncResponse {
 
 /// false while the customer pricing add-on is off: every list is empty.
  bool get enabled;@JsonKey(name: 'synced_at') String get syncedAt;@JsonKey(name: 'branch_id') String get branchId;/// The company's "Umum" sales category: a customer without a category, or no customer.
-@JsonKey(name: 'general_category_id') String get generalCategoryId;@JsonKey(name: 'sales_categories') List<POSSalesCategoryItem> get salesCategories;@JsonKey(name: 'price_rows') List<POSPriceCandidate> get priceRows;@JsonKey(name: 'discount_rows') List<POSPriceCandidate> get discountRows;
+@JsonKey(name: 'general_category_id') String get generalCategoryId;@JsonKey(name: 'sales_categories') List<POSSalesCategoryItem> get salesCategories;@JsonKey(name: 'price_rows') List<POSPriceCandidate> get priceRows;@JsonKey(name: 'discount_rows') List<POSPriceCandidate> get discountRows;/// The company's live sales channels; only with `?sales_channels=1`.
+@JsonKey(name: 'sales_channels') List<POSSalesChannelItem> get salesChannels;/// The outlet's default channel, else the id of Langsung; only with `?sales_channels=1`.
+@JsonKey(name: 'default_sales_channel_id') String get defaultSalesChannelId;
 /// Create a copy of POSPriceAdjustmentSyncResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2223,20 +2523,20 @@ $POSPriceAdjustmentSyncResponseCopyWith<POSPriceAdjustmentSyncResponse> get copy
 @override
 bool operator ==(Object other) {
   final _this = this as POSPriceAdjustmentSyncResponse;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPriceAdjustmentSyncResponse&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.syncedAt, _this.syncedAt) || other.syncedAt == _this.syncedAt)&&(identical(other.branchId, _this.branchId) || other.branchId == _this.branchId)&&(identical(other.generalCategoryId, _this.generalCategoryId) || other.generalCategoryId == _this.generalCategoryId)&&const DeepCollectionEquality().equals(other.salesCategories, _this.salesCategories)&&const DeepCollectionEquality().equals(other.priceRows, _this.priceRows)&&const DeepCollectionEquality().equals(other.discountRows, _this.discountRows));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPriceAdjustmentSyncResponse&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.syncedAt, _this.syncedAt) || other.syncedAt == _this.syncedAt)&&(identical(other.branchId, _this.branchId) || other.branchId == _this.branchId)&&(identical(other.generalCategoryId, _this.generalCategoryId) || other.generalCategoryId == _this.generalCategoryId)&&const DeepCollectionEquality().equals(other.salesCategories, _this.salesCategories)&&const DeepCollectionEquality().equals(other.priceRows, _this.priceRows)&&const DeepCollectionEquality().equals(other.discountRows, _this.discountRows)&&const DeepCollectionEquality().equals(other.salesChannels, _this.salesChannels)&&(identical(other.defaultSalesChannelId, _this.defaultSalesChannelId) || other.defaultSalesChannelId == _this.defaultSalesChannelId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSPriceAdjustmentSyncResponse;
-  return Object.hash(runtimeType,_this.enabled,_this.syncedAt,_this.branchId,_this.generalCategoryId,const DeepCollectionEquality().hash(_this.salesCategories),const DeepCollectionEquality().hash(_this.priceRows),const DeepCollectionEquality().hash(_this.discountRows));
+  return Object.hash(runtimeType,_this.enabled,_this.syncedAt,_this.branchId,_this.generalCategoryId,const DeepCollectionEquality().hash(_this.salesCategories),const DeepCollectionEquality().hash(_this.priceRows),const DeepCollectionEquality().hash(_this.discountRows),const DeepCollectionEquality().hash(_this.salesChannels),_this.defaultSalesChannelId);
 }
 
 @override
 String toString() {
   final _this = this as POSPriceAdjustmentSyncResponse;
-  return 'POSPriceAdjustmentSyncResponse(enabled: ${_this.enabled}, syncedAt: ${_this.syncedAt}, branchId: ${_this.branchId}, generalCategoryId: ${_this.generalCategoryId}, salesCategories: ${_this.salesCategories}, priceRows: ${_this.priceRows}, discountRows: ${_this.discountRows})';
+  return 'POSPriceAdjustmentSyncResponse(enabled: ${_this.enabled}, syncedAt: ${_this.syncedAt}, branchId: ${_this.branchId}, generalCategoryId: ${_this.generalCategoryId}, salesCategories: ${_this.salesCategories}, priceRows: ${_this.priceRows}, discountRows: ${_this.discountRows}, salesChannels: ${_this.salesChannels}, defaultSalesChannelId: ${_this.defaultSalesChannelId})';
 }
 
 
@@ -2247,7 +2547,7 @@ abstract mixin class $POSPriceAdjustmentSyncResponseCopyWith<$Res>  {
   factory $POSPriceAdjustmentSyncResponseCopyWith(POSPriceAdjustmentSyncResponse value, $Res Function(POSPriceAdjustmentSyncResponse) _then) = _$POSPriceAdjustmentSyncResponseCopyWithImpl;
 @useResult
 $Res call({
- bool enabled,@JsonKey(name: 'synced_at') String syncedAt,@JsonKey(name: 'branch_id') String branchId,@JsonKey(name: 'general_category_id') String generalCategoryId,@JsonKey(name: 'sales_categories') List<POSSalesCategoryItem> salesCategories,@JsonKey(name: 'price_rows') List<POSPriceCandidate> priceRows,@JsonKey(name: 'discount_rows') List<POSPriceCandidate> discountRows
+ bool enabled,@JsonKey(name: 'synced_at') String syncedAt,@JsonKey(name: 'branch_id') String branchId,@JsonKey(name: 'general_category_id') String generalCategoryId,@JsonKey(name: 'sales_categories') List<POSSalesCategoryItem> salesCategories,@JsonKey(name: 'price_rows') List<POSPriceCandidate> priceRows,@JsonKey(name: 'discount_rows') List<POSPriceCandidate> discountRows,@JsonKey(name: 'sales_channels') List<POSSalesChannelItem> salesChannels,@JsonKey(name: 'default_sales_channel_id') String defaultSalesChannelId
 });
 
 
@@ -2264,7 +2564,7 @@ class _$POSPriceAdjustmentSyncResponseCopyWithImpl<$Res>
 
 /// Create a copy of POSPriceAdjustmentSyncResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? syncedAt = null,Object? branchId = null,Object? generalCategoryId = null,Object? salesCategories = null,Object? priceRows = null,Object? discountRows = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? syncedAt = null,Object? branchId = null,Object? generalCategoryId = null,Object? salesCategories = null,Object? priceRows = null,Object? discountRows = null,Object? salesChannels = null,Object? defaultSalesChannelId = null,}) {
   return _then(POSPriceAdjustmentSyncResponse(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,syncedAt: null == syncedAt ? _self.syncedAt : syncedAt // ignore: cast_nullable_to_non_nullable
@@ -2273,7 +2573,9 @@ as String,generalCategoryId: null == generalCategoryId ? _self.generalCategoryId
 as String,salesCategories: null == salesCategories ? _self.salesCategories : salesCategories // ignore: cast_nullable_to_non_nullable
 as List<POSSalesCategoryItem>,priceRows: null == priceRows ? _self.priceRows : priceRows // ignore: cast_nullable_to_non_nullable
 as List<POSPriceCandidate>,discountRows: null == discountRows ? _self.discountRows : discountRows // ignore: cast_nullable_to_non_nullable
-as List<POSPriceCandidate>,
+as List<POSPriceCandidate>,salesChannels: null == salesChannels ? _self.salesChannels : salesChannels // ignore: cast_nullable_to_non_nullable
+as List<POSSalesChannelItem>,defaultSalesChannelId: null == defaultSalesChannelId ? _self.defaultSalesChannelId : defaultSalesChannelId // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -2358,10 +2660,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled, @JsonKey(name: 'synced_at')  String syncedAt, @JsonKey(name: 'branch_id')  String branchId, @JsonKey(name: 'general_category_id')  String generalCategoryId, @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories, @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows, @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled, @JsonKey(name: 'synced_at')  String syncedAt, @JsonKey(name: 'branch_id')  String branchId, @JsonKey(name: 'general_category_id')  String generalCategoryId, @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories, @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows, @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows, @JsonKey(name: 'sales_channels')  List<POSSalesChannelItem> salesChannels, @JsonKey(name: 'default_sales_channel_id')  String defaultSalesChannelId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSPriceAdjustmentSyncResponse() when $default != null:
-return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategoryId,_that.salesCategories,_that.priceRows,_that.discountRows);case _:
+return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategoryId,_that.salesCategories,_that.priceRows,_that.discountRows,_that.salesChannels,_that.defaultSalesChannelId);case _:
   return orElse();
 
 }
@@ -2379,10 +2681,10 @@ return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategor
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled, @JsonKey(name: 'synced_at')  String syncedAt, @JsonKey(name: 'branch_id')  String branchId, @JsonKey(name: 'general_category_id')  String generalCategoryId, @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories, @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows, @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled, @JsonKey(name: 'synced_at')  String syncedAt, @JsonKey(name: 'branch_id')  String branchId, @JsonKey(name: 'general_category_id')  String generalCategoryId, @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories, @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows, @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows, @JsonKey(name: 'sales_channels')  List<POSSalesChannelItem> salesChannels, @JsonKey(name: 'default_sales_channel_id')  String defaultSalesChannelId)  $default,) {final _that = this;
 switch (_that) {
 case _POSPriceAdjustmentSyncResponse():
-return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategoryId,_that.salesCategories,_that.priceRows,_that.discountRows);case _:
+return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategoryId,_that.salesCategories,_that.priceRows,_that.discountRows,_that.salesChannels,_that.defaultSalesChannelId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2399,10 +2701,10 @@ return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategor
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled, @JsonKey(name: 'synced_at')  String syncedAt, @JsonKey(name: 'branch_id')  String branchId, @JsonKey(name: 'general_category_id')  String generalCategoryId, @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories, @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows, @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled, @JsonKey(name: 'synced_at')  String syncedAt, @JsonKey(name: 'branch_id')  String branchId, @JsonKey(name: 'general_category_id')  String generalCategoryId, @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories, @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows, @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows, @JsonKey(name: 'sales_channels')  List<POSSalesChannelItem> salesChannels, @JsonKey(name: 'default_sales_channel_id')  String defaultSalesChannelId)?  $default,) {final _that = this;
 switch (_that) {
 case _POSPriceAdjustmentSyncResponse() when $default != null:
-return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategoryId,_that.salesCategories,_that.priceRows,_that.discountRows);case _:
+return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategoryId,_that.salesCategories,_that.priceRows,_that.discountRows,_that.salesChannels,_that.defaultSalesChannelId);case _:
   return null;
 
 }
@@ -2414,7 +2716,7 @@ return $default(_that.enabled,_that.syncedAt,_that.branchId,_that.generalCategor
 @JsonSerializable()
 
 class _POSPriceAdjustmentSyncResponse implements POSPriceAdjustmentSyncResponse {
-  const _POSPriceAdjustmentSyncResponse({this.enabled = false, @JsonKey(name: 'synced_at') this.syncedAt = '', @JsonKey(name: 'branch_id') this.branchId = '', @JsonKey(name: 'general_category_id') this.generalCategoryId = '', @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories = const <POSSalesCategoryItem>[], @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows = const <POSPriceCandidate>[], @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows = const <POSPriceCandidate>[]}): _salesCategories = salesCategories,_priceRows = priceRows,_discountRows = discountRows;
+  const _POSPriceAdjustmentSyncResponse({this.enabled = false, @JsonKey(name: 'synced_at') this.syncedAt = '', @JsonKey(name: 'branch_id') this.branchId = '', @JsonKey(name: 'general_category_id') this.generalCategoryId = '', @JsonKey(name: 'sales_categories')  List<POSSalesCategoryItem> salesCategories = const <POSSalesCategoryItem>[], @JsonKey(name: 'price_rows')  List<POSPriceCandidate> priceRows = const <POSPriceCandidate>[], @JsonKey(name: 'discount_rows')  List<POSPriceCandidate> discountRows = const <POSPriceCandidate>[], @JsonKey(name: 'sales_channels')  List<POSSalesChannelItem> salesChannels = const <POSSalesChannelItem>[], @JsonKey(name: 'default_sales_channel_id') this.defaultSalesChannelId = ''}): _salesCategories = salesCategories,_priceRows = priceRows,_discountRows = discountRows,_salesChannels = salesChannels;
   factory _POSPriceAdjustmentSyncResponse.fromJson(Map<String, dynamic> json) => _$POSPriceAdjustmentSyncResponseFromJson(json);
 
 /// false while the customer pricing add-on is off: every list is empty.
@@ -2444,6 +2746,17 @@ class _POSPriceAdjustmentSyncResponse implements POSPriceAdjustmentSyncResponse 
   return EqualUnmodifiableListView(_discountRows);
 }
 
+/// The company's live sales channels; only with `?sales_channels=1`.
+ final  List<POSSalesChannelItem> _salesChannels;
+/// The company's live sales channels; only with `?sales_channels=1`.
+@override@JsonKey(name: 'sales_channels') List<POSSalesChannelItem> get salesChannels {
+  if (_salesChannels is EqualUnmodifiableListView) return _salesChannels;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_salesChannels);
+}
+
+/// The outlet's default channel, else the id of Langsung; only with `?sales_channels=1`.
+@override@JsonKey(name: 'default_sales_channel_id') final  String defaultSalesChannelId;
 
 /// Create a copy of POSPriceAdjustmentSyncResponse
 /// with the given fields replaced by the non-null parameter values.
@@ -2458,18 +2771,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPriceAdjustmentSyncResponse&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.syncedAt, syncedAt) || other.syncedAt == syncedAt)&&(identical(other.branchId, branchId) || other.branchId == branchId)&&(identical(other.generalCategoryId, generalCategoryId) || other.generalCategoryId == generalCategoryId)&&const DeepCollectionEquality().equals(other.salesCategories, _salesCategories)&&const DeepCollectionEquality().equals(other.priceRows, _priceRows)&&const DeepCollectionEquality().equals(other.discountRows, _discountRows));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPriceAdjustmentSyncResponse&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.syncedAt, syncedAt) || other.syncedAt == syncedAt)&&(identical(other.branchId, branchId) || other.branchId == branchId)&&(identical(other.generalCategoryId, generalCategoryId) || other.generalCategoryId == generalCategoryId)&&const DeepCollectionEquality().equals(other.salesCategories, _salesCategories)&&const DeepCollectionEquality().equals(other.priceRows, _priceRows)&&const DeepCollectionEquality().equals(other.discountRows, _discountRows)&&const DeepCollectionEquality().equals(other.salesChannels, _salesChannels)&&(identical(other.defaultSalesChannelId, defaultSalesChannelId) || other.defaultSalesChannelId == defaultSalesChannelId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,enabled,syncedAt,branchId,generalCategoryId,const DeepCollectionEquality().hash(_salesCategories),const DeepCollectionEquality().hash(_priceRows),const DeepCollectionEquality().hash(_discountRows));
+    return Object.hash(runtimeType,enabled,syncedAt,branchId,generalCategoryId,const DeepCollectionEquality().hash(_salesCategories),const DeepCollectionEquality().hash(_priceRows),const DeepCollectionEquality().hash(_discountRows),const DeepCollectionEquality().hash(_salesChannels),defaultSalesChannelId);
 }
 
 @override
 String toString() {
-    return 'POSPriceAdjustmentSyncResponse(enabled: $enabled, syncedAt: $syncedAt, branchId: $branchId, generalCategoryId: $generalCategoryId, salesCategories: $salesCategories, priceRows: $priceRows, discountRows: $discountRows)';
+    return 'POSPriceAdjustmentSyncResponse(enabled: $enabled, syncedAt: $syncedAt, branchId: $branchId, generalCategoryId: $generalCategoryId, salesCategories: $salesCategories, priceRows: $priceRows, discountRows: $discountRows, salesChannels: $salesChannels, defaultSalesChannelId: $defaultSalesChannelId)';
 }
 
 
@@ -2480,7 +2793,7 @@ abstract mixin class _$POSPriceAdjustmentSyncResponseCopyWith<$Res> implements $
   factory _$POSPriceAdjustmentSyncResponseCopyWith(_POSPriceAdjustmentSyncResponse value, $Res Function(_POSPriceAdjustmentSyncResponse) _then) = __$POSPriceAdjustmentSyncResponseCopyWithImpl;
 @override @useResult
 $Res call({
- bool enabled,@JsonKey(name: 'synced_at') String syncedAt,@JsonKey(name: 'branch_id') String branchId,@JsonKey(name: 'general_category_id') String generalCategoryId,@JsonKey(name: 'sales_categories') List<POSSalesCategoryItem> salesCategories,@JsonKey(name: 'price_rows') List<POSPriceCandidate> priceRows,@JsonKey(name: 'discount_rows') List<POSPriceCandidate> discountRows
+ bool enabled,@JsonKey(name: 'synced_at') String syncedAt,@JsonKey(name: 'branch_id') String branchId,@JsonKey(name: 'general_category_id') String generalCategoryId,@JsonKey(name: 'sales_categories') List<POSSalesCategoryItem> salesCategories,@JsonKey(name: 'price_rows') List<POSPriceCandidate> priceRows,@JsonKey(name: 'discount_rows') List<POSPriceCandidate> discountRows,@JsonKey(name: 'sales_channels') List<POSSalesChannelItem> salesChannels,@JsonKey(name: 'default_sales_channel_id') String defaultSalesChannelId
 });
 
 
@@ -2497,7 +2810,7 @@ class __$POSPriceAdjustmentSyncResponseCopyWithImpl<$Res>
 
 /// Create a copy of POSPriceAdjustmentSyncResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? syncedAt = null,Object? branchId = null,Object? generalCategoryId = null,Object? salesCategories = null,Object? priceRows = null,Object? discountRows = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? syncedAt = null,Object? branchId = null,Object? generalCategoryId = null,Object? salesCategories = null,Object? priceRows = null,Object? discountRows = null,Object? salesChannels = null,Object? defaultSalesChannelId = null,}) {
   return _then(_POSPriceAdjustmentSyncResponse(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,syncedAt: null == syncedAt ? _self.syncedAt : syncedAt // ignore: cast_nullable_to_non_nullable
@@ -2506,7 +2819,9 @@ as String,generalCategoryId: null == generalCategoryId ? _self.generalCategoryId
 as String,salesCategories: null == salesCategories ? _self._salesCategories : salesCategories // ignore: cast_nullable_to_non_nullable
 as List<POSSalesCategoryItem>,priceRows: null == priceRows ? _self._priceRows : priceRows // ignore: cast_nullable_to_non_nullable
 as List<POSPriceCandidate>,discountRows: null == discountRows ? _self._discountRows : discountRows // ignore: cast_nullable_to_non_nullable
-as List<POSPriceCandidate>,
+as List<POSPriceCandidate>,salesChannels: null == salesChannels ? _self._salesChannels : salesChannels // ignore: cast_nullable_to_non_nullable
+as List<POSSalesChannelItem>,defaultSalesChannelId: null == defaultSalesChannelId ? _self.defaultSalesChannelId : defaultSalesChannelId // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

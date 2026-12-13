@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_pos/src/pos_till_cache_fake.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/session.dart';
@@ -20,6 +21,7 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/bootstrap.dart';
+import 'package:pos/screens/common/amount_entry.dart';
 import 'package:pos/screens/shift/shift_gate_screen.dart';
 import 'package:pos/till/cart_parking.dart';
 
@@ -325,6 +327,67 @@ void main() {
         await tester.tap(openButton);
         await tester.pumpAndSettle();
 
+        expect(
+          find.text(
+            'Membuka shift butuh koneksi ke server. Periksa internet, lalu '
+            'coba lagi.',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('what the server says about the cash shows under the '
+          'amount, and not again under the button', (tester) async {
+        final http = RoutedHttp();
+        backend(http);
+        await pumpGate(tester, signedInRig(), http);
+
+        http.respond(
+          openPath,
+          TransportResponse(
+            status: 422,
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode({
+              'error': {
+                'message': 'Ditolak',
+                'description': 'Ditolak',
+                'details': [
+                  {'field': 'opening_cash', 'message': 'Tidak boleh negatif'},
+                ],
+              },
+            }),
+          ),
+        );
+        await tester.tap(openButton);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(AmountEntry),
+            matching: find.text('Tidak boleh negatif'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Ditolak'), findsNothing);
+
+        // Typing a new amount answers it.
+        await tester.tap(find.widgetWithText(OutlinedButton, '5').first);
+        await tester.pump();
+        expect(find.text('Tidak boleh negatif'), findsNothing);
+      });
+
+      testWidgets('a server error is not the server\'s to explain: it may '
+          'have opened, and the panel says to try again', (tester) async {
+        final http = RoutedHttp();
+        backend(http);
+        await pumpGate(tester, signedInRig(), http);
+
+        http.respond(openPath, refused(500, 'internal error'));
+        backend(http);
+        await tester.tap(openButton);
+        await tester.pumpAndSettle();
+
+        expect(find.text('internal error'), findsNothing);
         expect(
           find.text(
             'Membuka shift butuh koneksi ke server. Periksa internet, lalu '

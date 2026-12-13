@@ -11,7 +11,7 @@
 /// Ported from `finnesia-monorepo/packages/shared/src/pos/price-resolver.ts`
 /// (`plan/promo-diskon/README.md`). The cashier prices lines offline from the synced adjustment
 /// rows, so every rule here follows the Go resolver; the `price_resolution` cases of the shared
-/// discount fixture are read by all three test suites.
+/// discount fixture are read by all three test suites, so a rule changes there first.
 ///
 /// One deliberate difference: the source copies each synced row into its own `PriceCandidate`
 /// shape first. The fields are the same, so this reads [POSPriceCandidate] directly rather than
@@ -56,12 +56,18 @@ abstract class PriceQuoteInput with _$PriceQuoteInput {
     required String priceCategoryId,
     required String discountCategoryId,
     required String generalCategoryId,
+
+    /// The transaction's sales channel, already the id of Langsung when none was picked. ''
+    /// only takes the adjustments made for every channel.
+    required String salesChannelId,
   }) = _PriceQuoteInput;
 }
 
 /// The answer for one line, per unit of the product. [minPrice] and the adjustment are the
 /// chosen row's; [discountFormula] and [discountSource] are null when nothing gives a starting
-/// discount.
+/// discount. [categoryId] and [salesChannelId] are the category and channel ('' = every
+/// channel) of the adjustment row the starting discount came from, the names its label shows;
+/// both '' when the starting discount did not come from an adjustment.
 @freezed
 abstract class PriceQuote with _$PriceQuote {
   const factory PriceQuote({
@@ -72,6 +78,12 @@ abstract class PriceQuote with _$PriceQuote {
     num? minPrice,
     String? discountFormula,
     POSInitialDiscountSource? discountSource,
+
+    /// Of the starting-discount row, not of the price row.
+    @Default('') String categoryId,
+
+    /// Of the starting-discount row, not of the price row; '' = every channel.
+    @Default('') String salesChannelId,
   }) = _PriceQuote;
 }
 
@@ -90,26 +102,35 @@ List<POSPriceCandidate> effectiveCandidates(
 String _datePart(String text) =>
     text.length > 10 ? text.substring(0, 10) : text;
 
-/// Prices one line from the adjustment rows found for it.
+/// Prices one line from the adjustment rows found for it. Rows limited to a sales channel other
+/// than the transaction's are never used; within the rest the most specific step that has a tier
+/// applying wins.
 ///
-/// Price: the customer's price category; when none of its tiers applies, Umum (when that is
-/// another category); then the product's selling price, without a minimum price. Starting
-/// discount: the customer's discount category, with no fallback to Umum unless that category is
-/// Umum itself; then the customer's default discount; then the product's. The first one found
-/// is used, never a sum.
+/// Price: the customer's price category for the channel; Umum for the channel; the customer's
+/// price category for every channel; Umum for every channel; then the product's selling price,
+/// without a minimum price. A customer without a category (or in Umum) only has the Umum steps.
+///
+/// Starting discount: the customer's discount category for the channel; Umum for the channel;
+/// the customer's discount category for every channel (Umum when the customer has none); then
+/// the customer's default discount; then the product's. Umum for every channel is not taken
+/// when the customer has a discount category of its own. The first one found is used, never a
+/// sum.
 PriceQuote resolvePrice(
   PriceQuoteInput input,
   List<POSPriceCandidate> priceRows,
   List<POSPriceCandidate> discountRows,
 ) {
-  final (price, discount) = (
-    _resolveListPrice(input, priceRows),
-    _resolveStartingDiscount(input, discountRows),
-  );
-  return price.copyWith(
-    discountFormula: discount?.$1,
-    discountSource: discount?.$2,
-  );
+  final price = _resolveListPrice(input, priceRows);
+  final discount = _resolveStartingDiscount(input, discountRows);
+  return switch (discount) {
+    null => price,
+    (:final formula, :final source, :final row) => price.copyWith(
+        discountFormula: formula,
+        discountSource: source,
+        categoryId: row?.categoryId ?? '',
+        salesChannelId: row?.salesChannelId ?? '',
+      ),
+  };
 }
 
 PriceQuote _resolveListPrice(
@@ -118,43 +139,93 @@ PriceQuote _resolveListPrice(
 ) {
   final general = input.generalCategoryId;
   final category = _orGeneral(input.priceCategoryId, general);
-  var row = _pickTier(rows, category, input, _hasPrice);
-  var source = PriceSource.adjustment;
-  if (row == null && general.isNotEmpty && general != category) {
-    row = _pickTier(rows, general, input, _hasPrice);
-    source = PriceSource.general;
-  }
-  final price = row?.price;
-  if (row == null || price == null) {
+  const adjustment = PriceSource.adjustment;
+  final steps = category == general
+      ? <_Step<PriceSource>>[
+          (general, true, adjustment),
+          (general, false, adjustment),
+        ]
+      : <_Step<PriceSource>>[
+          (category, true, adjustment),
+          (general, true, PriceSource.general),
+          (category, false, adjustment),
+          (general, false, PriceSource.general),
+        ];
+  final found = _firstStep(rows, steps, input, _hasPrice);
+  final price = found?.row.price;
+  if (found == null || price == null) {
     return PriceQuote(price: input.sellPrice, priceSource: PriceSource.product);
   }
   return PriceQuote(
     price: price,
-    priceSource: source,
-    adjustmentId: row.adjustmentId,
-    adjustmentNumber: row.number,
-    minPrice: row.minPrice,
+    priceSource: found.source,
+    adjustmentId: found.row.adjustmentId,
+    adjustmentNumber: found.row.number,
+    minPrice: found.row.minPrice,
   );
 }
 
-(String, POSInitialDiscountSource)? _resolveStartingDiscount(
+({String formula, POSInitialDiscountSource source, POSPriceCandidate? row})?
+    _resolveStartingDiscount(
   PriceQuoteInput input,
   List<POSPriceCandidate> rows,
 ) {
-  final category = _orGeneral(
-    input.discountCategoryId,
-    input.generalCategoryId,
-  );
-  final formula =
-      _pickTier(rows, category, input, _hasFormula)?.discountFormula;
-  if (formula != null) return (formula, POSInitialDiscountSource.adjustment);
+  final general = input.generalCategoryId;
+  final category = _orGeneral(input.discountCategoryId, general);
+  const adjustment = POSInitialDiscountSource.adjustment;
+  final steps = category == general
+      ? <_Step<POSInitialDiscountSource>>[
+          (general, true, adjustment),
+          (general, false, adjustment),
+        ]
+      : <_Step<POSInitialDiscountSource>>[
+          (category, true, adjustment),
+          (general, true, adjustment),
+          (category, false, adjustment),
+        ];
+  final found = _firstStep(rows, steps, input, _hasFormula);
+  final formula = found?.row.discountFormula;
+  if (found != null && formula != null) {
+    return (formula: formula, source: found.source, row: found.row);
+  }
   final customer = input.customerDiscountFormula;
   if (customer != null && customer.isNotEmpty) {
-    return (customer, POSInitialDiscountSource.customer);
+    return (
+      formula: customer,
+      source: POSInitialDiscountSource.customer,
+      row: null
+    );
   }
   final product = input.productDiscountFormula;
   if (product != null && product.isNotEmpty) {
-    return (product, POSInitialDiscountSource.product);
+    return (
+      formula: product,
+      source: POSInitialDiscountSource.product,
+      row: null
+    );
+  }
+  return null;
+}
+
+// One step of the order: a category, whether it takes the rows of the transaction's channel
+// (true) or the rows made for every channel (false), and the source a row found there gives.
+typedef _Step<S> = (String category, bool forChannel, S source);
+
+// The row of the first step that has a tier applying, with the step's source. A step whose
+// category is empty never matches. The steps for the transaction's channel are skipped when it
+// has none: read as "every channel" they would put Umum before the customer's own discount
+// category.
+({POSPriceCandidate row, S source})? _firstStep<S>(
+  List<POSPriceCandidate> rows,
+  List<_Step<S>> steps,
+  PriceQuoteInput input,
+  bool Function(POSPriceCandidate) usable,
+) {
+  for (final (category, forChannel, source) in steps) {
+    if (forChannel && input.salesChannelId.isEmpty) continue;
+    final channel = forChannel ? input.salesChannelId : '';
+    final row = _pickTier(rows, category, channel, input, usable);
+    if (row != null) return (row: row, source: source);
   }
   return null;
 }
@@ -162,18 +233,21 @@ PriceQuote _resolveListPrice(
 /// A price kept to the 4 decimals numeric(18,4) holds, half away from zero.
 double roundPrice(num value) => roundHalfAwayFromZero(value * 10000) / 10000;
 
-/// For one category and product, the newest adjustment line of each tier (0 is the base tier),
-/// the lines the price list prints. [discount] picks discount lines (with a formula), otherwise
-/// price lines (with a price).
+/// For one category, channel and product, the newest adjustment line of each tier (0 is the base
+/// tier), the lines the price list prints. [discount] picks discount lines (with a formula),
+/// otherwise price lines (with a price). [salesChannelId] '' (the default) is the lines made for
+/// every channel.
 Map<num, POSPriceCandidate> newestTiers(
   List<POSPriceCandidate> rows,
   String categoryId,
   String productId, {
   required bool discount,
+  String salesChannelId = '',
 }) =>
     _newestPerTier(
       rows,
       categoryId,
+      salesChannelId,
       productId,
       discount ? _hasFormula : _hasPrice,
     );
@@ -193,20 +267,28 @@ num _tierOf(POSPriceCandidate c) {
   return m != null && m > 0 ? m : 0;
 }
 
-// The row of one category and the line's product that prices the line: per tier the newest
-// adjustment, then among the tiers that apply the one with the highest threshold. The base tier
-// always applies; a threshold m applies only on a product sold at wholesale prices and for a
-// quantity above m (a quantity of exactly m is not wholesale). Null when no tier applies.
+// The row of one category and channel ('' = the rows made for every channel) and the line's
+// product that prices the line: per tier the newest adjustment, then among the tiers that apply
+// the one with the highest threshold. The base tier always applies; a threshold m applies only
+// on a product sold at wholesale prices and for a quantity above m (a quantity of exactly m is
+// not wholesale). Null when no tier applies.
 POSPriceCandidate? _pickTier(
   List<POSPriceCandidate> rows,
   String categoryId,
+  String salesChannelId,
   PriceQuoteInput input,
   bool Function(POSPriceCandidate) usable,
 ) {
   if (categoryId.isEmpty) return null;
   POSPriceCandidate? best;
   num bestTier = -1;
-  final tiers = _newestPerTier(rows, categoryId, input.productId, usable);
+  final tiers = _newestPerTier(
+    rows,
+    categoryId,
+    salesChannelId,
+    input.productId,
+    usable,
+  );
   for (final MapEntry(key: tier, value: r) in tiers.entries) {
     if (tier > 0 && !(input.wholesaleEnabled && input.quantity > tier)) {
       continue;
@@ -219,18 +301,22 @@ POSPriceCandidate? _pickTier(
   return best;
 }
 
-// The usable lines of one category and product grouped by tier, the newest of each kept.
+// The usable lines of one category, channel ('' = every channel) and product grouped by tier,
+// the newest of each kept. A row's null channel reads as '' (every channel).
 Map<num, POSPriceCandidate> _newestPerTier(
   List<POSPriceCandidate> rows,
   String categoryId,
+  String salesChannelId,
   String productId,
   bool Function(POSPriceCandidate) usable,
 ) {
   final newest = <num, POSPriceCandidate>{};
   for (final r in rows) {
-    if (r.categoryId != categoryId || r.productId != productId || !usable(r)) {
+    if (r.categoryId != categoryId ||
+        (r.salesChannelId ?? '') != salesChannelId) {
       continue;
     }
+    if (r.productId != productId || !usable(r)) continue;
     final tier = _tierOf(r);
     final cur = newest[tier];
     if (cur == null || _newerThan(r, cur)) newest[tier] = r;

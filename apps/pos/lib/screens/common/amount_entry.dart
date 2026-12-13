@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/widgets/keypad.dart';
 import 'package:pn_ui/src/widgets/keypad_shortcuts.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
@@ -26,9 +27,13 @@ class AmountEntry extends StatefulWidget {
     required this.backspaceLabel,
     this.initial = 0,
     this.enabled = true,
+    this.errorText,
   });
 
   final String label;
+
+  /// What is wrong with the amount, said under it like a text field's error. Null: nothing.
+  final String? errorText;
   final int initial;
   final ValueChanged<int> onChanged;
 
@@ -81,6 +86,17 @@ class _AmountEntryState extends State<AmountEntry> {
           Text(widget.label, style: theme.labelLarge),
           const SizedBox(height: 4),
           MoneyText(formatCurrency(_value), style: theme.headlineLarge),
+          if (widget.errorText case final error?) ...[
+            const SizedBox(height: 4),
+            // A live region: a screen reader says it when it appears, as it does a text field's.
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                style: theme.bodySmall!.copyWith(color: context.pn.errorText),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Keypad(
             onDigit: _type,

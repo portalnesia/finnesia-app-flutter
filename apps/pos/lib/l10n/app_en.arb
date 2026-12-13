@@ -556,7 +556,7 @@
   "posConfirmPayment": "Complete",
   "posTenderOverpaidNonCash": "A non-cash payment cannot exceed the bill. Change only ever comes from cash.",
   "posTenderEmptyCart": "The cart is still empty",
-  "posInsufficientCash": "Not enough money",
+  "posInsufficientCash": "The payments do not cover the bill yet. Add the missing amount.",
   "posPaymentSuccess": "Payment successful",
   "posChangeTitle": "Change",
   "posNewSale": "New Sale",
@@ -1106,5 +1106,17 @@
   "tillStatusOfflineShift": "Offline, using the last shift read ({time})",
   "shiftEndedElsewhere": "The shift you were using was closed on another device. Sales saved on this tablet will still be sent.",
   "shiftEndedElsewhereCartHeld": "The shift you were using was closed on another device. The unpaid basket was saved as a held order: open it again from the Held button once a shift is open. Sales saved on this tablet will still be sent.",
-  "shiftEndedElsewhereCartNotStored": "The shift you were using was closed on another device. The unpaid basket could not be saved on this tablet, so its items need to be entered again once a shift is open. Sales saved on this tablet will still be sent."
+  "shiftEndedElsewhereCartNotStored": "The shift you were using was closed on another device. The unpaid basket could not be saved on this tablet, so its items need to be entered again once a shift is open. Sales saved on this tablet will still be sent.",
+  "tillDetailSalesChannel": "Sales Channel",
+  "tillDetailSalesChannelLocked": "Changing the channel needs the Change Sales Channel at the Till permission. Ask the store owner to grant it.",
+  "tillSalesChannelMark": "Sales channel: {name}",
+  "tillGridBasePrice": "Selling price",
+  "quickProductNameRequired": "Product name (required)",
+  "quickCustomerNameRequired": "Customer name (required)",
+  "cashMovementAmountRequired": "Amount (required)",
+  "cashMovementAmountMissing": "Enter an amount greater than zero.",
+  "cashMovementReasonMissing": "Say what the money was for.",
+  "cashMovementAccountMissing": "Pick the account on the other side of this movement.",
+  "closeShiftNotesLabelRequired": "Note (required)",
+  "pairingCodeLabelRequired": "Pairing code (required)"
 }

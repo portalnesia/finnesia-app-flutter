@@ -601,7 +601,7 @@
   "posConfirmPayment": "Selesaikan",
   "posTenderOverpaidNonCash": "Pembayaran non-tunai tidak boleh melebihi total belanja. Kembalian hanya dari tunai.",
   "posTenderEmptyCart": "Keranjang masih kosong",
-  "posInsufficientCash": "Uang kurang",
+  "posInsufficientCash": "Pembayaran belum menutup tagihan. Tambahkan kekurangannya.",
   "posPaymentSuccess": "Pembayaran berhasil",
   "posChangeTitle": "Kembalian",
   "posNewSale": "Transaksi Baru",
@@ -1551,5 +1551,24 @@
   },
   "shiftEndedElsewhere": "Shift yang Anda pakai sudah ditutup di perangkat lain. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
   "shiftEndedElsewhereCartHeld": "Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar disimpan sebagai pesanan tertahan: buka lagi lewat tombol Ditahan setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
-  "shiftEndedElsewhereCartNotStored": "Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim."
+  "shiftEndedElsewhereCartNotStored": "Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.",
+  "tillDetailSalesChannel": "Saluran Penjualan",
+  "tillDetailSalesChannelLocked": "Mengganti saluran butuh izin Ganti Saluran Penjualan di Kasir. Minta pemilik toko memberikan izin itu.",
+  "tillSalesChannelMark": "Saluran penjualan: {name}",
+  "@tillSalesChannelMark": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tillGridBasePrice": "Harga jual",
+  "quickProductNameRequired": "Nama produk (wajib)",
+  "quickCustomerNameRequired": "Nama pelanggan (wajib)",
+  "cashMovementAmountRequired": "Jumlah (wajib)",
+  "cashMovementAmountMissing": "Isi jumlah yang lebih dari nol.",
+  "cashMovementReasonMissing": "Tulis untuk apa uang ini.",
+  "cashMovementAccountMissing": "Pilih akun di sisi lain mutasi ini.",
+  "closeShiftNotesLabelRequired": "Catatan (wajib)",
+  "pairingCodeLabelRequired": "Kode pairing (wajib)"
 }

@@ -2665,7 +2665,9 @@ mixin _$POSCheckoutDTO {
 /// shift at the outlet, or opens one.
 @JsonKey(name: 'shift_id') String? get shiftId;@JsonKey(name: 'customer_id') String? get customerId;@JsonKey(name: 'discount_amount') num? get discountAmount;/// 0-100. When above 0 the server computes the discount itself from subtotal + tax and
 /// ignores [discountAmount].
-@JsonKey(name: 'discount_percent') num? get discountPercent; String? get notes;@JsonKey(name: 'table_number') String? get tableNumber;@JsonKey(name: 'queue_number') String? get queueNumber;@JsonKey(name: 'client_ref') String? get clientRef;@JsonKey(name: 'paid_at') String? get paidAt;/// The transaction promotions, in order; the server works out their amounts.
+@JsonKey(name: 'discount_percent') num? get discountPercent; String? get notes;@JsonKey(name: 'table_number') String? get tableNumber;@JsonKey(name: 'queue_number') String? get queueNumber;@JsonKey(name: 'client_ref') String? get clientRef;@JsonKey(name: 'paid_at') String? get paidAt;/// The sales channel of the cart. Absent: the outlet's default channel, else Langsung (an
+/// older device never sends it).
+@JsonKey(name: 'sales_channel_id') String? get salesChannelId;/// The transaction promotions, in order; the server works out their amounts.
  List<POSAppliedPromotionInput>? get promotions;/// Promotions taken off and starting discounts changed at the till, for the sale's activity
 /// log (at most 50).
 @JsonKey(name: 'discount_overrides') List<POSDiscountOverride>? get discountOverrides;/// True only when the offline queue sends the sale again and a line carries numbers: the
@@ -2685,20 +2687,20 @@ $POSCheckoutDTOCopyWith<POSCheckoutDTO> get copyWith => _$POSCheckoutDTOCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as POSCheckoutDTO;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSCheckoutDTO&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.transactionDate, _this.transactionDate) || other.transactionDate == _this.transactionDate)&&const DeepCollectionEquality().equals(other.items, _this.items)&&const DeepCollectionEquality().equals(other.payments, _this.payments)&&(identical(other.shiftId, _this.shiftId) || other.shiftId == _this.shiftId)&&(identical(other.customerId, _this.customerId) || other.customerId == _this.customerId)&&(identical(other.discountAmount, _this.discountAmount) || other.discountAmount == _this.discountAmount)&&(identical(other.discountPercent, _this.discountPercent) || other.discountPercent == _this.discountPercent)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.tableNumber, _this.tableNumber) || other.tableNumber == _this.tableNumber)&&(identical(other.queueNumber, _this.queueNumber) || other.queueNumber == _this.queueNumber)&&(identical(other.clientRef, _this.clientRef) || other.clientRef == _this.clientRef)&&(identical(other.paidAt, _this.paidAt) || other.paidAt == _this.paidAt)&&const DeepCollectionEquality().equals(other.promotions, _this.promotions)&&const DeepCollectionEquality().equals(other.discountOverrides, _this.discountOverrides)&&(identical(other.fromQueue, _this.fromQueue) || other.fromQueue == _this.fromQueue));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSCheckoutDTO&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.transactionDate, _this.transactionDate) || other.transactionDate == _this.transactionDate)&&const DeepCollectionEquality().equals(other.items, _this.items)&&const DeepCollectionEquality().equals(other.payments, _this.payments)&&(identical(other.shiftId, _this.shiftId) || other.shiftId == _this.shiftId)&&(identical(other.customerId, _this.customerId) || other.customerId == _this.customerId)&&(identical(other.discountAmount, _this.discountAmount) || other.discountAmount == _this.discountAmount)&&(identical(other.discountPercent, _this.discountPercent) || other.discountPercent == _this.discountPercent)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.tableNumber, _this.tableNumber) || other.tableNumber == _this.tableNumber)&&(identical(other.queueNumber, _this.queueNumber) || other.queueNumber == _this.queueNumber)&&(identical(other.clientRef, _this.clientRef) || other.clientRef == _this.clientRef)&&(identical(other.paidAt, _this.paidAt) || other.paidAt == _this.paidAt)&&(identical(other.salesChannelId, _this.salesChannelId) || other.salesChannelId == _this.salesChannelId)&&const DeepCollectionEquality().equals(other.promotions, _this.promotions)&&const DeepCollectionEquality().equals(other.discountOverrides, _this.discountOverrides)&&(identical(other.fromQueue, _this.fromQueue) || other.fromQueue == _this.fromQueue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSCheckoutDTO;
-  return Object.hash(runtimeType,_this.outletId,_this.transactionDate,const DeepCollectionEquality().hash(_this.items),const DeepCollectionEquality().hash(_this.payments),_this.shiftId,_this.customerId,_this.discountAmount,_this.discountPercent,_this.notes,_this.tableNumber,_this.queueNumber,_this.clientRef,_this.paidAt,const DeepCollectionEquality().hash(_this.promotions),const DeepCollectionEquality().hash(_this.discountOverrides),_this.fromQueue);
+  return Object.hash(runtimeType,_this.outletId,_this.transactionDate,const DeepCollectionEquality().hash(_this.items),const DeepCollectionEquality().hash(_this.payments),_this.shiftId,_this.customerId,_this.discountAmount,_this.discountPercent,_this.notes,_this.tableNumber,_this.queueNumber,_this.clientRef,_this.paidAt,_this.salesChannelId,const DeepCollectionEquality().hash(_this.promotions),const DeepCollectionEquality().hash(_this.discountOverrides),_this.fromQueue);
 }
 
 @override
 String toString() {
   final _this = this as POSCheckoutDTO;
-  return 'POSCheckoutDTO(outletId: ${_this.outletId}, transactionDate: ${_this.transactionDate}, items: ${_this.items}, payments: ${_this.payments}, shiftId: ${_this.shiftId}, customerId: ${_this.customerId}, discountAmount: ${_this.discountAmount}, discountPercent: ${_this.discountPercent}, notes: ${_this.notes}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, clientRef: ${_this.clientRef}, paidAt: ${_this.paidAt}, promotions: ${_this.promotions}, discountOverrides: ${_this.discountOverrides}, fromQueue: ${_this.fromQueue})';
+  return 'POSCheckoutDTO(outletId: ${_this.outletId}, transactionDate: ${_this.transactionDate}, items: ${_this.items}, payments: ${_this.payments}, shiftId: ${_this.shiftId}, customerId: ${_this.customerId}, discountAmount: ${_this.discountAmount}, discountPercent: ${_this.discountPercent}, notes: ${_this.notes}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, clientRef: ${_this.clientRef}, paidAt: ${_this.paidAt}, salesChannelId: ${_this.salesChannelId}, promotions: ${_this.promotions}, discountOverrides: ${_this.discountOverrides}, fromQueue: ${_this.fromQueue})';
 }
 
 
@@ -2709,7 +2711,7 @@ abstract mixin class $POSCheckoutDTOCopyWith<$Res>  {
   factory $POSCheckoutDTOCopyWith(POSCheckoutDTO value, $Res Function(POSCheckoutDTO) _then) = _$POSCheckoutDTOCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'transaction_date') String transactionDate, List<POSCheckoutItemDTO> items, List<POSTenderDTO> payments,@JsonKey(name: 'shift_id') String? shiftId,@JsonKey(name: 'customer_id') String? customerId,@JsonKey(name: 'discount_amount') num? discountAmount,@JsonKey(name: 'discount_percent') num? discountPercent, String? notes,@JsonKey(name: 'table_number') String? tableNumber,@JsonKey(name: 'queue_number') String? queueNumber,@JsonKey(name: 'client_ref') String? clientRef,@JsonKey(name: 'paid_at') String? paidAt, List<POSAppliedPromotionInput>? promotions,@JsonKey(name: 'discount_overrides') List<POSDiscountOverride>? discountOverrides,@JsonKey(name: 'from_queue') bool? fromQueue
+@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'transaction_date') String transactionDate, List<POSCheckoutItemDTO> items, List<POSTenderDTO> payments,@JsonKey(name: 'shift_id') String? shiftId,@JsonKey(name: 'customer_id') String? customerId,@JsonKey(name: 'discount_amount') num? discountAmount,@JsonKey(name: 'discount_percent') num? discountPercent, String? notes,@JsonKey(name: 'table_number') String? tableNumber,@JsonKey(name: 'queue_number') String? queueNumber,@JsonKey(name: 'client_ref') String? clientRef,@JsonKey(name: 'paid_at') String? paidAt,@JsonKey(name: 'sales_channel_id') String? salesChannelId, List<POSAppliedPromotionInput>? promotions,@JsonKey(name: 'discount_overrides') List<POSDiscountOverride>? discountOverrides,@JsonKey(name: 'from_queue') bool? fromQueue
 });
 
 
@@ -2726,7 +2728,7 @@ class _$POSCheckoutDTOCopyWithImpl<$Res>
 
 /// Create a copy of POSCheckoutDTO
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? outletId = null,Object? transactionDate = null,Object? items = null,Object? payments = null,Object? shiftId = freezed,Object? customerId = freezed,Object? discountAmount = freezed,Object? discountPercent = freezed,Object? notes = freezed,Object? tableNumber = freezed,Object? queueNumber = freezed,Object? clientRef = freezed,Object? paidAt = freezed,Object? promotions = freezed,Object? discountOverrides = freezed,Object? fromQueue = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? outletId = null,Object? transactionDate = null,Object? items = null,Object? payments = null,Object? shiftId = freezed,Object? customerId = freezed,Object? discountAmount = freezed,Object? discountPercent = freezed,Object? notes = freezed,Object? tableNumber = freezed,Object? queueNumber = freezed,Object? clientRef = freezed,Object? paidAt = freezed,Object? salesChannelId = freezed,Object? promotions = freezed,Object? discountOverrides = freezed,Object? fromQueue = freezed,}) {
   return _then(POSCheckoutDTO(
 outletId: null == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
 as String,transactionDate: null == transactionDate ? _self.transactionDate : transactionDate // ignore: cast_nullable_to_non_nullable
@@ -2741,6 +2743,7 @@ as String?,tableNumber: freezed == tableNumber ? _self.tableNumber : tableNumber
 as String?,queueNumber: freezed == queueNumber ? _self.queueNumber : queueNumber // ignore: cast_nullable_to_non_nullable
 as String?,clientRef: freezed == clientRef ? _self.clientRef : clientRef // ignore: cast_nullable_to_non_nullable
 as String?,paidAt: freezed == paidAt ? _self.paidAt : paidAt // ignore: cast_nullable_to_non_nullable
+as String?,salesChannelId: freezed == salesChannelId ? _self.salesChannelId : salesChannelId // ignore: cast_nullable_to_non_nullable
 as String?,promotions: freezed == promotions ? _self.promotions : promotions // ignore: cast_nullable_to_non_nullable
 as List<POSAppliedPromotionInput>?,discountOverrides: freezed == discountOverrides ? _self.discountOverrides : discountOverrides // ignore: cast_nullable_to_non_nullable
 as List<POSDiscountOverride>?,fromQueue: freezed == fromQueue ? _self.fromQueue : fromQueue // ignore: cast_nullable_to_non_nullable
@@ -2829,10 +2832,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'transaction_date')  String transactionDate,  List<POSCheckoutItemDTO> items,  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id')  String? shiftId, @JsonKey(name: 'customer_id')  String? customerId, @JsonKey(name: 'discount_amount')  num? discountAmount, @JsonKey(name: 'discount_percent')  num? discountPercent,  String? notes, @JsonKey(name: 'table_number')  String? tableNumber, @JsonKey(name: 'queue_number')  String? queueNumber, @JsonKey(name: 'client_ref')  String? clientRef, @JsonKey(name: 'paid_at')  String? paidAt,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue')  bool? fromQueue)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'transaction_date')  String transactionDate,  List<POSCheckoutItemDTO> items,  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id')  String? shiftId, @JsonKey(name: 'customer_id')  String? customerId, @JsonKey(name: 'discount_amount')  num? discountAmount, @JsonKey(name: 'discount_percent')  num? discountPercent,  String? notes, @JsonKey(name: 'table_number')  String? tableNumber, @JsonKey(name: 'queue_number')  String? queueNumber, @JsonKey(name: 'client_ref')  String? clientRef, @JsonKey(name: 'paid_at')  String? paidAt, @JsonKey(name: 'sales_channel_id')  String? salesChannelId,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue')  bool? fromQueue)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSCheckoutDTO() when $default != null:
-return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,_that.shiftId,_that.customerId,_that.discountAmount,_that.discountPercent,_that.notes,_that.tableNumber,_that.queueNumber,_that.clientRef,_that.paidAt,_that.promotions,_that.discountOverrides,_that.fromQueue);case _:
+return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,_that.shiftId,_that.customerId,_that.discountAmount,_that.discountPercent,_that.notes,_that.tableNumber,_that.queueNumber,_that.clientRef,_that.paidAt,_that.salesChannelId,_that.promotions,_that.discountOverrides,_that.fromQueue);case _:
   return orElse();
 
 }
@@ -2850,10 +2853,10 @@ return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'transaction_date')  String transactionDate,  List<POSCheckoutItemDTO> items,  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id')  String? shiftId, @JsonKey(name: 'customer_id')  String? customerId, @JsonKey(name: 'discount_amount')  num? discountAmount, @JsonKey(name: 'discount_percent')  num? discountPercent,  String? notes, @JsonKey(name: 'table_number')  String? tableNumber, @JsonKey(name: 'queue_number')  String? queueNumber, @JsonKey(name: 'client_ref')  String? clientRef, @JsonKey(name: 'paid_at')  String? paidAt,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue')  bool? fromQueue)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'transaction_date')  String transactionDate,  List<POSCheckoutItemDTO> items,  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id')  String? shiftId, @JsonKey(name: 'customer_id')  String? customerId, @JsonKey(name: 'discount_amount')  num? discountAmount, @JsonKey(name: 'discount_percent')  num? discountPercent,  String? notes, @JsonKey(name: 'table_number')  String? tableNumber, @JsonKey(name: 'queue_number')  String? queueNumber, @JsonKey(name: 'client_ref')  String? clientRef, @JsonKey(name: 'paid_at')  String? paidAt, @JsonKey(name: 'sales_channel_id')  String? salesChannelId,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue')  bool? fromQueue)  $default,) {final _that = this;
 switch (_that) {
 case _POSCheckoutDTO():
-return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,_that.shiftId,_that.customerId,_that.discountAmount,_that.discountPercent,_that.notes,_that.tableNumber,_that.queueNumber,_that.clientRef,_that.paidAt,_that.promotions,_that.discountOverrides,_that.fromQueue);case _:
+return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,_that.shiftId,_that.customerId,_that.discountAmount,_that.discountPercent,_that.notes,_that.tableNumber,_that.queueNumber,_that.clientRef,_that.paidAt,_that.salesChannelId,_that.promotions,_that.discountOverrides,_that.fromQueue);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2870,10 +2873,10 @@ return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'transaction_date')  String transactionDate,  List<POSCheckoutItemDTO> items,  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id')  String? shiftId, @JsonKey(name: 'customer_id')  String? customerId, @JsonKey(name: 'discount_amount')  num? discountAmount, @JsonKey(name: 'discount_percent')  num? discountPercent,  String? notes, @JsonKey(name: 'table_number')  String? tableNumber, @JsonKey(name: 'queue_number')  String? queueNumber, @JsonKey(name: 'client_ref')  String? clientRef, @JsonKey(name: 'paid_at')  String? paidAt,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue')  bool? fromQueue)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'transaction_date')  String transactionDate,  List<POSCheckoutItemDTO> items,  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id')  String? shiftId, @JsonKey(name: 'customer_id')  String? customerId, @JsonKey(name: 'discount_amount')  num? discountAmount, @JsonKey(name: 'discount_percent')  num? discountPercent,  String? notes, @JsonKey(name: 'table_number')  String? tableNumber, @JsonKey(name: 'queue_number')  String? queueNumber, @JsonKey(name: 'client_ref')  String? clientRef, @JsonKey(name: 'paid_at')  String? paidAt, @JsonKey(name: 'sales_channel_id')  String? salesChannelId,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue')  bool? fromQueue)?  $default,) {final _that = this;
 switch (_that) {
 case _POSCheckoutDTO() when $default != null:
-return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,_that.shiftId,_that.customerId,_that.discountAmount,_that.discountPercent,_that.notes,_that.tableNumber,_that.queueNumber,_that.clientRef,_that.paidAt,_that.promotions,_that.discountOverrides,_that.fromQueue);case _:
+return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,_that.shiftId,_that.customerId,_that.discountAmount,_that.discountPercent,_that.notes,_that.tableNumber,_that.queueNumber,_that.clientRef,_that.paidAt,_that.salesChannelId,_that.promotions,_that.discountOverrides,_that.fromQueue);case _:
   return null;
 
 }
@@ -2885,7 +2888,7 @@ return $default(_that.outletId,_that.transactionDate,_that.items,_that.payments,
 
 @JsonSerializable(includeIfNull: false, explicitToJson: true)
 class _POSCheckoutDTO implements POSCheckoutDTO {
-  const _POSCheckoutDTO({@JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'transaction_date') required this.transactionDate, required  List<POSCheckoutItemDTO> items, required  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id') this.shiftId, @JsonKey(name: 'customer_id') this.customerId, @JsonKey(name: 'discount_amount') this.discountAmount, @JsonKey(name: 'discount_percent') this.discountPercent, this.notes, @JsonKey(name: 'table_number') this.tableNumber, @JsonKey(name: 'queue_number') this.queueNumber, @JsonKey(name: 'client_ref') this.clientRef, @JsonKey(name: 'paid_at') this.paidAt,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue') this.fromQueue}): _items = items,_payments = payments,_promotions = promotions,_discountOverrides = discountOverrides;
+  const _POSCheckoutDTO({@JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'transaction_date') required this.transactionDate, required  List<POSCheckoutItemDTO> items, required  List<POSTenderDTO> payments, @JsonKey(name: 'shift_id') this.shiftId, @JsonKey(name: 'customer_id') this.customerId, @JsonKey(name: 'discount_amount') this.discountAmount, @JsonKey(name: 'discount_percent') this.discountPercent, this.notes, @JsonKey(name: 'table_number') this.tableNumber, @JsonKey(name: 'queue_number') this.queueNumber, @JsonKey(name: 'client_ref') this.clientRef, @JsonKey(name: 'paid_at') this.paidAt, @JsonKey(name: 'sales_channel_id') this.salesChannelId,  List<POSAppliedPromotionInput>? promotions, @JsonKey(name: 'discount_overrides')  List<POSDiscountOverride>? discountOverrides, @JsonKey(name: 'from_queue') this.fromQueue}): _items = items,_payments = payments,_promotions = promotions,_discountOverrides = discountOverrides;
   factory _POSCheckoutDTO.fromJson(Map<String, dynamic> json) => _$POSCheckoutDTOFromJson(json);
 
 @override@JsonKey(name: 'outlet_id') final  String outletId;
@@ -2917,6 +2920,9 @@ class _POSCheckoutDTO implements POSCheckoutDTO {
 @override@JsonKey(name: 'queue_number') final  String? queueNumber;
 @override@JsonKey(name: 'client_ref') final  String? clientRef;
 @override@JsonKey(name: 'paid_at') final  String? paidAt;
+/// The sales channel of the cart. Absent: the outlet's default channel, else Langsung (an
+/// older device never sends it).
+@override@JsonKey(name: 'sales_channel_id') final  String? salesChannelId;
 /// The transaction promotions, in order; the server works out their amounts.
  final  List<POSAppliedPromotionInput>? _promotions;
 /// The transaction promotions, in order; the server works out their amounts.
@@ -2959,18 +2965,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSCheckoutDTO&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.transactionDate, transactionDate) || other.transactionDate == transactionDate)&&const DeepCollectionEquality().equals(other.items, _items)&&const DeepCollectionEquality().equals(other.payments, _payments)&&(identical(other.shiftId, shiftId) || other.shiftId == shiftId)&&(identical(other.customerId, customerId) || other.customerId == customerId)&&(identical(other.discountAmount, discountAmount) || other.discountAmount == discountAmount)&&(identical(other.discountPercent, discountPercent) || other.discountPercent == discountPercent)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.tableNumber, tableNumber) || other.tableNumber == tableNumber)&&(identical(other.queueNumber, queueNumber) || other.queueNumber == queueNumber)&&(identical(other.clientRef, clientRef) || other.clientRef == clientRef)&&(identical(other.paidAt, paidAt) || other.paidAt == paidAt)&&const DeepCollectionEquality().equals(other.promotions, _promotions)&&const DeepCollectionEquality().equals(other.discountOverrides, _discountOverrides)&&(identical(other.fromQueue, fromQueue) || other.fromQueue == fromQueue));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSCheckoutDTO&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.transactionDate, transactionDate) || other.transactionDate == transactionDate)&&const DeepCollectionEquality().equals(other.items, _items)&&const DeepCollectionEquality().equals(other.payments, _payments)&&(identical(other.shiftId, shiftId) || other.shiftId == shiftId)&&(identical(other.customerId, customerId) || other.customerId == customerId)&&(identical(other.discountAmount, discountAmount) || other.discountAmount == discountAmount)&&(identical(other.discountPercent, discountPercent) || other.discountPercent == discountPercent)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.tableNumber, tableNumber) || other.tableNumber == tableNumber)&&(identical(other.queueNumber, queueNumber) || other.queueNumber == queueNumber)&&(identical(other.clientRef, clientRef) || other.clientRef == clientRef)&&(identical(other.paidAt, paidAt) || other.paidAt == paidAt)&&(identical(other.salesChannelId, salesChannelId) || other.salesChannelId == salesChannelId)&&const DeepCollectionEquality().equals(other.promotions, _promotions)&&const DeepCollectionEquality().equals(other.discountOverrides, _discountOverrides)&&(identical(other.fromQueue, fromQueue) || other.fromQueue == fromQueue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,outletId,transactionDate,const DeepCollectionEquality().hash(_items),const DeepCollectionEquality().hash(_payments),shiftId,customerId,discountAmount,discountPercent,notes,tableNumber,queueNumber,clientRef,paidAt,const DeepCollectionEquality().hash(_promotions),const DeepCollectionEquality().hash(_discountOverrides),fromQueue);
+    return Object.hash(runtimeType,outletId,transactionDate,const DeepCollectionEquality().hash(_items),const DeepCollectionEquality().hash(_payments),shiftId,customerId,discountAmount,discountPercent,notes,tableNumber,queueNumber,clientRef,paidAt,salesChannelId,const DeepCollectionEquality().hash(_promotions),const DeepCollectionEquality().hash(_discountOverrides),fromQueue);
 }
 
 @override
 String toString() {
-    return 'POSCheckoutDTO(outletId: $outletId, transactionDate: $transactionDate, items: $items, payments: $payments, shiftId: $shiftId, customerId: $customerId, discountAmount: $discountAmount, discountPercent: $discountPercent, notes: $notes, tableNumber: $tableNumber, queueNumber: $queueNumber, clientRef: $clientRef, paidAt: $paidAt, promotions: $promotions, discountOverrides: $discountOverrides, fromQueue: $fromQueue)';
+    return 'POSCheckoutDTO(outletId: $outletId, transactionDate: $transactionDate, items: $items, payments: $payments, shiftId: $shiftId, customerId: $customerId, discountAmount: $discountAmount, discountPercent: $discountPercent, notes: $notes, tableNumber: $tableNumber, queueNumber: $queueNumber, clientRef: $clientRef, paidAt: $paidAt, salesChannelId: $salesChannelId, promotions: $promotions, discountOverrides: $discountOverrides, fromQueue: $fromQueue)';
 }
 
 
@@ -2981,7 +2987,7 @@ abstract mixin class _$POSCheckoutDTOCopyWith<$Res> implements $POSCheckoutDTOCo
   factory _$POSCheckoutDTOCopyWith(_POSCheckoutDTO value, $Res Function(_POSCheckoutDTO) _then) = __$POSCheckoutDTOCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'transaction_date') String transactionDate, List<POSCheckoutItemDTO> items, List<POSTenderDTO> payments,@JsonKey(name: 'shift_id') String? shiftId,@JsonKey(name: 'customer_id') String? customerId,@JsonKey(name: 'discount_amount') num? discountAmount,@JsonKey(name: 'discount_percent') num? discountPercent, String? notes,@JsonKey(name: 'table_number') String? tableNumber,@JsonKey(name: 'queue_number') String? queueNumber,@JsonKey(name: 'client_ref') String? clientRef,@JsonKey(name: 'paid_at') String? paidAt, List<POSAppliedPromotionInput>? promotions,@JsonKey(name: 'discount_overrides') List<POSDiscountOverride>? discountOverrides,@JsonKey(name: 'from_queue') bool? fromQueue
+@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'transaction_date') String transactionDate, List<POSCheckoutItemDTO> items, List<POSTenderDTO> payments,@JsonKey(name: 'shift_id') String? shiftId,@JsonKey(name: 'customer_id') String? customerId,@JsonKey(name: 'discount_amount') num? discountAmount,@JsonKey(name: 'discount_percent') num? discountPercent, String? notes,@JsonKey(name: 'table_number') String? tableNumber,@JsonKey(name: 'queue_number') String? queueNumber,@JsonKey(name: 'client_ref') String? clientRef,@JsonKey(name: 'paid_at') String? paidAt,@JsonKey(name: 'sales_channel_id') String? salesChannelId, List<POSAppliedPromotionInput>? promotions,@JsonKey(name: 'discount_overrides') List<POSDiscountOverride>? discountOverrides,@JsonKey(name: 'from_queue') bool? fromQueue
 });
 
 
@@ -2998,7 +3004,7 @@ class __$POSCheckoutDTOCopyWithImpl<$Res>
 
 /// Create a copy of POSCheckoutDTO
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? outletId = null,Object? transactionDate = null,Object? items = null,Object? payments = null,Object? shiftId = freezed,Object? customerId = freezed,Object? discountAmount = freezed,Object? discountPercent = freezed,Object? notes = freezed,Object? tableNumber = freezed,Object? queueNumber = freezed,Object? clientRef = freezed,Object? paidAt = freezed,Object? promotions = freezed,Object? discountOverrides = freezed,Object? fromQueue = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? outletId = null,Object? transactionDate = null,Object? items = null,Object? payments = null,Object? shiftId = freezed,Object? customerId = freezed,Object? discountAmount = freezed,Object? discountPercent = freezed,Object? notes = freezed,Object? tableNumber = freezed,Object? queueNumber = freezed,Object? clientRef = freezed,Object? paidAt = freezed,Object? salesChannelId = freezed,Object? promotions = freezed,Object? discountOverrides = freezed,Object? fromQueue = freezed,}) {
   return _then(_POSCheckoutDTO(
 outletId: null == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
 as String,transactionDate: null == transactionDate ? _self.transactionDate : transactionDate // ignore: cast_nullable_to_non_nullable
@@ -3013,6 +3019,7 @@ as String?,tableNumber: freezed == tableNumber ? _self.tableNumber : tableNumber
 as String?,queueNumber: freezed == queueNumber ? _self.queueNumber : queueNumber // ignore: cast_nullable_to_non_nullable
 as String?,clientRef: freezed == clientRef ? _self.clientRef : clientRef // ignore: cast_nullable_to_non_nullable
 as String?,paidAt: freezed == paidAt ? _self.paidAt : paidAt // ignore: cast_nullable_to_non_nullable
+as String?,salesChannelId: freezed == salesChannelId ? _self.salesChannelId : salesChannelId // ignore: cast_nullable_to_non_nullable
 as String?,promotions: freezed == promotions ? _self._promotions : promotions // ignore: cast_nullable_to_non_nullable
 as List<POSAppliedPromotionInput>?,discountOverrides: freezed == discountOverrides ? _self._discountOverrides : discountOverrides // ignore: cast_nullable_to_non_nullable
 as List<POSDiscountOverride>?,fromQueue: freezed == fromQueue ? _self.fromQueue : fromQueue // ignore: cast_nullable_to_non_nullable

@@ -13,6 +13,7 @@ import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/layout/window_class.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/branding/user_avatar.dart';
@@ -135,7 +136,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
       _ => null,
     };
     if (status == null) return null;
-    return _Badge(
+    return PnBadge(
       text: status == ShiftStatus.open
           ? l10n.shiftDetailOpen
           : l10n.shiftDetailClosed,
@@ -480,28 +481,6 @@ class _Tabs extends StatelessWidget {
           selected: {selected},
           onSelectionChanged: (next) => onSelected(next.single),
         ),
-      ),
-    );
-  }
-}
-
-/// A short word in a box: the state of the shift. A control radius, not a pill (`DESIGN.md`).
-class _Badge extends StatelessWidget {
-  const _Badge({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final pn = context.pn;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(PnRadius.control),
-        border: Border.all(color: pn.outline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(text, style: Theme.of(context).textTheme.labelLarge),
       ),
     );
   }

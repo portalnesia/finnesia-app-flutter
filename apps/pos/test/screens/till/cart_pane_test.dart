@@ -6,6 +6,7 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -22,6 +23,7 @@ import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/till/cart_controller.dart';
@@ -3207,5 +3209,149 @@ void main() {
         );
       },
     );
+  });
+
+  // SPEC §B.2: the channel is marked beside the item count only when it is not the outlet's
+  // default, and the count never gives way to it.
+  group('the sales channel mark', () {
+    const langsung = POSSalesChannelItem(
+      id: 'ch_direct',
+      name: 'Langsung',
+      isSystem: true,
+    );
+    const goFood = POSSalesChannelItem(
+      id: 'ch_gofood',
+      name: 'GoFood Kuta Utara',
+    );
+    PricingSnapshot channels({String outletDefault = 'ch_direct'}) =>
+        PricingSnapshot(
+          priceAdjustments: POSPriceAdjustmentSyncResponse(
+            enabled: true,
+            generalCategoryId: 'umum',
+            salesChannels: const [langsung, goFood],
+            defaultSalesChannelId: outletDefault,
+          ),
+        );
+    final mark = find.byKey(const Key('cart-sales-channel'));
+
+    Future<void> pumpNarrow(
+      WidgetTester tester,
+      CartController cart,
+      TransactionDetailController detail, {
+      double textScale = 1,
+      double width = 360,
+    }) async {
+      await tester.useSize(const Size(800, 1280));
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              // The narrowest cart this app draws: the phone's sheet at 360. The web's 295 is
+              // its own panel; here the line tiles alone need more than that.
+              child: SizedBox(
+                width: width,
+                height: 900,
+                child: CartPane(cart: cart, detail: detail, onPay: () {}),
+              ),
+            ),
+          ),
+          textScale: textScale,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is not drawn on the outlet default', (tester) async {
+      final r = rig();
+      r.cart
+        ..setPricing(channels())
+        ..add(product('a'));
+      await pumpNarrow(tester, r.cart, r.detail);
+
+      expect(mark, findsNothing);
+    });
+
+    testWidgets('is not drawn while customer pricing is off', (tester) async {
+      final r = rig();
+      r.cart
+        ..setSalesChannel('ch_gofood')
+        ..add(product('a'));
+      await pumpNarrow(tester, r.cart, r.detail);
+
+      expect(mark, findsNothing);
+    });
+
+    // The test font draws every glyph a full em wide, about twice Roboto: at 1.3 the phone's
+    // 360 leaves the mark no room in it, so 1.3 is checked at the wide column (440).
+    for (final (width, scale) in const [(360.0, 1.0), (440.0, 1.3)]) {
+      testWidgets('names another channel, cut to fit $width beside a whole '
+          'count (text ${scale}x)', (tester) async {
+        final r = rig();
+        r.cart
+          ..setPricing(channels())
+          ..setSalesChannel('ch_gofood')
+          ..add(product('a'))
+          ..add(product('b'));
+        await pumpNarrow(
+          tester,
+          r.cart,
+          r.detail,
+          textScale: scale,
+          width: width,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(mark, findsOneWidget);
+        expect(tester.widget<PnBadge>(mark).text, 'GoFood Kuta Utara');
+        expect(
+          tester.widget<PnBadge>(mark).semanticsLabel,
+          'Saluran penjualan: GoFood Kuta Utara',
+        );
+        final count = tester.renderObject<RenderParagraph>(find.text('2 item'));
+        expect(count.didExceedMaxLines, isFalse);
+        expect(
+          tester.getTopRight(mark).dx,
+          lessThanOrEqualTo(tester.getTopLeft(find.text('Kosongkan')).dx),
+        );
+        expect(
+          tester.getTopLeft(mark).dx,
+          greaterThanOrEqualTo(tester.getTopRight(find.text('2 item')).dx),
+        );
+      });
+    }
+
+    testWidgets('is left out, not drawn broken, when the count leaves it no '
+        'room', (tester) async {
+      final r = rig();
+      r.cart
+        ..setPricing(channels())
+        ..setSalesChannel('ch_gofood')
+        ..add(product('a'))
+        ..add(product('b'));
+      await pumpNarrow(tester, r.cart, r.detail, textScale: 1.3);
+
+      expect(tester.takeException(), isNull);
+      expect(mark, findsNothing);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text('2 item'))
+            .didExceedMaxLines,
+        isFalse,
+      );
+    });
+
+    testWidgets('names Langsung on an outlet whose default is GoFood', (
+      tester,
+    ) async {
+      final r = rig();
+      r.cart
+        ..setPricing(channels(outletDefault: 'ch_gofood'))
+        ..setSalesChannel('ch_direct')
+        ..add(product('a'));
+      await pumpNarrow(tester, r.cart, r.detail);
+
+      expect(tester.widget<PnBadge>(mark).text, 'Langsung');
+    });
   });
 }

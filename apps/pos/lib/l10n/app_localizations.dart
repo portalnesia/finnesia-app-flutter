@@ -2392,7 +2392,7 @@ abstract class L10n {
   /// No description provided for @posInsufficientCash.
   ///
   /// In id, this message translates to:
-  /// **'Uang kurang'**
+  /// **'Pembayaran belum menutup tagihan. Tambahkan kekurangannya.'**
   String get posInsufficientCash;
 
   /// No description provided for @posPaymentSuccess.
@@ -4372,6 +4372,78 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.'**
   String get shiftEndedElsewhereCartNotStored;
+
+  /// No description provided for @tillDetailSalesChannel.
+  ///
+  /// In id, this message translates to:
+  /// **'Saluran Penjualan'**
+  String get tillDetailSalesChannel;
+
+  /// No description provided for @tillDetailSalesChannelLocked.
+  ///
+  /// In id, this message translates to:
+  /// **'Mengganti saluran butuh izin Ganti Saluran Penjualan di Kasir. Minta pemilik toko memberikan izin itu.'**
+  String get tillDetailSalesChannelLocked;
+
+  /// No description provided for @tillSalesChannelMark.
+  ///
+  /// In id, this message translates to:
+  /// **'Saluran penjualan: {name}'**
+  String tillSalesChannelMark(String name);
+
+  /// No description provided for @tillGridBasePrice.
+  ///
+  /// In id, this message translates to:
+  /// **'Harga jual'**
+  String get tillGridBasePrice;
+
+  /// No description provided for @quickProductNameRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama produk (wajib)'**
+  String get quickProductNameRequired;
+
+  /// No description provided for @quickCustomerNameRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama pelanggan (wajib)'**
+  String get quickCustomerNameRequired;
+
+  /// No description provided for @cashMovementAmountRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Jumlah (wajib)'**
+  String get cashMovementAmountRequired;
+
+  /// No description provided for @cashMovementAmountMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi jumlah yang lebih dari nol.'**
+  String get cashMovementAmountMissing;
+
+  /// No description provided for @cashMovementReasonMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Tulis untuk apa uang ini.'**
+  String get cashMovementReasonMissing;
+
+  /// No description provided for @cashMovementAccountMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih akun di sisi lain mutasi ini.'**
+  String get cashMovementAccountMissing;
+
+  /// No description provided for @closeShiftNotesLabelRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan (wajib)'**
+  String get closeShiftNotesLabelRequired;
+
+  /// No description provided for @pairingCodeLabelRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Kode pairing (wajib)'**
+  String get pairingCodeLabelRequired;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

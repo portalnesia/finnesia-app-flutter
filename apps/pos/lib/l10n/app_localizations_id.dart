@@ -1320,7 +1320,8 @@ class L10nId extends L10n {
   String get posTenderEmptyCart => 'Keranjang masih kosong';
 
   @override
-  String get posInsufficientCash => 'Uang kurang';
+  String get posInsufficientCash =>
+      'Pembayaran belum menutup tagihan. Tambahkan kekurangannya.';
 
   @override
   String get posPaymentSuccess => 'Pembayaran berhasil';
@@ -2531,4 +2532,44 @@ class L10nId extends L10n {
   @override
   String get shiftEndedElsewhereCartNotStored =>
       'Shift yang Anda pakai sudah ditutup di perangkat lain. Keranjang yang belum dibayar tidak bisa disimpan di tablet ini, jadi barangnya perlu dimasukkan lagi setelah shift dibuka. Penjualan yang tersimpan di tablet ini tetap akan dikirim.';
+
+  @override
+  String get tillDetailSalesChannel => 'Saluran Penjualan';
+
+  @override
+  String get tillDetailSalesChannelLocked =>
+      'Mengganti saluran butuh izin Ganti Saluran Penjualan di Kasir. Minta pemilik toko memberikan izin itu.';
+
+  @override
+  String tillSalesChannelMark(String name) {
+    return 'Saluran penjualan: $name';
+  }
+
+  @override
+  String get tillGridBasePrice => 'Harga jual';
+
+  @override
+  String get quickProductNameRequired => 'Nama produk (wajib)';
+
+  @override
+  String get quickCustomerNameRequired => 'Nama pelanggan (wajib)';
+
+  @override
+  String get cashMovementAmountRequired => 'Jumlah (wajib)';
+
+  @override
+  String get cashMovementAmountMissing => 'Isi jumlah yang lebih dari nol.';
+
+  @override
+  String get cashMovementReasonMissing => 'Tulis untuk apa uang ini.';
+
+  @override
+  String get cashMovementAccountMissing =>
+      'Pilih akun di sisi lain mutasi ini.';
+
+  @override
+  String get closeShiftNotesLabelRequired => 'Catatan (wajib)';
+
+  @override
+  String get pairingCodeLabelRequired => 'Kode pairing (wajib)';
 }

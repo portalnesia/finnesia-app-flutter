@@ -1333,7 +1333,8 @@ class L10nEn extends L10n {
   String get posTenderEmptyCart => 'The cart is still empty';
 
   @override
-  String get posInsufficientCash => 'Not enough money';
+  String get posInsufficientCash =>
+      'The payments do not cover the bill yet. Add the missing amount.';
 
   @override
   String get posPaymentSuccess => 'Payment successful';
@@ -2543,4 +2544,44 @@ class L10nEn extends L10n {
   @override
   String get shiftEndedElsewhereCartNotStored =>
       'The shift you were using was closed on another device. The unpaid basket could not be saved on this tablet, so its items need to be entered again once a shift is open. Sales saved on this tablet will still be sent.';
+
+  @override
+  String get tillDetailSalesChannel => 'Sales Channel';
+
+  @override
+  String get tillDetailSalesChannelLocked =>
+      'Changing the channel needs the Change Sales Channel at the Till permission. Ask the store owner to grant it.';
+
+  @override
+  String tillSalesChannelMark(String name) {
+    return 'Sales channel: $name';
+  }
+
+  @override
+  String get tillGridBasePrice => 'Selling price';
+
+  @override
+  String get quickProductNameRequired => 'Product name (required)';
+
+  @override
+  String get quickCustomerNameRequired => 'Customer name (required)';
+
+  @override
+  String get cashMovementAmountRequired => 'Amount (required)';
+
+  @override
+  String get cashMovementAmountMissing => 'Enter an amount greater than zero.';
+
+  @override
+  String get cashMovementReasonMissing => 'Say what the money was for.';
+
+  @override
+  String get cashMovementAccountMissing =>
+      'Pick the account on the other side of this movement.';
+
+  @override
+  String get closeShiftNotesLabelRequired => 'Note (required)';
+
+  @override
+  String get pairingCodeLabelRequired => 'Pairing code (required)';
 }

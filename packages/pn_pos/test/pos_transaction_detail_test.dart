@@ -5,8 +5,10 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/master_data.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:test/test.dart';
 
 // Written new: there is no module to port and no `.test.ts` to be an oracle. The behaviours
@@ -302,6 +304,122 @@ void main() {
     test('a walk-in sale prices as Umum', () {
       expect(TransactionDetail.empty.pricingCustomer.priceCategoryId, '');
       expect(TransactionDetail.empty.pricingCustomer.discountCategoryId, '');
+    });
+  });
+
+  // Port of the logic cases of `apps/web/src/lib/pos-transaction-detail.test.ts` "the sale
+  // channel". Its two source-guard tests read the web page's text; the till's wiring is locked by
+  // the controller and screen tests instead.
+  group('the sale channel', () {
+    const channels = [
+      POSSalesChannelItem(id: 'ch_langsung', name: 'Langsung', isSystem: true),
+      POSSalesChannelItem(id: 'ch_gofood', name: 'GoFood'),
+    ];
+    const pricing = CartPricing(
+      generalCategoryId: 'sc_umum',
+      categoryNames: {},
+      priceRows: [],
+      discountRows: [],
+      salesChannels: channels,
+      channelNames: {
+        'ch_langsung': 'Langsung',
+        'ch_gofood': 'GoFood Kuta Utara'
+      },
+      defaultSalesChannelId: 'ch_langsung',
+    );
+    const goFood = TransactionDetail(salesChannelId: 'ch_gofood');
+    const langsung = TransactionDetail(salesChannelId: 'ch_langsung');
+
+    test('starts on the outlet default and follows what the cashier picked',
+        () {
+      expect(TransactionDetail.empty.salesChannelId, '');
+      expect(
+        effectiveSalesChannelId(TransactionDetail.empty, pricing),
+        'ch_langsung',
+      );
+      expect(effectiveSalesChannelId(goFood, pricing), 'ch_gofood');
+    });
+
+    test('is none while customer pricing is off, so the sale sends no channel',
+        () {
+      expect(effectiveSalesChannelId(goFood, null), '');
+    });
+
+    test(
+        'is stored on a held basket only when picked, so an old or default basket reads as the outlet default',
+        () {
+      expect(heldSalesChannel(TransactionDetail.empty), isNull);
+      expect(heldSalesChannel(goFood), 'ch_gofood');
+    });
+
+    test(
+        'names the channel for the cart header only while it is not the outlet default',
+        () {
+      expect(nonDefaultSalesChannelName(goFood, pricing), 'GoFood Kuta Utara');
+      // The default, picked or not, needs no mark: every sale starts there.
+      expect(nonDefaultSalesChannelName(TransactionDetail.empty, pricing), '');
+      expect(nonDefaultSalesChannelName(langsung, pricing), '');
+      // Customer pricing off: there is no channel at all.
+      expect(nonDefaultSalesChannelName(goFood, null), '');
+      // An outlet whose default is GoFood marks a sale moved to Langsung.
+      const goFoodDefault = CartPricing(
+        generalCategoryId: 'sc_umum',
+        categoryNames: {},
+        priceRows: [],
+        discountRows: [],
+        salesChannels: channels,
+        channelNames: {
+          'ch_langsung': 'Langsung',
+          'ch_gofood': 'GoFood Kuta Utara',
+        },
+        defaultSalesChannelId: 'ch_gofood',
+      );
+      expect(nonDefaultSalesChannelName(langsung, goFoodDefault), 'Langsung');
+      // A channel the sync no longer names is not shown as a bare id.
+      expect(
+        nonDefaultSalesChannelName(
+          const TransactionDetail(salesChannelId: 'ch_gone'),
+          pricing,
+        ),
+        '',
+      );
+    });
+
+    test(
+        'shows the picker only with more than one channel, locked without the permission',
+        () {
+      expect(
+        salesChannelPicker(null, canOverride: true),
+        (show: false, locked: true),
+      );
+      const single = CartPricing(
+        generalCategoryId: 'sc_umum',
+        categoryNames: {},
+        priceRows: [],
+        discountRows: [],
+        salesChannels: [
+          POSSalesChannelItem(id: 'ch_langsung', name: 'Langsung'),
+        ],
+      );
+      expect(salesChannelPicker(single, canOverride: true).show, isFalse);
+      expect(
+        salesChannelPicker(pricing, canOverride: true),
+        (show: true, locked: false),
+      );
+      expect(
+        salesChannelPicker(pricing, canOverride: false),
+        (show: true, locked: true),
+      );
+    });
+
+    test('picking another customer keeps the channel', () {
+      final picked = goFood.withCustomerOf(_budi);
+      expect(picked.customerId, 'c1');
+      expect(picked.salesChannelId, 'ch_gofood');
+      expect(
+        picked.withCustomerOf(TransactionDetail.empty).salesChannelId,
+        'ch_gofood',
+      );
     });
   });
 }

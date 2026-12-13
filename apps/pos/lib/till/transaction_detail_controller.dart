@@ -399,6 +399,13 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
+  /// The sales channel the cashier picked; `''` goes back to the outlet's default. The next sale
+  /// starts on the default again ([reset]).
+  void setSalesChannel(String id) {
+    _detail = _detail.copyWith(salesChannelId: id);
+    notifyListeners();
+  }
+
   /// Puts back what a held basket carried, and names the customer.
   ///
   /// The customer is attached at once with the name the basket was held with, so it shows offline
@@ -461,6 +468,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
           email: orAbsent(email),
         ),
       ),
+      fields: const ['name', 'phone', 'email'],
     );
     if (outcome case QuickCreateOk(:final created)) {
       _offer(TransactionDetail.fromContact(created));

@@ -17,6 +17,7 @@ import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
+import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/till/cart_parking.dart';
 
@@ -28,17 +29,6 @@ import 'package:pos/till/cart_parking.dart';
 /// sheet reads `show_table_number` and `default_customer_id` off the same answer rather than
 /// asking for the settings again.
 typedef ShiftContext = ({POSShift? shift, POSPreferences preferences});
-
-/// Why opening a shift did not work, as far as the screen can tell the cashier.
-///
-/// [message] is the server's own sentence when it refused, shown as it came (a refusal is the
-/// server's to explain). It is null when there was no answer at all, which the screen words
-/// itself: "check the connection" is advice only that case can use.
-final class OpenShiftProblem {
-  const OpenShiftProblem(this.message);
-
-  final String? message;
-}
 
 /// The state behind the shift gate: what the till reads before it may sell, which open shift the
 /// cashier has consciously chosen to continue, and the act of opening one.
@@ -109,7 +99,7 @@ class ShiftController extends ChangeNotifier {
 
   String? _resumedShiftId;
   bool _isOpening = false;
-  OpenShiftProblem? _openProblem;
+  SubmitProblem? _openProblem;
 
   LoadState<ShiftContext> get state => _context.state;
 
@@ -129,7 +119,19 @@ class ShiftController extends ChangeNotifier {
   };
 
   bool get isOpening => _isOpening;
-  OpenShiftProblem? get openProblem => _openProblem;
+
+  /// Why the last attempt did not open a shift. Null when there is nothing to say.
+  SubmitProblem? get openProblem => _openProblem;
+
+  /// The cashier changed the opening cash: the server's message about it no longer applies.
+  void openingCashEdited() {
+    final problem = _openProblem;
+    if (problem == null) return;
+    final next = problem.withoutField('opening_cash');
+    if (identical(next, problem)) return;
+    _openProblem = next;
+    notifyListeners();
+  }
 
   /// Which screen the cashier gets.
   ///
@@ -222,14 +224,17 @@ class ShiftController extends ChangeNotifier {
       // rather than flashing back to "open a shift" for a shift that now exists.
       await _context.load();
     } on ApiError catch (failure) {
-      _openProblem = OpenShiftProblem(failure.message);
+      final problem = SubmitProblem.answered(
+        failure,
+        fields: const ['opening_cash'],
+      );
+      _openProblem = problem;
       // Only a 4xx is a refusal. A 5xx may have committed before it failed, and a 2xx that
       // could not be read means the shift exists: either way "no shift is open" is no longer
       // known, so the screen asks the server instead of guessing.
-      final refused = failure.status >= 400 && failure.status < 500;
-      if (!refused && !_disposed) await _context.load();
+      if (problem.mayHaveSucceeded && !_disposed) await _context.load();
     } on TransportException {
-      _openProblem = const OpenShiftProblem(null);
+      _openProblem = const SubmitProblem.noAnswer();
     } finally {
       _isOpening = false;
       _forward();

@@ -46,17 +46,16 @@ class QuickProductSheet extends StatefulWidget {
 class _QuickProductSheetState extends State<QuickProductSheet> {
   QuickProductController? _controller;
   late final _name = TextEditingController(text: widget.initialName.trim());
-  var _price = 0;
-  var _saving = false;
-  String? _problem;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_controller != null) return;
     // Not awaited: the controller reports its own state, and a bug it rethrows stays loud.
-    _controller = QuickProductController(client: AppScope.of(context).client)
-      ..open();
+    _controller = QuickProductController(
+      client: AppScope.of(context).client,
+      initialName: widget.initialName,
+    )..open();
   }
 
   @override
@@ -67,35 +66,11 @@ class _QuickProductSheetState extends State<QuickProductSheet> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
-    final l10n = L10n.of(context);
-    setState(() {
-      _saving = true;
-      _problem = null;
-    });
-    final outcome = await _controller!.create(
-      name: _name.text,
-      sellPrice: _price,
-    );
+    final outcome = await _controller!.submit();
     if (!mounted) return;
-    final String problem;
-    switch (outcome) {
-      case QuickCreateOk(:final created):
-        Navigator.of(context).pop(created);
-        return;
-      case QuickCreateInvalid():
-        problem = l10n.quickNameRequired;
-      // In the sheet rather than a notice: the cashier has to read why the product was refused (a
-      // product quota, say) before deciding what to tell the customer.
-      case QuickCreateRejected(:final message):
-        problem = message;
-      case QuickCreateUnavailable():
-        problem = l10n.tillDetailCreateNoAnswer;
+    if (outcome case QuickCreateOk(:final created)) {
+      Navigator.of(context).pop(created);
     }
-    setState(() {
-      _saving = false;
-      _problem = problem;
-    });
   }
 
   @override
@@ -104,78 +79,98 @@ class _QuickProductSheetState extends State<QuickProductSheet> {
     final controller = _controller!;
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
-    final problem = _problem;
     // A modal sheet does not move for the tablet's keyboard by itself, and the name is a text
     // field: without this the keyboard sits over the save button.
     return Padding(
       key: const Key('quick-product-sheet'),
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PosSheetHeader(title: l10n.quickProductTitle),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (problem != null) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      problem,
-                      style: theme.bodyMedium!.copyWith(color: pn.errorText),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final saving = controller.isSaving;
+          final problem = controller.problem;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PosSheetHeader(title: l10n.quickProductTitle),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    // In the sheet rather than a notice: the cashier has to read why the product
+                    // was refused (a product quota, say) before deciding what to tell the
+                    // customer. Not when every part of it is already under a field.
+                    if (problem != null && problem.showsMessage) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          problem.mayHaveSucceeded
+                              ? l10n.tillDetailCreateNoAnswer
+                              : (problem.message ??
+                                    l10n.tillDetailCreateNoAnswer),
+                          style: theme.bodyMedium!.copyWith(
+                            color: pn.errorText,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    TextField(
+                      key: const Key('quick-product-name'),
+                      controller: _name,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        labelText: l10n.quickProductNameRequired,
+                        hintText: l10n.quickProductNamePh,
+                        errorText:
+                            controller.fieldErrors['name'] ??
+                            (controller.nameMissing
+                                ? l10n.quickNameRequired
+                                : null),
+                        errorMaxLines: 3,
+                      ),
+                      onChanged: controller.setName,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
-                  key: const Key('quick-product-name'),
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.quickProductName,
-                    hintText: l10n.quickProductNamePh,
-                  ),
+                    const SizedBox(height: 16),
+                    _UnitField(controller: controller),
+                    const SizedBox(height: 24),
+                    AmountEntry(
+                      label: l10n.quickProductPrice,
+                      backspaceLabel: l10n.shiftKeypadBackspace,
+                      enabled: !saving,
+                      initial: controller.sellPrice,
+                      onChanged: controller.setSellPrice,
+                      errorText: controller.fieldErrors['sell_price'],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.quickProductHint,
+                      style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                ListenableBuilder(
-                  listenable: controller,
-                  builder: (context, _) => _UnitField(controller: controller),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: pn.border)),
                 ),
-                const SizedBox(height: 24),
-                AmountEntry(
-                  label: l10n.quickProductPrice,
-                  backspaceLabel: l10n.shiftKeypadBackspace,
-                  enabled: !_saving,
-                  onChanged: (price) => _price = price,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.quickProductHint,
-                  style: theme.bodySmall!.copyWith(color: pn.inkMuted),
-                ),
-              ],
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: pn.border)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                height: PnTouch.primary,
-                child: FilledButton(
-                  key: const Key('quick-product-save'),
-                  onPressed: _saving ? null : _save,
-                  child: Text(
-                    _saving ? l10n.commonSaving : l10n.quickProductSave,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    height: PnTouch.primary,
+                    child: FilledButton(
+                      key: const Key('quick-product-save'),
+                      onPressed: saving ? null : _save,
+                      child: Text(
+                        saving ? l10n.commonSaving : l10n.quickProductSave,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -200,7 +195,11 @@ class _UnitField extends StatelessWidget {
           key: ValueKey(Object.hashAll(choices)),
           initialValue: controller.unit,
           isExpanded: true,
-          decoration: InputDecoration(labelText: l10n.quickProductUnit),
+          decoration: InputDecoration(
+            labelText: l10n.quickProductUnit,
+            errorText: controller.fieldErrors['unit_id'],
+            errorMaxLines: 3,
+          ),
           items: [
             for (final choice in choices)
               DropdownMenuItem(

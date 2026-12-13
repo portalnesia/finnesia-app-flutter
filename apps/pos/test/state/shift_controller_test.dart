@@ -17,6 +17,7 @@ import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
+import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/state/shift_controller.dart';
 import 'package:pos/till/cart_parking.dart';
@@ -292,6 +293,50 @@ void main() {
       expect(transport.requests, hasLength(5));
       // The shift is there now, and the cashier did not knowingly continue it.
       expect(controller.gate, ShiftGateState.alreadyOpen);
+    });
+
+    test('a refusal about the opening cash goes on that field, and is placed '
+        'there', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      answer(transport);
+      await controller.load();
+      transport.respond(
+        TransportResponse(
+          status: 422,
+          headers: {'content-type': 'application/json'},
+          body: jsonEncode({
+            'error': {
+              'message': 'Ditolak',
+              'details': [
+                {'field': 'opening_cash', 'message': 'Tidak boleh negatif'},
+              ],
+            },
+          }),
+        ),
+      );
+
+      await controller.open(0);
+
+      final SubmitProblem? problem = controller.openProblem;
+      expect(problem?.fieldErrors, {'opening_cash': 'Tidak boleh negatif'});
+      expect(problem?.placedOnFields, isTrue);
+      expect(problem?.mayHaveSucceeded, isFalse);
+
+      controller.openingCashEdited();
+      expect(controller.openProblem?.fieldErrors, isEmpty);
+    });
+
+    test('a server error may have opened it: it is not the server\'s to '
+        'explain', () async {
+      final (:controller, :transport, analytics: _) = rig();
+      answer(transport);
+      await controller.load();
+      transport.respond(failure(500, 'boom'));
+      answer(transport);
+
+      await controller.open(0);
+
+      expect(controller.openProblem?.mayHaveSucceeded, isTrue);
     });
 
     test('a refusal is final, so it does not read again', () async {
