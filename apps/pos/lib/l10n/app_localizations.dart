@@ -514,7 +514,7 @@ abstract class L10n {
   /// No description provided for @pairingCodeHint.
   ///
   /// In id, this message translates to:
-  /// **'Kode ada di dashboard Finnesia, menu Outlet.'**
+  /// **'Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.'**
   String get pairingCodeHint;
 
   /// No description provided for @pairingSubmit.

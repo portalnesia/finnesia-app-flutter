@@ -270,7 +270,7 @@ class L10nEn extends L10n {
 
   @override
   String get pairingCodeHint =>
-      'You can find the code in the Finnesia dashboard, under Outlet.';
+      'In the Finnesia dashboard, open Master › Organization › Outlets & Stores and tap Activate Cashier Device on this outlet. The code lasts 5 minutes.';
 
   @override
   String get pairingSubmit => 'Pair';

@@ -156,7 +156,7 @@
   "pairingDeviceNamePlaceholder": "Register 1",
   "pairingDeviceNameHint": "Shown in the dashboard so each tablet is easy to tell apart.",
   "pairingCodeLabel": "Pairing code",
-  "pairingCodeHint": "You can find the code in the Finnesia dashboard, under Outlet.",
+  "pairingCodeHint": "In the Finnesia dashboard, open Master › Organization › Outlets & Stores and tap Activate Cashier Device on this outlet. The code lasts 5 minutes.",
   "pairingSubmit": "Pair",
   "pairingSubmitting": "Pairing…",
   "pairingScanButton": "Scan QR",

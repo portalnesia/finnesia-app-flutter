@@ -156,7 +156,7 @@
   "pairingDeviceNamePlaceholder": "Kasir 1",
   "pairingDeviceNameHint": "Tampil di dashboard agar setiap tablet mudah dikenali.",
   "pairingCodeLabel": "Kode pairing",
-  "pairingCodeHint": "Kode ada di dashboard Finnesia, menu Outlet.",
+  "pairingCodeHint": "Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.",
   "pairingSubmit": "Pasangkan",
   "pairingSubmitting": "Memasangkan…",
   "pairingScanButton": "Pindai QR",

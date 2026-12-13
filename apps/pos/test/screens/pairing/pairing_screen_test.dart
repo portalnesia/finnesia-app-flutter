@@ -112,12 +112,13 @@ void main() {
         find.text('Tampil di dashboard agar setiap tablet mudah dikenali.'),
         findsOneWidget,
       );
-      // "menu Outlet": the code is generated from the activate button on the dashboard's
-      // Outlets page (`apps/web/src/pages/outlets-page.tsx`), and the dashboard's own copy says
-      // "di menu Outlet". A hint that sends the cashier to a menu that does not exist is worse
-      // than no hint.
+      // The hint walks the path the dashboard really has: Master > Organisasi > Outlet & Toko,
+      // then the outlet's "Aktivasi Perangkat Kasir" button, which shows a code valid for five
+      // minutes. A hint that sends the cashier to a menu that does not exist is worse than no hint.
       expect(
-        find.text('Kode ada di dashboard Finnesia, menu Outlet.'),
+        find.text(
+          'Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.',
+        ),
         findsOneWidget,
       );
     });
@@ -132,6 +133,13 @@ void main() {
 
       expect(find.text('Pair this tablet'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Pair'), findsOneWidget);
+      expect(
+        find.text(
+          'In the Finnesia dashboard, open Master › Organization › Outlets & Stores and tap '
+          'Activate Cashier Device on this outlet. The code lasts 5 minutes.',
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -441,7 +449,9 @@ void main() {
       expect(rig.http.calls, isEmpty);
       final cells = tester.getRect(find.byType(SegmentedCodeField));
       final hint = tester.getRect(
-        find.text('Kode ada di dashboard Finnesia, menu Outlet.'),
+        find.text(
+          'Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.',
+        ),
       );
       final shown = tester.getRect(message);
       expect(shown.top, greaterThanOrEqualTo(cells.bottom));

@@ -268,7 +268,8 @@ class L10nId extends L10n {
   String get pairingCodeLabel => 'Kode pairing';
 
   @override
-  String get pairingCodeHint => 'Kode ada di dashboard Finnesia, menu Outlet.';
+  String get pairingCodeHint =>
+      'Buka dashboard Finnesia, menu Master › Organisasi › Outlet & Toko, lalu tekan Aktivasi Perangkat Kasir di outlet ini. Kode berlaku 5 menit.';
 
   @override
   String get pairingSubmit => 'Pasangkan';
