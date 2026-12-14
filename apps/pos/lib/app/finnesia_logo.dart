@@ -12,6 +12,9 @@ import 'package:flutter/widgets.dart';
 /// Copied from `finnesia/Logo/icon-text-horizontal.png`, a folder the owner allowed for this.
 const finnesiaLogoAsset = 'assets/logo/finnesia.png';
 
+/// Height over width of [finnesiaLogoAsset]: 250 / 970.
+const _finnesiaLogoRatio = 250 / 970;
+
 /// The Finnesia logo, for the screens that show it before a tenant's own is known (pairing,
 /// boot) and for a tenant with no logo of its own.
 ///
@@ -32,7 +35,9 @@ class FinnesiaLogo extends StatelessWidget {
   final double width;
 
   /// Null keeps the height the source's own ratio gives, which is what every caller before this
-  /// parameter wanted. A caller with a frame of its own (the login banner) passes it, so the
+  /// parameter wanted. That height is worked out from the known ratio, not read from the
+  /// decoded file: decoding finishes after the first frame, so the logo would be 0 tall until
+  /// then and the screen would jump when it arrived. A caller with a frame of its own (the login banner) passes it, so the
   /// fallback logo fills the same frame the tenant's logo does instead of drawing at a
   /// different scale beside it.
   final double? height;
@@ -47,7 +52,7 @@ class FinnesiaLogo extends StatelessWidget {
   Widget build(BuildContext context) => Image.asset(
     finnesiaLogoAsset,
     width: width,
-    height: height,
+    height: height ?? width * _finnesiaLogoRatio,
     fit: fit,
     semanticLabel: semanticLabel,
   );
