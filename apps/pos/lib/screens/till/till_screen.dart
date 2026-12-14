@@ -1296,7 +1296,6 @@ class _TillScreenState extends State<TillScreen> {
     final l10n = L10n.of(context);
     final services = AppScope.of(context);
     final session = services.session.current;
-    final cashier = session?.user?.name;
 
     final access = _access!;
     final wide = context.windowClass != WindowClass.compact;
@@ -1378,8 +1377,10 @@ class _TillScreenState extends State<TillScreen> {
                 final shiftKeptAt = services.shiftKeptAt.value;
                 return StatusStrip(
                   items: [
-                    if (cashier != null && cashier.isNotEmpty)
-                      (label: l10n.tillStatusCashier(cashier), onTap: null),
+                    // The cashier's name used to lead the strip. Removed on the owner's decision
+                    // (2026-12-14): it was there on every sale, so the strip took a whole row
+                    // above the search field. The name and photo are in the Menu.
+                    //
                     // The gate let the cashier in on the shift kept on the tablet, for want of
                     // a connection: the drawer may have been closed elsewhere since, and the
                     // cashier should know they sell on the tablet's word until it reconnects.

@@ -71,4 +71,37 @@ void main() {
     expect(size.width, 240);
     expect(size.height, closeTo(240 * 250 / 970, 0.5));
   });
+
+  testWidgets('has its height on the first frame, before the file is decoded', (
+    tester,
+  ) async {
+    // The height used to come from the decoded image. Decoding runs outside the first frame,
+    // so the logo was 0 tall until it finished: the screen jumped once it did, and a slow CI
+    // runner measured 0 (patch-android, 2026-12-13). The ratio is known, so it is not waited on.
+    await tester.pumpWidget(
+      under(
+        Brightness.light,
+        const FinnesiaLogo(width: 240, semanticLabel: 'Finnesia POS'),
+      ),
+    );
+
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.width, 240);
+    expect(image.height, closeTo(240 * 250 / 970, 0.001));
+  });
+
+  testWidgets('keeps the frame a caller gives it', (tester) async {
+    await tester.pumpWidget(
+      under(
+        Brightness.light,
+        const FinnesiaLogo(
+          width: 240,
+          height: 80,
+          semanticLabel: 'Finnesia POS',
+        ),
+      ),
+    );
+
+    expect(tester.widget<Image>(find.byType(Image)).height, 80);
+  });
 }
