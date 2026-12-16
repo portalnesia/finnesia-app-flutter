@@ -5,8 +5,10 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -16,7 +18,9 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/customer_picker_dialog.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
+import 'package:pos/screens/till/sales_picker_sheet.dart';
 import 'package:pos/till/cart_controller.dart';
+import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 /// S8: who the sale is for, and what the floor or the kitchen needs to know about it.
@@ -36,11 +40,17 @@ import 'package:pos/till/transaction_detail_controller.dart';
 ///
 /// The sales channel is picked from [cart]'s synced list, so it can be changed offline, and only
 /// with `sales.sales_channel.override` in [permissions].
+///
+/// The bill's salesperson sits under the customer, and only while the add-on is on
+/// ([salesOn]): a company that did not buy it must not see the field, and a basket that
+/// carries one from a held sale sends none while it is off.
 Future<void> showTransactionDetailSheet(
   BuildContext context, {
   required TransactionDetailController controller,
   required CartController cart,
   required PromotionPermissions permissions,
+  ValueListenable<bool>? salesOn,
+  SalesPickerController? salesPicker,
 }) => showPosSheet<void>(
   context,
   heightFactor: 0.9,
@@ -48,6 +58,8 @@ Future<void> showTransactionDetailSheet(
     controller: controller,
     cart: cart,
     permissions: permissions,
+    salesOn: salesOn,
+    salesPicker: salesPicker,
   ),
 );
 
@@ -57,6 +69,8 @@ class TransactionDetailSheet extends StatefulWidget {
     required this.controller,
     required this.cart,
     required this.permissions,
+    this.salesOn,
+    this.salesPicker,
   });
 
   final TransactionDetailController controller;
@@ -64,6 +78,13 @@ class TransactionDetailSheet extends StatefulWidget {
   /// Where the channels come from, and which one the basket is on.
   final CartController cart;
   final PromotionPermissions permissions;
+
+  /// Whether the sales commission add-on is on, read once when the till opened. Null or
+  /// off: no salesperson field is drawn.
+  final ValueListenable<bool>? salesOn;
+
+  /// Where the salesperson is searched. Null: the picker cannot be opened.
+  final SalesPickerController? salesPicker;
 
   @override
   State<TransactionDetailSheet> createState() => _TransactionDetailSheetState();
@@ -104,7 +125,12 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     return ListenableBuilder(
       // The cart too: a sync that brings the channels, or the till's wiring that moves the cart
       // to the channel just picked, redraws the picker while the sheet is open.
-      listenable: Listenable.merge([controller, cart, ?permissions.changes]),
+      listenable: Listenable.merge([
+        controller,
+        cart,
+        ?permissions.changes,
+        ?widget.salesOn,
+      ]),
       builder: (context, _) {
         final detail = controller.detail;
         final picker = salesChannelPicker(
@@ -130,6 +156,17 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                     onClear: () =>
                         controller.pickCustomer(TransactionDetail.empty),
                   ),
+                  if (widget.salesOn?.value ?? false) ...[
+                    const SizedBox(height: 16),
+                    _SectionLabel(l10n.salesPerson),
+                    const SizedBox(height: 8),
+                    _SalesField(
+                      detail: detail,
+                      onOpen: widget.salesPicker == null
+                          ? null
+                          : () => _openSalesPicker(context),
+                    ),
+                  ],
                   if (picker.show) ...[
                     const SizedBox(height: 16),
                     _SalesChannelField(
@@ -191,6 +228,22 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
         );
       },
     );
+  }
+
+  Future<void> _openSalesPicker(BuildContext context) async {
+    final picker = widget.salesPicker;
+    if (picker == null) return;
+    final controller = widget.controller;
+    final result = await showSalesPickerSheet(context, picker: picker);
+    if (!context.mounted) return;
+    switch (result) {
+      case SalesPicked(:final id, :final name):
+        controller.setSales(id, name);
+      case SalesCleared():
+        controller.setSales(null, null);
+      case null:
+        break;
+    }
   }
 }
 
@@ -264,6 +317,59 @@ class _CustomerField extends StatelessWidget {
                   tooltip: l10n.tillDetailClearCustomer,
                   icon: const Icon(Icons.close),
                 ),
+              Icon(Icons.arrow_drop_down, color: pn.inkMuted),
+              const SizedBox(width: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bill's salesperson as one row, the customer field's twin: always one row high,
+/// whether one is attached or not, and empty reads "Tanpa Sales", not a blank.
+class _SalesField extends StatelessWidget {
+  const _SalesField({required this.detail, required this.onOpen});
+
+  final TransactionDetail detail;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final hasSales = detail.salesId.isNotEmpty;
+    final name = detail.salesName ?? '';
+
+    return Material(
+      color: pn.surfaceMuted,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PnRadius.control),
+        side: BorderSide(color: pn.border),
+      ),
+      child: InkWell(
+        key: const Key('sales-field'),
+        onTap: onOpen,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: PnTouch.primary),
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  hasSales
+                      ? (name.isEmpty ? l10n.salesPerson : name)
+                      : l10n.noSalesPerson,
+                  style: hasSales
+                      ? theme.titleSmall
+                      : theme.bodyMedium!.copyWith(color: pn.inkMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               Icon(Icons.arrow_drop_down, color: pn.inkMuted),
               const SizedBox(width: 8),
             ],
@@ -368,9 +474,15 @@ class TransactionDetailRow extends StatelessWidget {
     required this.onOpen,
     this.showTableNumber = false,
     this.showQueueNumber = false,
+    this.salesOn,
   });
 
   final TransactionDetail detail;
+
+  /// Whether the sales commission add-on is on. While it is off the row names no
+  /// salesperson even when the basket carries one (a held sale): checkout sends none
+  /// then, so the row naming one would promise a commission that is not booked.
+  final ValueListenable<bool>? salesOn;
 
   /// What the outlet asks for, from `POSPreferences`. A field that is asked for and still empty
   /// is drawn as an empty slot, so the cashier can see where it goes; without this the row named
@@ -419,6 +531,11 @@ class TransactionDetailRow extends StatelessWidget {
       if (memo != null) _SummaryPiece.cut(l10n.tillDetailMemo(memo), ink),
     ];
     final full = pieces.map((p) => p.text).join(_summarySeparator);
+    // The bill's salesperson stands on its own line under the summary: a second piece
+    // on the one line would squeeze the customer out long before it said who is booked.
+    final salesShown = (salesOn?.value ?? false) && detail.salesId.isNotEmpty
+        ? (detail.salesName ?? '')
+        : null;
 
     return Material(
       color: pn.surface,
@@ -429,30 +546,48 @@ class TransactionDetailRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: PnTouch.min),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: pieces.isEmpty
-                      ? Text(l10n.tillDetailAdd, style: muted)
-                      // The whole text for a screen reader and a long press, as the web's
-                      // `title`: what is cut on screen is still there to be read.
-                      : Tooltip(
-                          message: full,
-                          excludeFromSemantics: true,
-                          child: Semantics(
-                            label: full,
-                            excludeSemantics: true,
-                            child: LayoutBuilder(
-                              builder: (context, box) => _SummaryLine(
-                                pieces: pieces,
-                                width: box.maxWidth,
-                                separatorStyle: ink,
+                Row(
+                  children: [
+                    Expanded(
+                      child: pieces.isEmpty
+                          ? Text(l10n.tillDetailAdd, style: muted)
+                          // The whole text for a screen reader and a long press, as the web's
+                          // `title`: what is cut on screen is still there to be read.
+                          : Tooltip(
+                              message: full,
+                              excludeFromSemantics: true,
+                              child: Semantics(
+                                label: full,
+                                excludeSemantics: true,
+                                child: LayoutBuilder(
+                                  builder: (context, box) => _SummaryLine(
+                                    pieces: pieces,
+                                    width: box.maxWidth,
+                                    separatorStyle: ink,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                    ),
+                    Icon(Icons.chevron_right, size: 20, color: pn.inkMuted),
+                  ],
                 ),
-                Icon(Icons.chevron_right, size: 20, color: pn.inkMuted),
+                if (salesShown != null)
+                  Padding(
+                    key: const Key('detail-sales-row'),
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      l10n.detailSales(
+                        salesShown.isEmpty ? l10n.salesPerson : salesShown,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  ),
               ],
             ),
           ),

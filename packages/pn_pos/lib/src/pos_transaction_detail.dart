@@ -62,6 +62,12 @@ abstract class TransactionDetail with _$TransactionDetail {
     /// [effectiveSalesChannelId] resolves it. The customer does not carry it: picking another
     /// customer keeps the channel ([withCustomerOf]).
     @Default('') String salesChannelId,
+
+    /// The salesperson of the whole bill (Komisi Sales); `''` is none. Lines without one
+    /// of their own are booked to them. [salesName] is carried like [customerName], so the
+    /// summary row names them without a second read.
+    @Default('') String salesId,
+    String? salesName,
   }) = _TransactionDetail;
 
   const TransactionDetail._();
@@ -196,6 +202,21 @@ String nonDefaultSalesChannelName(
 /// outlet default.
 String? heldSalesChannel(TransactionDetail detail) =>
     detail.salesChannelId.isEmpty ? null : detail.salesChannelId;
+
+/// The bill's salesperson in the shape a held basket stores it: only while one is picked,
+/// with the name left out when it is not known (or empty), so a basket held before
+/// salespeople reads as having none.
+///
+/// Ported from `heldSales` in `pos-transaction-detail.ts` @ 7b014eb6. A name behind an
+/// empty id is not a salesperson.
+({String? salesId, String? salesName}) heldSales(TransactionDetail detail) {
+  if (detail.salesId.isEmpty) return (salesId: null, salesName: null);
+  final name = detail.salesName;
+  return (
+    salesId: detail.salesId,
+    salesName: (name == null || name.isEmpty) ? null : name,
+  );
+}
 
 /// Whether the transaction detail shows the channel picker, and whether the cashier may change
 /// it: shown only with customer pricing on and more than one channel to choose from; locked on

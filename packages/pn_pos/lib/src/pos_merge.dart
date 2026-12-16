@@ -39,9 +39,11 @@ bool _discountPartsFold(CartLine a, CartLine b) {
 
 /// Whether [b] can be added into [a] as one more of the same row (`plan/gabung-nota` K4).
 ///
-/// Same product **and** unit, no note on either, no flat discount on either, and the same percent
-/// discount. A noted line is a specific order and a flat discount belongs to one row's quantity
-/// (dividing it back out later would invent or lose rupiah), so neither is ever folded.
+/// Same product **and** unit, no note on either, no flat discount on either, the same percent
+/// discount, and the same salesperson (`''` counts as none, as in JavaScript). A noted line is a
+/// specific order and a flat discount belongs to one row's quantity
+/// (dividing it back out later would invent or lose rupiah), so neither is ever folded; a
+/// differently-owned line likewise, or the merged row would book two salespeople's goods to one.
 ///
 /// A line that carries a formula folds only with a line carrying the same one, and never when it
 /// has a rupiah step (#): that step is for the whole line, like a flat discount. A priced or
@@ -56,6 +58,7 @@ bool canFoldLines(CartLine a, CartLine b) =>
     b.note == null &&
     !_hasFlatDiscount(a) &&
     !_hasFlatDiscount(b) &&
+    (a.salesId ?? '') == (b.salesId ?? '') &&
     (a.discountPercent ?? 0) == (b.discountPercent ?? 0);
 
 /// Adds [incoming] to [target]: rows that fold ([canFoldLines]) have their quantities added into
@@ -263,6 +266,11 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
       // The kept basket's channel prices the merged one. A kept basket on the outlet's default
       // (no channel stored) stays there: the source's channel does not fill it in.
       salesChannelId: _filled(target.salesChannelId),
+      // Always the target's salesperson, like the channel: the source's lines that name
+      // another salesperson were stamped by the caller, so the merged bill keeps its own.
+      // No salesperson on the target, no name: a stray one would name nobody.
+      salesId: _filled(target.salesId),
+      salesName: _filled(target.salesId) == null ? null : target.salesName,
     ),
     droppedDiscount: heldBillDiscount(source),
     customerReplaced: sourceCustomer != null &&

@@ -230,23 +230,28 @@ abstract class PendingSale with _$PendingSale {
 /// ## `from_queue`
 ///
 /// Only this sender says so, and only for a sale that carries serial numbers (a line with the
-/// `serial_numbers` key, an empty list included): the server then drops a number it cannot take
-/// instead of refusing a sale whose goods already left the shop, and reports it in
-/// `serial_warnings`. Any other sale posts exactly as before, without the key (null, never
-/// false).
+/// `serial_numbers` key, an empty list included) or a salesperson (header or any line):
+/// the server then drops a number it cannot take instead of refusing a sale whose goods
+/// already left the shop, reports it in `serial_warnings`, and books a salesperson it no
+/// longer knows or has since deactivated instead of refusing the sale. Any other sale
+/// posts exactly as before, without the key (null, never false). `''` never counts: an
+/// older entry may carry it, and the header is dropped by [orAbsent] below.
 POSCheckoutDTO toCheckoutPayload(PendingSale sale, {String? openShiftId}) {
   final payload = sale.payload;
   final shiftId = sale.shiftId;
   final numbered = payload.items.any((i) => i.serialNumbers != null);
+  final hasSales = orAbsent(payload.salesId) != null ||
+      payload.items.any((i) => i.salesId != null && i.salesId!.isNotEmpty);
   return payload.copyWith(
     clientRef: sale.clientRef,
     paidAt: sale.paidAt,
     shiftId: shiftId != null && shiftId == openShiftId ? shiftId : null,
     customerId: orAbsent(payload.customerId),
+    salesId: orAbsent(payload.salesId),
     tableNumber: orAbsent(payload.tableNumber),
     queueNumber: orAbsent(payload.queueNumber),
     notes: orAbsent(payload.notes),
-    fromQueue: numbered ? true : null,
+    fromQueue: numbered || hasSales ? true : null,
   );
 }
 
@@ -330,6 +335,13 @@ PendingSale buildPendingSale({
   /// The cart's sales channel; see `buildCheckoutPayload`. Queued inside the payload, so the
   /// replay posts the channel the sale was rung up on.
   String salesChannelId = '',
+
+  /// The bill's salesperson; see `buildCheckoutPayload`. Queued inside the payload, so the
+  /// replay posts the sale it was rung up with.
+  String? salesId,
+
+  /// Whether the sales commission add-on is on at this till; see `buildCheckoutPayload`.
+  bool salesCommission = false,
 }) {
   final at = (now ?? DateTime.now()).toUtc().toIso8601String();
   final tendered = _tendered(payments);
@@ -388,6 +400,8 @@ PendingSale buildPendingSale({
       discountOverrides: discountOverrides,
       serials: serials,
       salesChannelId: salesChannelId,
+      salesId: salesId,
+      salesCommission: salesCommission,
     ),
     receipt: PendingSaleReceipt(
       outletName: outletName,

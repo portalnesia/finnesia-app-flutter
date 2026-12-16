@@ -53,6 +53,8 @@ HeldOrderDraft draft({
   num headerDiscount = 0,
   num? headerDiscountPercent,
   List<CartLine>? cartLines,
+  String? salesId,
+  String? salesName,
 }) =>
     HeldOrderDraft(
       label: label,
@@ -61,6 +63,8 @@ HeldOrderDraft draft({
       customerId: customerId,
       headerDiscount: headerDiscount,
       headerDiscountPercent: headerDiscountPercent,
+      salesId: salesId,
+      salesName: salesName,
       lines: cartLines ?? lines(),
     );
 
@@ -68,6 +72,55 @@ void main() {
   late FakeHoldOrderStore store;
 
   setUp(() => store = FakeHoldOrderStore());
+
+  // Oracle: pos-hold.test.ts "held salespeople" @ 7b014eb6.
+  group('held salespeople', () {
+    test("a held basket keeps its salesperson and the lines' salespeople",
+        () async {
+      final held = await holdOrder(
+        store,
+        draft(
+          label: 'Sales',
+          salesId: 'sls_a',
+          salesName: 'Ayu',
+          cartLines: const [
+            CartLine(
+              id: 'l1',
+              product: Product(id: 'prd_1', name: 'Kopi', unitId: 'unt_1'),
+              qty: 1,
+            ),
+            CartLine(
+              id: 'l2',
+              product: Product(id: 'prd_2', name: 'Teh', unitId: 'unt_1'),
+              qty: 1,
+              salesId: 'sls_b',
+              salesName: 'Bayu',
+            ),
+          ],
+        ),
+      );
+      expect(held.salesId, 'sls_a');
+      expect(held.salesName, 'Ayu');
+      expect(held.lines[0].salesId, isNull);
+      expect(held.lines[1].salesId, 'sls_b');
+      expect(held.lines[1].salesName, 'Bayu');
+
+      final updated = await updateHeldOrder(
+        store,
+        held.id,
+        draft(salesId: 'sls_c', salesName: 'Citra'),
+      );
+      expect(updated!.salesId, 'sls_c');
+      expect(updated.salesName, 'Citra');
+    });
+
+    test('a basket held before salespeople read as having none', () async {
+      final held = await holdOrder(store, draft());
+      expect(held.salesId, isNull);
+      expect(held.salesName, isNull);
+      expect(held.lines[0].salesId, isNull);
+    });
+  });
 
   group('held orders', () {
     test('hold and update copy cashier owner', () async {

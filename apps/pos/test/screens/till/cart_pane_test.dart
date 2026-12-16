@@ -18,15 +18,18 @@ import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/api/client.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pn_ui/src/widgets/pn_badge.dart';
+import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/till/cart_controller.dart';
+import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 import '../../support/app_harness.dart';
@@ -89,6 +92,20 @@ Finder markOf(Finder button) => find.descendant(
 
 String totalText(WidgetTester tester) =>
     tester.widget<MoneyText>(find.byKey(const Key('cart-total'))).text;
+
+final salesL10n = lookupL10n(const Locale('id'));
+
+class SalesPaneRig {
+  const SalesPaneRig({
+    required this.cart,
+    required this.detail,
+    required this.on,
+  });
+
+  final CartController cart;
+  final TransactionDetailController detail;
+  final ValueNotifier<bool> on;
+}
 
 void main() {
   group('the note on a line', () {
@@ -220,6 +237,192 @@ void main() {
         );
       },
     );
+  });
+
+  group('the line salesperson (Komisi Sales §D.3)', () {
+    SalesPaneRig salesRig({bool salesOn = true}) {
+      final r = rig();
+      final on = ValueNotifier<bool>(salesOn);
+      addTearDown(on.dispose);
+      return SalesPaneRig(cart: r.cart, detail: r.detail, on: on);
+    }
+
+    Widget salesPane(SalesPaneRig r, {SalesPickerController? picker}) =>
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: r.cart,
+              detail: r.detail,
+              onPay: () {},
+              salesOn: r.on,
+              salesPicker: picker,
+            ),
+          ),
+        );
+
+    Future<void> pumpSales(
+      WidgetTester tester,
+      SalesPaneRig r, {
+      SalesPickerController? picker,
+    }) async {
+      await tester.useSize(const Size(1000, 1400));
+      await tester.pumpWidget(salesPane(r, picker: picker));
+      await tester.pumpAndSettle();
+    }
+
+    SalesPickerController pickerFor(FakeApiTransport transport) {
+      final picker = SalesPickerController(
+        client: ApiClient(transport: transport, language: () => 'id'),
+        debounce: Duration.zero,
+      );
+      addTearDown(picker.dispose);
+      return picker;
+    }
+
+    String tooltipOf(WidgetTester tester, CartController cart) =>
+        tester.widget<IconButton>(noteButton(cart)).tooltip ?? '';
+
+    testWidgets(
+      'off: the button says Catatan, and a line sales draws nothing',
+      (tester) async {
+        final r = salesRig(salesOn: false);
+        r.cart.add(product('a'));
+        r.cart.setLineSales(r.cart.lines.single.id, id: 's_2', name: 'Tono');
+        await pumpSales(tester, r);
+
+        expect(
+          tooltipOf(tester, r.cart),
+          salesL10n.tillLineNoteFor('Produk a'),
+        );
+        expect(markOf(noteButton(r.cart)), findsNothing);
+        expect(find.textContaining('Sales: Tono'), findsNothing);
+      },
+    );
+
+    testWidgets('on: a filled button says Catatan & Sales', (tester) async {
+      final r = salesRig();
+      r.cart.add(product('a'));
+      r.cart.setLineNote(r.cart.lines.single.id, 'tanpa es');
+      await pumpSales(tester, r);
+
+      expect(tooltipOf(tester, r.cart), salesL10n.lineNoteAndSalesFilled);
+    });
+
+    testWidgets('the dot shows for a note alone', (tester) async {
+      final r = salesRig();
+      r.cart.add(product('a'));
+      await pumpSales(tester, r);
+      expect(markOf(noteButton(r.cart)), findsNothing);
+
+      r.cart.setLineNote(r.cart.lines.single.id, 'tanpa es');
+      await tester.pumpAndSettle();
+
+      expect(markOf(noteButton(r.cart)), findsOneWidget);
+      expect(tooltipOf(tester, r.cart), salesL10n.lineNoteAndSalesFilled);
+    });
+
+    testWidgets('the dot shows for a line salesperson alone', (tester) async {
+      final r = salesRig();
+      r.cart.add(product('a'));
+      await pumpSales(tester, r);
+      expect(markOf(noteButton(r.cart)), findsNothing);
+
+      r.cart.setLineSales(r.cart.lines.single.id, id: 's_2', name: 'Tono');
+      await tester.pumpAndSettle();
+
+      expect(markOf(noteButton(r.cart)), findsOneWidget);
+      expect(tooltipOf(tester, r.cart), salesL10n.lineNoteAndSalesFilled);
+      expect(find.text(salesL10n.lineSalesName('Tono')), findsOneWidget);
+    });
+
+    testWidgets('the dot shows for both, and both lines are named', (
+      tester,
+    ) async {
+      final r = salesRig();
+      r.cart.add(product('a'));
+      r.cart.setLineNote(r.cart.lines.single.id, 'tanpa es');
+      r.cart.setLineSales(r.cart.lines.single.id, id: 's_2', name: 'Tono');
+      await pumpSales(tester, r);
+
+      expect(markOf(noteButton(r.cart)), findsOneWidget);
+      expect(find.text('Catatan: tanpa es'), findsOneWidget);
+      expect(find.text(salesL10n.lineSalesName('Tono')), findsOneWidget);
+    });
+
+    testWidgets(
+      'the line under the note names its salesperson, not the bill\'s',
+      (tester) async {
+        final r = salesRig();
+        r.cart.add(product('a'));
+        r.detail.setSales('s_1', 'Sari');
+        await pumpSales(tester, r);
+
+        // The line follows the bill: the bill's row above names it, the line repeats none.
+        expect(
+          find.descendant(
+            of: find.byType(CartLineTile),
+            matching: find.textContaining('Sales:'),
+          ),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('detail-sales-row')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'picking through the note button saves note and sales together',
+      (tester) async {
+        final transport = FakeApiTransport()
+          ..respond(
+            TransportResponse(
+              status: 200,
+              headers: const {'content-type': 'application/json'},
+              body: '{"data":[{"id":"s_2","name":"Tono","type":"SALES"}]}',
+            ),
+          );
+        final r = salesRig();
+        r.cart.add(product('a'));
+        await pumpSales(tester, r, picker: pickerFor(transport));
+
+        await tester.tap(noteButton(r.cart));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('line-sales-field')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('sales-s_2')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('line-note-field')),
+          'baru',
+        );
+        await tester.tap(find.byKey(const Key('line-note-save')));
+        await tester.pumpAndSettle();
+
+        expect(r.cart.lines.single.note, 'baru');
+        expect(r.cart.lines.single.salesId, 's_2');
+        expect(find.text('Catatan: baru'), findsOneWidget);
+        expect(find.text(salesL10n.lineSalesName('Tono')), findsOneWidget);
+      },
+    );
+
+    testWidgets('at 360 dp and text 1.3x the line fits without overflow', (
+      tester,
+    ) async {
+      final r = salesRig();
+      r.cart.add(product('a'));
+      r.cart.setLineNote(r.cart.lines.single.id, 'tanpa es, pedasnya sedang');
+      r.cart.setLineSales(
+        r.cart.lines.single.id,
+        id: 's_2',
+        name: 'Tono Wulandari',
+      );
+      await tester.useSize(const Size(360, 740));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(salesPane(r));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
   });
 
   // `pos-cart-panel.tsx`'s line discount dialog: a percent field and an amount field, applied as

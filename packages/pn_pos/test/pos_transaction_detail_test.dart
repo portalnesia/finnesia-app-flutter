@@ -422,4 +422,26 @@ void main() {
       );
     });
   });
+
+  // Oracle: pos-transaction-detail.test.ts "heldSales leaves out an empty salesperson".
+  group('heldSales', () {
+    test('leaves out an empty salesperson', () {
+      expect(TransactionDetail.empty.salesId, '');
+      expect(
+          heldSales(TransactionDetail.empty), (salesId: null, salesName: null));
+      // A name without an id is not a salesperson.
+      expect(
+        heldSales(const TransactionDetail(salesId: '', salesName: 'Ayu')),
+        (salesId: null, salesName: null),
+      );
+      expect(
+        heldSales(const TransactionDetail(salesId: 'sls_a', salesName: 'Ayu')),
+        (salesId: 'sls_a', salesName: 'Ayu'),
+      );
+      expect(
+        heldSales(const TransactionDetail(salesId: 'sls_a')),
+        (salesId: 'sls_a', salesName: null),
+      );
+    });
+  });
 }

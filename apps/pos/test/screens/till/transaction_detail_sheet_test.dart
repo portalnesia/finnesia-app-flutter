@@ -7,6 +7,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,7 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
 import 'package:pos/till/cart_controller.dart';
+import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 import '../../support/app_harness.dart';
@@ -118,6 +120,8 @@ Widget rowOn(
   PromotionPermissions permissions = PromotionPermissions.none,
   double? width,
   double textScale = 1,
+  ValueListenable<bool>? salesOn,
+  SalesPickerController? salesPicker,
 }) {
   final till = cart ?? cartFor();
   controller.addListener(
@@ -132,11 +136,14 @@ Widget rowOn(
           controller.detail.customerId == controller.defaultCustomerId,
       showTableNumber: controller.showTableNumber,
       showQueueNumber: controller.showQueueNumber,
+      salesOn: salesOn,
       onOpen: () => showTransactionDetailSheet(
         context,
         controller: controller,
         cart: till,
         permissions: permissions,
+        salesOn: salesOn,
+        salesPicker: salesPicker,
       ),
     ),
   );
@@ -158,8 +165,18 @@ Future<void> openSheet(
   TransactionDetailController c, {
   CartController? cart,
   PromotionPermissions permissions = PromotionPermissions.none,
+  ValueListenable<bool>? salesOn,
+  SalesPickerController? salesPicker,
 }) async {
-  await tester.pumpWidget(rowOn(c, cart: cart, permissions: permissions));
+  await tester.pumpWidget(
+    rowOn(
+      c,
+      cart: cart,
+      permissions: permissions,
+      salesOn: salesOn,
+      salesPicker: salesPicker,
+    ),
+  );
   await tester.tap(find.byKey(const Key('transaction-detail-row')));
   await tester.pumpAndSettle();
 }
@@ -1020,6 +1037,225 @@ void main() {
         full,
       );
       handle.dispose();
+    });
+  });
+
+  group('the salesperson (Komisi Sales §D.2)', () {
+    final salesField = find.byKey(const Key('sales-field'));
+
+    SalesPickerController salesPickerFor(FakeApiTransport transport) {
+      final picker = SalesPickerController(
+        client: ApiClient(transport: transport, language: () => 'id'),
+        debounce: Duration.zero,
+      );
+      addTearDown(picker.dispose);
+      return picker;
+    }
+
+    Map<String, Object?> salesJson(String id, String name) => {
+      'id': id,
+      'name': name,
+      'type': 'SALES',
+    };
+
+    testWidgets('is not drawn while the add-on is off, picker or none', (
+      tester,
+    ) async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final off = ValueNotifier(false);
+      addTearDown(off.dispose);
+
+      await openSheet(
+        tester,
+        controller,
+        salesOn: off,
+        salesPicker: salesPickerFor(FakeApiTransport()),
+      );
+
+      expect(salesField, findsNothing);
+    });
+
+    testWidgets('sits under the customer and names nobody yet', (tester) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+
+      await openSheet(
+        tester,
+        controller,
+        salesOn: on,
+        salesPicker: salesPickerFor(FakeApiTransport()),
+      );
+
+      expect(salesField, findsOneWidget);
+      expect(find.text(l10n.noSalesPerson), findsOneWidget);
+      expect(find.text(l10n.salesPerson), findsOneWidget);
+      expect(
+        tester.getTopLeft(salesField).dy,
+        greaterThan(
+          tester.getBottomLeft(find.byKey(const Key('customer-field'))).dy,
+        ),
+      );
+    });
+
+    testWidgets('names the salesperson on the sale', (tester) async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      controller.setSales('s_1', 'Sari');
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+
+      await openSheet(
+        tester,
+        controller,
+        salesOn: on,
+        salesPicker: salesPickerFor(FakeApiTransport()),
+      );
+
+      expect(find.text('Sari'), findsOneWidget);
+      expect(find.text(l10n.noSalesPerson), findsNothing);
+    });
+
+    testWidgets('picking one calls setSales and closes the picker', (
+      tester,
+    ) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+      final salesTransport = FakeApiTransport()
+        ..respond(page([salesJson('s_1', 'Sari'), salesJson('s_2', 'Tono')]));
+
+      await openSheet(
+        tester,
+        controller,
+        salesOn: on,
+        salesPicker: salesPickerFor(salesTransport),
+      );
+      await tester.tap(salesField);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sales-search')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('sales-s_2')));
+      await tester.pumpAndSettle();
+
+      expect(controller.detail.salesId, 's_2');
+      expect(controller.detail.salesName, 'Tono');
+      expect(find.byKey(const Key('sales-search')), findsNothing);
+      expect(find.text('Tono'), findsOneWidget);
+    });
+
+    testWidgets('Tanpa Sales clears the salesperson from the sale', (
+      tester,
+    ) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      controller.setSales('s_1', 'Sari');
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+      final salesTransport = FakeApiTransport()
+        ..respond(page([salesJson('s_1', 'Sari')]));
+
+      await openSheet(
+        tester,
+        controller,
+        salesOn: on,
+        salesPicker: salesPickerFor(salesTransport),
+      );
+      await tester.tap(salesField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sales-none')));
+      await tester.pumpAndSettle();
+
+      expect(controller.detail.salesId, isEmpty);
+      expect(controller.detail.salesName, isNull);
+      expect(find.text(l10n.noSalesPerson), findsOneWidget);
+    });
+
+    testWidgets('the add-on turning on while open draws the field', (
+      tester,
+    ) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final on = ValueNotifier(false);
+      addTearDown(on.dispose);
+
+      await openSheet(
+        tester,
+        controller,
+        salesOn: on,
+        salesPicker: salesPickerFor(FakeApiTransport()),
+      );
+      expect(salesField, findsNothing);
+
+      on.value = true;
+      await tester.pumpAndSettle();
+
+      expect(salesField, findsOneWidget);
+    });
+
+    testWidgets('the summary row names the bill salesperson', (tester) async {
+      final (:controller, :transport) = rig();
+      controller.setSales('s_1', 'Sari');
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+
+      await tester.pumpWidget(rowOn(controller, salesOn: on));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(l10n.detailSales('Sari')), findsOneWidget);
+    });
+
+    testWidgets('the summary row does not name one the add-on hides', (
+      tester,
+    ) async {
+      // A held basket can carry a salesperson while the add-on is off: checkout sends
+      // none, so the row names none either (§0.2: add-on mati).
+      final (:controller, :transport) = rig();
+      controller.setSales('s_1', 'Sari');
+      final off = ValueNotifier(false);
+      addTearDown(off.dispose);
+
+      await tester.pumpWidget(rowOn(controller, salesOn: off));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Sari'), findsNothing);
+      expect(find.text('Tambah detail transaksi'), findsOneWidget);
+    });
+
+    testWidgets('the summary row fits 360 dp at text 1.3x without overflow', (
+      tester,
+    ) async {
+      final (:controller, :transport) = rig(
+        showTableNumber: true,
+        showQueueNumber: true,
+      );
+      controller.pickCustomer(
+        const TransactionDetail(
+          customerId: 'c9',
+          customerName: 'Putu Aditya Pratama',
+        ),
+      );
+      controller.setTableNumber('12');
+      controller.setQueueNumber('7');
+      controller.setMemo('tolong dibungkus');
+      controller.setSales('s_1', 'Sari Wulandari');
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+
+      await tester.pumpWidget(
+        rowOn(controller, width: 360, textScale: 1.3, salesOn: on),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('transaction-detail-row')), findsOneWidget);
     });
   });
 

@@ -4504,6 +4504,66 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Kode pairing (wajib)'**
   String get pairingCodeLabelRequired;
+
+  /// No description provided for @salesPerson.
+  ///
+  /// In id, this message translates to:
+  /// **'Sales'**
+  String get salesPerson;
+
+  /// No description provided for @noSalesPerson.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanpa Sales'**
+  String get noSalesPerson;
+
+  /// No description provided for @salesPersonSearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari sales'**
+  String get salesPersonSearch;
+
+  /// No description provided for @salesPersonEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada sales yang cocok'**
+  String get salesPersonEmpty;
+
+  /// No description provided for @detailSales.
+  ///
+  /// In id, this message translates to:
+  /// **'Sales: {name}'**
+  String detailSales(String name);
+
+  /// No description provided for @lineNoteAndSales.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan & Sales'**
+  String get lineNoteAndSales;
+
+  /// No description provided for @lineNoteAndSalesFilled.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan & Sales, sudah diisi'**
+  String get lineNoteAndSalesFilled;
+
+  /// No description provided for @lineSalesFollowsBill.
+  ///
+  /// In id, this message translates to:
+  /// **'Ikut sales nota ({name})'**
+  String lineSalesFollowsBill(String name);
+
+  /// No description provided for @lineSalesNone.
+  ///
+  /// In id, this message translates to:
+  /// **'Ikut sales nota (kosong)'**
+  String get lineSalesNone;
+
+  /// No description provided for @lineSalesName.
+  ///
+  /// In id, this message translates to:
+  /// **'Sales: {name}'**
+  String lineSalesName(String name);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

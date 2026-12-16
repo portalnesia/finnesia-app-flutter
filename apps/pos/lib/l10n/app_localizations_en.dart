@@ -2643,4 +2643,40 @@ class L10nEn extends L10n {
 
   @override
   String get pairingCodeLabelRequired => 'Pairing code (required)';
+
+  @override
+  String get salesPerson => 'Salesperson';
+
+  @override
+  String get noSalesPerson => 'No salesperson';
+
+  @override
+  String get salesPersonSearch => 'Search salespeople';
+
+  @override
+  String get salesPersonEmpty => 'No matching salesperson';
+
+  @override
+  String detailSales(String name) {
+    return 'Salesperson: $name';
+  }
+
+  @override
+  String get lineNoteAndSales => 'Note & Salesperson';
+
+  @override
+  String get lineNoteAndSalesFilled => 'Note & Salesperson, filled in';
+
+  @override
+  String lineSalesFollowsBill(String name) {
+    return 'Same as the bill ($name)';
+  }
+
+  @override
+  String get lineSalesNone => 'Same as the bill (none)';
+
+  @override
+  String lineSalesName(String name) {
+    return 'Salesperson: $name';
+  }
 }

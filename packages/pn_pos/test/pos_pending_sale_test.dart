@@ -107,6 +107,8 @@ PendingSale sale({
   PendingSaleStatus status = PendingSaleStatus.pending,
   String? error,
   int attempts = 0,
+  String? salesId,
+  String? lineSalesId,
 }) =>
     PendingSale(
       clientRef: clientRef,
@@ -122,12 +124,13 @@ PendingSale sale({
       payload: POSCheckoutDTO(
         outletId: outletId,
         transactionDate: '2026-09-11',
-        items: const [
+        items: [
           POSCheckoutItemDTO(
             productId: 'prd_1',
             unitId: 'unt_1',
             quantity: 1,
             price: 1000,
+            salesId: lineSalesId,
           ),
         ],
         payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
@@ -136,6 +139,7 @@ PendingSale sale({
         tableNumber: tableNumber,
         queueNumber: queueNumber,
         notes: notes,
+        salesId: salesId,
       ),
       receipt: receipt(),
     );
@@ -306,6 +310,25 @@ void main() {
       // two checks differ on purpose: `0` is a stated discount, absent is "not stated".
       expect(toCheckoutPayload(sale(discountAmount: 0)).discountAmount, 0);
       expect(toCheckoutPayload(sale()).discountAmount, isNull);
+    });
+
+    // Oracle: use-pos-sync.test.ts "a queued sale sends its salesperson and from_queue".
+    test('a queued sale sends its salesperson and from_queue', () {
+      final header = toCheckoutPayload(sale(salesId: 'sls_a'));
+      expect(header.salesId, 'sls_a');
+      expect(header.fromQueue, isTrue);
+
+      // A salesperson only on a line is enough to say it comes from the queue.
+      final lineOnly = toCheckoutPayload(sale(lineSalesId: 'sls_b'));
+      expect(lineOnly.toJson().containsKey('sales_id'), isFalse);
+      expect(lineOnly.items.single.salesId, 'sls_b');
+      expect(lineOnly.fromQueue, isTrue);
+
+      // A sale without any posts exactly as before (antrean lama tanpa sales_id).
+      final plain = toCheckoutPayload(sale());
+      expect(plain.toJson().containsKey('sales_id'), isFalse);
+      expect(plain.toJson().containsKey('from_queue'), isFalse);
+      expect(plain.fromQueue, isNull);
     });
   });
 
@@ -1166,6 +1189,8 @@ void main() {
       List<AppliedTransactionPromo> transactionPromotions = const [],
       List<CartDiscountOverride> discountOverrides = const [],
       String salesChannelId = '',
+      String? salesId,
+      bool salesCommission = false,
     }) =>
         buildPendingSale(
           transactionPromotions: transactionPromotions,
@@ -1189,7 +1214,44 @@ void main() {
               payments ?? [POSTenderDTO(method: 'CASH', amount: tendered)],
           now: now,
           salesChannelId: salesChannelId,
+          salesId: salesId,
+          salesCommission: salesCommission,
         );
+
+    test('queues the salesperson when the add-on is on, none when it is off',
+        () {
+      final basket = [
+        const CartLine(
+          id: 'l1',
+          product: Product(
+            id: 'p1',
+            name: 'Kopi Susu',
+            unitId: 'u1',
+            sellPrice: 15000,
+          ),
+          qty: 1,
+          salesId: 'sls_b',
+        ),
+      ];
+      final on = build(
+        basket: basket,
+        salesId: 'sls_a',
+        salesCommission: true,
+      );
+      expect(on.payload.salesId, 'sls_a');
+      expect(on.payload.items.single.salesId, 'sls_b');
+
+      final off = build(
+        basket: basket,
+        salesId: 'sls_a',
+        salesCommission: false,
+      );
+      expect(off.payload.salesId, isNull);
+      expect(off.payload.items.single.salesId, isNull);
+
+      expect(build().payload.salesId, isNull);
+      expect(build().payload.toJson().containsKey('sales_id'), isFalse);
+    });
 
     test('queues the sales channel of the cart, none when it has none', () {
       final picked = build(salesChannelId: 'ch_gofood');

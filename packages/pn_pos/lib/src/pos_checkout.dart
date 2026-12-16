@@ -73,6 +73,15 @@ POSCheckoutDTO buildCheckoutPayload({
   /// the sync carries no channels, which sends no channel and leaves the outlet's default to the
   /// server.
   String salesChannelId = '',
+
+  /// The bill's salesperson (`TransactionDetail.salesId`). Sent only while the commission
+  /// add-on is on and the id is not empty; null or `''` sends no `sales_id` key, as a
+  /// sale without one always did.
+  String? salesId,
+
+  /// Whether the sales commission add-on is on at this till. False sends no `sales_id`
+  /// on the header or any line; see `posCheckoutItem`.
+  bool salesCommission = false,
 }) {
   final hasPercent = discountPercent > 0;
   final header = posCheckoutHeader(
@@ -93,6 +102,7 @@ POSCheckoutDTO buildCheckoutPayload({
     queueNumber: orAbsent(queueNumber.trim()),
     notes: orAbsent(notes.trim()),
     salesChannelId: orAbsent(salesChannelId),
+    salesId: salesCommission ? orAbsent(salesId) : null,
     items: [
       // A plain line goes exactly as before; a priced or promoted one by its parts.
       for (final line in lines)
@@ -100,6 +110,7 @@ POSCheckoutDTO buildCheckoutPayload({
           line,
           taxEnabled: preferences?.taxEnabled == true,
           serials: serials,
+          salesCommission: salesCommission,
         ),
     ],
     payments: payments,

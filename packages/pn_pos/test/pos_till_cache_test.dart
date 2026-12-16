@@ -199,6 +199,46 @@ void main() {
     });
   });
 
+  group('sales commission parts', () {
+    test('withParts carries salesCommission and salesPeople', () {
+      final kept = const TillCache();
+      final next = kept.withParts(
+        TillCache(
+          salesCommission: TillCachePart(value: true, savedAt: at),
+          salesPeople: TillCachePart(
+            value: const [
+              Contact(id: 's1', name: 'Ayu', type: ContactType.sales)
+            ],
+            savedAt: at,
+          ),
+        ),
+      );
+      expect(next.salesCommission?.value, isTrue);
+      expect(next.salesPeople?.value.single.name, 'Ayu');
+      expect(next.isEmpty, isFalse);
+    });
+
+    test('isEmpty is false when only a sales part is kept', () {
+      expect(
+        TillCache(salesCommission: TillCachePart(value: false, savedAt: at))
+            .isEmpty,
+        isFalse,
+      );
+      expect(
+        TillCache(salesPeople: TillCachePart(value: const [], savedAt: at))
+            .isEmpty,
+        isFalse,
+      );
+    });
+
+    test('filterCachedContacts is reused for salespeople offline', () {
+      const ayu = Contact(id: 's1', name: 'Ayu', type: ContactType.sales);
+      const citra = Contact(id: 's2', name: 'Citra', type: ContactType.sales);
+      expect(filterCachedContacts(const [ayu, citra], 'citra'), [citra]);
+      expect(filterCachedContacts(const [ayu, citra], ''), [ayu, citra]);
+    });
+  });
+
   group('TillCache.withParts', () {
     test('takes the parts given and keeps the rest', () {
       final later = at.add(const Duration(hours: 1));

@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
@@ -31,8 +32,10 @@ import 'package:pos/screens/till/discount_input.dart';
 import 'package:pos/screens/till/line_discount_dialog.dart';
 import 'package:pos/screens/till/line_note_dialog.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
+import 'package:pos/screens/till/sales_picker_sheet.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
 import 'package:pos/till/cart_controller.dart';
+import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 /// The item count, and beside it the basket's sales channel when it is not the outlet's default
@@ -129,9 +132,21 @@ class CartPane extends StatelessWidget {
     this.permissions = PromotionPermissions.none,
     this.serial,
     this.payBlockedReason,
+    this.salesOn,
+    this.salesPicker,
   });
 
   final CartController cart;
+
+  /// Whether the sales commission add-on is on, read once when the till opened. While
+  /// it is on a line's note button also carries its salesperson, and a line with one of
+  /// its own names them under its note; off, neither is drawn (the checkout sends none
+  /// then, §0.2).
+  final ValueListenable<bool>? salesOn;
+
+  /// Where a line's salesperson is searched. Null: the note dialog's sales field
+  /// cannot be opened.
+  final SalesPickerController? salesPicker;
 
   /// Serial and production numbers (add-on on): a numbered line shows its numbers and opens the
   /// number dialog through [CartSerialSupport.onOpen]; an IMEI line's quantity follows its IMEIs.
@@ -177,9 +192,17 @@ class CartPane extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([cart, detail, ?permissions.changes]),
+      listenable: Listenable.merge([
+        cart,
+        detail,
+        ?permissions.changes,
+        ?salesOn,
+      ]),
       builder: (context, _) {
         final lines = cart.lines;
+        final salesBill = salesOn?.value ?? false
+            ? billSalesOf(detail.detail)
+            : null;
         return Column(
           children: [
             Padding(
@@ -210,11 +233,14 @@ class CartPane extends StatelessWidget {
               isDefaultCustomer: _isDefaultCustomer(detail),
               showTableNumber: detail.showTableNumber,
               showQueueNumber: detail.showQueueNumber,
+              salesOn: salesOn,
               onOpen: () => showTransactionDetailSheet(
                 context,
                 controller: detail,
                 cart: cart,
                 permissions: permissions,
+                salesOn: salesOn,
+                salesPicker: salesPicker,
               ),
             ),
             Expanded(
@@ -229,6 +255,9 @@ class CartPane extends StatelessWidget {
                         cart: cart,
                         permissions: permissions,
                         serial: serial,
+                        salesOn: salesOn,
+                        salesPicker: salesPicker,
+                        billSales: salesBill,
                       ),
                     ),
             ),
@@ -559,12 +588,26 @@ class CartLineTile extends StatelessWidget {
     required this.cart,
     this.permissions = PromotionPermissions.none,
     this.serial,
+    this.salesOn,
+    this.salesPicker,
+    this.billSales,
   });
 
   final CartLine line;
   final CartController cart;
   final PromotionPermissions permissions;
   final CartSerialSupport? serial;
+
+  /// Whether the sales commission add-on is on. While it is on, a line with a
+  /// salesperson of its own names them under its note: the bill's is already named by
+  /// the detail row above, and repeating it on every line would say nothing new.
+  final ValueListenable<bool>? salesOn;
+
+  /// Where the line's salesperson is searched, through its note button.
+  final SalesPickerController? salesPicker;
+
+  /// The bill's salesperson, as the note dialog names the fallback.
+  final ({String? id, String? name})? billSales;
 
   @override
   Widget build(BuildContext context) {
@@ -609,6 +652,13 @@ class CartLineTile extends StatelessWidget {
               Text(
                 '${l10n.posNote}: ${line.note}',
                 maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: muted,
+              ),
+            if ((salesOn?.value ?? false) && (line.salesId ?? '').isNotEmpty)
+              Text(
+                l10n.lineSalesName(line.salesName ?? ''),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: muted,
               ),
@@ -675,7 +725,13 @@ class CartLineTile extends StatelessWidget {
                       ? null
                       : () => cart.setQty(line.id, line.qty + 1),
                 ),
-                _NoteButton(line: line, cart: cart),
+                _NoteButton(
+                  line: line,
+                  cart: cart,
+                  salesOn: salesOn,
+                  salesPicker: salesPicker,
+                  billSales: billSales,
+                ),
                 _DiscountButton(
                   line: line,
                   cart: cart,
@@ -962,34 +1018,66 @@ void removeWithUndo(BuildContext context, CartController cart, CartLine line) {
   );
 }
 
-/// Opens the note dialog of one line. A line with a note keeps the plain button and gets the dot
-/// ([CartMark]), so the cashier can see which lines carry one without opening each.
+/// Opens the note dialog of one line, and, while the add-on is on, its salesperson
+/// with it. A line with a note or a salesperson of its own keeps the plain button and
+/// gets the dot ([CartMark]), so the cashier can see which lines carry one without
+/// opening each.
 class _NoteButton extends StatelessWidget {
-  const _NoteButton({required this.line, required this.cart});
+  const _NoteButton({
+    required this.line,
+    required this.cart,
+    this.salesOn,
+    this.salesPicker,
+    this.billSales,
+  });
 
   final CartLine line;
   final CartController cart;
+  final ValueListenable<bool>? salesOn;
+  final SalesPickerController? salesPicker;
+  final ({String? id, String? name})? billSales;
 
   Future<void> _edit(BuildContext context) async {
-    final note = await showLineNoteDialog(
+    final result = await showLineNoteDialog(
       context,
       productName: line.product.name,
       initial: line.note ?? '',
+      salesOn: salesOn,
+      salesPicker: salesPicker,
+      currentLineSales: (id: line.salesId, name: line.salesName),
+      billSales: billSales,
     );
-    if (note != null) cart.setLineNote(line.id, note);
+    if (result == null) return;
+    // Note and salesperson through the same line update the note has always taken, so
+    // saving one never rebuilds the basket behind the other (`optimization.md` §6.3).
+    cart.setLineNote(line.id, result.note);
+    switch (result.sales) {
+      case LineSalesUnchanged():
+        break;
+      case LineSalesPicked(:final id, :final name):
+        cart.setLineSales(line.id, id: id, name: name);
+      case LineSalesCleared():
+        cart.setLineSales(line.id, id: null, name: null);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final on = salesOn?.value ?? false;
     final hasNote = (line.note ?? '').isNotEmpty;
+    final hasOwnSales = (line.salesId ?? '').isNotEmpty;
+    final filled = hasNote || (on && hasOwnSales);
+    // While the add-on is on the button carries both, and its name says so; off, it is
+    // the note button it has always been.
+    final tooltip = filled
+        ? (on ? l10n.lineNoteAndSalesFilled : l10n.tillLineNoteFilled)
+        : l10n.tillLineNoteFor(line.product.name);
     return CartMark(
-      shown: hasNote,
+      shown: filled,
       child: IconButton(
         key: Key('line-note-${line.id}'),
-        tooltip: hasNote
-            ? l10n.tillLineNoteFilled
-            : l10n.tillLineNoteFor(line.product.name),
+        tooltip: tooltip,
         icon: const Icon(Icons.edit_note_outlined),
         onPressed: () => _edit(context),
       ),

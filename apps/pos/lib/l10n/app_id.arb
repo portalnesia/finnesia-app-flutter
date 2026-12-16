@@ -1614,5 +1614,36 @@
   "cashMovementReasonMissing": "Tulis untuk apa uang ini.",
   "cashMovementAccountMissing": "Pilih akun di sisi lain mutasi ini.",
   "closeShiftNotesLabelRequired": "Catatan (wajib)",
-  "pairingCodeLabelRequired": "Kode pairing (wajib)"
+  "pairingCodeLabelRequired": "Kode pairing (wajib)",
+  "salesPerson": "Sales",
+  "noSalesPerson": "Tanpa Sales",
+  "salesPersonSearch": "Cari sales",
+  "salesPersonEmpty": "Tidak ada sales yang cocok",
+  "detailSales": "Sales: {name}",
+  "@detailSales": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNoteAndSales": "Catatan & Sales",
+  "lineNoteAndSalesFilled": "Catatan & Sales, sudah diisi",
+  "lineSalesFollowsBill": "Ikut sales nota ({name})",
+  "@lineSalesFollowsBill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineSalesNone": "Ikut sales nota (kosong)",
+  "lineSalesName": "Sales: {name}",
+  "@lineSalesName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -155,6 +155,12 @@ abstract class CartLine with _$CartLine {
     /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
     String? note,
 
+    /// The salesperson of this line alone (Komisi Sales). Absent (null): the line goes to
+    /// the bill's salesperson. [salesName] rides along so the till can name them without a
+    /// second read. Null on a line stored before salespeople existed.
+    String? salesId,
+    String? salesName,
+
     /// The serial (IMEI) or production numbers of a numbered product, at most one per unit.
     /// Null on a product without numbers and on lines stored before numbers existed.
     List<CartSerial>? serials,
@@ -190,6 +196,30 @@ List<CartLine> setLineNote(List<CartLine> lines, String lineId, String? note) {
   ];
 }
 
+/// Sets a row's own salesperson, or clears it when [id] is null or `''`, so the line
+/// follows the bill's salesperson again. An empty name behind a real id clears the name
+/// too: a stale name must never sit next to a different salesperson's id.
+///
+/// Ported from `setLineSales` in `pos-cart.ts` @ 7b014eb6, where `''` is falsy.
+List<CartLine> setLineSales(
+  List<CartLine> lines,
+  String lineId, {
+  String? id,
+  String? name,
+}) {
+  final hasId = id != null && id.isNotEmpty;
+  return [
+    for (final line in lines)
+      if (line.id == lineId)
+        line.copyWith(
+          salesId: hasId ? id : null,
+          salesName: hasId && name != null && name.isNotEmpty ? name : null,
+        )
+      else
+        line,
+  ];
+}
+
 /// A line id has to be unique within the cart on screen **and** among the lines of every basket
 /// that can be put into it (resumed, merged, moved). A bare counter was not: it restarts at 0
 /// after a restart, while a basket held yesterday keeps its `line_1`, so resuming it and then
@@ -211,9 +241,15 @@ String newLineId() =>
 List<CartLine> addToCart(List<CartLine> lines, Product product) {
   // A tap only ever lands on a line that carries no note. A noted line is a specific
   // order ("tidak pedas"); folding a plain tap into it would hand the kitchen the wrong
-  // dish.
+  // dish. The same goes for a line with its own salesperson: a plain tap belongs to the
+  // bill's, so it opens a line instead. `''` counts as no salesperson (JS falsy).
   final existing = lines
-      .where((l) => l.product.id == product.id && l.note == null)
+      .where(
+        (l) =>
+            l.product.id == product.id &&
+            l.note == null &&
+            (l.salesId == null || l.salesId!.isEmpty),
+      )
       .firstOrNull;
   if (existing == null) {
     return [...lines, CartLine(id: newLineId(), product: product, qty: 1)];

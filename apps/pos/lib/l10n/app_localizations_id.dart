@@ -2630,4 +2630,40 @@ class L10nId extends L10n {
 
   @override
   String get pairingCodeLabelRequired => 'Kode pairing (wajib)';
+
+  @override
+  String get salesPerson => 'Sales';
+
+  @override
+  String get noSalesPerson => 'Tanpa Sales';
+
+  @override
+  String get salesPersonSearch => 'Cari sales';
+
+  @override
+  String get salesPersonEmpty => 'Tidak ada sales yang cocok';
+
+  @override
+  String detailSales(String name) {
+    return 'Sales: $name';
+  }
+
+  @override
+  String get lineNoteAndSales => 'Catatan & Sales';
+
+  @override
+  String get lineNoteAndSalesFilled => 'Catatan & Sales, sudah diisi';
+
+  @override
+  String lineSalesFollowsBill(String name) {
+    return 'Ikut sales nota ($name)';
+  }
+
+  @override
+  String get lineSalesNone => 'Ikut sales nota (kosong)';
+
+  @override
+  String lineSalesName(String name) {
+    return 'Sales: $name';
+  }
 }

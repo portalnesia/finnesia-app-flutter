@@ -34,6 +34,11 @@ abstract class HeldOrder with _$HeldOrder {
 
     /// The cashier who held the basket. Older baskets can have no owner.
     String? cashierId,
+
+    /// The bill's salesperson when the basket was held (Komisi Sales). Null on a basket
+    /// held before salespeople. [salesName] names them without a second read.
+    String? salesId,
+    String? salesName,
     String? customerId,
 
     /// The customer's pricing when the basket was held: their price category, discount category
@@ -88,6 +93,10 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
 
     /// The cashier who held the basket, if the session identifies one.
     String? cashierId,
+
+    /// The bill's salesperson; see [HeldOrder.salesId].
+    String? salesId,
+    String? salesName,
     String? customerId,
 
     /// The customer's pricing when the basket was held: their price category, discount category
@@ -219,6 +228,8 @@ Future<HeldOrder> holdOrder(
     label: draft.label,
     outletId: draft.outletId,
     cashierId: draft.cashierId,
+    salesId: draft.salesId,
+    salesName: draft.salesName,
     customerId: draft.customerId,
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,
@@ -289,6 +300,8 @@ Future<HeldOrder?> updateHeldOrder(
     label: draft.label,
     outletId: draft.outletId,
     cashierId: draft.cashierId,
+    salesId: draft.salesId,
+    salesName: draft.salesName,
     customerId: draft.customerId,
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,

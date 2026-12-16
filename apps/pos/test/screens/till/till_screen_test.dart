@@ -57,6 +57,7 @@ const categoriesPath = '/api/v1/master/categories';
 const productsPath = '/api/v1/products';
 const stockPath = '/api/v1/pos/stock';
 const permissionsPath = '/api/v1/team/my-permissions';
+const companyFeaturesPath = '/api/v1/company-features';
 const unitsPath = '/api/v1/master/units';
 const quickProductPath = '/api/v1/pos/products';
 const contactsPath = '/api/v1/master/contacts';
@@ -106,6 +107,15 @@ void catalog(
     ]),
   );
   http.respond(productsPath, page(products ?? [kopi, teh, jasa], next: next));
+  // The till reads the company's add-ons once when it opens (sales commission). OFF here:
+  // these cases predate the sales fields, and an empty answer would read as ON (a missing
+  // record is active), drawing fields they never expected. Answer truthfully off instead.
+  http.respond(
+    companyFeaturesPath,
+    ok([
+      {'feature_id': 'feat_sales_commission', 'is_active': false},
+    ]),
+  );
   // The opening read, and the reads after each sale the server records (a split bill is up to
   // three sales); an answer left over is never asked for.
   for (var read = 0; read < 4; read++) {
@@ -178,6 +188,14 @@ Future<void> pumpTill(
 }) async {
   useSize(tester, size, textScale);
   http.respond(permissionsPath, ok(granted));
+  // As in [catalog]: opening the till reads the add-ons once. Off, so the sales fields
+  // these cases predate stay out of the way (an empty answer would read as ON).
+  http.respond(
+    companyFeaturesPath,
+    ok([
+      {'feature_id': 'feat_sales_commission', 'is_active': false},
+    ]),
+  );
   await tester.pumpWidget(
     appWith(
       rig ?? Rig(storedSession(signedIn)),

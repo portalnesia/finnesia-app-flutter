@@ -30,6 +30,8 @@ CartLine line(
   String? note,
   num? discountPercent,
   num? discountAmount,
+  String? salesId,
+  String? salesName,
 }) =>
     CartLine(
       id: id,
@@ -38,6 +40,8 @@ CartLine line(
       note: note,
       discountPercent: discountPercent,
       discountAmount: discountAmount,
+      salesId: salesId,
+      salesName: salesName,
     );
 
 HeldOrderDraft target({
@@ -47,6 +51,8 @@ HeldOrderDraft target({
   String? queueNumber,
   num headerDiscount = 0,
   num? headerDiscountPercent,
+  String? salesId,
+  String? salesName,
 }) =>
     HeldOrderDraft(
       label: 'Tujuan',
@@ -57,6 +63,8 @@ HeldOrderDraft target({
       queueNumber: queueNumber,
       headerDiscount: headerDiscount,
       headerDiscountPercent: headerDiscountPercent,
+      salesId: salesId,
+      salesName: salesName,
       lines: const [],
     );
 
@@ -67,6 +75,8 @@ HeldOrder source({
   String? queueNumber,
   num headerDiscount = 0,
   num? headerDiscountPercent,
+  String? salesId,
+  String? salesName,
 }) =>
     HeldOrder(
       id: 'hold_src',
@@ -78,11 +88,43 @@ HeldOrder source({
       queueNumber: queueNumber,
       headerDiscount: headerDiscount,
       headerDiscountPercent: headerDiscountPercent,
+      salesId: salesId,
+      salesName: salesName,
       lines: const [],
       heldAt: '2026-01-01T00:00:00.000Z',
     );
 
 void main() {
+  // Oracle: pos-merge.test.ts "salespeople in a merge" @ 7b014eb6.
+  group('salespeople in a merge', () {
+    test('lines with different salespeople do not fold', () {
+      final a = line('a', 'p1', salesId: 'sls_a', salesName: 'Ayu');
+      final b = line('b', 'p1', salesId: 'sls_b', salesName: 'Bayu');
+      expect(canFoldLines(a, b), isFalse);
+      expect(canFoldLines(a, line('c', 'p1')), isFalse);
+      expect(canFoldLines(a, line('d', 'p1', salesId: 'sls_a')), isTrue);
+      expect(
+          canFoldLines(line('e', 'p1'), line('f', 'p1', salesId: '')), isTrue);
+      expect(mergeLines([a], [b]), hasLength(2));
+    });
+
+    test('merged header keeps the target salesperson', () {
+      final header = mergeHeldHeader(
+        target(salesId: 'sls_t', salesName: 'Target'),
+        source(salesId: 'sls_s', salesName: 'Source'),
+      ).header;
+      expect(header.salesId, 'sls_t');
+      expect(header.salesName, 'Target');
+      // A target without one stays without: the source's lines are stamped by the caller.
+      final empty = mergeHeldHeader(
+        target(),
+        source(salesId: 'sls_s', salesName: 'Source'),
+      ).header;
+      expect(empty.salesId, isNull);
+      expect(empty.salesName, isNull);
+    });
+  });
+
   group('canFoldLines', () {
     test('folds the same product with nothing special on either line', () {
       expect(canFoldLines(line('1', 'a'), line('2', 'a')), isTrue);

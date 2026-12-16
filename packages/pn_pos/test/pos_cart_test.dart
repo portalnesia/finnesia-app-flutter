@@ -314,6 +314,44 @@ void main() {
     });
   });
 
+  group('line salespeople', () {
+    final kopi = product(id: 'prd_1');
+
+    test('a tap does not fold into a line with its own salesperson', () {
+      // Oracle: pos-sales.test.ts "does not fold a tap into a line with its own salesperson".
+      final own = CartLine(
+        id: 'a',
+        product: kopi,
+        qty: 1,
+        salesId: 'sls_b',
+        salesName: 'Bayu',
+      );
+      final tapped = addToCart([own], own.product);
+      expect(tapped, hasLength(2));
+      expect(tapped[0], own);
+      expect(tapped[1].salesId, isNull);
+      expect(addToCart([CartLine(id: 'b', product: kopi, qty: 1)], kopi)[0].qty,
+          2);
+    });
+
+    test('setLineSales sets, and empty id clears both fields', () {
+      final lines = [
+        CartLine(id: 'a', product: kopi, qty: 1),
+        CartLine(id: 'b', product: kopi, qty: 1),
+      ];
+      final set = setLineSales(lines, 'a', id: 'sls_a', name: 'Ayu');
+      expect(set[0].salesId, 'sls_a');
+      expect(set[0].salesName, 'Ayu');
+      expect(set[1], lines[1]);
+      final cleared = setLineSales(set, 'a', id: '');
+      expect(cleared[0].salesId, isNull);
+      expect(cleared[0].salesName, isNull);
+      final nulled = setLineSales(set, 'a');
+      expect(nulled[0].salesId, isNull);
+      expect(nulled[0].salesName, isNull);
+    });
+  });
+
   group('bill discount', () {
     test('a percent resolves against the base and carries the percent', () {
       final r = resolveBillDiscount(const BillDiscount(percent: 10), 50000);

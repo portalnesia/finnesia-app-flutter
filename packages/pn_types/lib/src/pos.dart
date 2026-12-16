@@ -341,6 +341,11 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
     /// it.
     @JsonKey(name: 'excludes_header_discount') bool? excludesHeaderDiscount,
 
+    /// This line's own salesperson (Komisi Sales). Absent: the line follows the bill's
+    /// `sales_id`. Before [serialNumbers]: that key must stay the last field so a line
+    /// without numbers keeps the payload it had.
+    @JsonKey(name: 'sales_id') String? salesId,
+
     /// The numbers sold on the line. Null: the key is not written (a product without numbers,
     /// or the add-on off). `[]`: written, so the server knows the till knows numbers and the
     /// line has none. Keep it the last field: the payload of a line without numbers must stay
@@ -392,6 +397,10 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     /// The sales channel of the cart. Absent: the outlet's default channel, else Langsung (an
     /// older device never sends it).
     @JsonKey(name: 'sales_channel_id') String? salesChannelId,
+
+    /// The salesperson of the whole bill (Komisi Sales). Absent: no salesperson. Ignored
+    /// while the add-on is off, so the till leaves the key off then.
+    @JsonKey(name: 'sales_id') String? salesId,
 
     /// The transaction promotions, in order; the server works out their amounts.
     List<POSAppliedPromotionInput>? promotions,

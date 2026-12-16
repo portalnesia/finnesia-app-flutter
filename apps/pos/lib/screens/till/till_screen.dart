@@ -66,6 +66,8 @@ import 'package:pos/till/catalog_controller.dart';
 import 'package:pos/till/hold_controller.dart';
 import 'package:pos/till/pricing_sync.dart';
 import 'package:pos/till/quick_create_access.dart';
+import 'package:pos/till/sales_commission_feature.dart';
+import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/scan_buffer.dart';
 import 'package:pos/till/serial_sync.dart';
 import 'package:pos/till/till_copy.dart';
@@ -122,6 +124,8 @@ class _TillScreenState extends State<TillScreen> {
   QueueSync? _queueSync;
   TillCopy? _copy;
   TillRefresh? _tillRefresh;
+  SalesCommissionFeature? _salesFeature;
+  SalesPickerController? _salesPicker;
   Timer? _minute;
 
   /// The company's POS settings in use: the gate's, until a refresh reads them again.
@@ -172,6 +176,17 @@ class _TillScreenState extends State<TillScreen> {
     } else {
       unawaited(_preferencesFromCopy());
     }
+    // The sales commission add-on, read once now: the sales fields and checkout read
+    // [SalesCommissionFeature.isOn], so it is a listenable held here, not a request per
+    // render or per line. A failed read answers what was kept (or off), and the till
+    // sells the same either way; nothing is awaited, so the first draw never waits.
+    final salesFeature = SalesCommissionFeature(
+      api: services.client,
+      copy: copy,
+    );
+    _salesFeature = salesFeature;
+    _salesPicker = SalesPickerController(client: services.client, copy: copy);
+    unawaited(salesFeature.read(now: DateTime.now()));
     final cart = CartController(
       analytics: services.analytics,
       preferences: _preferences,
@@ -561,6 +576,8 @@ class _TillScreenState extends State<TillScreen> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _access?.removeListener(_applyAccess);
     _access?.dispose();
+    _salesPicker?.dispose();
+    _salesFeature?.dispose();
     _search.dispose();
     _hold?.dispose();
     _detail?.dispose();
@@ -1017,6 +1034,8 @@ class _TillScreenState extends State<TillScreen> {
           cashierName: current.user?.name,
           outletName: outletName,
           detail: _detail!.detail,
+          salesId: _detail!.detail.salesId,
+          salesCommission: _salesFeature?.isOn.value ?? false,
           // The effective channel, the outlet's default included: what the basket was priced on.
           salesChannelId: cart.salesChannelId,
           onCancel: () => Navigator.of(context).pop(),
@@ -1331,6 +1350,8 @@ class _TillScreenState extends State<TillScreen> {
                     onMove: _moveLines,
                     onPrintBill: _printBill,
                     serial: _serialSupport,
+                    salesOn: _salesFeature?.isOn,
+                    salesPicker: _salesPicker,
                     payBlockedReason: cart.lines.isEmpty
                         ? null
                         : _payBlockedReason(cart.lines),
@@ -1353,6 +1374,8 @@ class _TillScreenState extends State<TillScreen> {
                 onPrintBill: _printBill,
                 serialChanges: _serialSync,
                 serial: () => _serialSupport,
+                salesOn: _salesFeature?.isOn,
+                salesPicker: _salesPicker,
                 payBlockedReason: () =>
                     cart.lines.isEmpty ? null : _payBlockedReason(cart.lines),
               ),
@@ -1579,6 +1602,8 @@ class _SummaryBar extends StatelessWidget {
     required this.serialChanges,
     required this.serial,
     required this.payBlockedReason,
+    this.salesOn,
+    this.salesPicker,
   });
 
   /// The serial sync, when there is one: the sheet's rows of numbers and the Pay gate follow it.
@@ -1587,6 +1612,10 @@ class _SummaryBar extends StatelessWidget {
   /// Read live inside the sheet, like [access]: the add-on and the gate change while it is open.
   final CartSerialSupport? Function() serial;
   final String? Function() payBlockedReason;
+
+  /// The sales commission add-on and its picker, for the cart sheet this bar opens.
+  final ValueListenable<bool>? salesOn;
+  final SalesPickerController? salesPicker;
 
   final CartController cart;
   final TransactionDetailController detail;
@@ -1625,6 +1654,8 @@ class _SummaryBar extends StatelessWidget {
                 onSplit: onSplit,
                 onPrintBill: onPrintBill,
                 serial: serial(),
+                salesOn: salesOn,
+                salesPicker: salesPicker,
                 payBlockedReason: payBlockedReason(),
                 onMove: () async {
                   await onMove();

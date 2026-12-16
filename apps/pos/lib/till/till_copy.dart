@@ -65,6 +65,8 @@ class TillCopy {
     List<Contact>? customers,
     Contact? defaultCustomer,
     POSPreferences? preferences,
+    bool? salesCommission,
+    List<Contact>? salesPeople,
   }) async {
     final store = this.store;
     if (store == null || !_usable || _closed) return;
@@ -78,6 +80,8 @@ class TillCopy {
       customers: part(customers),
       defaultCustomer: part(defaultCustomer),
       preferences: part(preferences),
+      salesCommission: part(salesCommission),
+      salesPeople: part(salesPeople),
     );
     _kept = _kept.withParts(parts);
     await store.write(companyId, outletId, parts);

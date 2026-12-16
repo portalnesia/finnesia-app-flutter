@@ -49,6 +49,12 @@ mixin _$TransactionDetail {
   /// customer keeps the channel ([withCustomerOf]).
   String get salesChannelId;
 
+  /// The salesperson of the whole bill (Komisi Sales); `''` is none. Lines without one
+  /// of their own are booked to them. [salesName] is carried like [customerName], so the
+  /// summary row names them without a second read.
+  String get salesId;
+  String? get salesName;
+
   /// Create a copy of TransactionDetail
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -86,7 +92,11 @@ mixin _$TransactionDetail {
                 other.customerDiscountFormula ==
                     _this.customerDiscountFormula) &&
             (identical(other.salesChannelId, _this.salesChannelId) ||
-                other.salesChannelId == _this.salesChannelId));
+                other.salesChannelId == _this.salesChannelId) &&
+            (identical(other.salesId, _this.salesId) ||
+                other.salesId == _this.salesId) &&
+            (identical(other.salesName, _this.salesName) ||
+                other.salesName == _this.salesName));
   }
 
   @override
@@ -102,13 +112,15 @@ mixin _$TransactionDetail {
         _this.customerPriceCategoryId,
         _this.customerDiscountCategoryId,
         _this.customerDiscountFormula,
-        _this.salesChannelId);
+        _this.salesChannelId,
+        _this.salesId,
+        _this.salesName);
   }
 
   @override
   String toString() {
     final _this = this as TransactionDetail;
-    return 'TransactionDetail(customerId: ${_this.customerId}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, salesChannelId: ${_this.salesChannelId})';
+    return 'TransactionDetail(customerId: ${_this.customerId}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, salesChannelId: ${_this.salesChannelId}, salesId: ${_this.salesId}, salesName: ${_this.salesName})';
   }
 }
 
@@ -127,7 +139,9 @@ abstract mixin class $TransactionDetailCopyWith<$Res> {
       String customerPriceCategoryId,
       String customerDiscountCategoryId,
       String? customerDiscountFormula,
-      String salesChannelId});
+      String salesChannelId,
+      String salesId,
+      String? salesName});
 }
 
 /// @nodoc
@@ -152,6 +166,8 @@ class _$TransactionDetailCopyWithImpl<$Res>
     Object? customerDiscountCategoryId = null,
     Object? customerDiscountFormula = freezed,
     Object? salesChannelId = null,
+    Object? salesId = null,
+    Object? salesName = freezed,
   }) {
     return _then(TransactionDetail(
       customerId: null == customerId
@@ -190,6 +206,14 @@ class _$TransactionDetailCopyWithImpl<$Res>
           ? _self.salesChannelId
           : salesChannelId // ignore: cast_nullable_to_non_nullable
               as String,
+      salesId: null == salesId
+          ? _self.salesId
+          : salesId // ignore: cast_nullable_to_non_nullable
+              as String,
+      salesName: freezed == salesName
+          ? _self.salesName
+          : salesName // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -296,7 +320,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             String customerPriceCategoryId,
             String customerDiscountCategoryId,
             String? customerDiscountFormula,
-            String salesChannelId)?
+            String salesChannelId,
+            String salesId,
+            String? salesName)?
         $default, {
     required TResult orElse(),
   }) {
@@ -312,7 +338,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
-            _that.salesChannelId);
+            _that.salesChannelId,
+            _that.salesId,
+            _that.salesName);
       case _:
         return orElse();
     }
@@ -342,7 +370,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             String customerPriceCategoryId,
             String customerDiscountCategoryId,
             String? customerDiscountFormula,
-            String salesChannelId)
+            String salesChannelId,
+            String salesId,
+            String? salesName)
         $default,
   ) {
     final _that = this;
@@ -357,7 +387,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
-            _that.salesChannelId);
+            _that.salesChannelId,
+            _that.salesId,
+            _that.salesName);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -386,7 +418,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             String customerPriceCategoryId,
             String customerDiscountCategoryId,
             String? customerDiscountFormula,
-            String salesChannelId)?
+            String salesChannelId,
+            String salesId,
+            String? salesName)?
         $default,
   ) {
     final _that = this;
@@ -401,7 +435,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
             _that.customerDiscountFormula,
-            _that.salesChannelId);
+            _that.salesChannelId,
+            _that.salesId,
+            _that.salesName);
       case _:
         return null;
     }
@@ -420,7 +456,9 @@ class _TransactionDetail extends TransactionDetail {
       this.customerPriceCategoryId = '',
       this.customerDiscountCategoryId = '',
       this.customerDiscountFormula,
-      this.salesChannelId = ''})
+      this.salesChannelId = '',
+      this.salesId = '',
+      this.salesName})
       : super._();
 
   /// The picked customer, or `''` for none. The source's `customerId: ''`.
@@ -473,6 +511,15 @@ class _TransactionDetail extends TransactionDetail {
   @JsonKey()
   final String salesChannelId;
 
+  /// The salesperson of the whole bill (Komisi Sales); `''` is none. Lines without one
+  /// of their own are booked to them. [salesName] is carried like [customerName], so the
+  /// summary row names them without a second read.
+  @override
+  @JsonKey()
+  final String salesId;
+  @override
+  final String? salesName;
+
   /// Create a copy of TransactionDetail
   /// with the given fields replaced by the non-null parameter values.
   @override
@@ -507,7 +554,10 @@ class _TransactionDetail extends TransactionDetail {
                     other.customerDiscountFormula, customerDiscountFormula) ||
                 other.customerDiscountFormula == customerDiscountFormula) &&
             (identical(other.salesChannelId, salesChannelId) ||
-                other.salesChannelId == salesChannelId));
+                other.salesChannelId == salesChannelId) &&
+            (identical(other.salesId, salesId) || other.salesId == salesId) &&
+            (identical(other.salesName, salesName) ||
+                other.salesName == salesName));
   }
 
   @override
@@ -522,12 +572,14 @@ class _TransactionDetail extends TransactionDetail {
         customerPriceCategoryId,
         customerDiscountCategoryId,
         customerDiscountFormula,
-        salesChannelId);
+        salesChannelId,
+        salesId,
+        salesName);
   }
 
   @override
   String toString() {
-    return 'TransactionDetail(customerId: $customerId, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, salesChannelId: $salesChannelId)';
+    return 'TransactionDetail(customerId: $customerId, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, salesChannelId: $salesChannelId, salesId: $salesId, salesName: $salesName)';
   }
 }
 
@@ -548,7 +600,9 @@ abstract mixin class _$TransactionDetailCopyWith<$Res>
       String customerPriceCategoryId,
       String customerDiscountCategoryId,
       String? customerDiscountFormula,
-      String salesChannelId});
+      String salesChannelId,
+      String salesId,
+      String? salesName});
 }
 
 /// @nodoc
@@ -573,6 +627,8 @@ class __$TransactionDetailCopyWithImpl<$Res>
     Object? customerDiscountCategoryId = null,
     Object? customerDiscountFormula = freezed,
     Object? salesChannelId = null,
+    Object? salesId = null,
+    Object? salesName = freezed,
   }) {
     return _then(_TransactionDetail(
       customerId: null == customerId
@@ -611,6 +667,14 @@ class __$TransactionDetailCopyWithImpl<$Res>
           ? _self.salesChannelId
           : salesChannelId // ignore: cast_nullable_to_non_nullable
               as String,
+      salesId: null == salesId
+          ? _self.salesId
+          : salesId // ignore: cast_nullable_to_non_nullable
+              as String,
+      salesName: freezed == salesName
+          ? _self.salesName
+          : salesName // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }

@@ -1162,5 +1162,36 @@
   "cashMovementReasonMissing": "Say what the money was for.",
   "cashMovementAccountMissing": "Pick the account on the other side of this movement.",
   "closeShiftNotesLabelRequired": "Note (required)",
-  "pairingCodeLabelRequired": "Pairing code (required)"
+  "pairingCodeLabelRequired": "Pairing code (required)",
+  "salesPerson": "Salesperson",
+  "noSalesPerson": "No salesperson",
+  "salesPersonSearch": "Search salespeople",
+  "salesPersonEmpty": "No matching salesperson",
+  "detailSales": "Salesperson: {name}",
+  "@detailSales": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNoteAndSales": "Note & Salesperson",
+  "lineNoteAndSalesFilled": "Note & Salesperson, filled in",
+  "lineSalesFollowsBill": "Same as the bill ({name})",
+  "@lineSalesFollowsBill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineSalesNone": "Same as the bill (none)",
+  "lineSalesName": "Salesperson: {name}",
+  "@lineSalesName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

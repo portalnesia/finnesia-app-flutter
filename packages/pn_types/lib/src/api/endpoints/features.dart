@@ -5,14 +5,18 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import '../../company_feature.dart';
 import '../endpoint.dart';
 import '../parsers.dart';
 
 /// `finnesia-monorepo/packages/shared/src/api/all-endpoints/features.ts`
 abstract final class FeaturesApi {
-  // untyped: CompanyFeature is not ported yet
-  static final company = ReadEndpoint<Object?>(
+  // Null when the company holds no add-on records: a Go nil slice marshals to `null`,
+  // which still has to read as "none listed", like `shiftsCashMovements`.
+  static final company = ReadEndpoint<List<CompanyFeature>>(
     '/api/v1/company-features',
-    parseRaw,
+    (data) => data == null
+        ? <CompanyFeature>[]
+        : parseList(CompanyFeature.fromJson)(data),
   );
 }

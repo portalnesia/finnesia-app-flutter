@@ -2371,6 +2371,74 @@ void main() {
     });
   });
 
+  // Oracle: pos-promotion.test.ts "posCheckoutItem sends sales_id ..." @ 7b014eb6.
+  group('posCheckoutItem - salespeople', () {
+    test('sends sales_id only when the add-on is on and the line has one', () {
+      final own = line('a').copyWith(salesId: 'sls_a', salesName: 'Ayu');
+      expect(
+        posCheckoutItem(own, taxEnabled: false, salesCommission: true).salesId,
+        'sls_a',
+      );
+      expect(
+        posCheckoutItem(own, taxEnabled: false, salesCommission: true)
+            .toJson()['sales_id'],
+        'sls_a',
+      );
+      final off =
+          posCheckoutItem(own, taxEnabled: false, salesCommission: false);
+      expect(off.salesId, isNull);
+      expect(off.toJson().containsKey('sales_id'), isFalse);
+      final buttoned = posCheckoutItem(own, taxEnabled: false);
+      expect(buttoned.toJson().containsKey('sales_id'), isFalse);
+      expect(
+        posCheckoutItem(line('b'), taxEnabled: false, salesCommission: true)
+            .toJson()
+            .containsKey('sales_id'),
+        isFalse,
+      );
+      // A promoted line sends it too.
+      final promoted = line('c').copyWith(
+        salesId: 'sls_a',
+        promotions: const [
+          AppliedLinePromo(
+            promotionId: 'pr_1',
+            name: 'P',
+            formula: '10',
+            sequence: 1,
+            discountAmount: 1500,
+            allowOtherDiscounts: true,
+          ),
+        ],
+      );
+      expect(
+        posCheckoutItem(promoted, taxEnabled: false, salesCommission: true)
+            .salesId,
+        'sls_a',
+      );
+    });
+
+    test('without a salesperson keeps the old payload key for key', () {
+      final plain = line('a', qty: 2).copyWith(
+        discountPercent: 10,
+        note: 'tanpa gula',
+        product: product(taxId: 'tax_1'),
+      );
+      final old = jsonEncode(posCheckoutItem(plain, taxEnabled: true));
+      expect(
+        jsonEncode(
+            posCheckoutItem(plain, taxEnabled: true, salesCommission: true)),
+        old,
+      );
+      // The bill's salesperson is not a line's own: nothing is stamped onto the line payload.
+      final withName = plain.copyWith(salesName: 'Ayu');
+      expect(
+        jsonEncode(
+            posCheckoutItem(withName, taxEnabled: true, salesCommission: true)),
+        old,
+      );
+    });
+  });
+
   // `pos-promotion.test.ts` "posCheckoutItem" (numbers) and "posCheckoutItem: bundle components".
   group('posCheckoutItem - serial numbers', () {
     final phoneProduct =

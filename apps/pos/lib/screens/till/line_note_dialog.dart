@@ -5,32 +5,127 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/till/sales_picker_sheet.dart';
+import 'package:pos/till/sales_picker_controller.dart';
 
-/// Asks for the note on one basket line ("tidak pedas"). Resolves to the text typed (possibly
-/// empty, which clears the note), or null when the cashier changed their mind.
+/// What saving the note dialog does to a line's salesperson, beside the note itself.
 ///
-/// [initial] is the note the line already has. The field takes focus as the dialog opens, so the
-/// cashier can type straight away.
-Future<String?> showLineNoteDialog(
+/// Sealed, not a nullable pair: leaving it alone, naming one, and clearing it are three
+/// different answers, and the caller must not guess which one a missing id means.
+sealed class LineSalesChange {
+  const LineSalesChange();
+}
+
+/// The salesperson stays as it is on the line.
+final class LineSalesUnchanged extends LineSalesChange {
+  const LineSalesUnchanged();
+
+  @override
+  bool operator ==(Object other) => other is LineSalesUnchanged;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// The cashier named this salesperson for the line.
+final class LineSalesPicked extends LineSalesChange {
+  const LineSalesPicked({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LineSalesPicked && other.id == id && other.name == name;
+
+  @override
+  int get hashCode => Object.hash(id, name);
+}
+
+/// The cashier cleared the line's salesperson: the line follows the bill again.
+final class LineSalesCleared extends LineSalesChange {
+  const LineSalesCleared();
+
+  @override
+  bool operator ==(Object other) => other is LineSalesCleared;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+}
+
+/// What the note dialog answers on save: the note typed (possibly empty, which clears
+/// it) and what happened to the line's salesperson. Null when the cashier changed
+/// their mind, and then neither is applied.
+class LineNoteResult {
+  const LineNoteResult({required this.note, required this.sales});
+
+  final String note;
+  final LineSalesChange sales;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LineNoteResult && other.note == note && other.sales == sales;
+
+  @override
+  int get hashCode => Object.hash(note, sales);
+}
+
+/// Asks for the note on one basket line ("tidak pedas"), and, while the sales
+/// commission add-on is on, for the line's own salesperson.
+///
+/// [initial] is the note the line already has; the field takes focus as the dialog
+/// opens, so the cashier can type straight away. Without the add-on ([salesOn] off or
+/// absent) the dialog is only the note field, exactly as it was.
+///
+/// The salesperson field names who the line is booked to now: its own, or that it
+/// follows the bill's. Tapping it opens the picker and the dialog stays open behind
+/// it, so a note half typed is not lost to a salesperson. Saving applies note and
+/// salesperson together; cancelling applies neither.
+Future<LineNoteResult?> showLineNoteDialog(
   BuildContext context, {
   required String productName,
   String initial = '',
-}) => showDialog<String>(
+  ValueListenable<bool>? salesOn,
+  SalesPickerController? salesPicker,
+  ({String? id, String? name})? currentLineSales,
+  ({String? id, String? name})? billSales,
+}) => showDialog<LineNoteResult>(
   context: context,
-  builder: (context) =>
-      _LineNoteDialog(productName: productName, initial: initial),
+  builder: (context) => _LineNoteDialog(
+    productName: productName,
+    initial: initial,
+    salesOn: salesOn,
+    salesPicker: salesPicker,
+    currentLineSales: currentLineSales,
+    billSales: billSales,
+  ),
 );
 
 class _LineNoteDialog extends StatefulWidget {
-  const _LineNoteDialog({required this.productName, required this.initial});
+  const _LineNoteDialog({
+    required this.productName,
+    required this.initial,
+    this.salesOn,
+    this.salesPicker,
+    this.currentLineSales,
+    this.billSales,
+  });
 
   final String productName;
   final String initial;
+  final ValueListenable<bool>? salesOn;
+  final SalesPickerController? salesPicker;
+  final ({String? id, String? name})? currentLineSales;
+  final ({String? id, String? name})? billSales;
 
   @override
   State<_LineNoteDialog> createState() => _LineNoteDialogState();
@@ -38,6 +133,7 @@ class _LineNoteDialog extends StatefulWidget {
 
 class _LineNoteDialogState extends State<_LineNoteDialog> {
   late final _note = TextEditingController(text: widget.initial);
+  ({String? id, String? name})? _picked;
 
   @override
   void dispose() {
@@ -45,29 +141,122 @@ class _LineNoteDialogState extends State<_LineNoteDialog> {
     super.dispose();
   }
 
-  void _save() => Navigator.of(context).pop(_note.text);
+  /// The salesperson the line is booked to in this dialog: the pick made here, else
+  /// the one the line already has.
+  ({String? id, String? name}) get _shown =>
+      _picked ?? widget.currentLineSales ?? (id: null, name: null);
+
+  LineSalesChange get _change => switch (_picked) {
+    null => const LineSalesUnchanged(),
+    (:final id, :final name) when id != null && id.isNotEmpty =>
+      LineSalesPicked(id: id, name: name ?? ''),
+    _ => const LineSalesCleared(),
+  };
+
+  Future<void> _openPicker() async {
+    final picker = widget.salesPicker;
+    if (picker == null) return;
+    final picked = await showSalesPickerSheet(context, picker: picker);
+    if (!mounted) return;
+    switch (picked) {
+      case SalesPicked(:final id, :final name):
+        setState(() => _picked = (id: id, name: name));
+      case SalesCleared():
+        setState(() => _picked = (id: null, name: null));
+      case null:
+        break;
+    }
+  }
+
+  void _save() =>
+      Navigator.of(context)
+          .pop(LineNoteResult(note: _note.text, sales: _change));
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final pn = context.pn;
+    final theme = Theme.of(context).textTheme;
+    final salesOn = widget.salesOn?.value ?? false;
+    final shown = _shown;
+    final ownId = shown.id;
+    final ownName = shown.name;
+    final hasOwn = (ownId ?? '').isNotEmpty;
+    final bill = widget.billSales;
+    final billName = bill?.name;
+    final followsBill = !hasOwn
+        ? (billName == null || billName.isEmpty
+              ? l10n.lineSalesNone
+              : l10n.lineSalesFollowsBill(billName))
+        : null;
+
     return AlertDialog(
       constraints: PnDialog.form,
       title: Text(l10n.tillLineNote),
-      content: TextField(
-        key: const Key('line-note-field'),
-        controller: _note,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.done,
-        // The limit the checkout takes; the server rejects a longer note.
-        maxLength: maxLineNoteLength,
-        inputFormatters: [LengthLimitingTextInputFormatter(maxLineNoteLength)],
-        decoration: InputDecoration(
-          labelText: l10n.tillLineNoteLabel,
-          hintText: l10n.tillLineNoteHint,
-          helperText: widget.productName,
-        ),
-        onSubmitted: (_) => _save(),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('line-note-field'),
+            controller: _note,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            // The limit the checkout takes; the server rejects a longer note.
+            maxLength: maxLineNoteLength,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(maxLineNoteLength),
+            ],
+            decoration: InputDecoration(
+              labelText: l10n.tillLineNoteLabel,
+              hintText: l10n.tillLineNoteHint,
+              helperText: widget.productName,
+            ),
+            onSubmitted: (_) => _save(),
+          ),
+          if (salesOn) ...[
+            const SizedBox(height: 16),
+            // The field the note field's twin: one tap target that opens the picker,
+            // naming who the line is booked to. Its words are the bill's when the line
+            // has none of its own, which is what an unset salesperson means.
+            Material(
+              color: pn.surfaceMuted,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(PnRadius.control),
+                side: BorderSide(color: pn.border),
+              ),
+              child: InkWell(
+                key: const Key('line-sales-field'),
+                onTap: widget.salesPicker == null ? null : _openPicker,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: PnTouch.primary),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          followsBill ??
+                              (ownName == null || ownName.isEmpty
+                                  ? l10n.salesPerson
+                                  : ownName),
+                          style: hasOwn
+                              ? theme.titleSmall
+                              : theme.bodyMedium!.copyWith(color: pn.inkMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Icon(Icons.arrow_drop_down, color: pn.inkMuted),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
       actions: [
         TextButton(

@@ -41,6 +41,8 @@ const budi = Contact(
   priceCategoryId: 'pc_1',
 );
 
+const sari = Contact(id: 's_1', name: 'Sari', type: ContactType.sales);
+
 TillCache everything(DateTime savedAt) => TillCache(
   categories: TillCachePart(
     value: const [Category(id: 'cat_1', name: 'Minuman')],
@@ -58,6 +60,8 @@ TillCache everything(DateTime savedAt) => TillCache(
     ),
     savedAt: savedAt,
   ),
+  salesCommission: TillCachePart(value: true, savedAt: savedAt),
+  salesPeople: TillCachePart(value: const [sari], savedAt: savedAt),
 );
 
 Future<Database> memoryDb() async {
@@ -111,7 +115,7 @@ void main() {
     );
     expect(read.products, everything(at).products);
     // One row per part, not one per write.
-    expect(await db.query('till_cache'), hasLength(6));
+    expect(await db.query('till_cache'), hasLength(8));
   });
 
   test('clearAll removes every company', () async {
@@ -165,6 +169,48 @@ void main() {
     expect(read.products, isNull);
     expect(read.stock, isNull);
     expect(read.categories, everything(at).categories);
+  });
+
+  // Komisi Sales parts read like every other part; a broken one is left out alone, and an
+  // off status comes back off rather than as nothing kept.
+  test('a broken sales part reads as not kept, the rest still read', () async {
+    final db = await memoryDb();
+    final store = SqliteTillCacheStore(() async => db);
+    await store.write('co_1', 'out_1', everything(at));
+    await db.update(
+      'till_cache',
+      {'payload': '{broken'},
+      where: 'part = ?',
+      whereArgs: ['sales_commission'],
+    );
+    await db.update(
+      'till_cache',
+      {'payload': '{"not":"a list"}'},
+      where: 'part = ?',
+      whereArgs: ['sales_people'],
+    );
+
+    final read = await store.read('co_1', 'out_1');
+
+    expect(read.salesCommission, isNull);
+    expect(read.salesPeople, isNull);
+    expect(read.products, everything(at).products);
+  });
+
+  test('an off sales commission comes back off, not as nothing kept', () async {
+    final db = await memoryDb();
+    final store = SqliteTillCacheStore(() async => db);
+
+    await store.write(
+      'co_1',
+      'out_1',
+      TillCache(salesCommission: TillCachePart(value: false, savedAt: at)),
+    );
+
+    expect(
+      (await store.read('co_1', 'out_1')).salesCommission,
+      TillCachePart<bool>(value: false, savedAt: at),
+    );
   });
 
   // One statement for the read, whatever the number of parts (`optimization.md`).
