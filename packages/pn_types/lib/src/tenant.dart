@@ -64,16 +64,31 @@ abstract class CompanyRef with _$CompanyRef {
       _$CompanyRefFromJson(json);
 }
 
-/// The outlet a device was paired to, as the Menu names it.
-///
-/// Ported from `Outlet` in `finnesia-monorepo/packages/types/src/tenant.ts`, partially
-/// (`project.md` §2.2). The session stores the outlet's id, not its name, and a cashier
-/// checking where the tablet is pointed should not be shown a ULID (`menu-page.tsx`). The
-/// rest of the record (branch, warehouses, per-outlet cash account, quota flags) is not read
-/// by any till screen.
+@JsonEnum(valueField: 'wire')
+enum OutletShiftMode {
+  sharedDrawer('SHARED_DRAWER'),
+  perCashier('PER_CASHIER');
+
+  const OutletShiftMode(this.wire);
+
+  final String wire;
+}
+
+/// The paired outlet's name for the Menu and its drawer mode for shift screens.
+/// The session stores only the outlet ID.
 @freezed
 abstract class Outlet with _$Outlet {
-  const factory Outlet({required String id, required String name}) = _Outlet;
+  const factory Outlet({
+    required String id,
+    required String name,
+
+    /// Older servers omit this field. Null preserves an unknown outlet setting.
+    @JsonKey(
+      name: 'shift_mode',
+      unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+    )
+    OutletShiftMode? shiftMode,
+  }) = _Outlet;
 
   factory Outlet.fromJson(Map<String, dynamic> json) => _$OutletFromJson(json);
 }

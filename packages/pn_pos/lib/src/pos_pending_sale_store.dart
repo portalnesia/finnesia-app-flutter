@@ -87,10 +87,14 @@ abstract interface class PendingSaleStore {
   /// refuses while there is a `pending` **or** `failed` sale at that outlet
   /// (`plan/offline-queue/README.md` §6).
   ///
+  /// Pass [outletId] with [shift]. Sales without a shift count for their cashier,
+  /// or for every shift at that outlet if the sale has no cashier either.
+  ///
   /// Throws [PendingSaleStoreException] when the storage cannot be read.
   Future<int> count({
     String? outletId,
     PendingSaleStatus? status = PendingSaleStatus.pending,
+    PendingShiftScope? shift,
   });
 
   /// Marks an entry as failed, with the server's own sentence for [error].

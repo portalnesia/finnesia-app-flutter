@@ -650,7 +650,8 @@ $FileRefCopyWith<$Res>? get logo {
 /// @nodoc
 mixin _$Outlet {
 
- String get id; String get name;
+ String get id; String get name;/// Older servers omit this field. Null preserves an unknown outlet setting.
+@JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) OutletShiftMode? get shiftMode;
 /// Create a copy of Outlet
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -664,20 +665,20 @@ $OutletCopyWith<Outlet> get copyWith => _$OutletCopyWithImpl<Outlet>(this as Out
 @override
 bool operator ==(Object other) {
   final _this = this as Outlet;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Outlet&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Outlet&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.shiftMode, _this.shiftMode) || other.shiftMode == _this.shiftMode));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Outlet;
-  return Object.hash(runtimeType,_this.id,_this.name);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.shiftMode);
 }
 
 @override
 String toString() {
   final _this = this as Outlet;
-  return 'Outlet(id: ${_this.id}, name: ${_this.name})';
+  return 'Outlet(id: ${_this.id}, name: ${_this.name}, shiftMode: ${_this.shiftMode})';
 }
 
 
@@ -688,7 +689,7 @@ abstract mixin class $OutletCopyWith<$Res>  {
   factory $OutletCopyWith(Outlet value, $Res Function(Outlet) _then) = _$OutletCopyWithImpl;
 @useResult
 $Res call({
- String id, String name
+ String id, String name,@JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) OutletShiftMode? shiftMode
 });
 
 
@@ -705,11 +706,12 @@ class _$OutletCopyWithImpl<$Res>
 
 /// Create a copy of Outlet
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? shiftMode = freezed,}) {
   return _then(Outlet(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,
+as String,shiftMode: freezed == shiftMode ? _self.shiftMode : shiftMode // ignore: cast_nullable_to_non_nullable
+as OutletShiftMode?,
   ));
 }
 
@@ -794,10 +796,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  OutletShiftMode? shiftMode)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Outlet() when $default != null:
-return $default(_that.id,_that.name);case _:
+return $default(_that.id,_that.name,_that.shiftMode);case _:
   return orElse();
 
 }
@@ -815,10 +817,10 @@ return $default(_that.id,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  OutletShiftMode? shiftMode)  $default,) {final _that = this;
 switch (_that) {
 case _Outlet():
-return $default(_that.id,_that.name);case _:
+return $default(_that.id,_that.name,_that.shiftMode);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -835,10 +837,10 @@ return $default(_that.id,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  OutletShiftMode? shiftMode)?  $default,) {final _that = this;
 switch (_that) {
 case _Outlet() when $default != null:
-return $default(_that.id,_that.name);case _:
+return $default(_that.id,_that.name,_that.shiftMode);case _:
   return null;
 
 }
@@ -850,11 +852,13 @@ return $default(_that.id,_that.name);case _:
 @JsonSerializable()
 
 class _Outlet implements Outlet {
-  const _Outlet({required this.id, required this.name});
+  const _Outlet({required this.id, required this.name, @JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.shiftMode});
   factory _Outlet.fromJson(Map<String, dynamic> json) => _$OutletFromJson(json);
 
 @override final  String id;
 @override final  String name;
+/// Older servers omit this field. Null preserves an unknown outlet setting.
+@override@JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  OutletShiftMode? shiftMode;
 
 /// Create a copy of Outlet
 /// with the given fields replaced by the non-null parameter values.
@@ -869,18 +873,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Outlet&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Outlet&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.shiftMode, shiftMode) || other.shiftMode == shiftMode));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name);
+    return Object.hash(runtimeType,id,name,shiftMode);
 }
 
 @override
 String toString() {
-    return 'Outlet(id: $id, name: $name)';
+    return 'Outlet(id: $id, name: $name, shiftMode: $shiftMode)';
 }
 
 
@@ -891,7 +895,7 @@ abstract mixin class _$OutletCopyWith<$Res> implements $OutletCopyWith<$Res> {
   factory _$OutletCopyWith(_Outlet value, $Res Function(_Outlet) _then) = __$OutletCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name
+ String id, String name,@JsonKey(name: 'shift_mode', unknownEnumValue: JsonKey.nullForUndefinedEnumValue) OutletShiftMode? shiftMode
 });
 
 
@@ -908,11 +912,12 @@ class __$OutletCopyWithImpl<$Res>
 
 /// Create a copy of Outlet
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? shiftMode = freezed,}) {
   return _then(_Outlet(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,
+as String,shiftMode: freezed == shiftMode ? _self.shiftMode : shiftMode // ignore: cast_nullable_to_non_nullable
+as OutletShiftMode?,
   ));
 }
 

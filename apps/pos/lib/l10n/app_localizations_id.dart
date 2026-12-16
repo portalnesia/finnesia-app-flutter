@@ -1665,6 +1665,63 @@ class L10nId extends L10n {
   }
 
   @override
+  String shiftCloseBlockedByShiftQueue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count penjualan shift ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shiftHistoryOpenShiftsTitle => 'Shift terbuka di outlet ini';
+
+  @override
+  String get shiftHistoryOpenShiftsDesc =>
+      'Semua kasir yang masih memegang shift. Buka satu shift untuk melihat rinciannya atau menutupnya.';
+
+  @override
+  String shiftHistoryOpenedAt(String time) {
+    return 'Buka $time';
+  }
+
+  @override
+  String shiftHistoryTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transaksi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftsTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Gabungan $count shift',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftRowLabel(String number, String cashier) {
+    return 'Buka shift $number milik $cashier';
+  }
+
+  @override
+  String get shiftHistoryCashierAll => 'Semua kasir';
+
+  @override
+  String get shiftHistoryCashierClear => 'Hapus filter kasir';
+
+  @override
+  String get shiftHistorySearchCashier => 'Cari kasir...';
+
+  @override
   String get cashMovementTitle => 'Catat kas masuk atau keluar';
 
   @override

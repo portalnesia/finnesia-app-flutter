@@ -47,6 +47,17 @@ import '../../support/routed_http.dart';
 final l10n = lookupL10n(const Locale('id'));
 
 const summaryPath = '/api/v1/pos/shifts/s1';
+const outletPath = '/api/v1/outlets/out_1';
+const _sharedOutlet = {
+  'id': 'out_1',
+  'name': 'Outlet Pusat',
+  'shift_mode': 'SHARED_DRAWER',
+};
+const _perCashierOutlet = {
+  'id': 'out_1',
+  'name': 'Outlet Pusat',
+  'shift_mode': 'PER_CASHIER',
+};
 const movementsPath = '/api/v1/pos/shifts/s1/cash-movements';
 const salesPath = '/api/v1/pos/sales';
 const permissionsPath = '/api/v1/team/my-permissions';
@@ -160,11 +171,13 @@ void backend(
   RoutedHttp http, {
   Map<String, Object?>? shift,
   Map<String, Object?>? summary,
+  Map<String, Object?>? outlet,
   List<Map<String, Object?>>? sales,
   String? nextSales,
   List<Map<String, Object?>>? movements,
 }) {
   http.respond(activePath, ok(shift ?? shiftBody()));
+  http.respond(outletPath, ok(outlet ?? _sharedOutlet));
   http.respond(summaryPath, ok(summary ?? summaryBody()));
   http.respond(
     movementsPath,
@@ -203,11 +216,14 @@ const _queueDraft = POSCheckoutDTO(
 PendingSale queueEntry({
   String ref = 'REF-1',
   PendingSaleStatus status = PendingSaleStatus.pending,
+  String cashierId = 'user_1',
+  String? shiftId,
 }) => PendingSale(
   clientRef: ref,
   companyId: 'comp_1',
   outletId: 'out_1',
-  cashierId: 'user_1',
+  cashierId: cashierId,
+  shiftId: shiftId,
   status: status,
   paidAt: '2026-09-20T03:00:00.000Z',
   createdAt: '2026-09-20T03:00:00.000Z',
@@ -650,6 +666,7 @@ void main() {
     testWidgets('a failed summary says so and can be read again, while the '
         'sales are still there', (tester) async {
       final http = RoutedHttp();
+      http.respond(outletPath, ok(_sharedOutlet));
       http.respond(activePath, ok(shiftBody()));
       http.respond(summaryPath, refused(500, 'Gagal'));
       http.respond(movementsPath, ok(<Object?>[]));
@@ -747,6 +764,7 @@ void main() {
     testWidgets('a failed sales read says so and can be read again, and the '
         'figures are still there', (tester) async {
       final http = RoutedHttp();
+      http.respond(outletPath, ok(_sharedOutlet));
       http.respond(activePath, ok(shiftBody()));
       http.respond(summaryPath, ok(summaryBody()));
       http.respond(movementsPath, ok(<Object?>[]));
@@ -898,6 +916,7 @@ void main() {
 
     testWidgets('a failed read says so and can be read again', (tester) async {
       final http = RoutedHttp();
+      http.respond(outletPath, ok(_sharedOutlet));
       http.respond(activePath, ok(shiftBody()));
       http.respond(summaryPath, ok(summaryBody()));
       http.respond(movementsPath, refused(500, 'Gagal'));
@@ -1066,6 +1085,7 @@ void actions() {
     testWidgets('until the figures are in, and when they could not be read, '
         'there is nothing to offer: the status is not known', (tester) async {
       final http = RoutedHttp();
+      http.respond(outletPath, ok(_sharedOutlet));
       http.respond(activePath, ok(shiftBody()));
       http.respond(summaryPath, refused(500, 'Gagal'));
       http.respond(movementsPath, ok(<Object?>[]));
@@ -1282,5 +1302,158 @@ void actions() {
 
       expect(find.byType(PendingSalesScreen), findsOneWidget);
     });
+
+    // A drawer per cashier is a different guard: only this shift's own unsent
+    // sales block the close, and the sentence says so. Each case seeds the
+    // queue after the screen is up — the way a sale rung up offline arrives
+    // while the drawer is open — and lets the queue watcher tell the screen.
+    Future<Rig> seedQueue(
+      WidgetTester tester,
+      RoutedHttp http,
+      PendingSale entry, {
+      Map<String, Object?>? outlet,
+    }) async {
+      backend(http, outlet: outlet);
+      final rig = await pumpShift(tester, http);
+      await rig.pendingSaleStore.enqueue(entry);
+      final services = AppScope.of(tester.element(find.byType(ShiftScreen)));
+      await services.queueSync.refreshCounts();
+      await tester.pump();
+      return rig;
+    }
+
+    testWidgets(
+      'at a drawer-per-cashier outlet, another shift\'s unsent sale does not '
+      'block this close',
+      (tester) async {
+        final http = RoutedHttp();
+
+        await seedQueue(
+          tester,
+          http,
+          queueEntry(ref: 'REF-other', cashierId: 'user_9', shiftId: 's9'),
+          outlet: _perCashierOutlet,
+        );
+
+        expect(
+          tester.widget<FilledButton>(closeShiftButton()).onPressed,
+          isNotNull,
+        );
+        expect(find.text(l10n.shiftCloseBlockedByQueue(1)), findsNothing);
+        expect(find.text(l10n.shiftCloseBlockedByShiftQueue(1)), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'at a drawer-per-cashier outlet, this shift\'s unsent sale blocks with '
+      'the per-shift sentence',
+      (tester) async {
+        final http = RoutedHttp();
+
+        await seedQueue(
+          tester,
+          http,
+          queueEntry(shiftId: 's1'),
+          outlet: _perCashierOutlet,
+        );
+
+        expect(
+          tester.widget<FilledButton>(closeShiftButton()).onPressed,
+          isNull,
+        );
+        expect(
+          find.text(l10n.shiftCloseBlockedByShiftQueue(1)),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.shiftCloseBlockedByQueue(1)), findsNothing);
+        expect(
+          tester.widget<OutlinedButton>(cashMovementButton()).onPressed,
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'when the outlet cannot be read, an unsent sale of anyone\'s blocks '
+      'with the outlet sentence',
+      (tester) async {
+        final http = RoutedHttp();
+        backend(http);
+        http.respond(outletPath, refused(404, 'Outlet tidak ditemukan'));
+        final rig = await pumpShift(tester, http);
+        await rig.pendingSaleStore.enqueue(
+          queueEntry(ref: 'REF-other', cashierId: 'user_9', shiftId: 's9'),
+        );
+        final services = AppScope.of(tester.element(find.byType(ShiftScreen)));
+        await services.queueSync.refreshCounts();
+        await tester.pump();
+
+        expect(
+          tester.widget<FilledButton>(closeShiftButton()).onPressed,
+          isNull,
+        );
+        expect(find.text(l10n.shiftCloseBlockedByQueue(1)), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'an unreadable queue blocks the close and says the queue could not be '
+      'read, rather than treating it as empty',
+      (tester) async {
+        final http = RoutedHttp();
+        backend(http, outlet: _perCashierOutlet);
+        useSize(tester, const Size(1280, 800), 1);
+        final rig = Rig(storedSession(signedIn));
+        await rig.theme.select(ThemeMode.light);
+        await tester.pumpWidget(appWith(rig, http));
+        await tester.pumpAndSettle();
+        // The queue breaks after boot, before the drawer is opened: the
+        // screen's own first count is the one that cannot be read.
+        rig.pendingSaleStore.failRead = true;
+
+        await tester.tap(find.text('open shift screen'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<FilledButton>(closeShiftButton()).onPressed,
+          isNull,
+        );
+        expect(find.text(l10n.queueLoadFailed), findsOneWidget);
+        expect(
+          tester.widget<OutlinedButton>(cashMovementButton()).onPressed,
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'closing another cashier\'s drawer at a drawer-per-cashier outlet '
+      'names the holder, not the signed-in cashier, for the held baskets',
+      (tester) async {
+        final other = summaryBody(cashierId: 'user_9', cashierName: 'Andi');
+        final http = RoutedHttp();
+        backend(
+          http,
+          outlet: _perCashierOutlet,
+          shift: shiftBody(cashierId: 'user_9', cashierName: 'Andi'),
+          summary: other,
+        );
+        http.respond(summaryPath, ok(other));
+
+        await pumpShift(
+          tester,
+          http,
+          session: signedIn.copyWith(companies: [ownerMembership]),
+        );
+
+        await tester.tap(closeShiftButton());
+        await tester.pumpAndSettle();
+
+        final close = tester.widget<CloseShiftScreen>(
+          find.byType(CloseShiftScreen),
+        );
+        expect(close.heldOrdersCashierId, 'user_9');
+      },
+    );
   });
 }

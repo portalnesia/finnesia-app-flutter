@@ -22,12 +22,14 @@ class EntryRow extends StatelessWidget {
     required this.title,
     required this.lines,
     required this.value,
+    this.valueLines = const [],
     this.onTap,
   });
 
   final String title;
   final List<Widget> lines;
   final String value;
+  final List<Widget> valueLines;
   final VoidCallback? onTap;
 
   @override
@@ -62,7 +64,15 @@ class EntryRow extends StatelessWidget {
                 const SizedBox(width: 16),
                 Expanded(
                   flex: 2,
-                  child: MoneyText(value, style: theme.bodyLarge),
+                  child: valueLines.isEmpty
+                      ? MoneyText(value, style: theme.bodyLarge)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            MoneyText(value, style: theme.bodyLarge),
+                            ...valueLines,
+                          ],
+                        ),
                 ),
               ],
             ),

@@ -158,6 +158,7 @@ Map<String, Object?> _toRow(HeldOrder o) => {
     // The channel the cashier picked (`plan/saluran-penjualan`), in the JSON for the reason the
     // percent is. Absent (null, or a basket held before channels) is the outlet's default.
     'sales_channel_id': o.salesChannelId,
+    'cashier_id': o.cashierId,
     // In the same JSON for the reason the percent is: a column would need a schema step, and it
     // is only ever read together with the lines.
     'promotion_header': {
@@ -276,6 +277,9 @@ HeldOrder _fromRow(Map<String, Object?> row) {
     queueNumber: row['queue_number'] as String?,
     salesChannelId: stored is Map<String, Object?>
         ? stored['sales_channel_id'] as String?
+        : null,
+    cashierId: stored is Map<String, Object?>
+        ? stored['cashier_id'] as String?
         : null,
     headerDiscount: row['header_discount']! as num,
     headerDiscountPercent: percent,

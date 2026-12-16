@@ -19,6 +19,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pn_types/src/tenant.dart';
 import 'package:test/test.dart';
 
 // The queue entry, the two pure functions that read it, and the store it lives behind.
@@ -140,6 +141,41 @@ PendingSale sale({
     );
 
 void main() {
+  test('pending shift scope accepts only per-cashier complete IDs', () {
+    expect(pendingShiftScope(OutletShiftMode.perCashier, 's', 'c'),
+        const PendingShiftScope(shiftId: 's', cashierId: 'c'));
+    expect(pendingShiftScope(OutletShiftMode.sharedDrawer, 's', 'c'), isNull);
+    expect(pendingShiftScope(null, 's', 'c'), isNull);
+    expect(pendingShiftScope(OutletShiftMode.perCashier, '', 'c'), isNull);
+    expect(pendingShiftScope(OutletShiftMode.perCashier, 's', ''), isNull);
+  });
+
+  test('fake count scopes shift ownership and preserves outlet/status filters',
+      () async {
+    final store = FakePendingSaleStore();
+    await store
+        .enqueue(sale(clientRef: 'scope-1', shiftId: 's', cashierId: 'other'));
+    await store
+        .enqueue(sale(clientRef: 'scope-2', shiftId: null, cashierId: 'c'));
+    await store
+        .enqueue(sale(clientRef: 'scope-3', shiftId: null, cashierId: ''));
+    await store.enqueue(
+        sale(clientRef: 'scope-4', shiftId: 'other-shift', cashierId: 'c'));
+    await store.enqueue(sale(
+        clientRef: 'scope-5', outletId: 'out_2', shiftId: 's', cashierId: 'c'));
+    await store.enqueue(sale(
+        clientRef: 'scope-6',
+        shiftId: '',
+        cashierId: 'c',
+        status: PendingSaleStatus.failed));
+    const shift = PendingShiftScope(shiftId: 's', cashierId: 'c');
+
+    expect(await store.count(outletId: 'out_1', shift: shift), 3);
+    expect(await store.count(outletId: 'out_1', shift: shift, status: null), 4);
+    expect(await store.count(outletId: 'out_2', shift: shift), 1);
+    expect(await store.count(outletId: 'out_1', status: null), 5);
+  });
+
   group('pending sale status', () {
     test('reads the two wire values the database stores', () {
       expect(PendingSaleStatus.tryParse('pending'), PendingSaleStatus.pending);

@@ -236,3 +236,9 @@ Map<String, dynamic> _$POSShiftToJson(_POSShift instance) => <String, dynamic>{
   'cashier': instance.cashier,
   'warehouse_id': instance.warehouseId,
 };
+
+_POSShiftCashier _$POSShiftCashierFromJson(Map<String, dynamic> json) =>
+    _POSShiftCashier(id: json['id'] as String, name: json['name'] as String);
+
+Map<String, dynamic> _$POSShiftCashierToJson(_POSShiftCashier instance) =>
+    <String, dynamic>{'id': instance.id, 'name': instance.name};

@@ -2977,6 +2977,66 @@ abstract class L10n {
   /// **'{count, plural, other{{count} penjualan di outlet ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}'**
   String shiftCloseBlockedByQueue(int count);
 
+  /// No description provided for @shiftCloseBlockedByShiftQueue.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{{count} penjualan shift ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}'**
+  String shiftCloseBlockedByShiftQueue(int count);
+
+  /// No description provided for @shiftHistoryOpenShiftsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift terbuka di outlet ini'**
+  String get shiftHistoryOpenShiftsTitle;
+
+  /// No description provided for @shiftHistoryOpenShiftsDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua kasir yang masih memegang shift. Buka satu shift untuk melihat rinciannya atau menutupnya.'**
+  String get shiftHistoryOpenShiftsDesc;
+
+  /// No description provided for @shiftHistoryOpenedAt.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka {time}'**
+  String shiftHistoryOpenedAt(String time);
+
+  /// No description provided for @shiftHistoryTransactions.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{{count} transaksi}}'**
+  String shiftHistoryTransactions(int count);
+
+  /// No description provided for @shiftHistoryOpenShiftsTotal.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{Gabungan {count} shift}}'**
+  String shiftHistoryOpenShiftsTotal(int count);
+
+  /// No description provided for @shiftHistoryOpenShiftRowLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka shift {number} milik {cashier}'**
+  String shiftHistoryOpenShiftRowLabel(String number, String cashier);
+
+  /// No description provided for @shiftHistoryCashierAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua kasir'**
+  String get shiftHistoryCashierAll;
+
+  /// No description provided for @shiftHistoryCashierClear.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus filter kasir'**
+  String get shiftHistoryCashierClear;
+
+  /// No description provided for @shiftHistorySearchCashier.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari kasir...'**
+  String get shiftHistorySearchCashier;
+
   /// No description provided for @cashMovementTitle.
   ///
   /// In id, this message translates to:

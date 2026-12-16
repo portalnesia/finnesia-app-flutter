@@ -31,6 +31,9 @@ abstract class HeldOrder with _$HeldOrder {
     required String id,
     required String label,
     required String outletId,
+
+    /// The cashier who held the basket. Older baskets can have no owner.
+    String? cashierId,
     String? customerId,
 
     /// The customer's pricing when the basket was held: their price category, discount category
@@ -82,6 +85,9 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
   const factory HeldOrderDraft({
     required String label,
     required String outletId,
+
+    /// The cashier who held the basket, if the session identifies one.
+    String? cashierId,
     String? customerId,
 
     /// The customer's pricing when the basket was held: their price category, discount category
@@ -212,6 +218,7 @@ Future<HeldOrder> holdOrder(
     id: newHeldOrderId(),
     label: draft.label,
     outletId: draft.outletId,
+    cashierId: draft.cashierId,
     customerId: draft.customerId,
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,
@@ -237,16 +244,21 @@ Future<void> dropHeldOrder(HoldOrderStore store, String id) async {
       .writeAll((await store.readAll()).where((o) => o.id != id).toList());
 }
 
-/// Forgets every basket held at [outletId].
-///
-/// Closing a shift ends the drawer/session a held basket was rung up under — resurfacing it
-/// once a new shift opens would let the cashier "resume" a sale against a shift that no
-/// longer exists. Scoped to the outlet, not a global wipe: another outlet's held baskets
-/// (open in another tab/till) are untouched.
-Future<void> clearHeldOrders(HoldOrderStore store, String outletId) async {
-  await store.writeAll(
-    (await store.readAll()).where((o) => o.outletId != outletId).toList(),
-  );
+/// Clears baskets that would otherwise outlive the shift that held them.
+/// A drawer per cashier also clears legacy baskets without an owner at [outletId].
+Future<void> clearHeldOrders(
+  HoldOrderStore store,
+  String outletId, {
+  String? cashierId,
+}) async {
+  final scoped = cashierId != null && cashierId.isNotEmpty;
+  final orders = await store.readAll();
+  final remaining = orders.where((order) {
+    if (order.outletId != outletId) return true;
+    final owner = order.cashierId;
+    return scoped && owner != null && owner.isNotEmpty && owner != cashierId;
+  });
+  await store.writeAll(remaining.toList());
 }
 
 /// Updates a basket in place, keeping its id. Returns `null` if it no longer exists.
@@ -276,6 +288,7 @@ Future<HeldOrder?> updateHeldOrder(
     id: id,
     label: draft.label,
     outletId: draft.outletId,
+    cashierId: draft.cashierId,
     customerId: draft.customerId,
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,

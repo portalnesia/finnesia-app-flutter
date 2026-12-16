@@ -38,6 +38,7 @@ const kopi = Product(
 
 HeldOrder order(
   String id, {
+  String? cashierId,
   String outletId = 'out_1',
   String heldAt = '2026-09-21T03:00:00.000Z',
   List<CartLine>? lines,
@@ -48,6 +49,7 @@ HeldOrder order(
   headerDiscount: 0,
   lines: lines ?? [const CartLine(id: 'l1', product: kopi, qty: 2)],
   heldAt: heldAt,
+  cashierId: cashierId,
 );
 
 Future<SqliteHoldOrderStore> store() async {
@@ -84,11 +86,25 @@ void main() {
           ),
         ],
         heldAt: '2026-09-21T03:00:00.000Z',
+        cashierId: 'usr_a',
       );
 
       await s.writeAll([full]);
 
       expect(await s.readAll(), [full]);
+    });
+
+    test('clears the closing cashier and legacy baskets from SQLite', () async {
+      final s = await store();
+      await s.writeAll([
+        order('mine', cashierId: 'usr_a'),
+        order('other', cashierId: 'usr_b'),
+        order('legacy'),
+      ]);
+
+      await clearHeldOrders(s, 'out_1', cashierId: 'usr_a');
+
+      expect((await s.readAll()).map((order) => order.id), ['other']);
     });
 
     test('a new database has nothing held', () async {
@@ -583,6 +599,7 @@ void main() {
 
       expect(back.map((o) => o.id), ['old', 'older']);
       expect(back.map((o) => o.salesChannelId), [null, null]);
+      expect(back.map((o) => o.cashierId), [null, null]);
     });
   });
 }

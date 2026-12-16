@@ -772,6 +772,50 @@
       }
     }
   },
+  "shiftCloseBlockedByShiftQueue": "{count, plural, other{{count} penjualan shift ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}",
+  "@shiftCloseBlockedByShiftQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTitle": "Shift terbuka di outlet ini",
+  "shiftHistoryOpenShiftsDesc": "Semua kasir yang masih memegang shift. Buka satu shift untuk melihat rinciannya atau menutupnya.",
+  "shiftHistoryOpenedAt": "Buka {time}",
+  "@shiftHistoryOpenedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftHistoryTransactions": "{count, plural, other{{count} transaksi}}",
+  "@shiftHistoryTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTotal": "{count, plural, other{Gabungan {count} shift}}",
+  "@shiftHistoryOpenShiftsTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftRowLabel": "Buka shift {number} milik {cashier}",
+  "@shiftHistoryOpenShiftRowLabel": {
+    "placeholders": {
+      "number": { "type": "String" },
+      "cashier": { "type": "String" }
+    }
+  },
+  "shiftHistoryCashierAll": "Semua kasir",
+  "shiftHistoryCashierClear": "Hapus filter kasir",
+  "shiftHistorySearchCashier": "Cari kasir...",
   "cashMovementTitle": "Catat kas masuk atau keluar",
   "cashMovementAmount": "Jumlah",
   "cashMovementReasonRequired": "Alasan (wajib)",

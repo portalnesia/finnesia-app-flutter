@@ -74,13 +74,16 @@ class _ShiftScreenState extends State<ShiftScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_controller != null) return;
-    final session = AppScope.of(context).session.current;
+    final services = AppScope.of(context);
+    final session = services.session.current;
     // Not awaited: the controller reports its own state, and a bug it rethrows stays loud.
     _controller = ShiftDetailController(
-      client: AppScope.of(context).client,
+      client: services.client,
       outletId: session?.outletId ?? '',
       userId: session?.user?.id,
       membership: resolvePermissionViewer(session).activeUserCompany,
+      queue: services.pendingSaleStore,
+      queueChanges: services.queueSync,
       shift: widget.shift,
     )..load();
     _loadWarned();
@@ -201,16 +204,17 @@ class _ShiftScreenState extends State<ShiftScreen> {
       _ => null,
     };
     final canWork = summary.status == ShiftStatus.open && shiftId != null;
-    final services = AppScope.of(context);
     // README §6, D-Q7: closing reconciles the drawer against what the server has recorded, and
-    // a sale still sitting in this tablet's queue — for this outlet — is invisible to that
-    // reconciliation. `QueueSync`'s counts are already scoped to the paired outlet.
-    return ListenableBuilder(
-      listenable: services.queueSync,
-      builder: (context, _) {
-        final queued =
-            services.queueSync.pendingCount + services.queueSync.failedCount;
-        final closeBlocked = canWork && queued > 0;
+    // a sale still sitting in this tablet's queue is invisible to that reconciliation. What
+    // counts is settled by the controller: at an outlet with a drawer per cashier, only this
+    // shift's own unsent sales block the close; a shared drawer counts the whole outlet.
+    return ValueListenableBuilder<int?>(
+      valueListenable: controller.queuedForClose,
+      builder: (context, queued, _) {
+        // `queued` starts null and sets back to null whenever a recount begins, so null means
+        // "not known yet", not "nothing unsent": an unreadable queue must hold the close too,
+        // because treating it as empty would reconcile a drawer the tablet cannot vouch for.
+        final closeBlocked = canWork && (queued == null || queued > 0);
         return _ActionBar(
           printLabel: l10n.printerPrintShiftReport,
           onPrint: () => _print(summary),
@@ -235,13 +239,18 @@ class _ShiftScreenState extends State<ShiftScreen> {
                       // The drawer is another cashier's, and this cashier holds the override:
                       // the close needs a note whatever the count comes to.
                       isOverride: controller.isHeldByOther,
+                      heldOrdersCashierId: controller.heldOrdersCashierId,
                     ),
                   ),
                 ),
           queueNotice: !closeBlocked
               ? null
               : (
-                  message: l10n.shiftCloseBlockedByQueue(queued),
+                  message: queued == null
+                      ? l10n.queueLoadFailed
+                      : controller.closeScope != null
+                      ? l10n.shiftCloseBlockedByShiftQueue(queued)
+                      : l10n.shiftCloseBlockedByQueue(queued),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const PendingSalesScreen(),

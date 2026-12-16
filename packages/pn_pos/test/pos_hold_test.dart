@@ -48,6 +48,7 @@ List<CartLine> lines([num qty = 2]) => [
 HeldOrderDraft draft({
   String label = 'Bu Sri',
   String outletId = 'out_1',
+  String? cashierId,
   String? customerId,
   num headerDiscount = 0,
   num? headerDiscountPercent,
@@ -56,6 +57,7 @@ HeldOrderDraft draft({
     HeldOrderDraft(
       label: label,
       outletId: outletId,
+      cashierId: cashierId,
       customerId: customerId,
       headerDiscount: headerDiscount,
       headerDiscountPercent: headerDiscountPercent,
@@ -68,6 +70,41 @@ void main() {
   setUp(() => store = FakeHoldOrderStore());
 
   group('held orders', () {
+    test('hold and update copy cashier owner', () async {
+      final held = await holdOrder(store, draft(cashierId: 'cashier_a'));
+      expect(held.cashierId, 'cashier_a');
+      final updated =
+          await updateHeldOrder(store, held.id, draft(cashierId: 'cashier_b'));
+      expect(updated!.cashierId, 'cashier_b');
+    });
+
+    test('scoped clear removes own and legacy owners only', () async {
+      await holdOrder(store, draft(label: 'own', cashierId: 'a'));
+      await holdOrder(store, draft(label: 'legacy-null'));
+      await holdOrder(store, draft(label: 'legacy-empty', cashierId: ''));
+      await holdOrder(store, draft(label: 'other', cashierId: 'b'));
+      await holdOrder(store,
+          draft(label: 'other outlet', outletId: 'out_2', cashierId: 'a'));
+      await clearHeldOrders(store, 'out_1', cashierId: 'a');
+      expect((await store.readAll()).map((e) => e.label),
+          ['other', 'other outlet']);
+    });
+
+    for (final cashierId in [null, '']) {
+      test(
+          'clears all notes at the outlet with a ${cashierId == null ? 'null' : 'blank'} cashier',
+          () async {
+        await holdOrder(store, draft(cashierId: 'a'));
+        await holdOrder(store, draft(cashierId: 'b'));
+        await holdOrder(store, draft(outletId: 'out_2', cashierId: 'a'));
+
+        await clearHeldOrders(store, 'out_1', cashierId: cashierId);
+
+        expect(await listHeldOrders(store, 'out_1'), isEmpty);
+        expect(await listHeldOrders(store, 'out_2'), hasLength(1));
+      });
+    }
+
     test('parks a basket and reads it back', () async {
       await holdOrder(store, draft());
       final held = await listHeldOrders(store, 'out_1');

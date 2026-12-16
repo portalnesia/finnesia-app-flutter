@@ -5,9 +5,14 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_pending_sale_fake.dart';
+import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
@@ -61,24 +66,25 @@ Map<String, Object?> shiftJson({String id = 's1', String cashierId = 'u1'}) => {
   'total_transactions': 0,
 };
 
-Map<String, Object?> summaryJson({String id = 's1'}) => {
-  'shift_id': id,
-  'number': 'SH-0001',
-  'status': 'OPEN',
-  'outlet_id': 'out_1',
-  'cashier_id': 'u1',
-  'opened_at': '2026-09-20T01:00:00Z',
-  'total_transactions': 2,
-  'total_sales': 150000,
-  'opening_cash': 100000,
-  'expected_cash': 250000,
-  'cash_in': 0,
-  'cash_out': 0,
-  'cash_drop': 0,
-  'sales_by_method': null,
-  'non_cash_tenders': null,
-  'product_sales': null,
-};
+Map<String, Object?> summaryJson({String id = 's1', String cashierId = 'u1'}) =>
+    {
+      'shift_id': id,
+      'number': 'SH-0001',
+      'status': 'OPEN',
+      'outlet_id': 'out_1',
+      'cashier_id': cashierId,
+      'opened_at': '2026-09-20T01:00:00Z',
+      'total_transactions': 2,
+      'total_sales': 150000,
+      'opening_cash': 100000,
+      'expected_cash': 250000,
+      'cash_in': 0,
+      'cash_out': 0,
+      'cash_drop': 0,
+      'sales_by_method': null,
+      'non_cash_tenders': null,
+      'product_sales': null,
+    };
 
 Map<String, Object?> saleJson(String id) => {
   'id': id,
@@ -119,21 +125,80 @@ void opening(
   transport.respond(page([saleJson('a'), saleJson('b')], next: nextSales));
 }
 
+class _ShiftTransport extends FakeApiTransport {
+  _ShiftTransport(this.outlet);
+
+  final TransportResponse outlet;
+
+  @override
+  Future<TransportResponse> send(TransportRequest request) async {
+    if (request.path == '/api/v1/outlets/out_1') {
+      requests.add(request);
+      return outlet;
+    }
+    return super.send(request);
+  }
+}
+
+class _RecordingQueue extends FakePendingSaleStore {
+  final counts =
+      <
+        ({
+          String? outletId,
+          PendingSaleStatus? status,
+          PendingShiftScope? shift,
+        })
+      >[];
+  Future<int> Function()? reply;
+
+  @override
+  Future<int> count({
+    String? outletId,
+    PendingSaleStatus? status = PendingSaleStatus.pending,
+    PendingShiftScope? shift,
+  }) {
+    counts.add((outletId: outletId, status: status, shift: shift));
+    return reply?.call() ??
+        super.count(outletId: outletId, status: status, shift: shift);
+  }
+}
+
+class _QueueChanges extends ValueNotifier<int> {
+  _QueueChanges() : super(0);
+
+  bool get subscribed => hasListeners;
+}
+
 ({ShiftDetailController controller, FakeApiTransport transport}) rig({
   String? userId = 'u1',
   String outletId = 'out_1',
   UserCompany? membership,
   POSShift? shift,
+  PendingSaleStore? queue,
+  ValueNotifier<int>? changes,
+  TransportResponse? outlet,
+  bool autoDispose = true,
 }) {
-  final transport = FakeApiTransport();
+  final transport = _ShiftTransport(
+    outlet ??
+        ok({
+          'id': 'out_1',
+          'name': 'Outlet Pusat',
+          'shift_mode': 'SHARED_DRAWER',
+        }),
+  );
+  final queueChanges = changes ?? _QueueChanges();
+  addTearDown(queueChanges.dispose);
   final controller = ShiftDetailController(
     client: ApiClient(transport: transport, language: () => 'id'),
     outletId: outletId,
     userId: userId,
     membership: membership,
+    queue: queue ?? FakePendingSaleStore(),
+    queueChanges: queueChanges,
     shift: shift,
   );
-  addTearDown(controller.dispose);
+  if (autoDispose) addTearDown(controller.dispose);
   return (controller: controller, transport: transport);
 }
 
@@ -162,6 +227,7 @@ void main() {
         '/api/v1/pos/shifts/s1',
         '/api/v1/pos/shifts/s1/cash-movements',
         '/api/v1/pos/sales',
+        '/api/v1/outlets/out_1',
       ]);
       expect(uriOf(transport.requests[0]).queryParameters, {
         'outlet_id': 'out_1',
@@ -278,6 +344,7 @@ void main() {
         '/api/v1/pos/shifts/s1',
         '/api/v1/pos/shifts/s1/cash-movements',
         '/api/v1/pos/sales',
+        '/api/v1/outlets/out_1',
       ]);
       expect((controller.shift.state as Ready).data?.number, 'SH-0001');
     });
@@ -295,7 +362,7 @@ void main() {
 
       // Nothing is held: there is no drawer to work, only figures to read.
       expect(controller.isHeldByOther, isFalse);
-      expect(transport.requests, hasLength(3));
+      expect(transport.requests, hasLength(4));
       expect(controller.summary.state, isA<Ready>());
     });
 
@@ -438,7 +505,7 @@ void main() {
         transport.respond(page([]));
         await controller.load();
 
-        final paths = transport.requests.skip(4).map((r) => uriOf(r).path);
+        final paths = transport.requests.skip(5).map((r) => uriOf(r).path);
         expect(paths, contains('/api/v1/pos/shifts/s2'));
         expect(paths, contains('/api/v1/pos/shifts/s2/cash-movements'));
       },
@@ -455,7 +522,7 @@ void main() {
 
       expect(controller.isHeldByOther, isTrue);
       expect(controller.canOverride, isTrue);
-      expect(transport.requests, hasLength(4));
+      expect(transport.requests, hasLength(5));
     });
 
     test('a cashier the server granted the override may: it is asked for once, '
@@ -471,7 +538,7 @@ void main() {
 
       expect(uriOf(transport.requests[1]).path, '/api/v1/team/my-permissions');
       expect(controller.canOverride, isTrue);
-      expect(transport.requests, hasLength(5));
+      expect(transport.requests, hasLength(6));
     });
 
     test('a permission read the server refused, or nobody answered, is no '
@@ -491,6 +558,91 @@ void main() {
       await silentRig.controller.load();
       expect(silentRig.controller.canOverride, isFalse);
       expect(silentRig.transport.requests, hasLength(2));
+    });
+  });
+
+  group('the queue that guards closing a shift', () {
+    test('counts for the shift owner during override', () async {
+      final queue = _RecordingQueue()..reply = () async => 2;
+      final (:controller, :transport) = rig(
+        membership: owner,
+        queue: queue,
+        outlet: ok({
+          'id': 'out_1',
+          'name': 'Outlet',
+          'shift_mode': 'PER_CASHIER',
+        }),
+      );
+      transport.respond(ok(shiftJson(cashierId: 'u2')));
+      transport.respond(ok(summaryJson(cashierId: 'u2')));
+      transport.respond(ok([]));
+      transport.respond(page([]));
+
+      await controller.load();
+
+      expect(controller.canOverride, isTrue);
+      expect(controller.heldOrdersCashierId, 'u2');
+      const scope = PendingShiftScope(shiftId: 's1', cashierId: 'u2');
+      expect(controller.closeScope, scope);
+      expect(queue.counts, [(outletId: 'out_1', status: null, shift: scope)]);
+      expect(controller.queuedForClose.value, 2);
+    });
+
+    for (final missingMode in [false, true]) {
+      test(
+        'counts the whole outlet with ${missingMode ? 'unreadable mode' : 'a shared drawer'}',
+        () async {
+          final queue = _RecordingQueue()..reply = () async => 3;
+          final (:controller, :transport) = rig(
+            queue: queue,
+            outlet: missingMode ? refused(404, 'Missing outlet') : null,
+          );
+          opening(transport);
+
+          await controller.load();
+
+          expect(controller.closeScope, isNull);
+          expect(controller.heldOrdersCashierId, isNull);
+          expect(queue.counts, [
+            (outletId: 'out_1', status: null, shift: null),
+          ]);
+          expect(controller.queuedForClose.value, 3);
+        },
+      );
+    }
+
+    test('updates on queue changes, ignores an older count, and detaches on dispose', () async {
+      final queue = _RecordingQueue();
+      final changes = _QueueChanges();
+      final (:controller, :transport) = rig(
+        queue: queue,
+        changes: changes,
+        autoDispose: false,
+      );
+      opening(transport);
+      await controller.load();
+      expect(controller.queuedForClose.value, 0);
+
+      final older = Completer<int>();
+      queue.reply = () => older.future;
+      changes.value++;
+      expect(controller.queuedForClose.value, isNull);
+      queue.reply = () async => 2;
+      changes.value++;
+      await Future<void>.value();
+      expect(controller.queuedForClose.value, 2);
+      older.complete(0);
+      await Future<void>.value();
+      expect(controller.queuedForClose.value, 2);
+
+      queue.reply = null;
+      queue.failRead = true;
+      changes.value++;
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.queuedForClose.value, isNull);
+      expect(changes.subscribed, isTrue);
+      controller.dispose();
+      expect(changes.subscribed, isFalse);
     });
   });
 }

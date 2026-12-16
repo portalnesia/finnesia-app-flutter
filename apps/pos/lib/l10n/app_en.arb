@@ -699,6 +699,50 @@
       }
     }
   },
+  "shiftCloseBlockedByShiftQueue": "{count, plural, =1{1 sale of this shift has not been sent. Tap to open Pending sales.} other{{count} sales of this shift have not been sent. Tap to open Pending sales.}}",
+  "@shiftCloseBlockedByShiftQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTitle": "Open shifts at this outlet",
+  "shiftHistoryOpenShiftsDesc": "Every cashier still holding a shift. Open one to see its details or close it.",
+  "shiftHistoryOpenedAt": "Opened {time}",
+  "@shiftHistoryOpenedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftHistoryTransactions": "{count, plural, =1{1 transaction} other{{count} transactions}}",
+  "@shiftHistoryTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTotal": "{count, plural, other{{count} shifts combined}}",
+  "@shiftHistoryOpenShiftsTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftRowLabel": "Open shift {number} held by {cashier}",
+  "@shiftHistoryOpenShiftRowLabel": {
+    "placeholders": {
+      "number": { "type": "String" },
+      "cashier": { "type": "String" }
+    }
+  },
+  "shiftHistoryCashierAll": "All cashiers",
+  "shiftHistoryCashierClear": "Clear the cashier filter",
+  "shiftHistorySearchCashier": "Search cashier...",
   "cashMovementTitle": "Record cash in or out",
   "cashMovementAmount": "Amount",
   "cashMovementReasonRequired": "Reason (required)",

@@ -9,6 +9,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/tenant.dart';
 
 import 'js_compat.dart';
 import 'pos_bill.dart';
@@ -51,6 +52,27 @@ enum PendingSaleStatus {
     return null;
   }
 }
+
+@freezed
+abstract class PendingShiftScope with _$PendingShiftScope {
+  const factory PendingShiftScope({
+    required String shiftId,
+    required String cashierId,
+  }) = _PendingShiftScope;
+}
+
+PendingShiftScope? pendingShiftScope(
+  OutletShiftMode? mode,
+  String? shiftId,
+  String? cashierId,
+) =>
+    mode == OutletShiftMode.perCashier &&
+            shiftId != null &&
+            shiftId.isNotEmpty &&
+            cashierId != null &&
+            cashierId.isNotEmpty
+        ? PendingShiftScope(shiftId: shiftId, cashierId: cashierId)
+        : null;
 
 /// One payment as the temporary receipt prints it.
 ///

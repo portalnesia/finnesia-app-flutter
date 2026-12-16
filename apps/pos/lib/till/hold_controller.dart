@@ -94,6 +94,7 @@ class HoldController extends ChangeNotifier {
     required this.cart,
     required this.detail,
     required this._analytics,
+    required this.cashierId,
     this.now = DateTime.now,
     this.serialRecipes,
   }) {
@@ -105,6 +106,7 @@ class HoldController extends ChangeNotifier {
   final CartController cart;
   final TransactionDetailController detail;
   final AnalyticsPort _analytics;
+  final String? cashierId;
   final DateTime Function() now;
 
   /// What the last serial sync says about which products take numbers (`plan/nomor-seri`); null,
@@ -228,6 +230,7 @@ class HoldController extends ChangeNotifier {
     return HeldOrderDraft(
       label: label,
       outletId: outletId,
+      cashierId: cashierId,
       customerId: d.customerId.isEmpty ? null : d.customerId,
       customerPriceCategoryId: _orNull(d.customerPriceCategoryId),
       customerDiscountCategoryId: _orNull(d.customerDiscountCategoryId),
@@ -290,6 +293,7 @@ class HoldController extends ChangeNotifier {
     id: id,
     label: draft.label,
     outletId: draft.outletId,
+    cashierId: draft.cashierId,
     customerId: draft.customerId,
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,
@@ -480,6 +484,7 @@ class HoldController extends ChangeNotifier {
             HeldOrderDraft(
               label: named.isNotEmpty ? named : _timeLabel(),
               outletId: outletId,
+              cashierId: cashierId,
               salesChannelId: heldSalesChannel(detail.detail),
               headerDiscount: 0,
               lines: moved,

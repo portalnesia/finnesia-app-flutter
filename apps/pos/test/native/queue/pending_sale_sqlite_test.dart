@@ -340,6 +340,69 @@ void main() {
   });
 
   group('counting', () {
+    const shiftA = PendingShiftScope(shiftId: 'shift_1', cashierId: 'user_1');
+    const shiftB = PendingShiftScope(shiftId: 'shift_2', cashierId: 'user_2');
+
+    test('counts each shift and its cashier sales without a shift', () async {
+      final s = await store();
+      await s.enqueue(sale(clientRef: 'A'));
+      await s.enqueue(sale(clientRef: 'B', shiftId: null));
+      await s.enqueue(
+        sale(clientRef: 'C', cashierId: 'user_2', shiftId: 'shift_2'),
+      );
+      await s.enqueue(sale(clientRef: 'D', cashierId: 'user_2', shiftId: null));
+
+      expect(await s.count(outletId: 'out_1', shift: shiftA), 2);
+      expect(await s.count(outletId: 'out_1', shift: shiftB), 2);
+      expect(await s.count(outletId: 'out_1'), 4);
+    });
+
+    test(
+      'matches a recorded shift regardless of who recorded the sale',
+      () async {
+        final s = await store();
+        await s.enqueue(sale(cashierId: 'user_2'));
+
+        expect(await s.count(outletId: 'out_1', shift: shiftA), 1);
+        expect(await s.count(outletId: 'out_1', shift: shiftB), 0);
+      },
+    );
+
+    test('counts a sale with neither shift nor cashier', () async {
+      final s = await store();
+      await s.enqueue(sale(cashierId: '', shiftId: null));
+
+      expect(await s.count(outletId: 'out_1', shift: shiftA), 1);
+    });
+
+    test('keeps scoped counts inside the requested outlet', () async {
+      final s = await store();
+      await s.enqueue(sale(outletId: 'out_2'));
+
+      expect(await s.count(outletId: 'out_1', shift: shiftA), 0);
+    });
+
+    test('treats an empty shift ID like a missing shift', () async {
+      final s = await store();
+      await s.enqueue(sale(shiftId: ''));
+
+      expect(await s.count(outletId: 'out_1', shift: shiftA), 1);
+      expect(await s.count(outletId: 'out_1', shift: shiftB), 0);
+    });
+
+    test('counts pending and failed sales inside a single shift', () async {
+      final s = await store();
+      await s.enqueue(sale(clientRef: 'A'));
+      await s.enqueue(sale(clientRef: 'B', shiftId: null));
+      await s.markFailed('B', 'boom');
+      await s.enqueue(
+        sale(clientRef: 'C', shiftId: 'shift_2', cashierId: 'user_2'),
+      );
+
+      expect(await s.count(outletId: 'out_1', shift: shiftA), 1);
+      expect(await s.count(outletId: 'out_1', shift: shiftA, status: null), 2);
+    });
+
     test('counts only pending sales', () async {
       final s = await store();
       await s.enqueue(sale(clientRef: 'A'));

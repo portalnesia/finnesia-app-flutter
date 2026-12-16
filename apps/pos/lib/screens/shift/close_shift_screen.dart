@@ -32,12 +32,14 @@ class CloseShiftScreen extends StatefulWidget {
     super.key,
     required this.shiftId,
     required this.isOverride,
+    this.heldOrdersCashierId,
   });
 
   final String shiftId;
 
   /// The drawer is another cashier's, closed through `pos.shift.override`.
   final bool isOverride;
+  final String? heldOrdersCashierId;
 
   @override
   State<CloseShiftScreen> createState() => _CloseShiftScreenState();
@@ -81,6 +83,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
                   Ready(:final data) => _CloseForm(
                     summary: data,
                     isOverride: widget.isOverride,
+                    heldOrdersCashierId: widget.heldOrdersCashierId,
                   ),
                   Loading() => StateView.loading(label: l10n.commonLoading),
                   Failed(:final error) => StateView(
@@ -101,10 +104,15 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
 /// The figures, the count, and what the count comes to. Built once the figures are in: the
 /// controller counts against them, so it cannot exist before them.
 class _CloseForm extends StatefulWidget {
-  const _CloseForm({required this.summary, required this.isOverride});
+  const _CloseForm({
+    required this.summary,
+    required this.isOverride,
+    this.heldOrdersCashierId,
+  });
 
   final ShiftSummaryResponse summary;
   final bool isOverride;
+  final String? heldOrdersCashierId;
 
   @override
   State<_CloseForm> createState() => _CloseFormState();
@@ -135,12 +143,12 @@ class _CloseFormState extends State<_CloseForm> {
     await controller.submit();
     if (!controller.isClosed || !mounted) return;
     final services = AppScope.of(context);
-    // A basket held under this drawer must not resurface once the next shift at this outlet opens:
-    // the drawer it was rung up against no longer exists. Only this outlet's; another till's are
-    // its own.
+    // Baskets should not outlive the drawer that held them. A missing cashier ID keeps the
+    // outlet-wide cleanup for shared drawers and outlets whose mode could not be read.
     await clearHeldOrders(
       services.holdStore,
       services.session.current?.outletId ?? '',
+      cashierId: widget.heldOrdersCashierId,
     );
     if (!mounted) return;
     // The gate reads the shift again, and answers with the open form: the drawer it let the

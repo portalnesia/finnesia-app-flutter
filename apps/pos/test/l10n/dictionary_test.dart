@@ -112,6 +112,25 @@ void main() {
     test('carry the same keys, none empty, with the same placeholders', () {
       expect(problems(id, en), isEmpty);
     });
+
+    test('include the shift cashier dictionary entries', () {
+      const keys = [
+        'shiftCloseBlockedByShiftQueue',
+        'shiftHistoryOpenShiftsTitle',
+        'shiftHistoryOpenShiftsDesc',
+        'shiftHistoryOpenedAt',
+        'shiftHistoryTransactions',
+        'shiftHistoryOpenShiftsTotal',
+        'shiftHistoryOpenShiftRowLabel',
+        'shiftHistoryCashierAll',
+        'shiftHistoryCashierClear',
+        'shiftHistorySearchCashier',
+      ];
+      for (final key in keys) {
+        expect(id, contains(key));
+        expect(en, contains(key));
+      }
+    });
   });
 
   group('the generated localizations', () {

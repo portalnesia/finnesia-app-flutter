@@ -18,6 +18,9 @@ mixin _$HeldOrder {
   String get id;
   String get label;
   String get outletId;
+
+  /// The cashier who held the basket. Older baskets can have no owner.
+  String? get cashierId;
   String? get customerId;
 
   /// The customer's pricing when the basket was held: their price category, discount category
@@ -75,6 +78,8 @@ mixin _$HeldOrder {
                 other.label == _this.label) &&
             (identical(other.outletId, _this.outletId) ||
                 other.outletId == _this.outletId) &&
+            (identical(other.cashierId, _this.cashierId) ||
+                other.cashierId == _this.cashierId) &&
             (identical(other.customerId, _this.customerId) ||
                 other.customerId == _this.customerId) &&
             (identical(other.customerPriceCategoryId,
@@ -119,6 +124,7 @@ mixin _$HeldOrder {
         _this.id,
         _this.label,
         _this.outletId,
+        _this.cashierId,
         _this.customerId,
         _this.customerPriceCategoryId,
         _this.customerDiscountCategoryId,
@@ -138,7 +144,7 @@ mixin _$HeldOrder {
   @override
   String toString() {
     final _this = this as HeldOrder;
-    return 'HeldOrder(id: ${_this.id}, label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, salesChannelId: ${_this.salesChannelId}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader}, heldAt: ${_this.heldAt})';
+    return 'HeldOrder(id: ${_this.id}, label: ${_this.label}, outletId: ${_this.outletId}, cashierId: ${_this.cashierId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, salesChannelId: ${_this.salesChannelId}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader}, heldAt: ${_this.heldAt})';
   }
 }
 
@@ -151,6 +157,7 @@ abstract mixin class $HeldOrderCopyWith<$Res> {
       {String id,
       String label,
       String outletId,
+      String? cashierId,
       String? customerId,
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
@@ -184,6 +191,7 @@ class _$HeldOrderCopyWithImpl<$Res> implements $HeldOrderCopyWith<$Res> {
     Object? id = null,
     Object? label = null,
     Object? outletId = null,
+    Object? cashierId = freezed,
     Object? customerId = freezed,
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
@@ -212,6 +220,10 @@ class _$HeldOrderCopyWithImpl<$Res> implements $HeldOrderCopyWith<$Res> {
           ? _self.outletId
           : outletId // ignore: cast_nullable_to_non_nullable
               as String,
+      cashierId: freezed == cashierId
+          ? _self.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String?,
       customerId: freezed == customerId
           ? _self.customerId
           : customerId // ignore: cast_nullable_to_non_nullable
@@ -379,6 +391,7 @@ extension HeldOrderPatterns on HeldOrder {
             String id,
             String label,
             String outletId,
+            String? cashierId,
             String? customerId,
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
@@ -403,6 +416,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.id,
             _that.label,
             _that.outletId,
+            _that.cashierId,
             _that.customerId,
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
@@ -441,6 +455,7 @@ extension HeldOrderPatterns on HeldOrder {
             String id,
             String label,
             String outletId,
+            String? cashierId,
             String? customerId,
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
@@ -464,6 +479,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.id,
             _that.label,
             _that.outletId,
+            _that.cashierId,
             _that.customerId,
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
@@ -501,6 +517,7 @@ extension HeldOrderPatterns on HeldOrder {
             String id,
             String label,
             String outletId,
+            String? cashierId,
             String? customerId,
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
@@ -524,6 +541,7 @@ extension HeldOrderPatterns on HeldOrder {
             _that.id,
             _that.label,
             _that.outletId,
+            _that.cashierId,
             _that.customerId,
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
@@ -551,6 +569,7 @@ class _HeldOrder implements HeldOrder {
       {required this.id,
       required this.label,
       required this.outletId,
+      this.cashierId,
       this.customerId,
       this.customerPriceCategoryId,
       this.customerDiscountCategoryId,
@@ -573,6 +592,10 @@ class _HeldOrder implements HeldOrder {
   final String label;
   @override
   final String outletId;
+
+  /// The cashier who held the basket. Older baskets can have no owner.
+  @override
+  final String? cashierId;
   @override
   final String? customerId;
 
@@ -649,6 +672,8 @@ class _HeldOrder implements HeldOrder {
             (identical(other.label, label) || other.label == label) &&
             (identical(other.outletId, outletId) ||
                 other.outletId == outletId) &&
+            (identical(other.cashierId, cashierId) ||
+                other.cashierId == cashierId) &&
             (identical(other.customerId, customerId) ||
                 other.customerId == customerId) &&
             (identical(
@@ -688,6 +713,7 @@ class _HeldOrder implements HeldOrder {
         id,
         label,
         outletId,
+        cashierId,
         customerId,
         customerPriceCategoryId,
         customerDiscountCategoryId,
@@ -706,7 +732,7 @@ class _HeldOrder implements HeldOrder {
 
   @override
   String toString() {
-    return 'HeldOrder(id: $id, label: $label, outletId: $outletId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, salesChannelId: $salesChannelId, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader, heldAt: $heldAt)';
+    return 'HeldOrder(id: $id, label: $label, outletId: $outletId, cashierId: $cashierId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, salesChannelId: $salesChannelId, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader, heldAt: $heldAt)';
   }
 }
 
@@ -722,6 +748,7 @@ abstract mixin class _$HeldOrderCopyWith<$Res>
       {String id,
       String label,
       String outletId,
+      String? cashierId,
       String? customerId,
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
@@ -756,6 +783,7 @@ class __$HeldOrderCopyWithImpl<$Res> implements _$HeldOrderCopyWith<$Res> {
     Object? id = null,
     Object? label = null,
     Object? outletId = null,
+    Object? cashierId = freezed,
     Object? customerId = freezed,
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
@@ -784,6 +812,10 @@ class __$HeldOrderCopyWithImpl<$Res> implements _$HeldOrderCopyWith<$Res> {
           ? _self.outletId
           : outletId // ignore: cast_nullable_to_non_nullable
               as String,
+      cashierId: freezed == cashierId
+          ? _self.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String?,
       customerId: freezed == customerId
           ? _self.customerId
           : customerId // ignore: cast_nullable_to_non_nullable
@@ -858,6 +890,9 @@ class __$HeldOrderCopyWithImpl<$Res> implements _$HeldOrderCopyWith<$Res> {
 mixin _$HeldOrderDraft {
   String get label;
   String get outletId;
+
+  /// The cashier who held the basket, if the session identifies one.
+  String? get cashierId;
   String? get customerId;
 
   /// The customer's pricing when the basket was held: their price category, discount category
@@ -907,6 +942,8 @@ mixin _$HeldOrderDraft {
                 other.label == _this.label) &&
             (identical(other.outletId, _this.outletId) ||
                 other.outletId == _this.outletId) &&
+            (identical(other.cashierId, _this.cashierId) ||
+                other.cashierId == _this.cashierId) &&
             (identical(other.customerId, _this.customerId) ||
                 other.customerId == _this.customerId) &&
             (identical(other.customerPriceCategoryId,
@@ -948,6 +985,7 @@ mixin _$HeldOrderDraft {
         runtimeType,
         _this.label,
         _this.outletId,
+        _this.cashierId,
         _this.customerId,
         _this.customerPriceCategoryId,
         _this.customerDiscountCategoryId,
@@ -966,7 +1004,7 @@ mixin _$HeldOrderDraft {
   @override
   String toString() {
     final _this = this as HeldOrderDraft;
-    return 'HeldOrderDraft(label: ${_this.label}, outletId: ${_this.outletId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, salesChannelId: ${_this.salesChannelId}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader})';
+    return 'HeldOrderDraft(label: ${_this.label}, outletId: ${_this.outletId}, cashierId: ${_this.cashierId}, customerId: ${_this.customerId}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, salesChannelId: ${_this.salesChannelId}, headerDiscount: ${_this.headerDiscount}, headerDiscountPercent: ${_this.headerDiscountPercent}, lines: ${_this.lines}, promotionHeader: ${_this.promotionHeader})';
   }
 }
 
@@ -979,6 +1017,7 @@ abstract mixin class $HeldOrderDraftCopyWith<$Res> {
   $Res call(
       {String label,
       String outletId,
+      String? cashierId,
       String? customerId,
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
@@ -1011,6 +1050,7 @@ class _$HeldOrderDraftCopyWithImpl<$Res>
   $Res call({
     Object? label = null,
     Object? outletId = null,
+    Object? cashierId = freezed,
     Object? customerId = freezed,
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
@@ -1034,6 +1074,10 @@ class _$HeldOrderDraftCopyWithImpl<$Res>
           ? _self.outletId
           : outletId // ignore: cast_nullable_to_non_nullable
               as String,
+      cashierId: freezed == cashierId
+          ? _self.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String?,
       customerId: freezed == customerId
           ? _self.customerId
           : customerId // ignore: cast_nullable_to_non_nullable
@@ -1196,6 +1240,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
     TResult Function(
             String label,
             String outletId,
+            String? cashierId,
             String? customerId,
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
@@ -1218,6 +1263,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
         return $default(
             _that.label,
             _that.outletId,
+            _that.cashierId,
             _that.customerId,
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
@@ -1254,6 +1300,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
     TResult Function(
             String label,
             String outletId,
+            String? cashierId,
             String? customerId,
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
@@ -1275,6 +1322,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
         return $default(
             _that.label,
             _that.outletId,
+            _that.cashierId,
             _that.customerId,
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
@@ -1310,6 +1358,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
     TResult? Function(
             String label,
             String outletId,
+            String? cashierId,
             String? customerId,
             String? customerPriceCategoryId,
             String? customerDiscountCategoryId,
@@ -1331,6 +1380,7 @@ extension HeldOrderDraftPatterns on HeldOrderDraft {
         return $default(
             _that.label,
             _that.outletId,
+            _that.cashierId,
             _that.customerId,
             _that.customerPriceCategoryId,
             _that.customerDiscountCategoryId,
@@ -1356,6 +1406,7 @@ class _HeldOrderDraft implements HeldOrderDraft {
   const _HeldOrderDraft(
       {required this.label,
       required this.outletId,
+      this.cashierId,
       this.customerId,
       this.customerPriceCategoryId,
       this.customerDiscountCategoryId,
@@ -1375,6 +1426,10 @@ class _HeldOrderDraft implements HeldOrderDraft {
   final String label;
   @override
   final String outletId;
+
+  /// The cashier who held the basket, if the session identifies one.
+  @override
+  final String? cashierId;
   @override
   final String? customerId;
 
@@ -1441,6 +1496,8 @@ class _HeldOrderDraft implements HeldOrderDraft {
             (identical(other.label, label) || other.label == label) &&
             (identical(other.outletId, outletId) ||
                 other.outletId == outletId) &&
+            (identical(other.cashierId, cashierId) ||
+                other.cashierId == cashierId) &&
             (identical(other.customerId, customerId) ||
                 other.customerId == customerId) &&
             (identical(
@@ -1478,6 +1535,7 @@ class _HeldOrderDraft implements HeldOrderDraft {
         runtimeType,
         label,
         outletId,
+        cashierId,
         customerId,
         customerPriceCategoryId,
         customerDiscountCategoryId,
@@ -1495,7 +1553,7 @@ class _HeldOrderDraft implements HeldOrderDraft {
 
   @override
   String toString() {
-    return 'HeldOrderDraft(label: $label, outletId: $outletId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, salesChannelId: $salesChannelId, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader)';
+    return 'HeldOrderDraft(label: $label, outletId: $outletId, cashierId: $cashierId, customerId: $customerId, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, salesChannelId: $salesChannelId, headerDiscount: $headerDiscount, headerDiscountPercent: $headerDiscountPercent, lines: $lines, promotionHeader: $promotionHeader)';
   }
 }
 
@@ -1510,6 +1568,7 @@ abstract mixin class _$HeldOrderDraftCopyWith<$Res>
   $Res call(
       {String label,
       String outletId,
+      String? cashierId,
       String? customerId,
       String? customerPriceCategoryId,
       String? customerDiscountCategoryId,
@@ -1543,6 +1602,7 @@ class __$HeldOrderDraftCopyWithImpl<$Res>
   $Res call({
     Object? label = null,
     Object? outletId = null,
+    Object? cashierId = freezed,
     Object? customerId = freezed,
     Object? customerPriceCategoryId = freezed,
     Object? customerDiscountCategoryId = freezed,
@@ -1566,6 +1626,10 @@ class __$HeldOrderDraftCopyWithImpl<$Res>
           ? _self.outletId
           : outletId // ignore: cast_nullable_to_non_nullable
               as String,
+      cashierId: freezed == cashierId
+          ? _self.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String?,
       customerId: freezed == customerId
           ? _self.customerId
           : customerId // ignore: cast_nullable_to_non_nullable

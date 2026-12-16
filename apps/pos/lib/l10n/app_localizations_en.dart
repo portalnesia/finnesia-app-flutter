@@ -1676,6 +1676,65 @@ class L10nEn extends L10n {
   }
 
   @override
+  String shiftCloseBlockedByShiftQueue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count sales of this shift have not been sent. Tap to open Pending sales.',
+      one: '1 sale of this shift has not been sent. Tap to open Pending sales.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shiftHistoryOpenShiftsTitle => 'Open shifts at this outlet';
+
+  @override
+  String get shiftHistoryOpenShiftsDesc =>
+      'Every cashier still holding a shift. Open one to see its details or close it.';
+
+  @override
+  String shiftHistoryOpenedAt(String time) {
+    return 'Opened $time';
+  }
+
+  @override
+  String shiftHistoryTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions',
+      one: '1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftsTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count shifts combined',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftRowLabel(String number, String cashier) {
+    return 'Open shift $number held by $cashier';
+  }
+
+  @override
+  String get shiftHistoryCashierAll => 'All cashiers';
+
+  @override
+  String get shiftHistoryCashierClear => 'Clear the cashier filter';
+
+  @override
+  String get shiftHistorySearchCashier => 'Search cashier...';
+
+  @override
   String get cashMovementTitle => 'Record cash in or out';
 
   @override

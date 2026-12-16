@@ -100,6 +100,10 @@ Future<({Rig rig, RoutedHttp http})> pumpHistory(
 /// What opening a shift from the list reads: its figures, its movements and its sales.
 void shiftBehind(RoutedHttp http, {String status = 'CLOSED'}) {
   http.respond(
+    '/api/v1/outlets/out_1',
+    ok({'id': 'out_1', 'name': 'Outlet', 'shift_mode': 'SHARED_DRAWER'}),
+  );
+  http.respond(
     summaryPath,
     ok(
       summaryBody(
@@ -140,7 +144,8 @@ void main() {
               row('b', status: 'OPEN', cashierName: 'Budi', total: 99000),
               row('a', cashierName: 'Sari', total: 250000),
             ]),
-          );
+          )
+          ..respond(shiftsPath, page([]));
 
         await pumpHistory(tester, http);
 
@@ -157,7 +162,9 @@ void main() {
 
     // On every screen opened after login, not only the ones whose header was free.
     testWidgets('the user avatar is in the header', (tester) async {
-      final http = RoutedHttp()..respond(shiftsPath, page([row('a')]));
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([row('a')]))
+        ..respond(shiftsPath, page([]));
 
       await pumpHistory(tester, http);
 
@@ -167,11 +174,15 @@ void main() {
     testWidgets('asks for the shifts of the paired outlet, a page at a time', (
       tester,
     ) async {
-      final http = RoutedHttp()..respond(shiftsPath, page([row('a')]));
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([row('a')]))
+        ..respond(shiftsPath, page([]));
 
       await pumpHistory(tester, http);
 
-      final asked = http.calls.where((c) => c.path != profilePath).single;
+      final asked = http.calls
+          .where((c) => c.path.contains('page_size=25'))
+          .single;
       expect(asked.path, contains('outlet_id=out_1'));
       expect(asked.path, contains('page_size=25'));
       expect(asked.path, isNot(contains('status=')));
@@ -185,19 +196,22 @@ void main() {
           shiftsPath,
           page([for (var i = 0; i < 25; i++) row('s$i')], next: 'cur_2'),
         )
+        ..respond(shiftsPath, page([]))
         ..respond(shiftsPath, page([row('last')]));
 
       await pumpHistory(tester, http, size: const Size(1280, 600));
       await tester.drag(find.byType(ListView), const Offset(0, -6000));
       await tester.pumpAndSettle();
 
-      final asked = http.calls.where((c) => c.path != profilePath);
+      final asked = http.calls.where((c) => c.path.contains('page_size=25'));
       expect(asked, hasLength(2));
       expect(asked.last.path, contains('next_cursor=cur_2'));
     });
 
     testWidgets('says so when there are none', (tester) async {
-      final http = RoutedHttp()..respond(shiftsPath, page([]));
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([]))
+        ..respond(shiftsPath, page([]));
 
       await pumpHistory(tester, http);
 
@@ -209,6 +223,7 @@ void main() {
     ) async {
       final http = RoutedHttp()
         ..respond(shiftsPath, refused(500, 'Gagal'))
+        ..respond(shiftsPath, page([]))
         ..respond(shiftsPath, page([row('a')]));
 
       await pumpHistory(tester, http);
@@ -230,7 +245,9 @@ void main() {
       const reason =
           'Masa berlaku langganan untuk perusahaan ini telah berakhir. '
           'Silakan perbarui langganan Anda';
-      final http = RoutedHttp()..respond(shiftsPath, refused(402, reason));
+      final http = RoutedHttp()
+        ..respond(shiftsPath, refused(402, reason))
+        ..respond(shiftsPath, page([]));
 
       await pumpHistory(tester, http);
 
@@ -243,7 +260,9 @@ void main() {
     testWidgets('falls back to its own wording when nobody answered', (
       tester,
     ) async {
-      final http = RoutedHttp()..fail(shiftsPath);
+      final http = RoutedHttp()
+        ..fail(shiftsPath)
+        ..respond(shiftsPath, page([]));
 
       await pumpHistory(tester, http);
 
@@ -260,6 +279,7 @@ void main() {
     ) async {
       final http = RoutedHttp()
         ..respond(shiftsPath, page([row('b', status: 'OPEN'), row('a')]))
+        ..respond(shiftsPath, page([]))
         ..respond(shiftsPath, page([row('a')]));
 
       await pumpHistory(tester, http);
@@ -274,6 +294,7 @@ void main() {
     testWidgets('back to all asks for every status again', (tester) async {
       final http = RoutedHttp()
         ..respond(shiftsPath, page([row('a')]))
+        ..respond(shiftsPath, page([]))
         ..respond(shiftsPath, page([row('a')]))
         ..respond(shiftsPath, page([row('b'), row('a')]));
 
@@ -292,7 +313,9 @@ void main() {
     testWidgets('shows that shift, without asking which drawer is open', (
       tester,
     ) async {
-      final http = RoutedHttp()..respond(shiftsPath, page([row('s1')]));
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([row('s1')]))
+        ..respond(shiftsPath, page([]));
       shiftBehind(http);
       await pumpHistory(tester, http);
 
@@ -308,7 +331,8 @@ void main() {
     testWidgets('a closed shift of another cashier can be read and printed, '
         'and nothing else is offered', (tester) async {
       final backend = RoutedHttp()
-        ..respond(shiftsPath, page([row('s1', cashierId: 'someone_else')]));
+        ..respond(shiftsPath, page([row('s1', cashierId: 'someone_else')]))
+        ..respond(shiftsPath, page([]));
       shiftBehind(backend);
       final (:rig, :http) = await pumpHistory(tester, backend);
 
@@ -327,6 +351,171 @@ void main() {
     });
   });
 
+  group('open shifts panel', () {
+    testWidgets('refreshes the panel after returning from shift detail', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([]))
+        ..respond(
+          shiftsPath,
+          page([row('s1', status: 'OPEN', cashierName: 'Ayu')]),
+        )
+        ..respond(
+          shiftsPath,
+          page([row('s1', status: 'CLOSED', cashierName: 'Ayu')]),
+        )
+        ..respond(shiftsPath, page([]));
+      shiftBehind(http);
+      await pumpHistory(tester, http);
+
+      await tester.tap(find.text('Ayu'));
+      await tester.pumpAndSettle();
+      expect(
+        http.calls.where((call) => call.path == summaryPath),
+        hasLength(1),
+      );
+
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Shift terbuka di outlet ini'), findsNothing);
+      expect(find.text('SH-s1'), findsOneWidget);
+    });
+
+    testWidgets('does not show when the outlet has no open shift', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([row('closed')]))
+        ..respond(shiftsPath, page([]));
+
+      await pumpHistory(tester, http);
+
+      expect(find.text('Shift terbuka di outlet ini'), findsNothing);
+      expect(find.text('SH-closed'), findsOneWidget);
+    });
+
+    testWidgets('shows one open shift without a combined row', (tester) async {
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([]))
+        ..respond(
+          shiftsPath,
+          page([row('open', status: 'OPEN', cashierName: 'Ayu', total: 19000)]),
+        );
+
+      await pumpHistory(tester, http);
+
+      expect(find.text('Shift terbuka di outlet ini'), findsOneWidget);
+      expect(find.text('Ayu'), findsOneWidget);
+      expect(find.textContaining('SH-open · Buka'), findsOneWidget);
+      expect(find.text(formatCurrency(19000)), findsOneWidget);
+      expect(find.text('4 transaksi'), findsOneWidget);
+      expect(find.textContaining('Gabungan'), findsNothing);
+    });
+
+    for (final width in [360.0, 1280.0]) {
+      for (final textScale in [1.0, 1.3]) {
+        testWidgets(
+          'combines two shifts at $width dp and $textScale text scale',
+          (tester) async {
+            final http = RoutedHttp()
+              ..respond(shiftsPath, page([]))
+              ..respond(
+                shiftsPath,
+                page([
+                  row(
+                    'a',
+                    status: 'OPEN',
+                    total: 19000,
+                    cashierName: 'Putu Aditya Pratama Wijaya',
+                  ),
+                  row('b', status: 'OPEN', total: 21000, cashierName: 'Ayu'),
+                ]),
+              );
+
+            await pumpHistory(
+              tester,
+              http,
+              size: Size(width, 800),
+              textScale: textScale,
+            );
+            await tester.ensureVisible(find.text('Gabungan 2 shift'));
+
+            expect(tester.takeException(), isNull);
+            expect(find.text('Gabungan 2 shift'), findsOneWidget);
+            expect(find.text(formatCurrency(40000)), findsOneWidget);
+            expect(find.text('8 transaksi'), findsOneWidget);
+            expect(find.text('Putu Aditya Pratama Wijaya'), findsOneWidget);
+          },
+        );
+      }
+    }
+  });
+
+  testWidgets('searches, selects, and clears the cashier filter', (
+    tester,
+  ) async {
+    const cashiersPath = '/api/v1/pos/shifts/cashiers';
+    final http = RoutedHttp()
+      ..respond(shiftsPath, page([]))
+      ..respond(shiftsPath, page([]))
+      ..respond(shiftsPath, page([row('selected-filter')]))
+      ..respond(shiftsPath, page([]))
+      ..respond(cashiersPath, ok([]))
+      ..respond(
+        cashiersPath,
+        ok([
+          {'id': 'usr_ayu', 'name': 'Ayu'},
+        ]),
+      );
+
+    await pumpHistory(tester, http, size: const Size(360, 800), textScale: 1.3);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Semua kasir'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField), 'ayu');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    final search = Uri.parse(http.calls.last.path);
+    expect(search.path, cashiersPath);
+    expect(search.queryParameters, {'q': 'ayu', 'page_size': '50'});
+    await tester.tap(find.text('Ayu'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(OutlinedButton, 'Ayu'), findsOneWidget);
+    expect(
+      Uri.parse(http.calls.last.path).queryParameters['cashier_id'],
+      'usr_ayu',
+    );
+
+    await tester.tap(find.byTooltip('Hapus filter kasir'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(OutlinedButton, 'Semua kasir'), findsOneWidget);
+    expect(
+      Uri.parse(http.calls.last.path).queryParameters,
+      isNot(contains('cashier_id')),
+    );
+  });
+
+  testWidgets('keeps all cashiers available when the search fails', (
+    tester,
+  ) async {
+    final http = RoutedHttp()
+      ..respond(shiftsPath, page([]))
+      ..respond(shiftsPath, page([]))
+      ..fail('/api/v1/pos/shifts/cashiers');
+
+    await pumpHistory(tester, http);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Semua kasir'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ListTile, 'Semua kasir'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
+  });
+
   group('the layout', () {
     testWidgets('fits a small tablet in portrait, with text at 1.3x', (
       tester,
@@ -342,7 +531,8 @@ void main() {
             ),
             row('a'),
           ]),
-        );
+        )
+        ..respond(shiftsPath, page([]));
 
       await pumpHistory(
         tester,

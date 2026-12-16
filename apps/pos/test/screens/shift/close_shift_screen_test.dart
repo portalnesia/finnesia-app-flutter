@@ -68,9 +68,10 @@ final signedIn = paired.copyWith(
 
 /// A screen under the close screen, so going back, and closing, have somewhere to land.
 class _Host extends StatelessWidget {
-  const _Host({required this.isOverride});
+  const _Host({required this.isOverride, this.heldOrdersCashierId});
 
   final bool isOverride;
+  final String? heldOrdersCashierId;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -79,8 +80,11 @@ class _Host extends StatelessWidget {
         child: FilledButton(
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) =>
-                  CloseShiftScreen(shiftId: 's1', isOverride: isOverride),
+              builder: (_) => CloseShiftScreen(
+                shiftId: 's1',
+                isOverride: isOverride,
+                heldOrdersCashierId: heldOrdersCashierId,
+              ),
             ),
           ),
           child: const Text('open close screen'),
@@ -90,14 +94,20 @@ class _Host extends StatelessWidget {
   );
 }
 
-Widget appWith(Rig rig, RoutedHttp http, {bool isOverride = false}) => PosApp(
+Widget appWith(
+  Rig rig,
+  RoutedHttp http, {
+  bool isOverride = false,
+  String? heldOrdersCashierId,
+}) => PosApp(
   boot: () => rig.bootWith(http: http),
   language: rig.language,
   theme: rig.theme,
   screens: (
     pairing: (_) => const Text('pairing'),
     login: (_) => const Text('login'),
-    till: (_) => _Host(isOverride: isOverride),
+    till: (_) =>
+        _Host(isOverride: isOverride, heldOrdersCashierId: heldOrdersCashierId),
   ),
 );
 
@@ -116,13 +126,21 @@ Future<void> pumpClose(
   double textScale = 1,
   ThemeMode theme = ThemeMode.light,
   bool isOverride = false,
+  String? heldOrdersCashierId,
   bool settle = true,
   Rig? rig,
 }) async {
   useSize(tester, size, textScale);
   rig ??= Rig(storedSession(signedIn));
   await rig.theme.select(theme);
-  await tester.pumpWidget(appWith(rig, http, isOverride: isOverride));
+  await tester.pumpWidget(
+    appWith(
+      rig,
+      http,
+      isOverride: isOverride,
+      heldOrdersCashierId: heldOrdersCashierId,
+    ),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.text('open close screen'));
   if (settle) {
@@ -485,39 +503,56 @@ void main() {
       expect(services.shiftClosed.value, 1);
     });
 
-    testWidgets('forgets the baskets held at this outlet: they were rung up '
-        'against a drawer that no longer exists', (tester) async {
-      HeldOrder held(String id, String outlet) => HeldOrder(
-        id: id,
-        label: id,
-        outletId: outlet,
-        headerDiscount: 0,
-        lines: [
-          CartLine(
-            id: 'l',
-            product: const Product(id: 'p', name: 'Kopi', unitId: 'u'),
-            qty: 1,
-          ),
-        ],
-        heldAt: '2026-09-21T03:00:00.000Z',
+    for (final cashierId in ['user_1', null]) {
+      testWidgets(
+        cashierId == null
+            ? 'clears all baskets from the outlet when a shared drawer closes'
+            : 'keeps baskets held by another cashier when a per-cashier drawer closes',
+        (tester) async {
+          HeldOrder held(String id, String outlet, {String? cashierId}) =>
+              HeldOrder(
+                id: id,
+                label: id,
+                outletId: outlet,
+                headerDiscount: 0,
+                lines: [
+                  CartLine(
+                    id: 'l',
+                    product: const Product(id: 'p', name: 'Kopi', unitId: 'u'),
+                    qty: 1,
+                  ),
+                ],
+                heldAt: '2026-09-21T03:00:00.000Z',
+                cashierId: cashierId,
+              );
+          final rig = Rig(storedSession(signedIn));
+          await rig.holdStore.writeAll([
+            held('mine', 'out_1', cashierId: 'user_1'),
+            held('other-cashier', 'out_1', cashierId: 'user_2'),
+            held('legacy', 'out_1'),
+            held('elsewhere', 'out_2'),
+          ]);
+          final http = RoutedHttp()
+            ..respond(summaryPath, ok(summaryBody()))
+            ..respond(closePath, ok(closedShift()));
+          await pumpClose(
+            tester,
+            http,
+            rig: rig,
+            heldOrdersCashierId: cashierId,
+          );
+          await countExactly(tester);
+
+          await tester.tap(closeButton());
+          await tester.pumpAndSettle(const Duration(seconds: 10));
+
+          expect((await rig.holdStore.readAll()).map((o) => o.id), [
+            if (cashierId != null) 'other-cashier',
+            'elsewhere',
+          ]);
+        },
       );
-      final rig = Rig(storedSession(signedIn));
-      await rig.holdStore.writeAll([
-        held('mine', 'out_1'),
-        held('elsewhere', 'out_2'),
-      ]);
-      final http = RoutedHttp()
-        ..respond(summaryPath, ok(summaryBody()))
-        ..respond(closePath, ok(closedShift()));
-      await pumpClose(tester, http, rig: rig);
-      await countExactly(tester);
-
-      await tester.tap(closeButton());
-      await tester.pumpAndSettle(const Duration(seconds: 10));
-
-      // Another outlet's baskets are another till's, and are left alone.
-      expect((await rig.holdStore.readAll()).map((o) => o.id), ['elsewhere']);
-    });
+    }
 
     testWidgets('a close that was refused leaves the baskets where they '
         'are', (tester) async {

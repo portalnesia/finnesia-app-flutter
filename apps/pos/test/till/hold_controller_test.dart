@@ -55,6 +55,7 @@ typedef Rig = ({
 /// [clock] is the cart's own: the hour a promotion with hours is read at.
 Rig rig({
   List<HeldOrder>? seed,
+  String? cashierId,
   DateTime? now,
   DateTime Function()? clock,
   String? defaultCustomerId,
@@ -83,6 +84,7 @@ Rig rig({
     analytics: analytics,
     now: () => now ?? noon,
     serialRecipes: serialRecipes,
+    cashierId: cashierId,
   );
   addTearDown(() {
     hold.dispose();
@@ -125,6 +127,12 @@ void main() {
   });
 
   group('holding the basket', () {
+    test('assigns the signed-in cashier to a newly held basket', () async {
+      final r = rig(cashierId: 'user_1');
+      r.cart.add(product('owner'));
+      expect(await r.hold.hold(label: 'Owner'), HoldOutcome.held);
+      expect((await r.store.readAll()).single.cashierId, 'user_1');
+    });
     test('parks it, with the goods and what was filled in, and clears the '
         'till for the next customer', () async {
       final r = rig();
@@ -144,6 +152,7 @@ void main() {
       final held = (await r.store.readAll()).single;
       expect(held.label, 'Meja 4');
       expect(held.outletId, 'out_1');
+      expect(held.cashierId, isNull);
       expect(held.lines.map((l) => (l.product.id, l.qty)), [
         ('a', 2),
         ('b', 1),
@@ -425,8 +434,12 @@ void main() {
     test(
       'updates the same slot, and keeps its name when none is typed',
       () async {
-        final r = rig(seed: [heldOrder('h1', label: 'Meja 1')]);
-        await r.hold.resume(heldOrder('h1', label: 'Meja 1'));
+        final source = heldOrder(
+          'h1',
+          label: 'Meja 1',
+        ).copyWith(cashierId: 'user_2');
+        final r = rig(seed: [source], cashierId: 'user_1');
+        await r.hold.resume(source);
         r.cart.add(product('extra'));
 
         await r.hold.hold();
@@ -435,6 +448,7 @@ void main() {
         expect(all, hasLength(1));
         expect(all.single.id, 'h1');
         expect(all.single.label, 'Meja 1');
+        expect(all.single.cashierId, 'user_1');
         expect(
           all.single.lines.map((l) => l.product.id),
           containsAll(['a', 'extra']),
@@ -745,8 +759,12 @@ void main() {
       'the resumed basket is rewritten with what is left, not dropped',
       () async {
         final r = rig(
+          cashierId: 'user_1',
           seed: [
-            heldOrder('a', goods: [product('a'), product('b')]),
+            heldOrder(
+              'a',
+              goods: [product('a'), product('b')],
+            ).copyWith(cashierId: 'user_2'),
           ],
         );
         await r.hold.refresh();
@@ -763,6 +781,7 @@ void main() {
         expect(stored, hasLength(1));
         expect(stored.single.id, 'a');
         expect(stored.single.lines.map((l) => l.product.id), ['b']);
+        expect(stored.single.cashierId, 'user_1');
         expect(stored.single.queueNumber, 'A7');
         expect(r.hold.resumedLabel, 'Meja');
       },
@@ -879,9 +898,12 @@ void main() {
     });
 
     test('a resumed till updates its own slot and keeps its name', () async {
-      final target = heldOrder('tgt', label: 'Meja 1');
+      final target = heldOrder(
+        'tgt',
+        label: 'Meja 1',
+      ).copyWith(cashierId: 'user_2');
       final source = basket('src');
-      final r = rig(seed: [target, source]);
+      final r = rig(seed: [target, source], cashierId: 'user_1');
       await r.hold.refresh();
       await r.hold.resume(target);
 
@@ -891,6 +913,7 @@ void main() {
       final stored = await r.store.readAll();
       expect(stored.map((o) => o.id), ['tgt']);
       expect(stored.single.label, 'Meja 1');
+      expect(stored.single.cashierId, 'user_1');
       expect(stored.single.lines.map((l) => l.product.id), ['a', 'b']);
       expect(r.hold.resumedLabel, 'Meja 1');
     });
@@ -1107,8 +1130,11 @@ void main() {
 
     test('into a basket that exists: lines join it, what is left stays on the '
         'till, in one write', () async {
-      final target = heldOrder('tgt', label: 'Meja 2');
-      final r = rig(seed: [target]);
+      final target = heldOrder(
+        'tgt',
+        label: 'Meja 2',
+      ).copyWith(cashierId: 'user_2');
+      final r = rig(seed: [target], cashierId: 'user_1');
       await r.hold.refresh();
       r.cart
         ..add(product('a'))
@@ -1126,6 +1152,7 @@ void main() {
       expect(r.store.writeCount, 1);
       final stored = (await r.store.readAll()).single;
       expect(stored.id, 'tgt');
+      expect(stored.cashierId, 'user_2');
       expect(stored.lines.map((l) => (l.product.id, l.qty)), [('a', 2)]);
       expect(r.cart.lines.map((l) => (l.product.id, l.qty)), [
         ('a', 1),
@@ -1136,7 +1163,7 @@ void main() {
     test(
       'into a new basket: created with the name given and no header',
       () async {
-        final r = rig();
+        final r = rig(cashierId: 'user_1');
         r.detail.setMemo('Punya cart');
         r.cart
           ..add(product('a'))
@@ -1152,6 +1179,7 @@ void main() {
         final stored = (await r.store.readAll()).single;
         expect(stored.label, 'Meja 9');
         expect(stored.outletId, 'out_1');
+        expect(stored.cashierId, 'user_1');
         expect(stored.lines.map((l) => l.product.id), ['b']);
         expect(stored.customerMemo, isNull);
         expect(stored.headerDiscount, 0);
@@ -1174,9 +1202,12 @@ void main() {
     test(
       'a resumed till has its own slot rewritten with what is left',
       () async {
-        final source = twoLines('src');
-        final target = heldOrder('tgt', label: 'Meja 2');
-        final r = rig(seed: [source, target]);
+        final source = twoLines('src').copyWith(cashierId: 'user_2');
+        final target = heldOrder(
+          'tgt',
+          label: 'Meja 2',
+        ).copyWith(cashierId: 'user_3');
+        final r = rig(seed: [source, target], cashierId: 'user_1');
         await r.hold.refresh();
         await r.hold.resume(source);
 
@@ -1189,6 +1220,8 @@ void main() {
         expect(r.store.writeCount, 1);
         final stored = {for (final o in await r.store.readAll()) o.id: o};
         expect(stored['src']!.lines.map((l) => l.product.id), ['b']);
+        expect(stored['src']!.cashierId, 'user_1');
+        expect(stored['tgt']!.cashierId, 'user_3');
         expect(stored['tgt']!.lines.map((l) => (l.product.id, l.qty)), [
           ('a', 2),
         ]);

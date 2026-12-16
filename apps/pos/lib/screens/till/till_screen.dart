@@ -243,12 +243,14 @@ class _TillScreenState extends State<TillScreen> {
     // The customer's categories and the picked channel price the cart.
     _detail!.addListener(_applyDetail);
 
+    final cashierId = services.session.current?.user?.id;
     _hold = HoldController(
       store: services.holdStore,
       outletId: services.session.current?.outletId ?? '',
       cart: _cart!,
       detail: _detail!,
       analytics: services.analytics,
+      cashierId: cashierId == null || cashierId.isEmpty ? null : cashierId,
       serialRecipes: () {
         final sync = _serialSync;
         return sync != null && sync.enabled ? sync.recipes : null;
