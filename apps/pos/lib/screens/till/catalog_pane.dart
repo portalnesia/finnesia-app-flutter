@@ -17,21 +17,25 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/till/catalog_controller.dart';
 
-/// The categories and the products, as a grid.
+/// The categories and the products: a grid of cards, or one row per product.
 ///
-/// A grid and not a list: a cashier picks goods hundreds of times a shift, and the same product
+/// A grid by default: a cashier picks goods hundreds of times a shift, and the same product
 /// sits in the same place every time, which is a muscle memory a scrolling list cannot give.
+/// The list is the same goods in the same order, for a catalogue too big to scan as tiles.
 ///
 /// It listens to the catalogue's own parts and not to the cart, so adding an item does not
-/// rebuild it (`plan/ui/README.md` §3.2).
+/// rebuild it (`plan/ui/README.md` §3.2). [viewMode] is a value, not a listenable: the till
+/// screen rebuilds this pane when the cashier toggles it.
 class CatalogPane extends StatelessWidget {
   const CatalogPane({
     super.key,
     required this.catalog,
     required this.onPick,
+    required this.viewMode,
     this.onCreateProduct,
     this.serverBase,
     this.pricing,
@@ -39,6 +43,9 @@ class CatalogPane extends StatelessWidget {
 
   final CatalogController catalog;
   final ValueChanged<Product> onPick;
+
+  /// How the products are drawn: cards in a grid, or rows in a list.
+  final ProductViewMode viewMode;
 
   /// What the cards are priced for: the day, the customer and the channel of the cart
   /// (`CartController.gridPricing`). It changes only when one of those does, not when a line is
@@ -65,6 +72,7 @@ class CatalogPane extends StatelessWidget {
           onCreateProduct: onCreateProduct,
           serverBase: serverBase,
           pricing: pricing,
+          viewMode: viewMode,
         ),
       ),
     ],
@@ -148,6 +156,8 @@ class _Chip extends StatelessWidget {
   }
 }
 
+/// The products area: cards or rows, under the category strip. Named for the default mode;
+/// it owns both, because the stock, the pricing and the paging are the same either way.
 class _Grid extends StatelessWidget {
   const _Grid({
     required this.catalog,
@@ -155,6 +165,7 @@ class _Grid extends StatelessWidget {
     required this.onCreateProduct,
     required this.serverBase,
     required this.pricing,
+    required this.viewMode,
   });
 
   final CatalogController catalog;
@@ -162,6 +173,7 @@ class _Grid extends StatelessWidget {
   final ValueChanged<String>? onCreateProduct;
   final String? serverBase;
   final ValueListenable<PriceCartContext?>? pricing;
+  final ProductViewMode viewMode;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +182,11 @@ class _Grid extends StatelessWidget {
       listenable: Listenable.merge([catalog.products, catalog.stock]),
       builder: (context, _) {
         return switch (catalog.products.state) {
-          Loading() => StateView.loading(label: l10n.commonLoading),
+          // A placeholder in the shape about to arrive: muted blocks where the cards (or
+          // rows) will be, so the screen settling does not jump. Plain boxes, no animation:
+          // the generic loading state is a spinner, and a spinner the size of the catalogue
+          // tells the cashier nothing about what is coming.
+          Loading() => _skeleton(context),
           // A failed catalogue is not "no products": that would read to a cashier as "we do not
           // sell this", and on a tablet that decides whether they call someone. The server's own
           // sentence when it refused; this screen's when nobody answered.
@@ -183,6 +199,42 @@ class _Grid extends StatelessWidget {
         };
       },
     );
+  }
+
+  /// Boxes in the muted colour of the photo fallback, sized like what is coming: tiles for
+  /// the grid, full-width bars for the list. Keyed, so a test can tell the two apart.
+  Widget _skeleton(BuildContext context) {
+    final pn = context.pn;
+    final muted = pn.surfaceMuted;
+    return switch (viewMode) {
+      ProductViewMode.grid => GridView.builder(
+        key: const Key('product-grid-skeleton'),
+        padding: const EdgeInsets.all(12),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 190,
+          mainAxisExtent: 240,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+        ),
+        itemCount: 12,
+        itemBuilder: (context, _) => ClipRRect(
+          borderRadius: BorderRadius.circular(PnRadius.surface),
+          child: ColoredBox(color: muted),
+        ),
+      ),
+      ProductViewMode.list => ListView.builder(
+        key: const Key('product-list-skeleton'),
+        padding: const EdgeInsets.all(12),
+        itemCount: 12,
+        itemBuilder: (context, _) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(PnRadius.surface),
+            child: ColoredBox(color: muted, child: const SizedBox(height: 64)),
+          ),
+        ),
+      ),
+    };
   }
 
   Widget _products(BuildContext context, L10n l10n) {
@@ -215,11 +267,11 @@ class _Grid extends StatelessWidget {
 
     final pricing = this.pricing;
     return pricing == null
-        ? _grid(products, stock, const {})
+        ? _draw(products, stock, const {})
         : ValueListenableBuilder<PriceCartContext?>(
             valueListenable: pricing,
             // Priced once per build of the page, with one index of the rows, not per card.
-            builder: (context, ctx, _) => _grid(
+            builder: (context, ctx, _) => _draw(
               products,
               stock,
               ctx == null ? const {} : productUnitPrices(products, ctx),
@@ -227,19 +279,34 @@ class _Grid extends StatelessWidget {
           );
   }
 
+  /// The products in the mode the cashier picked. The stock and the prices are computed the
+  /// same either way; only the drawing differs.
+  Widget _draw(
+    List<Product> products,
+    Map<String, num>? stock,
+    Map<String, num> prices,
+  ) => switch (viewMode) {
+    ProductViewMode.grid => _grid(products, stock, prices),
+    ProductViewMode.list => _list(products, stock, prices),
+  };
+
+  /// Near the end of either drawing, ask for the next page. The controller ignores it when
+  /// there is none, or one is already on its way.
+  Widget _paged(Widget child) => NotificationListener<ScrollNotification>(
+    onNotification: (notification) {
+      if (notification.metrics.extentAfter < 600) catalog.loadMore();
+      return false;
+    },
+    child: child,
+  );
+
   Widget _grid(
     List<Product> products,
     Map<String, num>? stock,
     Map<String, num> prices,
   ) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        // Near the end, ask for the next page. The controller ignores it when there is none, or
-        // one is already on its way.
-        if (notification.metrics.extentAfter < 600) catalog.loadMore();
-        return false;
-      },
-      child: GridView.builder(
+    return _paged(
+      GridView.builder(
         padding: const EdgeInsets.all(12),
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 190,
@@ -259,6 +326,30 @@ class _Grid extends StatelessWidget {
           onPick: onPick,
           serverBase: serverBase,
           price: prices[products[i].id],
+        ),
+      ),
+    );
+  }
+
+  Widget _list(
+    List<Product> products,
+    Map<String, num>? stock,
+    Map<String, num> prices,
+  ) {
+    return _paged(
+      ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: products.length,
+        itemBuilder: (context, i) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ProductRow(
+            product: products[i],
+            stockKnown: stock != null,
+            stock: stock?[products[i].id],
+            onPick: onPick,
+            serverBase: serverBase,
+            price: prices[products[i].id],
+          ),
         ),
       ),
     );
@@ -298,12 +389,7 @@ class ProductCard extends StatelessWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
-    final type = product.type;
-    // Only counted goods show a badge: INVENTORY always does, and a BUNDLE only once the API has
-    // computed a quantity for it. A service shows nothing at all.
-    final quantity = type == null || !stockKnown
-        ? null
-        : resolveProductStockBadge(type, stock).quantity;
+    final badge = _stockBadge(product, stockKnown, stock, l10n);
 
     return Material(
       color: pn.surface,
@@ -328,7 +414,10 @@ class ProductCard extends StatelessWidget {
               // to the photo, so the price stays at the bottom of the tile.
               Flexible(
                 flex: 100,
-                child: AspectRatio(aspectRatio: 1, child: _photo(context, pn)),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: _productPhoto(product, serverBase, pn),
+                ),
               ),
               // Small on purpose: every pixel of gap here is a pixel the name and the price do
               // not get.
@@ -345,13 +434,13 @@ class ProductCard extends StatelessWidget {
                       style: theme.titleSmall,
                     ),
                   ),
-                  if (quantity != null) ...[
+                  if (badge != null) ...[
                     const SizedBox(width: 6),
                     Text(
-                      quantity <= 0 ? l10n.tillOutOfStock : '$quantity',
+                      badge.label,
                       style: theme.labelMedium!.copyWith(
                         // The word carries the meaning; the colour only helps.
-                        color: quantity <= 0 ? pn.errorText : pn.inkMuted,
+                        color: badge.out ? pn.errorText : pn.inkMuted,
                       ),
                     ),
                   ],
@@ -364,7 +453,13 @@ class ProductCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: _price(l10n, theme, pn),
+                child: _productPrice(
+                  product: product,
+                  price: price,
+                  l10n: l10n,
+                  theme: theme,
+                  pn: pn,
+                ),
               ),
             ],
           ),
@@ -372,61 +467,196 @@ class ProductCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  /// The price a line of one would take, and the selling price struck through before it when the
-  /// two differ, as the web grid does. Both in the one row the price already had: the tile keeps
-  /// its 240, and the struck price is small and muted so the price charged is what is read.
-  Widget _price(L10n l10n, TextTheme theme, PnPalette pn) {
-    final sellPrice = product.sellPrice ?? 0;
-    final shown = price ?? sellPrice;
-    final charged = MoneyText(formatCurrency(shown), style: theme.titleMedium);
-    if (shown == sellPrice) return charged;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Semantics(
-          label: l10n.tillGridBasePrice,
-          child: Text(
-            formatCurrency(sellPrice),
-            maxLines: 1,
-            style: theme.bodySmall!.copyWith(
-              color: pn.inkMuted,
-              decoration: TextDecoration.lineThrough,
+/// The price a line of one would take, and the selling price struck through before it when the
+/// two differ, as the web grid does. Both in the one row the price already had: the tile keeps
+/// its 240, and the struck price is small and muted so the price charged is what is read. Shared
+/// by the card and the row, so the two drawings cannot disagree about what a product costs.
+Widget _productPrice({
+  required Product product,
+  required num? price,
+  required L10n l10n,
+  required TextTheme theme,
+  required PnPalette pn,
+}) {
+  final sellPrice = product.sellPrice ?? 0;
+  final shown = price ?? sellPrice;
+  final charged = MoneyText(formatCurrency(shown), style: theme.titleMedium);
+  if (shown == sellPrice) return charged;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Semantics(
+        label: l10n.tillGridBasePrice,
+        child: Text(
+          formatCurrency(sellPrice),
+          maxLines: 1,
+          style: theme.bodySmall!.copyWith(
+            color: pn.inkMuted,
+            decoration: TextDecoration.lineThrough,
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
+      charged,
+    ],
+  );
+}
+
+/// The product's own photo, or an icon in its place.
+///
+/// Most products in a small shop have no photo at all, and a catalogue where four tiles in
+/// five are an empty square is worse than one that says "no picture" once, the same way
+/// everywhere. The web app draws a `Package` icon here (`pos-product-grid.tsx:185-196`).
+Widget _productPhoto(Product product, String? serverBase, PnPalette pn) {
+  final fallback = ColoredBox(
+    color: pn.surfaceMuted,
+    child: Center(
+      child: Icon(Icons.inventory_2_outlined, size: 32, color: pn.inkMuted),
+    ),
+  );
+  final url = product.image?.renderableUrlOn(serverBase);
+
+  // `cover`, not `contain`: a product photo of any ratio fills the square and loses its edges,
+  // rather than the goods shrinking to a stamp in the middle of an empty tile.
+  return url == null
+      ? fallback
+      : Image.network(
+          url,
+          fit: BoxFit.cover,
+          // The same icon, so a photo that cannot be fetched leaves the grid the way it was
+          // drawn rather than with a hole in it.
+          errorBuilder: (_, _, _) => fallback,
+        );
+}
+
+/// What the stock badge says, when there is one. Only counted goods have one: INVENTORY
+/// always does, and a BUNDLE only once the API has computed a quantity for it. A service
+/// shows nothing at all, and so does every product while the stock has not been read.
+({num quantity, String label, bool out})? _stockBadge(
+  Product product,
+  bool stockKnown,
+  num? stock,
+  L10n l10n,
+) {
+  final type = product.type;
+  if (type == null || !stockKnown) return null;
+  final quantity = resolveProductStockBadge(type, stock).quantity;
+  if (quantity == null) return null;
+  return (
+    quantity: quantity,
+    label: quantity <= 0 ? l10n.tillOutOfStock : '$quantity',
+    out: quantity <= 0,
+  );
+}
+
+/// One product as a row: a small photo, the name, what is left of it, and its price. The list
+/// twin of [ProductCard], with the same parameters and the same behaviour: the whole row is
+/// the tap target, and it picks the product the card would.
+class ProductRow extends StatelessWidget {
+  const ProductRow({
+    super.key,
+    required this.product,
+    required this.stockKnown,
+    required this.stock,
+    required this.onPick,
+    this.serverBase,
+    this.price,
+  });
+
+  final Product product;
+
+  /// What one of it costs the cart's customer on the cart's channel. Absent, the selling price.
+  final num? price;
+
+  /// The paired server the photo's signed path is resolved against ([FileRef.renderableUrlOn]).
+  final String? serverBase;
+
+  /// Whether the stock was read at all. Without it there is no badge, not a badge saying zero.
+  final bool stockKnown;
+
+  /// The quantity on hand. Null with [stockKnown] means the product has no entry, which for
+  /// counted goods is zero.
+  final num? stock;
+  final ValueChanged<Product> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final badge = _stockBadge(product, stockKnown, stock, l10n);
+
+    return Material(
+      color: pn.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PnRadius.surface),
+        side: BorderSide(color: pn.border),
+      ),
+      child: InkWell(
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(PnRadius.surface),
+        ),
+        onTap: () => onPick(product),
+        child: SizedBox(
+          height: 64,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: 48,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(PnRadius.control),
+                    child: _productPhoto(product, serverBase, pn),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.titleSmall,
+                      ),
+                      if (badge != null)
+                        Text(
+                          badge.label,
+                          style: theme.labelMedium!.copyWith(
+                            color: badge.out ? pn.errorText : pn.inkMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Scale down rather than overflow, as the card does: a price in millions at a
+                // large text size is still a price.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: _productPrice(
+                      product: product,
+                      price: price,
+                      l10n: l10n,
+                      theme: theme,
+                      pn: pn,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(width: 6),
-        charged,
-      ],
-    );
-  }
-
-  /// The product's own photo, or an icon in its place.
-  ///
-  /// Most products in a small shop have no photo at all, and a catalogue where four tiles in
-  /// five are an empty square is worse than one that says "no picture" once, the same way
-  /// everywhere. The web app draws a `Package` icon here (`pos-product-grid.tsx:185-196`).
-  Widget _photo(BuildContext context, PnPalette pn) {
-    final fallback = ColoredBox(
-      color: pn.surfaceMuted,
-      child: Center(
-        child: Icon(Icons.inventory_2_outlined, size: 32, color: pn.inkMuted),
       ),
     );
-    final url = product.image?.renderableUrlOn(serverBase);
-
-    // `cover`, not `contain`: a product photo of any ratio fills the square and loses its edges,
-    // rather than the goods shrinking to a stamp in the middle of an empty tile.
-    return url == null
-        ? fallback
-        : Image.network(
-            url,
-            fit: BoxFit.cover,
-            // The same icon, so a photo that cannot be fetched leaves the grid the way it was
-            // drawn rather than with a hole in it.
-            errorBuilder: (_, _, _) => fallback,
-          );
   }
 }

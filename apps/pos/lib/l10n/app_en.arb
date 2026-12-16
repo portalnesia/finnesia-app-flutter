@@ -1155,6 +1155,8 @@
   "tillDetailSalesChannelLocked": "Changing the channel needs the Change Sales Channel at the Till permission. Ask the store owner to grant it.",
   "tillSalesChannelMark": "Sales channel: {name}",
   "tillGridBasePrice": "Selling price",
+  "tillProductViewGrid": "Grid view",
+  "tillProductViewList": "List view",
   "quickProductNameRequired": "Product name (required)",
   "quickCustomerNameRequired": "Customer name (required)",
   "cashMovementAmountRequired": "Amount (required)",

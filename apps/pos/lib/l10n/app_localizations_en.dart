@@ -2620,6 +2620,12 @@ class L10nEn extends L10n {
   String get tillGridBasePrice => 'Selling price';
 
   @override
+  String get tillProductViewGrid => 'Grid view';
+
+  @override
+  String get tillProductViewList => 'List view';
+
+  @override
   String get quickProductNameRequired => 'Product name (required)';
 
   @override

@@ -42,6 +42,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/checkout/checkout_service.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/printer/print_receipt.dart'
     show printBill, readCachedOutletName;
 import 'package:pos/screens/common/print_flow.dart';
@@ -1322,13 +1323,14 @@ class _TillScreenState extends State<TillScreen> {
     final access = _access!;
     final wide = context.windowClass != WindowClass.compact;
     final catalogPane = ListenableBuilder(
-      listenable: access,
+      listenable: Listenable.merge([access, services.productView]),
       builder: (context, _) => CatalogPane(
         catalog: catalog,
         onPick: _add,
         onCreateProduct: access.canAddProduct ? _addNewProduct : null,
         serverBase: session?.baseUrl,
         pricing: cart.gridPricing,
+        viewMode: services.productView.value,
       ),
     );
     final body = wide
@@ -1464,6 +1466,16 @@ class _TillScreenState extends State<TillScreen> {
                     ),
                   ),
                   ListenableBuilder(
+                    listenable: services.productView,
+                    builder: (context, _) => Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: _ViewModeToggle(
+                        viewMode: services.productView.value,
+                        onPick: services.productView.select,
+                      ),
+                    ),
+                  ),
+                  ListenableBuilder(
                     listenable: access,
                     builder: (context, _) => access.canAddProduct
                         ? Padding(
@@ -1557,6 +1569,84 @@ class _HeaderButton extends StatelessWidget {
             child: shown == null
                 ? Icon(icon)
                 : Badge(label: Text(shown), child: Icon(icon)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The two ways to draw the catalogue, beside the search field. Icon buttons, because the
+/// search is what the cashier types into all day and the row has no room for two labels; the
+/// mode in use is the accent one, and says so to a screen reader.
+class _ViewModeToggle extends StatelessWidget {
+  const _ViewModeToggle({required this.viewMode, required this.onPick});
+
+  final ProductViewMode viewMode;
+  final ValueChanged<ProductViewMode> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _ViewModeButton(
+          key: const Key('product-view-grid'),
+          icon: Icons.view_module_outlined,
+          label: l10n.tillProductViewGrid,
+          selected: viewMode == ProductViewMode.grid,
+          onPressed: () => onPick(ProductViewMode.grid),
+        ),
+        const SizedBox(width: 8),
+        _ViewModeButton(
+          key: const Key('product-view-list'),
+          icon: Icons.view_list_outlined,
+          label: l10n.tillProductViewList,
+          selected: viewMode == ProductViewMode.list,
+          onPressed: () => onPick(ProductViewMode.list),
+        ),
+      ],
+    );
+  }
+}
+
+class _ViewModeButton extends StatelessWidget {
+  const _ViewModeButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final pn = context.pn;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: SizedBox.square(
+          dimension: PnTouch.min,
+          child: OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size.square(PnTouch.min),
+              backgroundColor: selected ? pn.accent : null,
+              foregroundColor: selected ? pn.onAccent : null,
+              side: BorderSide(color: selected ? pn.accent : pn.outline),
+            ),
+            child: Icon(icon),
           ),
         ),
       ),

@@ -102,6 +102,8 @@ class Rig {
     preferences,
   );
   late final EnumPreference<ThemeMode> theme = themePreference(preferences);
+  late final EnumPreference<ProductViewMode> productView =
+      productViewPreference(preferences);
 
   /// The clock the app reads, so a session can be "one day from expiring" without waiting.
   DateTime now = DateTime.utc(2026, 9, 20, 12);
@@ -158,6 +160,7 @@ class Rig {
     tillCacheStore: tillCacheStore,
     language: language,
     theme: theme,
+    productView: productView,
     link: link,
     delay: delay,
     pollTimeout: pollTimeout,

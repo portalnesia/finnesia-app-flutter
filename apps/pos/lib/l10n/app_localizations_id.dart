@@ -2607,6 +2607,12 @@ class L10nId extends L10n {
   String get tillGridBasePrice => 'Harga jual';
 
   @override
+  String get tillProductViewGrid => 'Tampilan kotak';
+
+  @override
+  String get tillProductViewList => 'Tampilan daftar';
+
+  @override
   String get quickProductNameRequired => 'Nama produk (wajib)';
 
   @override

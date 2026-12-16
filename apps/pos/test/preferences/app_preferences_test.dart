@@ -65,4 +65,58 @@ void main() {
       expect(port.values, {'theme': 'light'});
     });
   });
+
+  group('product view preference', () {
+    test('is grid until the cashier picks another', () {
+      final view = productViewPreference(FakePreferences());
+
+      expect(view.value, ProductViewMode.grid);
+    });
+
+    test('takes list from what was stored', () async {
+      final view = productViewPreference(
+        FakePreferences({'pos_product_view': 'list'}),
+      );
+
+      await view.load();
+
+      expect(view.value, ProductViewMode.list);
+    });
+
+    test(
+      'a stored name that is no longer a choice falls back to grid',
+      () async {
+        for (final stored in ['bogus', '']) {
+          final view = productViewPreference(
+            FakePreferences({'pos_product_view': stored}),
+          );
+
+          await view.load();
+
+          expect(view.value, ProductViewMode.grid, reason: 'stored: "$stored"');
+        }
+      },
+    );
+
+    test(
+      'is stored under its own key, apart from language and theme',
+      () async {
+        final port = FakePreferences();
+        final view = productViewPreference(port);
+
+        await view.select(ProductViewMode.list);
+
+        expect(port.values, {'pos_product_view': 'list'});
+      },
+    );
+
+    test('a choice is still there after a restart', () async {
+      final port = FakePreferences({'pos_product_view': 'list'});
+      final view = productViewPreference(port);
+
+      await view.load();
+
+      expect(view.value, ProductViewMode.list);
+    });
+  });
 }

@@ -4457,6 +4457,18 @@ abstract class L10n {
   /// **'Harga jual'**
   String get tillGridBasePrice;
 
+  /// No description provided for @tillProductViewGrid.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampilan kotak'**
+  String get tillProductViewGrid;
+
+  /// No description provided for @tillProductViewList.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampilan daftar'**
+  String get tillProductViewList;
+
   /// No description provided for @quickProductNameRequired.
   ///
   /// In id, this message translates to:

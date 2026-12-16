@@ -7,11 +7,17 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_types/src/api/client.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/file_ref.dart';
+import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
+import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/screens/till/catalog_pane.dart';
+import 'package:pos/till/catalog_controller.dart';
 
 import '../../support/app_harness.dart';
 
@@ -36,13 +42,64 @@ Product product({
   String name = 'Teh Botol Sosro 450ml',
   FileRef? image,
   num sellPrice = 15000,
+  ProductType type = ProductType.inventory,
 }) => Product(
   id: 'p1',
   name: name,
   unitId: 'u1',
   sellPrice: sellPrice,
   image: image,
+  type: type,
 );
+
+/// A transport that answers nothing: the pane tests drive the controller's loaded state
+/// directly, so no request is ever made.
+class _NeverTransport implements ApiTransport {
+  @override
+  Future<TransportResponse> send(TransportRequest request) =>
+      throw StateError('no request expected');
+}
+
+CatalogController catalogWith(List<Product> items) {
+  final catalog = CatalogController(
+    client: ApiClient(transport: _NeverTransport(), language: () => 'id'),
+    outletId: 'out_1',
+    analytics: FakeAnalytics(),
+  );
+  catalog.products.seed(items);
+  catalog.stock.seed(const {'p1': 5});
+  return catalog;
+}
+
+Future<void> pumpRow(
+  WidgetTester tester,
+  Product p, {
+  required ValueChanged<Product> onPick,
+  bool stockKnown = true,
+  num? stock = 5,
+  double textScale = 1,
+  num? price,
+}) async {
+  await tester.pumpWidget(
+    harness(
+      Center(
+        child: SizedBox(
+          width: 600,
+          height: 200,
+          child: ProductRow(
+            product: p,
+            stockKnown: stockKnown,
+            stock: stock,
+            onPick: onPick,
+            price: price,
+          ),
+        ),
+      ),
+      textScale: textScale,
+    ),
+  );
+  await tester.pump();
+}
 
 Future<void> pumpCard(
   WidgetTester tester,
@@ -296,5 +353,173 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('ProductRow', () {
+    testWidgets('shows name, thumbnail, stock badge and price', (tester) async {
+      await pumpRow(tester, product(image: attached), onPick: (_) {});
+
+      final name = tester.widget<Text>(find.text('Teh Botol Sosro 450ml'));
+      expect(name.maxLines, 1);
+      expect(find.byType(Image), findsOneWidget);
+      expect(tester.getSize(find.byType(Image)), const Size(48, 48));
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('Rp 15.000'), findsOneWidget);
+    });
+
+    testWidgets('tapping the row picks the product', (tester) async {
+      final picked = <Product>[];
+      final p = product();
+      await pumpRow(tester, p, onPick: picked.add);
+
+      await tester.tap(find.text('Teh Botol Sosro 450ml'));
+      await tester.pump();
+
+      expect(picked, [p]);
+    });
+
+    testWidgets(
+      'without a photo the fallback icon shows and the row still picks',
+      (tester) async {
+        final picked = <Product>[];
+        final p = product();
+        await pumpRow(tester, p, onPick: picked.add);
+
+        expect(find.byType(Image), findsNothing);
+        expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.inventory_2_outlined));
+        await tester.pump();
+
+        expect(picked, [p]);
+      },
+    );
+
+    testWidgets('a promo price strikes the selling price, named for a reader', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpRow(tester, product(), onPick: (_) {}, price: 12000);
+
+      expect(find.text('Rp 12.000'), findsOneWidget);
+      expect(find.text('Rp 15.000'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(l10n.tillGridBasePrice)),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('says nothing of stock when it was not read', (tester) async {
+      await pumpRow(
+        tester,
+        product(),
+        onPick: (_) {},
+        stockKnown: false,
+        stock: null,
+      );
+
+      expect(find.text('Habis'), findsNothing);
+      expect(find.text('0'), findsNothing);
+    });
+
+    testWidgets('says Habis for a counted product with nothing left', (
+      tester,
+    ) async {
+      await pumpRow(tester, product(), onPick: (_) {}, stock: 0);
+
+      expect(find.text(l10n.tillOutOfStock), findsOneWidget);
+    });
+
+    testWidgets('no overflow at text 1.3 with a long name and a large price', (
+      tester,
+    ) async {
+      await pumpRow(
+        tester,
+        product(
+          name: 'Teh Botol Sosro 450ml Kemasan Isi 6 Botol prevailing panjang sekali',
+          sellPrice: 15000000,
+        ),
+        onPick: (_) {},
+        price: 12500000,
+        textScale: 1.3,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Rp 12.500.000'), findsOneWidget);
+    });
+  });
+
+  group('CatalogPane mode', () {
+    Future<void> pumpPane(
+      WidgetTester tester,
+      ProductViewMode mode, {
+      bool loading = false,
+    }) async {
+      await tester.pumpWidget(
+        harness(
+          // The category strip's chips need a Material ancestor, as the till's Scaffold gives.
+          Scaffold(
+            body: SizedBox(
+              width: 800,
+              height: 600,
+              child: CatalogPane(
+                catalog: loading
+                    ? CatalogController(
+                        client: ApiClient(
+                          transport: _NeverTransport(),
+                          language: () => 'id',
+                        ),
+                        outletId: 'out_1',
+                        analytics: FakeAnalytics(),
+                      )
+                    : catalogWith([product()]),
+                onPick: (_) {},
+                viewMode: mode,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('grid mode shows cards and no rows', (tester) async {
+      await pumpPane(tester, ProductViewMode.grid);
+
+      expect(find.byType(ProductCard), findsWidgets);
+      expect(find.byType(ProductRow), findsNothing);
+    });
+
+    testWidgets('list mode shows rows and no cards', (tester) async {
+      await pumpPane(tester, ProductViewMode.list);
+
+      expect(find.byType(ProductRow), findsOneWidget);
+      expect(find.byType(ProductCard), findsNothing);
+    });
+
+    testWidgets('loading in grid mode shows the grid skeleton', (tester) async {
+      await pumpPane(tester, ProductViewMode.grid, loading: true);
+
+      expect(find.byKey(const Key('product-grid-skeleton')), findsOneWidget);
+      expect(find.byKey(const Key('product-list-skeleton')), findsNothing);
+    });
+
+    testWidgets('loading in list mode shows the list skeleton', (tester) async {
+      await pumpPane(tester, ProductViewMode.list, loading: true);
+
+      expect(find.byKey(const Key('product-list-skeleton')), findsOneWidget);
+      expect(find.byKey(const Key('product-grid-skeleton')), findsNothing);
+    });
+  });
+
+  // The list row's fixed height is the touch target contract: PnTouch.min at minimum.
+  testWidgets('ProductRow is at least PnTouch.min tall', (tester) async {
+    await pumpRow(tester, product(), onPick: (_) {}, textScale: 1.3);
+
+    expect(
+      tester.getSize(find.byType(ProductRow)).height,
+      greaterThanOrEqualTo(PnTouch.min),
+    );
   });
 }

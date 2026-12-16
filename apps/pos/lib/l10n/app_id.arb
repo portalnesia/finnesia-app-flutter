@@ -1607,6 +1607,8 @@
     }
   },
   "tillGridBasePrice": "Harga jual",
+  "tillProductViewGrid": "Tampilan kotak",
+  "tillProductViewList": "Tampilan daftar",
   "quickProductNameRequired": "Nama produk (wajib)",
   "quickCustomerNameRequired": "Nama pelanggan (wajib)",
   "cashMovementAmountRequired": "Jumlah (wajib)",
