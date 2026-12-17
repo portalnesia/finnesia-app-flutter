@@ -29,6 +29,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/pn_badge.dart';
+import 'package:pn_ui/src/widgets/status_strip.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
@@ -1145,13 +1146,16 @@ void main() {
     });
   });
   group('who is selling', () {
-    testWidgets('names the cashier, always in view', (tester) async {
+    testWidgets('spends no row on the cashier\'s name', (tester) async {
       final http = RoutedHttp();
       catalog(http);
 
       await pumpTill(tester, http);
 
-      expect(find.text('Kasir: Budi'), findsOneWidget);
+      // Owner decision 2026-12-14: the name took a whole row above the search field. It is
+      // in the Menu, beside the cashier's photo; with nothing else to say the strip is gone.
+      expect(find.textContaining('Budi'), findsNothing);
+      expect(tester.getSize(find.byType(StatusStrip)).height, 0);
     });
 
     testWidgets('does not put the shift number on the strip', (tester) async {
@@ -3769,7 +3773,6 @@ void main() {
       await refresh(tester);
 
       expect(servicesOf(tester).session.current?.user?.name, 'Budi Santoso');
-      expect(find.text(l10n.tillStatusCashier('Budi Santoso')), findsOneWidget);
     });
 
     testWidgets(

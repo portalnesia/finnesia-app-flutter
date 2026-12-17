@@ -161,11 +161,6 @@ class L10nId extends L10n {
   }
 
   @override
-  String tillStatusCashier(String name) {
-    return 'Kasir: $name';
-  }
-
-  @override
   String tillStatusShift(String number) {
     return 'Shift $number';
   }
