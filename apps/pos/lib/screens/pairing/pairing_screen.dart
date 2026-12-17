@@ -289,8 +289,12 @@ class _Form extends StatelessWidget {
                 ButtonSegment(value: env, label: Text(env.name)),
             ],
             selected: {services.endpoint},
-            onSelectionChanged: (picked) =>
-                services.chooseEndpoint(picked.single),
+            onSelectionChanged: controller.isSubmitting
+                ? null
+                : (picked) {
+                    services.chooseEndpoint(picked.single);
+                    controller.clearProblem();
+                  },
           ),
         ],
       ],
