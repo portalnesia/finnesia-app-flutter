@@ -764,6 +764,7 @@
   "closeShiftDone": "Shift ditutup.",
   "closeShiftRefused": "Shift belum bisa ditutup.",
   "closeShiftUncertain": "Belum ada jawaban pasti dari server, jadi shift mungkin sudah tertutup. Periksa dulu sebelum mencoba menutup lagi.",
+  "shiftCloseCheckingQueue": "Memeriksa penjualan yang belum terkirim…",
   "shiftCloseBlockedByQueue": "{count, plural, other{{count} penjualan di outlet ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}",
   "@shiftCloseBlockedByQueue": {
     "placeholders": {
@@ -1575,6 +1576,7 @@
   "tillRefreshPartSerials": "nomor seri",
   "tillRefreshPartPermissions": "izin kasir",
   "tillRefreshPartPaymentMethods": "metode pembayaran",
+  "tillRefreshPartSales": "sales",
   "tillRefreshPartProfile": "profil",
   "tillPricingStale": "Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.",
   "tillStatusCopy": "Data terakhir diperbarui {time}",
@@ -1630,6 +1632,14 @@
     }
   },
   "lineNoteAndSales": "Catatan & Sales",
+  "lineNoteAndSalesFor": "Catatan & Sales untuk {name}",
+  "@lineNoteAndSalesFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "lineNoteAndSalesFilled": "Catatan & Sales, sudah diisi",
   "lineSalesFollowsBill": "Ikut sales nota ({name})",
   "@lineSalesFollowsBill": {

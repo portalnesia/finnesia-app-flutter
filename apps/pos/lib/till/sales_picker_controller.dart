@@ -48,9 +48,12 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
 
   LoadState<List<Contact>> _state = const Loading();
   String _search = '';
+
+  /// The trimmed text last asked for. Set when the request goes out, not when it answers: a
+  /// search cleared while it is on the wire must ask again, or its answer lands under an
+  /// empty field.
   String _applied = '';
   Timer? _debounceTimer;
-  bool _opened = false;
   bool _disposed = false;
 
   /// The salespeople the picker can offer: still loading, the page (active ones only),
@@ -60,12 +63,45 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
   /// What is in the picker's search field, as typed.
   String get search => _search;
 
-  /// Reads the first page, once. Called when the picker opens; a first attempt that
-  /// failed is retried by typing again, as the cashier search does.
+  /// Reads the first page, once; a page that failed is asked for again. Called when the
+  /// picker opens. What changes on the server meanwhile comes with [refresh].
   Future<void> open() async {
-    if (_opened) return;
-    await _read('');
-    if (_state is Ready<List<Contact>>) _opened = true;
+    if (_state is Ready<List<Contact>>) return;
+    await _read();
+  }
+
+  /// Asks again for what is in the search field now: the failed state's button.
+  Future<void> retry() {
+    _debounceTimer?.cancel();
+    _applied = _search.trim();
+    return _read();
+  }
+
+  /// Reads the page for the search in use again (the till's refresh), keeping the rows on
+  /// screen meanwhile and when it fails. Answers why it failed, or null; a page answered from
+  /// the copy for want of a connection is a failure too.
+  Future<Object?> refresh() async {
+    final request = startRequest();
+    final shown = _state;
+    final rows = shown is Ready<List<Contact>> ? shown.data : null;
+    if (rows != null) {
+      _state = Ready(rows, refreshing: true);
+      notifyListeners();
+    }
+    Object? failed;
+    try {
+      final result = await _fetch(_applied);
+      if (isCurrent(request)) _state = Ready(_activeOnly(result.contacts));
+      failed = result.fellBack;
+    } on Object catch (error) {
+      if (isCurrent(request)) {
+        _state = rows == null ? Failed(error) : Ready(rows);
+      }
+      if (!isServerOrNetworkFailure(error)) rethrow;
+      failed = error;
+    }
+    if (!_disposed) notifyListeners();
+    return failed;
   }
 
   /// Records what the cashier typed, and asks the server once they stop. A text that
@@ -73,37 +109,36 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
   void setQuery(String text) {
     _search = text;
     _debounceTimer?.cancel();
+    if (_disposed) return;
     _debounceTimer = Timer(debounce, () {
       final wanted = text.trim();
       if (_disposed) return;
-      // The text already on screen asks nothing; a failed page asks again when typed
-      // again, so the guard is the answer shown, not the last text asked about.
+      // A text already asked for asks nothing, unless that asking failed.
       if (wanted == _applied && _state is! Failed<List<Contact>>) return;
-      unawaited(_read(wanted));
+      _applied = wanted;
+      unawaited(_read());
     });
   }
 
-  Future<void> _read(String query) async {
+  /// Reads the page for [_applied].
+  Future<void> _read() async {
     final request = startRequest();
-    final shown = _state;
-    if (shown is Ready<List<Contact>>) {
+    switch (_state) {
       // The list already on screen stays while the next one is on its way: clearing it
       // would make the picker blink empty on every letter.
-      _state = Ready(shown.data, refreshing: true);
-      notifyListeners();
+      case Ready(:final data):
+        _state = Ready(data, refreshing: true);
+        notifyListeners();
+      case Failed():
+        _state = const Loading();
+        notifyListeners();
+      case Loading():
+        break;
     }
     try {
-      final result = await _fetch(query);
+      final result = await _fetch(_applied);
       if (!isCurrent(request)) return;
       _state = Ready(_activeOnly(result.contacts));
-      _applied = query;
-      if (query.isEmpty && result.fellBack == null) {
-        // The first page, kept for the offline till. What stays on screen is the active
-        // subset; what is kept is the page the server gave, so the offline search hides
-        // the inactive on its own pass.
-        unawaited(copy?.keep(salesPeople: result.contacts));
-      }
-      _opened = true;
     } on Object catch (error) {
       if (isCurrent(request)) _state = Failed(error);
       if (!isServerOrNetworkFailure(error)) rethrow;
@@ -116,16 +151,23 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
   /// here when the server cannot be reached (the helper's fallback). A server refusal
   /// propagates: it is an answer, and the picker shows it. The kept page is read through
   /// the copy at the start of the read, so a page kept by an earlier visit is searched.
+  ///
+  /// The first page is kept for the offline till as the server gave it, inactive people and
+  /// all: the offline search hides them on its own pass.
   Future<({List<Contact> contacts, TransportException? fellBack})> _fetch(
     String query,
   ) async {
     final kept = (await copy?.read())?.salesPeople?.value;
-    return searchContacts(
+    final result = await searchContacts(
       client,
       type: ContactType.sales,
       query: query,
       cached: kept,
     );
+    if (query.isEmpty && result.fellBack == null) {
+      unawaited(copy?.keep(salesPeople: result.contacts));
+    }
+    return result;
   }
 
   /// Hides a salesperson the back office switched off. A record without the flag reads

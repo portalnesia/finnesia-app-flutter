@@ -212,6 +212,13 @@ const owner = UserCompany(
 
 Uri uriOf(TransportRequest request) => Uri.parse(request.path);
 
+/// The sales that hold the close back, or null while they are being counted again or cannot be.
+int? queued(ShiftDetailController controller) =>
+    switch (controller.queuedForClose.value) {
+      Ready(:final data, refreshing: false) => data,
+      _ => null,
+    };
+
 void main() {
   group('reading the shift and what is behind it', () {
     test('asks for the shift of the paired outlet, then for its figures by '
@@ -585,7 +592,7 @@ void main() {
       const scope = PendingShiftScope(shiftId: 's1', cashierId: 'u2');
       expect(controller.closeScope, scope);
       expect(queue.counts, [(outletId: 'out_1', status: null, shift: scope)]);
-      expect(controller.queuedForClose.value, 2);
+      expect(queued(controller), 2);
     });
 
     for (final missingMode in [false, true]) {
@@ -602,14 +609,47 @@ void main() {
           await controller.load();
 
           expect(controller.closeScope, isNull);
-          expect(controller.heldOrdersCashierId, isNull);
+          // Unknown is not "everybody's": a drawer per cashier cannot be ruled out, so only
+          // the holder's baskets may go with the shift.
+          expect(controller.heldOrdersCashierId, missingMode ? 'u1' : isNull);
           expect(queue.counts, [
             (outletId: 'out_1', status: null, shift: null),
           ]);
-          expect(controller.queuedForClose.value, 3);
+          expect(queued(controller), 3);
         },
       );
     }
+
+    test('a server without the setting clears the outlet, as before', () async {
+      final (:controller, :transport) = rig(
+        outlet: ok({'id': 'out_1', 'name': 'Outlet'}),
+      );
+      opening(transport);
+
+      await controller.load();
+
+      expect(controller.heldOrdersCashierId, isNull);
+    });
+
+    // The count needs the figures and the outlet, not the lists: a slow list of sales must not
+    // keep the close waiting, and "not counted yet" is not "could not be read".
+    test('is loading until counted, and does not wait for the lists', () async {
+      final (:controller, :transport) = rig();
+      transport
+        ..respond(ok(shiftJson()))
+        ..respond(ok(summaryJson()))
+        ..hold()
+        ..respond(page([]));
+      expect(controller.queuedForClose.value, isA<Loading<int>>());
+
+      final loading = controller.load();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(controller.movements.state, isA<Loading<Object?>>());
+      expect(queued(controller), 0);
+
+      transport.release(ok(<Object?>[]));
+      await loading;
+    });
 
     test('updates on queue changes, ignores an older count, and detaches on dispose', () async {
       final queue = _RecordingQueue();
@@ -621,25 +661,25 @@ void main() {
       );
       opening(transport);
       await controller.load();
-      expect(controller.queuedForClose.value, 0);
+      expect(queued(controller), 0);
 
       final older = Completer<int>();
       queue.reply = () => older.future;
       changes.value++;
-      expect(controller.queuedForClose.value, isNull);
+      expect(queued(controller), isNull);
       queue.reply = () async => 2;
       changes.value++;
       await Future<void>.value();
-      expect(controller.queuedForClose.value, 2);
+      expect(queued(controller), 2);
       older.complete(0);
       await Future<void>.value();
-      expect(controller.queuedForClose.value, 2);
+      expect(queued(controller), 2);
 
       queue.reply = null;
       queue.failRead = true;
       changes.value++;
       await Future<void>.delayed(Duration.zero);
-      expect(controller.queuedForClose.value, isNull);
+      expect(controller.queuedForClose.value, isA<Failed<int>>());
       expect(changes.subscribed, isTrue);
       controller.dispose();
       expect(changes.subscribed, isFalse);

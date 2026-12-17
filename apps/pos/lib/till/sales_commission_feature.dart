@@ -15,9 +15,10 @@ import 'package:pn_types/src/api/endpoints/features.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pos/till/till_copy.dart';
 
-/// The sales commission add-on, read once when the till opens (Komisi Sales §C.3).
+/// The sales commission add-on, read when the till opens and again with the till's refresh
+/// (Komisi Sales §C.3).
 ///
-/// One request per till opening, kept as the `salesCommission` part of the till copy, and
+/// One request per read, kept as the `salesCommission` part of the till copy, and
 /// offered to the till as [isOn]: the sales fields and the checkout read it, so it must be
 /// a listenable and not a value fetched per render or per line.
 ///
@@ -25,6 +26,11 @@ import 'package:pos/till/till_copy.dart';
 /// kept before; when nothing was ever kept it answers off. Off is the safe side: without
 /// the sales fields a sale still works, and the server treats a bill without a salesperson
 /// as before, while on-without-knowing would show fields the company may not have bought.
+///
+/// The add-on is opt-in, so it is on only when the server names an active record of it. The
+/// general rule (`isFeatureActive`: no record means active) is for modules that are always on.
+/// A server older than the add-on sends no record of it and drops the `sales_id` of a
+/// checkout, so reading that as "on" would lose every pick without a word.
 class SalesCommissionFeature extends ChangeNotifier {
   SalesCommissionFeature({required this.api, required this.copy});
 
@@ -37,53 +43,67 @@ class SalesCommissionFeature extends ChangeNotifier {
   /// Whether the add-on is on, as last read (or as kept). Off until a first read answers.
   final ValueNotifier<bool> isOn = ValueNotifier<bool>(false);
 
-  /// Reads the company's add-ons once, keeps the answer, and answers it.
+  /// Why the last read got no answer, or null when it did. For the till's refresh, which names
+  /// the parts it could not read.
+  Object? get lastFailure => _lastFailure;
+  Object? _lastFailure;
+
+  /// The server has answered once, so what was kept before it has nothing left to say.
+  bool _answered = false;
+  bool _disposed = false;
+
+  /// Reads the company's add-ons, keeps the answer, and answers it. Until the first answer is
+  /// in, [isOn] says what was kept, so a slow connection does not hide the fields meanwhile.
   ///
   /// [now] is injected because an expiry is compared against it (`isFeatureActive`); the
   /// clock is the caller's to give, so a test's verdict never depends on the machine's.
   Future<bool> read({required DateTime now}) async {
+    if (!_answered) unawaited(_showKept());
     final bool on;
     try {
       final features = await FeaturesApi.company.call(api);
-      on = isFeatureActive(features, salesCommissionFeature, now: now);
+      on =
+          findCompanyFeature(features, salesCommissionFeature) != null &&
+          isFeatureActive(features, salesCommissionFeature, now: now);
     } on Object catch (error) {
       // A bug stays loud; a read that never got a usable answer falls back: no connection
       // (`TransportException`), a refusal, or an answer this build cannot read (the client
       // wraps a bad payload as an `ApiError` naming the server).
       if (error is! TransportException && error is! ApiError) rethrow;
+      _lastFailure = error;
       return _kept();
     }
+    _answered = true;
+    _lastFailure = null;
     if (copy case final copy?) unawaited(copy.keep(salesCommission: on));
-    if (isOn.value != on) isOn.value = on;
+    _show(on);
     return on;
+  }
+
+  Future<void> _showKept() async {
+    final kept = await _readKept();
+    if (!_answered) _show(kept);
   }
 
   /// What was kept for this till, or off when nothing was.
   Future<bool> _kept() async {
-    final kept = (await copy?.read())?.salesCommission?.value ?? false;
-    if (isOn.value != kept) isOn.value = kept;
+    final kept = await _readKept();
+    _show(kept);
     return kept;
+  }
+
+  Future<bool> _readKept() async =>
+      (await copy?.read())?.salesCommission?.value ?? false;
+
+  void _show(bool on) {
+    if (_disposed || isOn.value == on) return;
+    isOn.value = on;
   }
 
   @override
   void dispose() {
+    _disposed = true;
     isOn.dispose();
     super.dispose();
-  }
-}
-
-/// The frozen contract's one-shot form (KONTRAK-SALES §2): read the status through a
-/// [SalesCommissionFeature] and answer it. The till holds the feature for its
-/// [SalesCommissionFeature.isOn] listenable; this is the same read without one.
-Future<bool> readSalesCommission(
-  ApiClient api,
-  TillCopy? cache, {
-  required DateTime now,
-}) async {
-  final feature = SalesCommissionFeature(api: api, copy: cache);
-  try {
-    return await feature.read(now: now);
-  } finally {
-    feature.dispose();
   }
 }

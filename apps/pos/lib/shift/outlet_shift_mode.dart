@@ -5,23 +5,18 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
-import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/tenant.dart';
-import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/tenant.dart';
 
+/// How the outlet keeps its shifts, or null when the server names no mode (one older than the
+/// setting). A read that failed is thrown, not answered null: closing a shift clears held
+/// baskets by this answer, and "not known" must not be taken for "one shared drawer".
 Future<OutletShiftMode?> readOutletShiftMode(
   ApiClient client,
   String outletId,
 ) async {
   if (outletId.isEmpty) return null;
-  try {
-    final outlet = await TenantApi.outletsGet(client, (id: outletId));
-    return outlet.shiftMode;
-  } on ApiError {
-    return null;
-  } on TransportException {
-    return null;
-  }
+  final outlet = await TenantApi.outletsGet(client, (id: outletId));
+  return outlet.shiftMode;
 }

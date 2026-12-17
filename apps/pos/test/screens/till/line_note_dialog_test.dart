@@ -14,6 +14,7 @@ import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/sales_picker_controller.dart';
@@ -128,6 +129,57 @@ void main() {
     expect(r.cart.lines.single.note, 'baru');
     expect(r.cart.lines.single.salesId, isNull);
   });
+
+  testWidgets('the title says what the dialog holds', (tester) async {
+    final l10n = lookupL10n(const Locale('id'));
+    Finder titled(String text) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(text),
+    );
+    final r = rigPane();
+    r.cart.add(prod('a'));
+    await pumpPane(tester, r);
+
+    await openNote(tester, r.cart);
+    expect(titled(l10n.lineNoteAndSales), findsOneWidget);
+    // The field says what it is, not only whom it follows.
+    expect(titled(l10n.salesPerson), findsOneWidget);
+    await tester.tap(find.text(l10n.commonCancel));
+    await tester.pumpAndSettle();
+
+    r.on.value = false;
+    await tester.pumpAndSettle();
+    await openNote(tester, r.cart);
+    expect(titled(l10n.tillLineNote), findsOneWidget);
+    expect(titled(l10n.lineNoteAndSales), findsNothing);
+  });
+
+  // On a line, naming nobody does not mean nobody: the line goes back to the bill's.
+  testWidgets(
+    'the picker offers to follow the bill, and ticks the line\'s own',
+    (tester) async {
+      final transport = FakeApiTransport()
+        ..respond(ok([person('s_2', 'Tono')]));
+      final r = rigPane();
+      r.cart.add(prod('a'));
+      r.cart.setLineSales(r.cart.lines.single.id, id: 's_2', name: 'Tono');
+      r.detail.setSales('s_1', 'Sari');
+      await pumpPane(tester, r, picker: pickerFor(transport));
+
+      await openNote(tester, r.cart);
+      await tester.tap(find.byKey(const Key('line-sales-field')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tanpa Sales'), findsNothing);
+      expect(find.text('Ikut sales nota (Sari)'), findsOneWidget);
+      Finder tick(Key key) => find.descendant(
+        of: find.byKey(key),
+        matching: find.byIcon(Icons.check),
+      );
+      expect(tick(const ValueKey('sales-s_2')), findsOneWidget);
+      expect(tick(const Key('sales-none')), findsNothing);
+    },
+  );
 
   testWidgets('on, the line follows the bill: the field names the bill sales', (
     tester,

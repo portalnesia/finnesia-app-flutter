@@ -17,6 +17,7 @@ import 'package:pos/app/pos_app.dart';
 import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/shift/shift_history_screen.dart';
+import 'package:pos/screens/shift/shift_screen.dart';
 import 'package:pos/shift/shift_history_controller.dart';
 
 import '../../support/boot_rig.dart';
@@ -310,6 +311,36 @@ void main() {
   });
 
   group('opening a shift', () {
+    // A closed shift cannot have changed, so coming back keeps the list where it was.
+    for (final (status, reads) in [('CLOSED', 2), ('OPEN', 4)]) {
+      testWidgets(
+        'coming back from a $status shift reads $reads lists in all',
+        (tester) async {
+          final http = RoutedHttp();
+          for (var i = 0; i < 4; i++) {
+            http.respond(
+              shiftsPath,
+              page(i.isEven ? [row('s1', status: status)] : []),
+            );
+          }
+          shiftBehind(http, status: status);
+          http.respond('/api/v1/team/my-permissions', ok(<String>[]));
+          await pumpHistory(tester, http);
+
+          await tester.tap(find.text('SH-s1'));
+          await tester.pumpAndSettle();
+          Navigator.of(tester.element(find.byType(ShiftScreen))).pop();
+          await tester.pumpAndSettle();
+
+          final lists = http.calls
+              .where((c) => c.path.split('?').first == shiftsPath)
+              .length;
+          expect(lists, reads);
+          expect(find.text('SH-s1'), findsOneWidget);
+        },
+      );
+    }
+
     testWidgets('shows that shift, without asking which drawer is open', (
       tester,
     ) async {

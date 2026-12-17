@@ -39,10 +39,15 @@ class CatalogPane extends StatelessWidget {
     this.onCreateProduct,
     this.serverBase,
     this.pricing,
+    this.stripAction,
   });
 
   final CatalogController catalog;
   final ValueChanged<Product> onPick;
+
+  /// Drawn at the end of the category strip, outside what scrolls. For a narrow screen, where
+  /// the row of the search field has no room for it.
+  final Widget? stripAction;
 
   /// How the products are drawn: cards in a grid, or rows in a list.
   final ProductViewMode viewMode;
@@ -64,7 +69,18 @@ class CatalogPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _CategoryStrip(catalog: catalog),
+      if (stripAction case final action?)
+        Row(
+          children: [
+            Expanded(child: _CategoryStrip(catalog: catalog)),
+            Padding(
+              padding: const EdgeInsets.only(left: 8, right: 12),
+              child: action,
+            ),
+          ],
+        )
+      else
+        _CategoryStrip(catalog: catalog),
       Expanded(
         child: _Grid(
           catalog: catalog,
@@ -186,7 +202,10 @@ class _Grid extends StatelessWidget {
           // rows) will be, so the screen settling does not jump. Plain boxes, no animation:
           // the generic loading state is a spinner, and a spinner the size of the catalogue
           // tells the cashier nothing about what is coming.
-          Loading() => _skeleton(context),
+          Loading() => Semantics(
+            label: l10n.commonLoading,
+            child: _skeleton(context),
+          ),
           // A failed catalogue is not "no products": that would read to a cashier as "we do not
           // sell this", and on a tablet that decides whether they call someone. The server's own
           // sentence when it refused; this screen's when nobody answered.
@@ -601,58 +620,66 @@ class ProductRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(PnRadius.surface),
         ),
         onTap: () => onPick(product),
-        child: SizedBox(
-          height: 64,
+        // At least the thumbnail and its padding, and taller when large text needs it.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              children: [
-                SizedBox.square(
-                  dimension: 48,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(PnRadius.control),
-                    child: _productPhoto(product, serverBase, pn),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.titleSmall,
-                      ),
-                      if (badge != null)
-                        Text(
-                          badge.label,
-                          style: theme.labelMedium!.copyWith(
-                            color: badge.out ? pn.errorText : pn.inkMuted,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // Scale down rather than overflow, as the card does: a price in millions at a
-                // large text size is still a price.
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: _productPrice(
-                      product: product,
-                      price: price,
-                      l10n: l10n,
-                      theme: theme,
-                      pn: pn,
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 48,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(PnRadius.control),
+                      child: _productPhoto(product, serverBase, pn),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.titleSmall,
+                        ),
+                        if (badge != null)
+                          Text(
+                            badge.label,
+                            style: theme.labelMedium!.copyWith(
+                              color: badge.out ? pn.errorText : pn.inkMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // As wide as the price is, so it ends at the row's edge and the name has the
+                  // rest. Past half of what the photo leaves it scales down rather than
+                  // overflow, as the card does: a price in millions at a large text size is
+                  // still a price.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: (box.maxWidth - 48 - 2 * 12) / 2,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: _productPrice(
+                        product: product,
+                        price: price,
+                        l10n: l10n,
+                        theme: theme,
+                        pn: pn,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

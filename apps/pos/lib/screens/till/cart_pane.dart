@@ -138,7 +138,7 @@ class CartPane extends StatelessWidget {
 
   final CartController cart;
 
-  /// Whether the sales commission add-on is on, read once when the till opened. While
+  /// Whether the sales commission add-on is on, as the till last read it. While
   /// it is on a line's note button also carries its salesperson, and a line with one of
   /// its own names them under its note; off, neither is drawn (the checkout sends none
   /// then, §0.2).
@@ -1072,6 +1072,8 @@ class _NoteButton extends StatelessWidget {
     // the note button it has always been.
     final tooltip = filled
         ? (on ? l10n.lineNoteAndSalesFilled : l10n.tillLineNoteFilled)
+        : on
+        ? l10n.lineNoteAndSalesFor(line.product.name)
         : l10n.tillLineNoteFor(line.product.name);
     return CartMark(
       shown: filled,

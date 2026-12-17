@@ -74,10 +74,13 @@ class SalesPickerLabels {
   final String failedText;
 }
 
-SalesPickerLabels salesPickerLabelsOf(L10n l10n) => SalesPickerLabels(
+SalesPickerLabels salesPickerLabelsOf(
+  L10n l10n, {
+  String? noneLabel,
+}) => SalesPickerLabels(
   title: l10n.salesPerson,
   searchHint: l10n.salesPersonSearch,
-  noneLabel: l10n.noSalesPerson,
+  noneLabel: noneLabel ?? l10n.noSalesPerson,
   emptyText: l10n.salesPersonEmpty,
   loadingText: l10n.commonLoading,
   closeLabel: l10n.commonClose,
@@ -98,21 +101,30 @@ SalesPickerLabels salesPickerLabelsOf(L10n l10n) => SalesPickerLabels(
 /// [SalesPicked] or [SalesCleared] when the cashier chose, null when they closed it
 /// without choosing: closing leaves the salesperson as it was. Shown as a sheet (the
 /// detail's own shape) and the caller turns its answer into its own setter.
+///
+/// [selectedId] is the salesperson there now, ticked in the list; null or empty ticks the
+/// empty choice. [noneLabel] names that choice where it means something else than nobody: on
+/// a line it goes back to the bill's salesperson.
 Future<SalesPickerResult?> showSalesPickerSheet(
   BuildContext context, {
   required SalesPickerController picker,
-}) {
+  required String? selectedId,
+  String? noneLabel,
+}) async {
   final l10n = L10n.of(context);
-  return showPosSheet<SalesPickerResult>(
+  final result = await showPosSheet<SalesPickerResult>(
     context,
     heightFactor: 0.9,
     builder: (context) => SalesPickerSheetBody(
       picker: picker,
-      labels: salesPickerLabelsOf(l10n),
+      labels: salesPickerLabelsOf(l10n, noneLabel: noneLabel),
       onPick: (result) => Navigator.of(context).pop(result),
-      selectedId: null,
+      selectedId: selectedId,
     ),
   );
+  // The next opening lists everyone, not whatever this one was searching for.
+  if (picker.search.isNotEmpty) picker.setQuery('');
+  return result;
 }
 
 class SalesPickerSheetBody extends StatefulWidget {
@@ -156,52 +168,57 @@ class _SalesPickerSheetBodyState extends State<SalesPickerSheetBody> {
     final pn = context.pn;
     final labels = widget.labels;
     final picker = widget.picker;
+    final selectedId = widget.selectedId ?? '';
+    final none = selectedId.isEmpty;
 
-    return ListenableBuilder(
-      listenable: picker,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PosSheetHeader(title: labels.title),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              key: const Key('sales-search'),
-              controller: _search,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: labels.searchHint,
-                prefixIcon: const Icon(Icons.search),
+    // Without the inset the last rows would sit behind the keyboard while searching.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ListenableBuilder(
+        listenable: picker,
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PosSheetHeader(title: labels.title),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                key: const Key('sales-search'),
+                controller: _search,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: labels.searchHint,
+                  prefixIcon: const Icon(Icons.search),
+                ),
+                onChanged: picker.setQuery,
               ),
-              onChanged: picker.setQuery,
             ),
-          ),
-          // The way to name nobody, always on top: it is the one choice that does not
-          // depend on what the server answered, so it stays reachable offline and empty.
-          ListTile(
-            key: const Key('sales-none'),
-            leading: Icon(
-              Icons.person_off_outlined,
-              color: widget.selectedId == null || widget.selectedId!.isEmpty
-                  ? Theme.of(context).colorScheme.primary
-                  : pn.inkMuted,
+            // The empty choice, always on top: it is the one that does not depend on what the
+            // server answered, so it stays reachable offline and empty.
+            ListTile(
+              key: const Key('sales-none'),
+              leading: Icon(
+                Icons.person_off_outlined,
+                color: none
+                    ? Theme.of(context).colorScheme.primary
+                    : pn.inkMuted,
+              ),
+              title: Text(labels.noneLabel),
+              selected: none,
+              trailing: none ? const Icon(Icons.check) : null,
+              onTap: () => widget.onPick(const SalesCleared()),
             ),
-            title: Text(labels.noneLabel),
-            selected: widget.selectedId == null || widget.selectedId!.isEmpty,
-            trailing: widget.selectedId == null || widget.selectedId!.isEmpty
-                ? const Icon(Icons.check)
-                : null,
-            onTap: () => widget.onPick(const SalesCleared()),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: _Results(
-              picker: picker,
-              labels: labels,
-              onPick: widget.onPick,
+            const Divider(height: 1),
+            Expanded(
+              child: _Results(
+                picker: picker,
+                labels: labels,
+                selectedId: selectedId,
+                onPick: widget.onPick,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -212,11 +229,13 @@ class _Results extends StatelessWidget {
   const _Results({
     required this.picker,
     required this.labels,
+    required this.selectedId,
     required this.onPick,
   });
 
   final SalesPickerController picker;
   final SalesPickerLabels labels;
+  final String selectedId;
   final ValueChanged<SalesPickerResult> onPick;
 
   @override
@@ -243,7 +262,7 @@ class _Results extends StatelessWidget {
         key: const Key('sales-failed'),
         title: failedReadText(error, labels.failedText),
         actionLabel: labels.retryLabel,
-        onAction: () => unawaited(picker.open()),
+        onAction: () => unawaited(picker.retry()),
       ),
       Ready(:final data) when data.isEmpty => Center(
         child: Text(
@@ -259,9 +278,12 @@ class _Results extends StatelessWidget {
         separatorBuilder: (_, _) => Divider(height: 1, color: pn.border),
         itemBuilder: (context, index) {
           final row = data[index];
+          final isCurrent = row.id == selectedId;
           return ListTile(
             key: ValueKey('sales-${row.id}'),
             title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            selected: isCurrent,
+            trailing: isCurrent ? const Icon(Icons.check) : null,
             onTap: () => onPick(SalesPicked(id: row.id, name: row.name)),
           );
         },

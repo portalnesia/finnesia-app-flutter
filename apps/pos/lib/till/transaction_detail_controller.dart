@@ -360,6 +360,15 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
+  /// Asks again for what is in the picker's search field now: the failed state's button. Not
+  /// [open], which reads the list once and so does nothing for a search that failed later.
+  Future<void> retryContacts() async {
+    _debounceTimer?.cancel();
+    _applied = _search.trim();
+    await _readContacts();
+    if (_state is Ready) _opened = true;
+  }
+
   /// Records what the cashier typed, and asks the server once they stop.
   void setSearch(String text) {
     _search = text;
@@ -492,6 +501,9 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
       // The list already on screen stays while the next one is on its way: clearing it would
       // make the picker blink empty on every letter.
       _state = Ready(shown.data, refreshing: true);
+      notifyListeners();
+    } else if (shown is Failed<List<TransactionDetail>>) {
+      _state = const Loading();
       notifyListeners();
     }
     try {

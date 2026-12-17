@@ -17,9 +17,8 @@ import 'package:pos/till/sales_commission_feature.dart';
 import 'package:pos/till/till_copy.dart';
 
 // K2: the add-on status is read once when the till opens, kept as a part, and a failed read
-// falls back to what was kept (or off, when nothing was ever kept). The rule "absent record
-// means active" itself is ported and tested in pn_pos (`feature_active_test`); here it is
-// the read, the keep and the fallback that are under test.
+// falls back to what was kept (or off, when nothing was ever kept). The add-on is opt-in, so
+// only an explicit active record turns it on: a server that does not know it yet sends none.
 
 final now = DateTime.utc(2026, 12, 16, 9);
 final keptAt = DateTime.utc(2026, 12, 15, 9);
@@ -109,12 +108,49 @@ void main() {
     expect(await r.feature.read(now: now), isFalse);
   });
 
-  test('a company with no record of the add-on reads on', () async {
-    final r = await rig();
+  // A server older than the add-on names no record of it, and drops the `sales_id` a
+  // checkout sends: showing the fields there would lose every pick without a word.
+  test('a server with no record of the add-on reads off', () async {
+    final r = await rig(kept: true);
     r.transport.respond(ok([record(id: 'feat_other')]));
 
-    expect(await r.feature.read(now: now), isTrue);
+    expect(await r.feature.read(now: now), isFalse);
+    expect(r.feature.isOn.value, isFalse);
+    expect(
+      (await r.store.read('comp_1', 'out_1')).salesCommission?.value,
+      isFalse,
+    );
   });
+
+  test(
+    'what was kept stands in while the first answer is on its way',
+    () async {
+      final r = await rig(kept: true);
+      r.transport.hold();
+
+      final reading = r.feature.read(now: now);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(r.feature.isOn.value, isTrue);
+
+      r.transport.release(ok([record(active: false)]));
+      expect(await reading, isFalse);
+      expect(r.feature.isOn.value, isFalse);
+    },
+  );
+
+  test(
+    'says why the last read failed, and forgets it once one works',
+    () async {
+      final r = await rig(kept: true);
+      r.transport.fail(TransportException('offline'));
+      r.transport.respond(ok([record()]));
+
+      await r.feature.read(now: now);
+      expect(r.feature.lastFailure, isA<TransportException>());
+      await r.feature.read(now: now);
+      expect(r.feature.lastFailure, isNull);
+    },
+  );
 
   test('a failed read answers what was kept', () async {
     final r = await rig(kept: true);

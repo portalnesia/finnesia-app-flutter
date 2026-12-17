@@ -143,8 +143,9 @@ class _CloseFormState extends State<_CloseForm> {
     await controller.submit();
     if (!controller.isClosed || !mounted) return;
     final services = AppScope.of(context);
-    // Baskets should not outlive the drawer that held them. A missing cashier ID keeps the
-    // outlet-wide cleanup for shared drawers and outlets whose mode could not be read.
+    // Baskets should not outlive the drawer that held them. No cashier ID means one shared
+    // drawer, and the whole outlet's go; an outlet whose mode could not be read names the
+    // holder, so other cashiers keep theirs.
     await clearHeldOrders(
       services.holdStore,
       services.session.current?.outletId ?? '',

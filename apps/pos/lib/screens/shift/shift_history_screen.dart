@@ -198,7 +198,11 @@ class _ShiftHistoryScreenState extends State<ShiftHistoryScreen> {
           MaterialPageRoute<void>(builder: (_) => ShiftScreen(shift: shift)),
         )
         .then((_) {
-          if (mounted) _controller?.load();
+          // A closed shift cannot have changed in there: reading again would only throw the
+          // list back to its first page.
+          if (mounted && shift.status != ShiftStatus.closed) {
+            _controller?.load();
+          }
         });
   }
 

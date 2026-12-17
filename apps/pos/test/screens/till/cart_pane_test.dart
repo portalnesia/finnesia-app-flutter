@@ -299,6 +299,19 @@ void main() {
       },
     );
 
+    testWidgets('on: an empty button says Catatan & Sales for the item', (
+      tester,
+    ) async {
+      final r = salesRig();
+      r.cart.add(product('a'));
+      await pumpSales(tester, r);
+
+      expect(
+        tooltipOf(tester, r.cart),
+        salesL10n.lineNoteAndSalesFor('Produk a'),
+      );
+    });
+
     testWidgets('on: a filled button says Catatan & Sales', (tester) async {
       final r = salesRig();
       r.cart.add(product('a'));

@@ -99,8 +99,12 @@ class ShiftDetailController extends ChangeNotifier {
   late final Loadable<List<POSCashMovement>> movements;
   late final PagedLoadable<POSSale> sales;
   late final Loadable<OutletShiftMode?> shiftMode;
-  final ValueNotifier<int?> _queuedForClose = ValueNotifier<int?>(null);
-  ValueListenable<int?> get queuedForClose => _queuedForClose;
+  final _queuedForClose = ValueNotifier<LoadState<int>>(const Loading());
+
+  /// The unsent sales that hold the close back. Only a settled `Ready` of 0 lets it through:
+  /// still counting, counting again (`refreshing`), and a queue that could not be read all hold
+  /// it, and the screen says which.
+  ValueListenable<LoadState<int>> get queuedForClose => _queuedForClose;
   int _countRevision = 0;
   int _loadRevision = 0;
   bool _disposed = false;
@@ -125,13 +129,19 @@ class ShiftDetailController extends ChangeNotifier {
         : pendingShiftScope(shiftModeValue, _shiftId, current.cashierId);
   }
 
-  String? get heldOrdersCashierId =>
-      shiftModeValue == OutletShiftMode.perCashier
-      ? switch (summary.state) {
-          Ready(:final data) => data.cashierId,
-          _ => null,
-        }
-      : null;
+  /// Whose held baskets go when this shift closes; null clears the whole outlet's.
+  ///
+  /// The outlet's only when the server said the cashiers share one drawer, or named no mode (one
+  /// older than the setting). While the mode is not known it is the holder's alone: the other
+  /// cashiers' shifts may still be open, and a basket left over can be discarded by hand while a
+  /// cleared one cannot be brought back.
+  String? get heldOrdersCashierId => switch (shiftMode.state) {
+    Ready(:final data) when data != OutletShiftMode.perCashier => null,
+    _ => switch (summary.state) {
+      Ready(:final data) => data.cashierId,
+      _ => null,
+    },
+  };
 
   void _onQueueChanged() => unawaited(_countQueue());
 
@@ -175,7 +185,7 @@ class ShiftDetailController extends ChangeNotifier {
     final revision = ++_loadRevision;
     _countRevision++;
     _closeInputsReady = false;
-    _queuedForClose.value = null;
+    _queuedForClose.value = const Loading();
     await shift.load();
     if (_disposed || revision != _loadRevision) return;
     final open = switch (shift.state) {
@@ -195,15 +205,18 @@ class ShiftDetailController extends ChangeNotifier {
     // `Future.wait` and not a record's `.wait`: the record form reports a failure as a
     // `ParallelWaitError`, which is neither an `ApiError` nor a `TransportException` and would
     // read as a bug (`shift_controller.dart`).
+    final figures = summary.load();
+    final lists = [movements.load(), sales.load()];
+    final mode = shiftMode.load();
     await Future.wait([
-      summary.load(),
-      movements.load(),
-      sales.load(),
-      shiftMode.load(),
+      ...lists,
+      // The count needs the figures and the mode only: a slow list must not hold the close.
+      Future.wait([figures, mode]).then((_) async {
+        if (_disposed || revision != _loadRevision) return;
+        _closeInputsReady = true;
+        await _countQueue();
+      }),
     ]);
-    if (_disposed || revision != _loadRevision) return;
-    _closeInputsReady = true;
-    await _countQueue();
   }
 
   Future<void> _countQueue() async {
@@ -212,13 +225,15 @@ class ShiftDetailController extends ChangeNotifier {
       Ready(:final data) => data,
       _ => null,
     };
-    final outlet = current?.outletId;
-    if (outlet == null || outlet.isEmpty) {
-      _queuedForClose.value = null;
-      return;
-    }
+    // Without the figures the screen offers no close, so there is nothing to count for.
+    if (current == null) return;
+    final outlet = current.outletId.isEmpty ? outletId : current.outletId;
     final revision = ++_countRevision;
-    _queuedForClose.value = null;
+    // The last count stays readable while it is counted again, so the notice does not blink.
+    _queuedForClose.value = switch (_queuedForClose.value) {
+      Ready(:final data) => Ready(data, refreshing: true),
+      _ => const Loading(),
+    };
     try {
       final count = await _queue.count(
         outletId: outlet,
@@ -226,11 +241,11 @@ class ShiftDetailController extends ChangeNotifier {
         shift: closeScope,
       );
       if (!_disposed && revision == _countRevision) {
-        _queuedForClose.value = count;
+        _queuedForClose.value = Ready(count);
       }
-    } on PendingSaleStoreException {
+    } on PendingSaleStoreException catch (error) {
       if (!_disposed && revision == _countRevision) {
-        _queuedForClose.value = null;
+        _queuedForClose.value = Failed(error);
       }
     }
   }

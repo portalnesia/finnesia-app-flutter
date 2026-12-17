@@ -1663,6 +1663,9 @@ class L10nEn extends L10n {
       'There was no clear answer from the server, so the shift may already be closed. Check before trying to close it again.';
 
   @override
+  String get shiftCloseCheckingQueue => 'Checking for sales not sent yet…';
+
+  @override
   String shiftCloseBlockedByQueue(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2576,6 +2579,9 @@ class L10nEn extends L10n {
   String get tillRefreshPartPaymentMethods => 'payment methods';
 
   @override
+  String get tillRefreshPartSales => 'salespeople';
+
+  @override
   String get tillRefreshPartProfile => 'profile';
 
   @override
@@ -2669,6 +2675,11 @@ class L10nEn extends L10n {
 
   @override
   String get lineNoteAndSales => 'Note & Salesperson';
+
+  @override
+  String lineNoteAndSalesFor(String name) {
+    return 'Note & Salesperson for $name';
+  }
 
   @override
   String get lineNoteAndSalesFilled => 'Note & Salesperson, filled in';

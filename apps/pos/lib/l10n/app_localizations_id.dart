@@ -1654,6 +1654,10 @@ class L10nId extends L10n {
       'Belum ada jawaban pasti dari server, jadi shift mungkin sudah tertutup. Periksa dulu sebelum mencoba menutup lagi.';
 
   @override
+  String get shiftCloseCheckingQueue =>
+      'Memeriksa penjualan yang belum terkirim…';
+
+  @override
   String shiftCloseBlockedByQueue(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2563,6 +2567,9 @@ class L10nId extends L10n {
   String get tillRefreshPartPaymentMethods => 'metode pembayaran';
 
   @override
+  String get tillRefreshPartSales => 'sales';
+
+  @override
   String get tillRefreshPartProfile => 'profil';
 
   @override
@@ -2656,6 +2663,11 @@ class L10nId extends L10n {
 
   @override
   String get lineNoteAndSales => 'Catatan & Sales';
+
+  @override
+  String lineNoteAndSalesFor(String name) {
+    return 'Catatan & Sales untuk $name';
+  }
 
   @override
   String get lineNoteAndSalesFilled => 'Catatan & Sales, sudah diisi';

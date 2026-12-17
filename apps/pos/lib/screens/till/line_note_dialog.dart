@@ -153,10 +153,21 @@ class _LineNoteDialogState extends State<_LineNoteDialog> {
     _ => const LineSalesCleared(),
   };
 
+  /// What a line without a salesperson of its own means: the bill's, named when there is one.
+  String _followsBill(L10n l10n) {
+    final name = widget.billSales?.name ?? '';
+    return name.isEmpty ? l10n.lineSalesNone : l10n.lineSalesFollowsBill(name);
+  }
+
   Future<void> _openPicker() async {
     final picker = widget.salesPicker;
     if (picker == null) return;
-    final picked = await showSalesPickerSheet(context, picker: picker);
+    final picked = await showSalesPickerSheet(
+      context,
+      picker: picker,
+      selectedId: _shown.id,
+      noneLabel: _followsBill(L10n.of(context)),
+    );
     if (!mounted) return;
     switch (picked) {
       case SalesPicked(:final id, :final name):
@@ -182,17 +193,11 @@ class _LineNoteDialogState extends State<_LineNoteDialog> {
     final ownId = shown.id;
     final ownName = shown.name;
     final hasOwn = (ownId ?? '').isNotEmpty;
-    final bill = widget.billSales;
-    final billName = bill?.name;
-    final followsBill = !hasOwn
-        ? (billName == null || billName.isEmpty
-              ? l10n.lineSalesNone
-              : l10n.lineSalesFollowsBill(billName))
-        : null;
+    final followsBill = hasOwn ? null : _followsBill(l10n);
 
     return AlertDialog(
       constraints: PnDialog.form,
-      title: Text(l10n.tillLineNote),
+      title: Text(salesOn ? l10n.lineNoteAndSales : l10n.tillLineNote),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,6 +222,8 @@ class _LineNoteDialogState extends State<_LineNoteDialog> {
           ),
           if (salesOn) ...[
             const SizedBox(height: 16),
+            Text(l10n.salesPerson, style: theme.labelLarge),
+            const SizedBox(height: 8),
             // The field the note field's twin: one tap target that opens the picker,
             // naming who the line is booked to. Its words are the bill's when the line
             // has none of its own, which is what an unset salesperson means.

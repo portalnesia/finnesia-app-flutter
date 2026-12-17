@@ -79,13 +79,13 @@ Future<void> pumpRow(
   num? stock = 5,
   double textScale = 1,
   num? price,
+  double width = 600,
 }) async {
   await tester.pumpWidget(
     harness(
       Center(
         child: SizedBox(
-          width: 600,
-          height: 200,
+          width: width,
           child: ProductRow(
             product: p,
             stockKnown: stockKnown,
@@ -367,6 +367,60 @@ void main() {
       expect(find.text('Rp 15.000'), findsOneWidget);
     });
 
+    // The price sits at the right edge at every width, and the name has all the room it leaves.
+    for (final width in const [336.0, 600.0, 816.0]) {
+      testWidgets(
+        'a ${width.round()} row keeps the price right and the name wide',
+        (tester) async {
+          await pumpRow(
+            tester,
+            product(
+              name:
+                  'Teh Botol Sosro 450ml Kemasan Isi 6 Botol panjang sekali '
+                  'untuk satu baris yang lebar sekalipun tetap terpotong',
+            ),
+            onPick: (_) {},
+            width: width,
+          );
+          final r = tester.getRect(find.byType(ProductRow));
+          final price = tester.getRect(find.text('Rp 15.000'));
+          final name = tester.getRect(find.textContaining('Teh Botol'));
+
+          expect(r.right - price.right, moreOrLessEquals(10, epsilon: 0.5));
+          expect(price.left - name.right, moreOrLessEquals(12, epsilon: 0.5));
+        },
+      );
+    }
+
+    testWidgets('a price too long for the row leaves the name half of it', (
+      tester,
+    ) async {
+      await pumpRow(
+        tester,
+        product(name: 'Teh Botol Sosro 450ml Kemasan', sellPrice: 1500000000),
+        onPick: (_) {},
+        price: 1250000000,
+        width: 336,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.textContaining('Teh Botol')).width,
+        greaterThan(100),
+      );
+    });
+
+    testWidgets('grows with the text instead of cutting it off', (
+      tester,
+    ) async {
+      await pumpRow(tester, product(), onPick: (_) {});
+      expect(tester.getSize(find.byType(ProductRow)).height, 64);
+
+      await pumpRow(tester, product(), onPick: (_) {}, textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ProductRow)).height, greaterThan(64));
+    });
+
     testWidgets('tapping the row picks the product', (tester) async {
       final picked = <Product>[];
       final p = product();
@@ -509,6 +563,7 @@ void main() {
       await pumpPane(tester, ProductViewMode.list, loading: true);
 
       expect(find.byKey(const Key('product-list-skeleton')), findsOneWidget);
+      expect(find.bySemanticsLabel(l10n.commonLoading), findsOneWidget);
       expect(find.byKey(const Key('product-grid-skeleton')), findsNothing);
     });
   });

@@ -6,6 +6,7 @@
  */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
@@ -45,16 +46,21 @@ void main() {
     expect(await readOutletShiftMode(client, 'o1'), isNull);
   });
 
-  test('returns null when the outlet is not found', () async {
-    transport.respond(_jsonResponse(404, '{"message":"Outlet not found"}'));
+  // Not the same as "no mode": closing a shift clears held baskets by this answer, and what
+  // is not known must not be read as "everybody's".
+  test('a refused or lost read is a failure, not a missing mode', () async {
+    transport
+      ..respond(_jsonResponse(404, '{"message":"Outlet not found"}'))
+      ..fail(TransportException('Offline'));
 
-    expect(await readOutletShiftMode(client, 'o1'), isNull);
-  });
-
-  test('returns null when the request fails at the transport', () async {
-    transport.fail(TransportException('Offline'));
-
-    expect(await readOutletShiftMode(client, 'o1'), isNull);
+    await expectLater(
+      readOutletShiftMode(client, 'o1'),
+      throwsA(isA<ApiError>()),
+    );
+    await expectLater(
+      readOutletShiftMode(client, 'o1'),
+      throwsA(isA<TransportException>()),
+    );
   });
 
   test('skips the request when the outlet ID is empty', () async {

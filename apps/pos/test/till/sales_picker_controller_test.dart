@@ -240,6 +240,108 @@ void main() {
     expect(namesOf(r.picker), ['Sari']);
   });
 
+  // The retry button used to ask `open()`, which does nothing once a page has been read.
+  test(
+    'retry asks again for the text in the field after a failed search',
+    () async {
+      final r = rig();
+      r.transport.respond(ok([person('s_1', 'Sari')]));
+      r.transport.respond(fails(500));
+      r.transport.hold();
+
+      await r.picker.open();
+      r.picker.setQuery('ton');
+      await settle();
+      expect(r.picker.state, isA<Failed<List<Contact>>>());
+
+      final retried = r.picker.retry();
+      await settle();
+      expect(r.picker.state, isA<Loading<List<Contact>>>());
+      r.transport.release(ok([person('s_2', 'Tono')]));
+      await retried;
+
+      expect(namesOf(r.picker), ['Tono']);
+      expect(uriOf(r.transport.requests.last).queryParameters['q'], 'ton');
+    },
+  );
+
+  test('retry asks once, for text typed since the search failed', () async {
+    final r = rig();
+    r.transport.respond(ok([person('s_1', 'Sari')]));
+    r.transport.respond(fails(500));
+    r.transport.respond(ok([person('s_2', 'Tono')]));
+
+    await r.picker.open();
+    r.picker.setQuery('tan');
+    await settle();
+    r.picker.setQuery('ton');
+    await r.picker.retry();
+    await settle();
+
+    expect(namesOf(r.picker), ['Tono']);
+    expect(r.transport.requests, hasLength(3));
+    expect(uriOf(r.transport.requests.last).queryParameters['q'], 'ton');
+  });
+
+  test('clearing the field while a search is out drops that search', () async {
+    final r = rig();
+    r.transport.respond(ok([person('s_1', 'Sari'), person('s_2', 'Budi')]));
+    r.transport.hold();
+    r.transport.respond(ok([person('s_1', 'Sari'), person('s_2', 'Budi')]));
+
+    await r.picker.open();
+    r.picker.setQuery('bud');
+    await settle();
+    r.picker.setQuery('');
+    await settle();
+    r.transport.release(ok([person('s_2', 'Budi')]));
+    await settle();
+
+    expect(namesOf(r.picker), ['Sari', 'Budi']);
+  });
+
+  test('a refresh brings a new salesperson, and keeps the page', () async {
+    final r = rig();
+    r.transport.respond(ok([person('s_1', 'Sari')]));
+    r.transport.respond(ok([person('s_1', 'Sari'), person('s_9', 'Baru')]));
+
+    await r.picker.open();
+    expect(await r.picker.refresh(), isNull);
+    await settle();
+
+    expect(namesOf(r.picker), ['Sari', 'Baru']);
+    expect(
+      (await r.store.read(
+        'comp_1',
+        'out_1',
+      )).salesPeople?.value.map((c) => c.id),
+      ['s_1', 's_9'],
+    );
+  });
+
+  test('a refresh that fails keeps the rows and says why', () async {
+    final r = rig();
+    r.transport.respond(ok([person('s_1', 'Sari')]));
+    r.transport.respond(fails(500));
+
+    await r.picker.open();
+    expect(await r.picker.refresh(), isNotNull);
+
+    expect(namesOf(r.picker), ['Sari']);
+  });
+
+  test('a refresh answered from the copy is reported as failed', () async {
+    final r = rig();
+    r.transport.respond(ok([person('s_1', 'Sari')]));
+    r.transport.fail(TransportException('offline'));
+
+    await r.picker.open();
+    await settle();
+
+    expect(await r.picker.refresh(), isA<TransportException>());
+    expect(namesOf(r.picker), ['Sari']);
+  });
+
   test('opening twice reads once, like the customer picker', () async {
     final r = rig();
     r.transport.respond(ok([person('s_1', 'Sari')]));

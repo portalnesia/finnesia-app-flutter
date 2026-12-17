@@ -177,7 +177,7 @@ class _TillScreenState extends State<TillScreen> {
     } else {
       unawaited(_preferencesFromCopy());
     }
-    // The sales commission add-on, read once now: the sales fields and checkout read
+    // The sales commission add-on, read now and with each refresh: the sales fields and checkout read
     // [SalesCommissionFeature.isOn], so it is a listenable held here, not a request per
     // render or per line. A failed read answers what was kept (or off), and the till
     // sells the same either way; nothing is awaited, so the first draw never waits.
@@ -378,6 +378,17 @@ class _TillScreenState extends State<TillScreen> {
           _readPart(() async {
             await services.tenderMethods.load();
             return services.tenderMethods.lastFailure;
+          }),
+        ),
+        (
+          l10n.tillRefreshPartSales,
+          _readPart(() async {
+            final feature = _salesFeature!;
+            final on = await feature.read(now: DateTime.now());
+            if (!on || !mounted) return feature.lastFailure;
+            // Read even when the add-on's own read failed: what was kept says it is on.
+            final people = await _salesPicker!.refresh();
+            return feature.lastFailure ?? people;
           }),
         ),
         (
@@ -1331,6 +1342,12 @@ class _TillScreenState extends State<TillScreen> {
         serverBase: session?.baseUrl,
         pricing: cart.gridPricing,
         viewMode: services.productView.value,
+        stripAction: wide
+            ? null
+            : _ViewModeSwitch(
+                viewMode: services.productView.value,
+                onPick: services.productView.select,
+              ),
       ),
     );
     final body = wide
@@ -1465,16 +1482,19 @@ class _TillScreenState extends State<TillScreen> {
                       onSubmitted: _submitSearch,
                     ),
                   ),
-                  ListenableBuilder(
-                    listenable: services.productView,
-                    builder: (context, _) => Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: _ViewModeToggle(
-                        viewMode: services.productView.value,
-                        onPick: services.productView.select,
+                  // A narrow screen has it on the category strip instead: two more buttons here
+                  // would leave the search no room to type in.
+                  if (wide)
+                    ListenableBuilder(
+                      listenable: services.productView,
+                      builder: (context, _) => Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: _ViewModeToggle(
+                          viewMode: services.productView.value,
+                          onPick: services.productView.select,
+                        ),
                       ),
                     ),
-                  ),
                   ListenableBuilder(
                     listenable: access,
                     builder: (context, _) => access.canAddProduct
@@ -1608,6 +1628,36 @@ class _ViewModeToggle extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// The same choice as one button, for a narrow screen: it shows, and names, the drawing it
+/// switches to.
+class _ViewModeSwitch extends StatelessWidget {
+  const _ViewModeSwitch({required this.viewMode, required this.onPick});
+
+  final ProductViewMode viewMode;
+  final ValueChanged<ProductViewMode> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return switch (viewMode) {
+      ProductViewMode.grid => _HeaderButton(
+        key: const Key('product-view-list'),
+        icon: Icons.view_list_outlined,
+        label: l10n.tillProductViewList,
+        iconOnly: true,
+        onPressed: () => onPick(ProductViewMode.list),
+      ),
+      ProductViewMode.list => _HeaderButton(
+        key: const Key('product-view-grid'),
+        icon: Icons.view_module_outlined,
+        label: l10n.tillProductViewGrid,
+        iconOnly: true,
+        onPressed: () => onPick(ProductViewMode.grid),
+      ),
+    };
   }
 }
 

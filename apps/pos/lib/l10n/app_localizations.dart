@@ -2971,6 +2971,12 @@ abstract class L10n {
   /// **'Belum ada jawaban pasti dari server, jadi shift mungkin sudah tertutup. Periksa dulu sebelum mencoba menutup lagi.'**
   String get closeShiftUncertain;
 
+  /// No description provided for @shiftCloseCheckingQueue.
+  ///
+  /// In id, this message translates to:
+  /// **'Memeriksa penjualan yang belum terkirim…'**
+  String get shiftCloseCheckingQueue;
+
   /// No description provided for @shiftCloseBlockedByQueue.
   ///
   /// In id, this message translates to:
@@ -4391,6 +4397,12 @@ abstract class L10n {
   /// **'metode pembayaran'**
   String get tillRefreshPartPaymentMethods;
 
+  /// No description provided for @tillRefreshPartSales.
+  ///
+  /// In id, this message translates to:
+  /// **'sales'**
+  String get tillRefreshPartSales;
+
   /// No description provided for @tillRefreshPartProfile.
   ///
   /// In id, this message translates to:
@@ -4552,6 +4564,12 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Catatan & Sales'**
   String get lineNoteAndSales;
+
+  /// No description provided for @lineNoteAndSalesFor.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan & Sales untuk {name}'**
+  String lineNoteAndSalesFor(String name);
 
   /// No description provided for @lineNoteAndSalesFilled.
   ///

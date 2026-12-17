@@ -1040,6 +1040,23 @@ void main() {
     });
   });
 
+  // The memo and the numbers are typed at the bottom of the sheet: behind the keyboard the
+  // cashier would type blind, with Done out of reach.
+  testWidgets('the sheet stays clear of the keyboard', (tester) async {
+    useTablet(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    final (:controller, :transport) = rig();
+    opening(transport);
+
+    await openSheet(tester, controller);
+
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('detail-done'))).dy,
+      lessThanOrEqualTo(500),
+    );
+  });
+
   group('the salesperson (Komisi Sales §D.2)', () {
     final salesField = find.byKey(const Key('sales-field'));
 
@@ -1175,6 +1192,41 @@ void main() {
       expect(controller.detail.salesId, isEmpty);
       expect(controller.detail.salesName, isNull);
       expect(find.text(l10n.noSalesPerson), findsOneWidget);
+    });
+
+    testWidgets('the picker ticks the salesperson on the sale', (tester) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      controller.setSales('s_1', 'Sari');
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+      final salesTransport = FakeApiTransport()
+        ..respond(page([salesJson('s_1', 'Sari')]));
+
+      await openSheet(
+        tester,
+        controller,
+        salesOn: on,
+        salesPicker: salesPickerFor(salesTransport),
+      );
+      await tester.tap(salesField);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('sales-s_1')),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('sales-none')),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('the add-on turning on while open draws the field', (

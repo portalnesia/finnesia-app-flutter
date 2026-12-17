@@ -194,7 +194,7 @@ class _Results extends StatelessWidget {
       Failed(:final error) => StateView(
         title: failedReadText(error, l10n.tillDetailCustomerFailed),
         actionLabel: l10n.commonRetry,
-        onAction: controller.open,
+        onAction: controller.retryContacts,
       ),
       Ready(:final data) when data.isEmpty => Center(
         child: Text(

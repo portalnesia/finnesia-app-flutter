@@ -51,8 +51,16 @@ Future<MoveLinesRequest?> showMoveLinesSheet(
 }) => showPosSheet<MoveLinesRequest>(
   context,
   heightFactor: 0.9,
-  builder: (_) =>
-      MoveLinesSheet(lines: lines, targets: targets, preferences: preferences),
+  // A modal sheet does not move for the tablet's keyboard by itself: without this it sits over
+  // the new basket's name and the move button.
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: MoveLinesSheet(
+      lines: lines,
+      targets: targets,
+      preferences: preferences,
+    ),
+  ),
 );
 
 /// Pick units per line (the same picker as the split bill), then where they go.

@@ -54,8 +54,10 @@ SalesPickerController pickerFor(FakeApiTransport transport) {
 /// in the returned future, which completes when the sheet closes.
 Future<Future<SalesPickerResult?>> openPicker(
   WidgetTester tester,
-  SalesPickerController picker,
-) async {
+  SalesPickerController picker, {
+  String? selectedId,
+  String? noneLabel,
+}) async {
   late Future<SalesPickerResult?> opened;
   await tester.useSize(const Size(1000, 1400));
   await tester.pumpWidget(
@@ -65,7 +67,12 @@ Future<Future<SalesPickerResult?>> openPicker(
           builder: (context) => TextButton(
             key: const Key('open-picker'),
             onPressed: () {
-              opened = showSalesPickerSheet(context, picker: picker);
+              opened = showSalesPickerSheet(
+                context,
+                picker: picker,
+                selectedId: selectedId,
+                noneLabel: noneLabel,
+              );
             },
             child: const Text('open'),
           ),
@@ -96,6 +103,104 @@ void main() {
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('sales-s_1'))).dy,
         greaterThan(tester.getTopLeft(find.byKey(const Key('sales-none'))).dy),
+      );
+    });
+
+    Finder tickOf(Key key) => find.descendant(
+      of: find.byKey(key),
+      matching: find.byIcon(Icons.check),
+    );
+
+    testWidgets('ticks the salesperson already chosen, not Tanpa Sales', (
+      tester,
+    ) async {
+      final transport = FakeApiTransport()
+        ..respond(ok([person('s_1', 'Sari'), person('s_2', 'Tono')]));
+
+      await openPicker(tester, pickerFor(transport), selectedId: 's_2');
+
+      expect(tickOf(const ValueKey('sales-s_2')), findsOneWidget);
+      expect(tickOf(const ValueKey('sales-s_1')), findsNothing);
+      expect(tickOf(const Key('sales-none')), findsNothing);
+    });
+
+    testWidgets('ticks Tanpa Sales when nobody is chosen', (tester) async {
+      final transport = FakeApiTransport()
+        ..respond(ok([person('s_1', 'Sari')]));
+
+      await openPicker(tester, pickerFor(transport), selectedId: '');
+
+      expect(tickOf(const Key('sales-none')), findsOneWidget);
+      expect(tickOf(const ValueKey('sales-s_1')), findsNothing);
+    });
+
+    testWidgets('names the empty choice in the caller\'s words', (
+      tester,
+    ) async {
+      final transport = FakeApiTransport()
+        ..respond(ok([person('s_1', 'Sari')]));
+
+      await openPicker(tester, pickerFor(transport), noneLabel: 'Ikut nota');
+
+      expect(find.text('Ikut nota'), findsOneWidget);
+      expect(find.text(idL10n.noSalesPerson), findsNothing);
+    });
+
+    testWidgets('a failed search can be retried from the button', (
+      tester,
+    ) async {
+      final transport = FakeApiTransport()
+        ..respond(ok([person('s_1', 'Sari')]))
+        ..fail(TransportException('offline'))
+        ..respond(ok([person('s_2', 'Tono')]));
+
+      await openPicker(tester, pickerFor(transport));
+      await tester.enterText(find.byKey(const Key('sales-search')), 'ton');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(idL10n.commonRetry));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('sales-s_2')), findsOneWidget);
+    });
+
+    testWidgets('the next opening lists everyone again', (tester) async {
+      final transport = FakeApiTransport()
+        ..respond(ok([person('s_1', 'Sari'), person('s_2', 'Tono')]))
+        ..respond(ok([person('s_2', 'Tono')]))
+        ..respond(ok([person('s_1', 'Sari'), person('s_2', 'Tono')]));
+      final picker = pickerFor(transport);
+
+      await openPicker(tester, picker);
+      await tester.enterText(find.byKey(const Key('sales-search')), 'ton');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sales-s_2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open-picker')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('sales-search')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(find.byKey(const ValueKey('sales-s_1')), findsOneWidget);
+    });
+
+    testWidgets('the last row clears the keyboard', (tester) async {
+      final transport = FakeApiTransport()
+        ..respond(
+          ok([for (var i = 0; i < 40; i++) person('s_$i', 'Sales $i')]),
+        );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 500);
+      addTearDown(tester.view.resetViewInsets);
+
+      await openPicker(tester, pickerFor(transport));
+
+      expect(
+        tester.getBottomLeft(find.byKey(const Key('sales-list'))).dy,
+        lessThanOrEqualTo(900),
       );
     });
 
@@ -236,7 +341,11 @@ void main() {
             body: Builder(
               builder: (context) => TextButton(
                 key: const Key('open-picker'),
-                onPressed: () => showSalesPickerSheet(context, picker: picker),
+                onPressed: () => showSalesPickerSheet(
+                  context,
+                  picker: picker,
+                  selectedId: null,
+                ),
                 child: const Text('open'),
               ),
             ),

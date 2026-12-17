@@ -691,6 +691,7 @@
   "closeShiftDone": "Shift closed.",
   "closeShiftRefused": "The shift could not be closed.",
   "closeShiftUncertain": "There was no clear answer from the server, so the shift may already be closed. Check before trying to close it again.",
+  "shiftCloseCheckingQueue": "Checking for sales not sent yet…",
   "shiftCloseBlockedByQueue": "{count, plural, one{{count} sale at this outlet has not been sent. Tap to open Pending sales.} other{{count} sales at this outlet have not been sent. Tap to open Pending sales.}}",
   "@shiftCloseBlockedByQueue": {
     "placeholders": {
@@ -1144,6 +1145,7 @@
   "tillRefreshPartSerials": "serial numbers",
   "tillRefreshPartPermissions": "cashier permissions",
   "tillRefreshPartPaymentMethods": "payment methods",
+  "tillRefreshPartSales": "salespeople",
   "tillRefreshPartProfile": "profile",
   "tillPricingStale": "Promotions and special prices could not be updated. The till is using the last ones it saved.",
   "tillStatusCopy": "Data last updated {time}",
@@ -1178,6 +1180,14 @@
     }
   },
   "lineNoteAndSales": "Note & Salesperson",
+  "lineNoteAndSalesFor": "Note & Salesperson for {name}",
+  "@lineNoteAndSalesFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "lineNoteAndSalesFilled": "Note & Salesperson, filled in",
   "lineSalesFollowsBill": "Same as the bill ({name})",
   "@lineSalesFollowsBill": {

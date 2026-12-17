@@ -36,8 +36,8 @@ EnumPreference<ThemeMode> themePreference(PreferencesPort port) =>
       fallback: ThemeMode.system,
     );
 
-/// How the catalogue is drawn: a grid of cards, or one row per product. The key is the web
-/// till's (`pos_product_view`), so a device that already carries the web choice keeps it.
+/// How the catalogue is drawn: a grid of cards, or one row per product. The key has the web
+/// till's name (`pos_product_view`), but each app keeps its own choice on the device.
 enum ProductViewMode { grid, list }
 
 /// The grid until the cashier picks the list.

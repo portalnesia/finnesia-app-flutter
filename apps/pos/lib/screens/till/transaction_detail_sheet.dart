@@ -54,12 +54,17 @@ Future<void> showTransactionDetailSheet(
 }) => showPosSheet<void>(
   context,
   heightFactor: 0.9,
-  builder: (context) => TransactionDetailSheet(
-    controller: controller,
-    cart: cart,
-    permissions: permissions,
-    salesOn: salesOn,
-    salesPicker: salesPicker,
+  // A modal sheet does not move for the tablet's keyboard by itself: without this it sits over
+  // the memo being typed and the Done button.
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: TransactionDetailSheet(
+      controller: controller,
+      cart: cart,
+      permissions: permissions,
+      salesOn: salesOn,
+      salesPicker: salesPicker,
+    ),
   ),
 );
 
@@ -79,7 +84,7 @@ class TransactionDetailSheet extends StatefulWidget {
   final CartController cart;
   final PromotionPermissions permissions;
 
-  /// Whether the sales commission add-on is on, read once when the till opened. Null or
+  /// Whether the sales commission add-on is on, as the till last read it. Null or
   /// off: no salesperson field is drawn.
   final ValueListenable<bool>? salesOn;
 
@@ -234,7 +239,11 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final picker = widget.salesPicker;
     if (picker == null) return;
     final controller = widget.controller;
-    final result = await showSalesPickerSheet(context, picker: picker);
+    final result = await showSalesPickerSheet(
+      context,
+      picker: picker,
+      selectedId: controller.detail.salesId,
+    );
     if (!context.mounted) return;
     switch (result) {
       case SalesPicked(:final id, :final name):

@@ -291,6 +291,28 @@ void main() {
       expect(contactRequests(transport), hasLength(2));
     });
 
+    // `open()` reads the list once, so it is no retry for a search that failed later.
+    test('a failed search can be asked again', () async {
+      final (:controller, :transport) = rig(debounce: Duration.zero);
+      opening(transport);
+      transport.fail(TransportException('offline'));
+      transport.respond(page([contactJson('c2', 'Sari')]));
+
+      await controller.open();
+      controller.setSearch('sar');
+      await settle();
+      expect(controller.state, isA<Failed<List<TransactionDetail>>>());
+
+      await controller.retryContacts();
+
+      final rows = (controller.state as Ready<List<TransactionDetail>>).data;
+      expect(rows.single.customerId, 'c2');
+      expect(
+        uriOf(contactRequests(transport).last).queryParameters['q'],
+        'sar',
+      );
+    });
+
     test('a search that is only spaces is not a search', () async {
       final (:controller, :transport) = rig();
       opening(transport);

@@ -1426,6 +1426,51 @@ void actions() {
       },
     );
 
+    testWidgets('says it is checking the queue while the count is not in, not '
+        'that the queue is broken', (tester) async {
+      final http = RoutedHttp();
+      backend(http);
+      http.hold(outletPath);
+      await pumpShift(tester, http, settle: false);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(tester.widget<FilledButton>(closeShiftButton()).onPressed, isNull);
+      expect(find.text(l10n.queueLoadFailed), findsNothing);
+      expect(find.text(l10n.shiftCloseCheckingQueue), findsOneWidget);
+
+      http.release(outletPath, ok(_sharedOutlet));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.shiftCloseCheckingQueue), findsNothing);
+      expect(
+        tester.widget<FilledButton>(closeShiftButton()).onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets(
+      'when the outlet cannot be read, the close names the holder for the '
+      'held baskets, so other cashiers keep theirs',
+      (tester) async {
+        final http = RoutedHttp();
+        backend(http);
+        http
+          ..respond(summaryPath, ok(summaryBody()))
+          ..hold(outletPath);
+        await pumpShift(tester, http, settle: false);
+        http.release(outletPath, refused(500, 'Gagal'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(closeShiftButton());
+        await tester.pumpAndSettle();
+
+        final close = tester.widget<CloseShiftScreen>(
+          find.byType(CloseShiftScreen),
+        );
+        expect(close.heldOrdersCashierId, 'user_1');
+      },
+    );
+
     testWidgets(
       'closing another cashier\'s drawer at a drawer-per-cashier outlet '
       'names the holder, not the signed-in cashier, for the held baskets',
