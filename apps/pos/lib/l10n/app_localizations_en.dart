@@ -1733,6 +1733,21 @@ class L10nEn extends L10n {
   String get shiftHistorySearchCashier => 'Search cashier...';
 
   @override
+  String get shiftHistorySearch => 'Search shift number or cashier';
+
+  @override
+  String get shiftHistorySearchClear => 'Clear the search';
+
+  @override
+  String get shiftHistoryDatesAll => 'All dates';
+
+  @override
+  String get shiftHistoryDatesClear => 'Clear the date filter';
+
+  @override
+  String get shiftHistoryNoMatch => 'No shifts match the search or filters.';
+
+  @override
   String get cashMovementTitle => 'Record cash in or out';
 
   @override

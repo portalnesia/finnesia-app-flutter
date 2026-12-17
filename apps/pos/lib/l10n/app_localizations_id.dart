@@ -1721,6 +1721,22 @@ class L10nId extends L10n {
   String get shiftHistorySearchCashier => 'Cari kasir...';
 
   @override
+  String get shiftHistorySearch => 'Cari nomor shift atau kasir';
+
+  @override
+  String get shiftHistorySearchClear => 'Hapus pencarian';
+
+  @override
+  String get shiftHistoryDatesAll => 'Semua tanggal';
+
+  @override
+  String get shiftHistoryDatesClear => 'Hapus filter tanggal';
+
+  @override
+  String get shiftHistoryNoMatch =>
+      'Tidak ada shift yang cocok dengan pencarian atau filter.';
+
+  @override
   String get cashMovementTitle => 'Catat kas masuk atau keluar';
 
   @override

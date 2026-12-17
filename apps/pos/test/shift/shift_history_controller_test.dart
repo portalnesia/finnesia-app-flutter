@@ -223,6 +223,136 @@ void main() {
     );
   });
 
+  group('search and dates', () {
+    testWidgets('what is typed is asked once the typing stops, from the top', (
+      tester,
+    ) async {
+      final (:controller, :transport) = rig();
+      transport.respond(page([shiftJson('b')], next: 'cur_2'));
+      transport.respond(page([]));
+      transport.respond(page([shiftJson('a')]));
+      await controller.load();
+
+      controller.setSearch('sh');
+      controller.setSearch(' sh-a ');
+      await tester.pump(const Duration(milliseconds: 299));
+      expect(transport.requests, hasLength(2));
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(transport.requests, hasLength(3));
+      final asked = uriOf(transport.requests.last).queryParameters;
+      expect(asked['q'], 'sh-a');
+      expect(asked['outlet_id'], 'out_1');
+      expect(asked.containsKey('next_cursor'), isFalse);
+      expect(idsOf(controller), ['a']);
+
+      // Spaces around the same words are the same search.
+      controller.setSearch('sh-a');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(transport.requests, hasLength(3));
+    });
+
+    testWidgets('an answer to an older search is dropped', (tester) async {
+      final (:controller, :transport) = rig();
+      transport.respond(page([]));
+      transport.respond(page([]));
+      await controller.load();
+
+      transport.hold();
+      controller.setSearch('a');
+      await tester.pump(const Duration(milliseconds: 300));
+      transport.respond(page([shiftJson('new')]));
+      controller.setSearch('ab');
+      await tester.pump(const Duration(milliseconds: 300));
+      transport.release(page([shiftJson('old')]));
+      await tester.pump();
+
+      expect(idsOf(controller), ['new']);
+    });
+
+    testWidgets('left while a search waits, it asks nothing', (tester) async {
+      final transport = FakeApiTransport();
+      final controller = ShiftHistoryController(
+        client: ApiClient(transport: transport, language: () => 'id'),
+        outletId: 'out_1',
+      );
+      controller.setSearch('a');
+      controller.dispose();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(transport.requests, isEmpty);
+    });
+
+    test('both days are the server\'s to filter, and can be dropped', () async {
+      final (:controller, :transport) = rig();
+      transport.respond(page([shiftJson('b')]));
+      transport.respond(page([shiftJson('a')]));
+
+      await controller.setDates((from: '2026-12-01', to: '2026-12-05'));
+      var asked = uriOf(transport.requests.last).queryParameters;
+      expect(asked['date_from'], '2026-12-01');
+      expect(asked['date_to'], '2026-12-05');
+
+      // The same days again read nothing.
+      await controller.setDates((from: '2026-12-01', to: '2026-12-05'));
+      expect(transport.requests, hasLength(1));
+
+      await controller.setDates(null);
+      asked = uriOf(transport.requests.last).queryParameters;
+      expect(asked, isNot(contains('date_from')));
+      expect(asked, isNot(contains('date_to')));
+      expect(controller.dates, isNull);
+    });
+
+    testWidgets('the open shifts are never narrowed by either', (tester) async {
+      final (:controller, :transport) = rig();
+      for (var i = 0; i < 4; i++) {
+        transport.respond(page([]));
+      }
+      controller.setSearch('ayu');
+      await tester.pump(const Duration(milliseconds: 300));
+      await controller.setDates((from: '2026-12-01', to: '2026-12-01'));
+      await controller.load();
+
+      final list = uriOf(transport.requests[2]).queryParameters;
+      expect(list['q'], 'ayu');
+      expect(list['date_from'], '2026-12-01');
+      expect(uriOf(transport.requests.last).queryParameters, {
+        'outlet_id': 'out_1',
+        'status': 'OPEN',
+        'page_size': '50',
+      });
+    });
+
+    testWidgets('says whether anything narrows the list', (tester) async {
+      final (:controller, :transport) = rig();
+      for (var i = 0; i < 8; i++) {
+        transport.respond(page([]));
+      }
+      expect(controller.narrowed, isFalse);
+
+      await controller.setFilter(ShiftHistoryFilter.open);
+      expect(controller.narrowed, isTrue);
+      await controller.setFilter(ShiftHistoryFilter.all);
+      expect(controller.narrowed, isFalse);
+
+      await controller.setCashier('u1');
+      expect(controller.narrowed, isTrue);
+      await controller.setCashier('');
+
+      await controller.setDates((from: '2026-12-01', to: '2026-12-01'));
+      expect(controller.narrowed, isTrue);
+      await controller.setDates(null);
+
+      controller.setSearch('a');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(controller.narrowed, isTrue);
+      controller.setSearch('  ');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(controller.narrowed, isFalse);
+    });
+  });
+
   testWidgets('cashier search debounces and keeps selected label', (
     tester,
   ) async {

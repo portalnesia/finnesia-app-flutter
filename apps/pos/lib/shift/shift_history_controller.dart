@@ -35,7 +35,11 @@ enum ShiftHistoryFilter {
 /// match on any page but the first. The outlet is the one pairing locked, so it is not a filter
 /// the cashier picks: the web lists every outlet, which is not this tablet's business.
 class ShiftHistoryController extends ChangeNotifier {
-  ShiftHistoryController({required this.client, required this.outletId}) {
+  ShiftHistoryController({
+    required this.client,
+    required this.outletId,
+    this.debounce = const Duration(milliseconds: 300),
+  }) {
     shifts = PagedLoadable(_readPage);
     openShifts = Loadable(_readOpenShifts);
   }
@@ -50,6 +54,9 @@ class ShiftHistoryController extends ChangeNotifier {
   /// The outlet pairing locked.
   final String outletId;
 
+  /// How long typing has to pause before the search is asked.
+  final Duration debounce;
+
   late final PagedLoadable<POSShift> shifts;
   late final Loadable<List<POSShift>> openShifts;
 
@@ -58,6 +65,21 @@ class ShiftHistoryController extends ChangeNotifier {
 
   String _cashierId = '';
   String get cashierId => _cashierId;
+
+  String _search = '';
+  Timer? _searchTimer;
+
+  ({String from, String to})? _dates;
+
+  /// The first and last day listed, both included (`YYYY-MM-DD`), or null for every day.
+  ({String from, String to})? get dates => _dates;
+
+  /// Whether a search or a filter is keeping shifts out of the list.
+  bool get narrowed =>
+      _search.isNotEmpty ||
+      _cashierId.isNotEmpty ||
+      _dates != null ||
+      _filter != ShiftHistoryFilter.all;
 
   Future<CursorPage<POSShift>> _readPage(String? cursor) async {
     // Asking without an outlet lets the server answer with other outlets' shifts, which is worse
@@ -70,7 +92,12 @@ class ShiftHistoryController extends ChangeNotifier {
         'outlet_id': outletId,
         'status': _filter.wire,
         'page_size': _pageSize,
+        if (_search.isNotEmpty) 'q': _search,
         if (_cashierId.isNotEmpty) 'cashier_id': _cashierId,
+        if (_dates case final dates?) ...{
+          'date_from': dates.from,
+          'date_to': dates.to,
+        },
       },
     );
   }
@@ -93,6 +120,25 @@ class ShiftHistoryController extends ChangeNotifier {
     await Future.wait([shifts.load(), openShifts.load()]);
   }
 
+  /// Looks for what is typed in the shift number and the cashier's name, once the typing pauses.
+  void setSearch(String text) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(debounce, () {
+      final wanted = text.trim();
+      if (wanted == _search) return;
+      _search = wanted;
+      notifyListeners();
+      unawaited(shifts.load());
+    });
+  }
+
+  Future<void> setDates(({String from, String to})? next) async {
+    if (next == _dates) return;
+    _dates = next;
+    notifyListeners();
+    await shifts.load();
+  }
+
   Future<void> setCashier(String id) async {
     if (id == _cashierId) return;
     _cashierId = id;
@@ -111,6 +157,7 @@ class ShiftHistoryController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     shifts.dispose();
     openShifts.dispose();
     super.dispose();

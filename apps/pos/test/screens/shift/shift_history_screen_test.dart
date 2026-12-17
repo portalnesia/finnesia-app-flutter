@@ -9,13 +9,18 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pn_types/src/native/printer_port.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/printer/printer_service.dart';
+import 'package:pos/screens/common/entry_row.dart';
+import 'package:pos/screens/common/paged_list.dart';
 import 'package:pos/screens/shift/shift_history_screen.dart';
 import 'package:pos/screens/shift/shift_screen.dart';
 import 'package:pos/shift/shift_history_controller.dart';
@@ -427,6 +432,44 @@ void main() {
       expect(find.text('SH-closed'), findsOneWidget);
     });
 
+    // An open shift is in both: run together, the two lists read as one that repeats itself.
+    testWidgets('sits in a card of its own, apart from the history', (
+      tester,
+    ) async {
+      final open = [
+        row('a', status: 'OPEN', cashierName: 'Ayu'),
+        row('b', status: 'OPEN', cashierName: 'Budi'),
+      ];
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([...open, row('c')]))
+        ..respond(shiftsPath, page(open));
+
+      await pumpHistory(tester, http);
+
+      final card = find.byType(Card);
+      expect(card, findsOneWidget);
+      Finder inCard(String text) =>
+          find.descendant(of: card, matching: find.text(text));
+      expect(inCard('Shift terbuka di outlet ini'), findsOneWidget);
+      expect(inCard('Ayu'), findsOneWidget);
+      expect(inCard('Gabungan 2 shift'), findsOneWidget);
+      expect(inCard('SH-a'), findsNothing);
+      expect(
+        tester.getTopLeft(find.widgetWithText(EntryRow, 'SH-a')).dy,
+        // The card's own edge, without the margin it keeps around itself.
+        greaterThanOrEqualTo(
+          tester
+                  .getBottomLeft(
+                    find
+                        .descendant(of: card, matching: find.byType(Material))
+                        .first,
+                  )
+                  .dy +
+              12,
+        ),
+      );
+    });
+
     testWidgets('shows one open shift without a combined row', (tester) async {
       final http = RoutedHttp()
         ..respond(shiftsPath, page([]))
@@ -502,10 +545,21 @@ void main() {
       );
 
     await pumpHistory(tester, http, size: const Size(360, 800), textScale: 1.3);
+    // The filters scroll sideways on a phone.
+    await tester.ensureVisible(
+      find.widgetWithText(OutlinedButton, 'Semua kasir'),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Semua kasir'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.enterText(find.byType(TextField), 'ayu');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(TextField),
+      ),
+      'ayu',
+    );
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
@@ -520,6 +574,8 @@ void main() {
       'usr_ayu',
     );
 
+    await tester.ensureVisible(find.byTooltip('Hapus filter kasir'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hapus filter kasir'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(OutlinedButton, 'Semua kasir'), findsOneWidget);
@@ -547,7 +603,196 @@ void main() {
     expect(find.text('Coba lagi'), findsOneWidget);
   });
 
+  group('searching and dates', () {
+    Map<String, String> lastAsked(RoutedHttp http) =>
+        Uri.parse(http.calls.last.path).queryParameters;
+
+    testWidgets('searches the server, and one tap takes the search away', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([row('b'), row('a')]))
+        ..respond(shiftsPath, page([]))
+        ..respond(shiftsPath, page([row('a')]))
+        ..respond(shiftsPath, page([row('b'), row('a')]));
+
+      await pumpHistory(tester, http);
+      expect(find.byTooltip('Hapus pencarian'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'sh-a');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(lastAsked(http)['q'], 'sh-a');
+      expect(find.text('SH-b'), findsNothing);
+
+      await tester.tap(find.byTooltip('Hapus pencarian'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(lastAsked(http), isNot(contains('q')));
+      expect(find.text('SH-b'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+    });
+
+    testWidgets('picks a range of days, shows it, and takes it away again', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      for (var i = 0; i < 4; i++) {
+        http.respond(shiftsPath, page([]));
+      }
+
+      await pumpHistory(tester, http);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Semua tanggal'));
+      await tester.pumpAndSettle();
+      final picker = tester.widget<DateRangePickerDialog>(
+        find.byType(DateRangePickerDialog),
+      );
+      // No shift was opened tomorrow.
+      final today = DateTime.parse(localToday());
+      expect(picker.lastDate, today);
+      // It opens on this month, not on the first one it offers.
+      expect(picker.currentDate, today);
+      expect(find.textContaining('2020'), findsNothing);
+      Navigator.of(tester.element(find.byType(DateRangePickerDialog))).pop(
+        DateTimeRange(start: DateTime(2026, 9, 3), end: DateTime(2026, 9, 20)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(lastAsked(http)['date_from'], '2026-09-03');
+      expect(lastAsked(http)['date_to'], '2026-09-20');
+      expect(find.textContaining('3 Sep'), findsOneWidget);
+      expect(find.textContaining('20 Sep'), findsOneWidget);
+      expect(find.text('Semua tanggal'), findsNothing);
+
+      await tester.tap(find.byTooltip('Hapus filter tanggal'));
+      await tester.pumpAndSettle();
+      expect(lastAsked(http), isNot(contains('date_from')));
+      expect(find.text('Semua tanggal'), findsOneWidget);
+    });
+
+    testWidgets('a single day is written once', (tester) async {
+      final http = RoutedHttp();
+      for (var i = 0; i < 3; i++) {
+        http.respond(shiftsPath, page([]));
+      }
+      await pumpHistory(tester, http);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Semua tanggal'));
+      await tester.pumpAndSettle();
+      final day = DateTime(2026, 9, 3);
+      Navigator.of(tester.element(find.byType(DateRangePickerDialog)))
+          .pop(DateTimeRange(start: day, end: day));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('3 Sep'), findsOneWidget);
+      expect(find.textContaining('–'), findsNothing);
+    });
+
+    testWidgets('closing the calendar without picking asks nothing', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([]))
+        ..respond(shiftsPath, page([]));
+      await pumpHistory(tester, http);
+      final before = http.calls.length;
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Semua tanggal'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(DateRangePickerDialog))).pop();
+      await tester.pumpAndSettle();
+
+      expect(http.calls, hasLength(before));
+      expect(find.text('Semua tanggal'), findsOneWidget);
+    });
+
+    testWidgets('an empty answer says whether a filter is the reason', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      for (var i = 0; i < 3; i++) {
+        http.respond(shiftsPath, page([]));
+      }
+      await pumpHistory(tester, http);
+      expect(find.text('Belum ada shift.'), findsOneWidget);
+
+      await tester.tap(filterClosed);
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada shift.'), findsNothing);
+      expect(
+        find.text('Tidak ada shift yang cocok dengan pencarian atau filter.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('reads the list and the open shifts again on demand', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([row('a')]))
+        ..respond(shiftsPath, page([]))
+        ..respond(shiftsPath, page([row('b', status: 'OPEN'), row('a')]))
+        ..respond(shiftsPath, page([row('b', status: 'OPEN')]));
+      await pumpHistory(tester, http);
+      await tester.tap(find.byTooltip('Perbarui data'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('SH-b'), findsOneWidget);
+      expect(find.text('Shift terbuka di outlet ini'), findsOneWidget);
+    });
+
+    testWidgets('the status of a shift is a badge', (tester) async {
+      final http = RoutedHttp()
+        ..respond(shiftsPath, page([row('b', status: 'OPEN'), row('a')]))
+        ..respond(shiftsPath, page([]));
+      await pumpHistory(tester, http);
+
+      expect(find.widgetWithText(PnBadge, 'Terbuka'), findsOneWidget);
+      expect(find.widgetWithText(PnBadge, 'Ditutup'), findsOneWidget);
+    });
+  });
+
   group('the layout', () {
+    for (final (size, scale) in [
+      (const Size(360, 760), 1.0),
+      (const Size(360, 640), 1.3),
+      (const Size(600, 960), 1.3),
+      (const Size(1280, 800), 1.3),
+    ]) {
+      testWidgets('keeps every filter in reach at $size and $scale', (
+        tester,
+      ) async {
+        final http = RoutedHttp()
+          ..respond(shiftsPath, page([row('b', status: 'OPEN'), row('a')]))
+          ..respond(shiftsPath, page([]));
+        await pumpHistory(tester, http, size: size, textScale: scale);
+
+        expect(tester.takeException(), isNull);
+        // The list keeps at least half of the screen.
+        expect(
+          tester.getTopLeft(find.byType(PagedListPane<POSShift>)).dy,
+          lessThan(size.height / 2),
+        );
+        for (final control in [
+          find.byType(TextField),
+          find.byType(SegmentedButton<ShiftHistoryFilter>),
+          find.widgetWithText(OutlinedButton, 'Semua tanggal'),
+          find.widgetWithText(OutlinedButton, 'Semua kasir'),
+          find.byTooltip('Perbarui data'),
+        ]) {
+          await tester.ensureVisible(control);
+          await tester.pumpAndSettle();
+          expect(control.hitTestable(), findsOneWidget);
+          expect(
+            tester.getSize(control).height,
+            greaterThanOrEqualTo(PnTouch.min),
+          );
+        }
+      });
+    }
+
     testWidgets('fits a small tablet in portrait, with text at 1.3x', (
       tester,
     ) async {

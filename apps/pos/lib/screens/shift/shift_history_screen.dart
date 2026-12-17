@@ -11,6 +11,7 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pn_ui/src/widgets/pn_badge.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/branding/user_avatar.dart';
@@ -24,10 +25,9 @@ import 'package:pos/state/loadable.dart';
 
 /// S16: the shifts of this outlet, newest first, and the way into any of them.
 ///
-/// The web lists every outlet with five filters (`pos-shifts-page.tsx`). Here the outlet is the one
-/// pairing locked, and the only filter is the one a cashier reaches for: which are still open, and
-/// which are already closed. A row opens the shift screen for *that* shift, so a report can be
-/// printed for one that is long closed, without a shift having to be closed first.
+/// The web's filters (`pos-shifts-page.tsx`) but one: the outlet is the one pairing locked. A row
+/// opens the shift screen for *that* shift, so a report can be printed for one that is long closed,
+/// without a shift having to be closed first.
 class ShiftHistoryScreen extends StatefulWidget {
   const ShiftHistoryScreen({super.key});
 
@@ -38,6 +38,10 @@ class ShiftHistoryScreen extends StatefulWidget {
 class _ShiftHistoryScreenState extends State<ShiftHistoryScreen> {
   ShiftHistoryController? _controller;
   ShiftCashierSearch? _cashierSearch;
+  final _search = TextEditingController();
+
+  /// From here on the status filter fits beside the search field.
+  static const _wideFilters = 840.0;
 
   @override
   void didChangeDependencies() {
@@ -56,6 +60,7 @@ class _ShiftHistoryScreenState extends State<ShiftHistoryScreen> {
   void dispose() {
     _controller?.dispose();
     _cashierSearch?.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -71,90 +76,28 @@ class _ShiftHistoryScreenState extends State<ShiftHistoryScreen> {
               title: l10n.shiftHistoryTitle,
               trailing: const UserAvatar(),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: ListenableBuilder(
+            LayoutBuilder(
+              builder: (context, constraints) => ListenableBuilder(
                 listenable: controller,
-                builder: (context, _) => SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<ShiftHistoryFilter>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
-                    ),
-                    segments: [
-                      ButtonSegment(
-                        value: ShiftHistoryFilter.all,
-                        label: Text(l10n.shiftHistoryAll),
-                      ),
-                      ButtonSegment(
-                        value: ShiftHistoryFilter.open,
-                        label: Text(l10n.shiftDetailOpen),
-                      ),
-                      ButtonSegment(
-                        value: ShiftHistoryFilter.closed,
-                        label: Text(l10n.shiftDetailClosed),
-                      ),
-                    ],
-                    selected: {controller.filter},
-                    onSelectionChanged: (next) =>
-                        controller.setFilter(next.single),
-                  ),
-                ),
-              ),
-            ),
-            ListenableBuilder(
-              listenable: controller,
-              builder: (context, _) => Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _pickCashier(controller),
-                        icon: const Icon(Icons.person_outline),
-                        style: const ButtonStyle(
-                          minimumSize: WidgetStatePropertyAll(
-                            Size(0, PnTouch.min),
-                          ),
-                        ),
-                        label: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            _cashierSearch?.picked?.name ??
-                                l10n.shiftHistoryCashierAll,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_cashierSearch?.picked != null) ...[
-                      const SizedBox(width: 4),
-                      IconButton(
-                        tooltip: l10n.shiftHistoryCashierClear,
-                        onPressed: () {
-                          _cashierSearch!.select(null);
-                          controller.setCashier('');
-                        },
-                        icon: const Icon(Icons.clear),
-                        constraints: const BoxConstraints(
-                          minWidth: PnTouch.min,
-                          minHeight: PnTouch.min,
-                        ),
-                      ),
-                    ],
-                  ],
+                builder: (context, _) => _filters(
+                  l10n,
+                  controller,
+                  wide: constraints.maxWidth >= _wideFilters,
                 ),
               ),
             ),
             Expanded(
               child: ListenableBuilder(
-                listenable: controller.openShifts,
+                listenable: Listenable.merge([
+                  controller,
+                  controller.openShifts,
+                ]),
                 builder: (context, _) => PagedListPane<POSShift>(
                   source: controller.shifts,
                   failedTitle: l10n.shiftHistoryLoadFailed,
-                  emptyTitle: l10n.shiftHistoryEmpty,
+                  emptyTitle: controller.narrowed
+                      ? l10n.shiftHistoryNoMatch
+                      : l10n.shiftHistoryEmpty,
                   moreFailedLabel: l10n.shiftDetailMoreFailed,
                   header: _openPanel(l10n, controller),
                   itemBuilder: (context, shift) => _row(context, l10n, shift),
@@ -165,6 +108,144 @@ class _ShiftHistoryScreenState extends State<ShiftHistoryScreen> {
         ),
       ),
     );
+  }
+
+  Widget _filters(
+    L10n l10n,
+    ShiftHistoryController controller, {
+    required bool wide,
+  }) {
+    final status = SegmentedButton<ShiftHistoryFilter>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
+      ),
+      segments: [
+        ButtonSegment(
+          value: ShiftHistoryFilter.all,
+          label: Text(l10n.shiftHistoryAll),
+        ),
+        ButtonSegment(
+          value: ShiftHistoryFilter.open,
+          label: Text(l10n.shiftDetailOpen),
+        ),
+        ButtonSegment(
+          value: ShiftHistoryFilter.closed,
+          label: Text(l10n.shiftDetailClosed),
+        ),
+      ],
+      selected: {controller.filter},
+      onSelectionChanged: (next) => controller.setFilter(next.single),
+    );
+    final dates = controller.dates;
+    final cashier = _cashierSearch!.picked;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _searchField(l10n, controller)),
+              if (wide) ...[const SizedBox(width: 12), status],
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: l10n.tillRefresh,
+                onPressed: controller.load,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          if (!wide) status,
+          // Scrolls sideways: with both filters set, a phone has no room for the two side by side.
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                _FilterButton(
+                  icon: Icons.calendar_today_outlined,
+                  label: dates == null
+                      ? l10n.shiftHistoryDatesAll
+                      : _datesText(dates),
+                  clearLabel: l10n.shiftHistoryDatesClear,
+                  onPressed: () => _pickDates(controller),
+                  onClear: dates == null
+                      ? null
+                      : () => controller.setDates(null),
+                ),
+                _FilterButton(
+                  icon: Icons.person_outline,
+                  label: cashier?.name ?? l10n.shiftHistoryCashierAll,
+                  clearLabel: l10n.shiftHistoryCashierClear,
+                  onPressed: () => _pickCashier(controller),
+                  onClear: cashier == null
+                      ? null
+                      : () {
+                          _cashierSearch!.select(null);
+                          controller.setCashier('');
+                        },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchField(L10n l10n, ShiftHistoryController controller) =>
+      ValueListenableBuilder(
+        valueListenable: _search,
+        builder: (context, typed, _) => TextField(
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          onChanged: controller.setSearch,
+          decoration: InputDecoration(
+            hintText: l10n.shiftHistorySearch,
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: typed.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: l10n.shiftHistorySearchClear,
+                    onPressed: () {
+                      _search.clear();
+                      controller.setSearch('');
+                    },
+                    icon: const Icon(Icons.clear),
+                  ),
+          ),
+        ),
+      );
+
+  String _datesText(({String from, String to}) dates) {
+    final words = MaterialLocalizations.of(context);
+    final from = words.formatShortDate(DateTime.parse(dates.from));
+    if (dates.from == dates.to) return from;
+    return '$from – ${words.formatShortDate(DateTime.parse(dates.to))}';
+  }
+
+  Future<void> _pickDates(ShiftHistoryController controller) async {
+    final dates = controller.dates;
+    final today = DateTime.parse(localToday());
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: today,
+      // The calendar opens on this month, but only while it is the same day as the last one offered:
+      // left to the device's clock it can be a day later, and the calendar then opens on [firstDate].
+      currentDate: today,
+      initialDateRange: dates == null
+          ? null
+          : DateTimeRange(
+              start: DateTime.parse(dates.from),
+              end: DateTime.parse(dates.to),
+            ),
+    );
+    if (picked == null || !mounted) return;
+    String day(DateTime at) => at.toIso8601String().substring(0, 10);
+    await controller.setDates((from: day(picked.start), to: day(picked.end)));
   }
 
   Widget? _openPanel(L10n l10n, ShiftHistoryController controller) {
@@ -220,22 +301,71 @@ class _ShiftHistoryScreenState extends State<ShiftHistoryScreen> {
               : opened,
           style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
         ),
+      ],
+      value: formatCurrency(shift.totalSales),
+      valueLines: [
         // In words: which of them is still open is the first thing this list is read for. Nothing
         // for a status this build cannot read: no claim is better than a wrong one.
         if (shift.status != null)
-          Text(
-            shift.status == ShiftStatus.open
-                ? l10n.shiftDetailOpen
-                : l10n.shiftDetailClosed,
-            style: theme.bodyMedium,
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: PnBadge(
+              text: shift.status == ShiftStatus.open
+                  ? l10n.shiftDetailOpen
+                  : l10n.shiftDetailClosed,
+            ),
           ),
       ],
-      value: formatCurrency(shift.totalSales),
       onTap: () => _openShift(shift),
     );
   }
 }
 
+/// A filter picked somewhere else: what it is set to, and, while it is set, a way to take it away.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({
+    required this.icon,
+    required this.label,
+    required this.clearLabel,
+    required this.onPressed,
+    this.onClear,
+  });
+
+  final String label;
+  final String clearLabel;
+  final VoidCallback onPressed;
+  final IconData icon;
+
+  /// Null while nothing is picked.
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          icon: Icon(icon),
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
+          ),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+      if (onClear != null)
+        IconButton(
+          tooltip: clearLabel,
+          onPressed: onClear,
+          icon: const Icon(Icons.clear),
+        ),
+    ],
+  );
+}
+
+/// The shifts still open at the outlet, in a card: each is also a row of the history under it, and
+/// without an edge of its own the two would read as one list that repeats itself.
 class _OpenShiftsPanel extends StatelessWidget {
   const _OpenShiftsPanel({
     required this.shifts,
@@ -247,6 +377,9 @@ class _OpenShiftsPanel extends StatelessWidget {
   final ValueChanged<POSShift> onOpen;
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final muted = theme.bodyMedium!.copyWith(color: context.pn.inkMuted);
+    final combined = shifts.length > 1;
     final totalSales = shifts.fold<num>(
       0,
       (sum, shift) => sum + shift.totalSales,
@@ -255,49 +388,62 @@ class _OpenShiftsPanel extends StatelessWidget {
       0,
       (sum, shift) => sum + shift.totalTransactions,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 16, bottom: 4),
-          child: Text(
-            l10n.shiftHistoryOpenShiftsTitle,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        Text(l10n.shiftHistoryOpenShiftsDesc),
-        ...shifts.map((shift) {
-          final cashierName = shift.cashier?.name;
-          final cashier = cashierName == null || cashierName.isEmpty
-              ? l10n.shiftUnknownCashier
-              : cashierName;
-          return Semantics(
-            label: l10n.shiftHistoryOpenShiftRowLabel(shift.number, cashier),
-            child: EntryRow(
-              title: cashier,
-              lines: [
-                Text(
-                  '${shift.number} · ${l10n.shiftHistoryOpenedAt(formatDateTime(shift.openedAt))}',
+    return Card(
+      margin: const EdgeInsets.only(top: 8, bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.shiftHistoryOpenShiftsTitle, style: theme.titleMedium),
+            const SizedBox(height: 4),
+            Text(l10n.shiftHistoryOpenShiftsDesc, style: muted),
+            ...shifts.map((shift) {
+              final cashierName = shift.cashier?.name;
+              final cashier = cashierName == null || cashierName.isEmpty
+                  ? l10n.shiftUnknownCashier
+                  : cashierName;
+              return Semantics(
+                label: l10n.shiftHistoryOpenShiftRowLabel(
+                  shift.number,
+                  cashier,
                 ),
-              ],
-              value: formatCurrency(shift.totalSales),
-              valueLines: [
-                Text(l10n.shiftHistoryTransactions(shift.totalTransactions)),
-              ],
-              onTap: () => onOpen(shift),
-            ),
-          );
-        }),
-        if (shifts.length > 1)
-          EntryRow(
-            title: l10n.shiftHistoryOpenShiftsTotal(shifts.length),
-            lines: const [],
-            value: formatCurrency(totalSales),
-            valueLines: [
-              Text(l10n.shiftHistoryTransactions(totalTransactions)),
-            ],
-          ),
-      ],
+                child: EntryRow(
+                  title: cashier,
+                  lines: [
+                    Text(
+                      '${shift.number} · ${l10n.shiftHistoryOpenedAt(formatDateTime(shift.openedAt))}',
+                      style: muted,
+                    ),
+                  ],
+                  value: formatCurrency(shift.totalSales),
+                  valueLines: [
+                    Text(
+                      l10n.shiftHistoryTransactions(shift.totalTransactions),
+                      style: muted,
+                    ),
+                  ],
+                  divider: combined,
+                  onTap: () => onOpen(shift),
+                ),
+              );
+            }),
+            if (combined)
+              EntryRow(
+                title: l10n.shiftHistoryOpenShiftsTotal(shifts.length),
+                lines: const [],
+                value: formatCurrency(totalSales),
+                valueLines: [
+                  Text(
+                    l10n.shiftHistoryTransactions(totalTransactions),
+                    style: muted,
+                  ),
+                ],
+                divider: false,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

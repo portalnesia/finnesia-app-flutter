@@ -3037,6 +3037,36 @@ abstract class L10n {
   /// **'Cari kasir...'**
   String get shiftHistorySearchCashier;
 
+  /// No description provided for @shiftHistorySearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari nomor shift atau kasir'**
+  String get shiftHistorySearch;
+
+  /// No description provided for @shiftHistorySearchClear.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus pencarian'**
+  String get shiftHistorySearchClear;
+
+  /// No description provided for @shiftHistoryDatesAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua tanggal'**
+  String get shiftHistoryDatesAll;
+
+  /// No description provided for @shiftHistoryDatesClear.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus filter tanggal'**
+  String get shiftHistoryDatesClear;
+
+  /// No description provided for @shiftHistoryNoMatch.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada shift yang cocok dengan pencarian atau filter.'**
+  String get shiftHistoryNoMatch;
+
   /// No description provided for @cashMovementTitle.
   ///
   /// In id, this message translates to:
