@@ -1021,4 +1021,56 @@ void main() {
       expect(POSSale.fromJson(sale).serialWarnings, isNull);
     });
   });
+
+  group('POSCheckoutDTO sales_id', () {
+    POSCheckoutDTO checkout({String? salesId}) => POSCheckoutDTO(
+      outletId: 'o1',
+      transactionDate: '2026-09-20',
+      items: const [
+        POSCheckoutItemDTO(
+          productId: 'p1',
+          unitId: 'u1',
+          quantity: 1,
+          price: 1000,
+        ),
+      ],
+      payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
+      salesId: salesId,
+    );
+
+    test('null sales_id leaves the key off the wire', () {
+      expect(checkout().toJson().containsKey('sales_id'), isFalse);
+    });
+
+    test('a set sales_id goes on the wire as sales_id', () {
+      expect(checkout(salesId: 'sls_a').toJson()['sales_id'], 'sls_a');
+    });
+
+    test('an item without sales_id leaves the key off the wire', () {
+      expect(checkout().items.single.toJson().containsKey('sales_id'), isFalse);
+    });
+
+    test('an item with sales_id goes on the wire as sales_id', () {
+      const item = POSCheckoutItemDTO(
+        productId: 'p1',
+        unitId: 'u1',
+        quantity: 1,
+        price: 1000,
+        salesId: 'sls_b',
+      );
+      expect(item.toJson()['sales_id'], 'sls_b');
+    });
+
+    test('reads sales_id back from JSON', () {
+      const json =
+          '{"outlet_id":"o1","transaction_date":"2026-09-20","sales_id":"sls_a",'
+          '"items":[{"product_id":"p1","unit_id":"u1","quantity":1,"price":1000,"sales_id":"sls_b"}],'
+          '"payments":[{"method":"CASH","amount":1000}]}';
+      final dto = POSCheckoutDTO.fromJson(
+        jsonDecode(json) as Map<String, dynamic>,
+      );
+      expect(dto.salesId, 'sls_a');
+      expect(dto.items.single.salesId, 'sls_b');
+    });
+  });
 }

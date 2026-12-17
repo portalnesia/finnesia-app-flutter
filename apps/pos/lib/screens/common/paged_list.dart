@@ -25,6 +25,7 @@ class PagedListPane<T> extends StatelessWidget {
     required this.failedTitle,
     required this.emptyTitle,
     required this.moreFailedLabel,
+    this.header,
     this.listKey,
   });
 
@@ -35,6 +36,7 @@ class PagedListPane<T> extends StatelessWidget {
 
   /// Said at the end of the list when the next page could not be read; tapping it asks again.
   final String moreFailedLabel;
+  final Widget? header;
   final Key? listKey;
 
   @override
@@ -43,20 +45,33 @@ class PagedListPane<T> extends StatelessWidget {
     return ListenableBuilder(
       listenable: source,
       builder: (context, _) => switch (source.state) {
-        Loading() => StateView.loading(label: l10n.commonLoading),
+        Loading() => _stateWithHeader(
+          StateView.loading(label: l10n.commonLoading),
+        ),
         // The server's own sentence when it refused, [failedTitle] when nobody answered. A list
         // under a subscription that has ended is refused with 402 on every read, and telling a
         // cashier to check the connection would send them after a problem only the owner can fix.
-        Failed(:final error) => StateView(
-          title: failedReadText(error, failedTitle),
-          actionLabel: l10n.commonRetry,
-          onAction: source.load,
+        Failed(:final error) => _stateWithHeader(
+          StateView(
+            title: failedReadText(error, failedTitle),
+            actionLabel: l10n.commonRetry,
+            onAction: source.load,
+          ),
         ),
-        Ready(:final data) when data.items.isEmpty => StateView(
-          title: emptyTitle,
+        Ready(:final data) when data.items.isEmpty => _stateWithHeader(
+          StateView(title: emptyTitle),
         ),
         Ready(:final data) => _list(context, data),
       },
+    );
+  }
+
+  Widget _stateWithHeader(Widget state) {
+    if (header == null) return state;
+    return ListView(
+      key: listKey,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      children: [header!, state],
     );
   }
 
@@ -82,9 +97,14 @@ class PagedListPane<T> extends StatelessWidget {
       child: ListView.builder(
         key: listKey,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        itemCount: data.items.length + (hasFooter ? 1 : 0),
+        itemCount:
+            data.items.length + (hasFooter ? 1 : 0) + (header == null ? 0 : 1),
         itemBuilder: (context, i) {
-          if (i < data.items.length) return itemBuilder(context, data.items[i]);
+          if (header != null && i == 0) return header!;
+          final rowIndex = i - (header == null ? 0 : 1);
+          if (rowIndex < data.items.length) {
+            return itemBuilder(context, data.items[rowIndex]);
+          }
           if (data.loadingMore) {
             return const Padding(
               padding: EdgeInsets.all(16),

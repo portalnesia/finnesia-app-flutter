@@ -65,6 +65,14 @@ class PairingController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
+  /// Drops what the last attempt answered, and keeps what was typed. For when the server that
+  /// answered is no longer the one that will be asked.
+  void clearProblem() {
+    _problem = null;
+    _deviceLimit = null;
+    notifyListeners();
+  }
+
   /// Pairs with a code the camera read, and says whether it was one.
   ///
   /// The dashboard's QR encodes the code and nothing else (`qr_string`), so anything that does

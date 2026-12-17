@@ -151,6 +151,7 @@ class SqlitePendingSaleStore implements PendingSaleStore {
   Future<int> count({
     String? outletId,
     PendingSaleStatus? status = PendingSaleStatus.pending,
+    PendingShiftScope? shift,
   }) => _guard('count the queue', () async {
     final db = await _open();
     final where = <String>['company_id = ?'];
@@ -162,6 +163,13 @@ class SqlitePendingSaleStore implements PendingSaleStore {
     if (status != null) {
       where.add('status = ?');
       args.add(status.wire);
+    }
+    if (shift != null) {
+      where.add(
+        "(COALESCE(shift_id, '') = ? OR (COALESCE(shift_id, '') = '' AND cashier_id IN (?, '')))",
+      );
+      args.add(shift.shiftId);
+      args.add(shift.cashierId);
     }
     final rows = await db.rawQuery(
       'SELECT COUNT(*) FROM $_table WHERE ${where.join(' AND ')}',

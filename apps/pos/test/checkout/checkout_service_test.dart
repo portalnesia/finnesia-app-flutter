@@ -279,6 +279,108 @@ void main() {
       expect(sent(r.transport, 1)['client_ref'], 'REF-2');
     });
 
+    test(
+      'is new when header sales changed after an unconfirmed attempt (K7)',
+      () async {
+        final r = rig();
+        final withSales = draft.copyWith(
+          salesId: 'usr_head',
+          items: [draft.items.single.copyWith(salesId: 'usr_line')],
+        );
+        final changedSales = draft.copyWith(
+          salesId: 'usr_other',
+          items: [draft.items.single.copyWith(salesId: 'usr_line')],
+        );
+        await expectLater(
+          send(
+            r,
+            withSales,
+            (ref) => entryFor(ref).copyWith(payload: withSales),
+          ),
+          throwsStateError,
+        );
+        await expectLater(
+          send(
+            r,
+            withSales,
+            (ref) => entryFor(ref).copyWith(payload: withSales),
+          ),
+          throwsStateError,
+        );
+        r.transport.respond(json(200, '{"data":$saleJson}'));
+
+        await send(
+          r,
+          changedSales,
+          (ref) => entryFor(ref).copyWith(payload: changedSales),
+        );
+
+        expect(sent(r.transport, 0)['client_ref'], 'REF-1');
+        expect(sent(r.transport, 0)['sales_id'], 'usr_head');
+        expect(sent(r.transport, 1)['client_ref'], 'REF-1');
+        expect(sent(r.transport, 2)['client_ref'], 'REF-2');
+        expect(sent(r.transport, 2)['sales_id'], 'usr_other');
+      },
+    );
+
+    test(
+      'is new when line sales changed after an unconfirmed attempt (K7)',
+      () async {
+        final r = rig();
+        final withSales = draft.copyWith(
+          salesId: 'usr_head',
+          items: [draft.items.single.copyWith(salesId: 'usr_line')],
+        );
+        final changedLine = draft.copyWith(
+          salesId: 'usr_head',
+          items: [draft.items.single.copyWith(salesId: 'usr_line_b')],
+        );
+        await expectLater(
+          send(
+            r,
+            withSales,
+            (ref) => entryFor(ref).copyWith(payload: withSales),
+          ),
+          throwsStateError,
+        );
+        r.transport.respond(json(200, '{"data":$saleJson}'));
+
+        await send(
+          r,
+          changedLine,
+          (ref) => entryFor(ref).copyWith(payload: changedLine),
+        );
+
+        expect(sent(r.transport, 0)['client_ref'], 'REF-1');
+        expect(sent(r.transport, 1)['client_ref'], 'REF-2');
+      },
+    );
+
+    test(
+      'queued entry carries header and line sales (offline queue)',
+      () async {
+        final r = rig();
+        final withSales = draft.copyWith(
+          salesId: 'usr_head',
+          items: [draft.items.single.copyWith(salesId: 'usr_line')],
+        );
+        r.transport.fail(TransportException('offline'));
+
+        final outcome = await send(
+          r,
+          withSales,
+          (ref) => entryFor(ref).copyWith(payload: withSales),
+        );
+
+        expect(outcome, isA<CheckoutQueued>());
+        final row = (await r.queue.readAll()).single;
+        expect(row.payload.salesId, 'usr_head');
+        expect(row.payload.items.single.salesId, 'usr_line');
+        expect(toCheckoutPayload(row).fromQueue, isTrue);
+        expect(toCheckoutPayload(row).salesId, 'usr_head');
+      },
+    );
+
     test('is new after a refusal, since no sale was recorded', () async {
       final r = rig();
       r.transport

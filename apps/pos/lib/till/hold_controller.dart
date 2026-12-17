@@ -16,6 +16,7 @@ import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_hold_store.dart';
 import 'package:pn_pos/src/pos_merge.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_sales.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
@@ -94,6 +95,7 @@ class HoldController extends ChangeNotifier {
     required this.cart,
     required this.detail,
     required this._analytics,
+    required this.cashierId,
     this.now = DateTime.now,
     this.serialRecipes,
   }) {
@@ -105,6 +107,7 @@ class HoldController extends ChangeNotifier {
   final CartController cart;
   final TransactionDetailController detail;
   final AnalyticsPort _analytics;
+  final String? cashierId;
   final DateTime Function() now;
 
   /// What the last serial sync says about which products take numbers (`plan/nomor-seri`); null,
@@ -225,9 +228,11 @@ class HoldController extends ChangeNotifier {
     // till writes.
     final bill = cart.billDiscount;
     final percent = bill.percent ?? 0;
+    final held = heldSales(d);
     return HeldOrderDraft(
       label: label,
       outletId: outletId,
+      cashierId: cashierId,
       customerId: d.customerId.isEmpty ? null : d.customerId,
       customerPriceCategoryId: _orNull(d.customerPriceCategoryId),
       customerDiscountCategoryId: _orNull(d.customerDiscountCategoryId),
@@ -240,6 +245,8 @@ class HoldController extends ChangeNotifier {
       // Only when picked, so a basket on the outlet's default stays on whatever default the
       // outlet has when it is resumed.
       salesChannelId: heldSalesChannel(d),
+      salesId: held.salesId,
+      salesName: held.salesName,
       headerDiscount: percent > 0 ? 0 : bill.amount ?? 0,
       headerDiscountPercent: percent > 0 ? percent : null,
       lines: lines ?? cart.inputLines.toList(),
@@ -290,6 +297,7 @@ class HoldController extends ChangeNotifier {
     id: id,
     label: draft.label,
     outletId: draft.outletId,
+    cashierId: draft.cashierId,
     customerId: draft.customerId,
     customerPriceCategoryId: draft.customerPriceCategoryId,
     customerDiscountCategoryId: draft.customerDiscountCategoryId,
@@ -299,6 +307,8 @@ class HoldController extends ChangeNotifier {
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     salesChannelId: draft.salesChannelId,
+    salesId: draft.salesId,
+    salesName: draft.salesName,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -343,10 +353,23 @@ class HoldController extends ChangeNotifier {
     }
 
     final merged = mergeHeldHeader(_draft(resumed?.label ?? ''), stored);
+    // A source on another salesperson: its lines take the source's as their own
+    // before joining, so the commission stays with who sold them. A line with
+    // its own salesperson is untouched by the stamp. Header is the target's
+    // (`mergeHeldHeader`); `cashierId` is never touched by stamping.
+    final stampedSource =
+        (stored.salesId != null && stored.salesId!.isNotEmpty) &&
+            stored.salesId != detail.detail.salesId
+        ? stampHeaderSales(
+            sourceLines,
+            salesId: stored.salesId,
+            salesName: stored.salesName,
+          )
+        : sourceLines;
     // Lines fold by their parts; the source's promotion picks and override log follow its lines,
     // and the joined basket's promotions are worked out again before it is stored, keeping what
     // was entered on each line.
-    final joined = mergeLinesTracked(cart.inputLines.toList(), sourceLines);
+    final joined = mergeLinesTracked(cart.inputLines.toList(), stampedSource);
     final promotionHeader = mergePromotionHeader(
       cart.promotionHeader,
       stored.promotionHeader,
@@ -394,6 +417,9 @@ class HoldController extends ChangeNotifier {
             queueNumber: header.queueNumber ?? '',
             // The kept basket's channel ([mergeHeldHeader]): the till's own.
             salesChannelId: header.salesChannelId ?? '',
+            // The kept basket's salesperson ([mergeHeldHeader]): the till's own.
+            salesId: header.salesId ?? '',
+            salesName: header.salesName,
           ),
         ),
       );
@@ -402,7 +428,8 @@ class HoldController extends ChangeNotifier {
         ..setMemo(header.customerMemo ?? '')
         ..setTableNumber(header.tableNumber ?? '')
         ..setQueueNumber(header.queueNumber ?? '')
-        ..setSalesChannel(header.salesChannelId ?? '');
+        ..setSalesChannel(header.salesChannelId ?? '')
+        ..setSales(header.salesId, header.salesName);
     }
     _resumed = saved;
     await refresh();
@@ -457,10 +484,19 @@ class HoldController extends ChangeNotifier {
       }
     }
 
-    final joined = mergeLinesTracked(
-      existing?.lines ?? const [],
-      divided.picked,
-    );
+    // The destination keeps its own salesperson: lines that followed the till's
+    // take it as theirs before joining. Header and `cashierId` of the target
+    // are never touched by stamping. A new basket carries the till's sales
+    // header instead, with the lines unstamped.
+    final picked =
+        existing != null && detail.detail.salesId != (existing.salesId ?? '')
+        ? stampHeaderSales(
+            divided.picked,
+            salesId: detail.detail.salesId,
+            salesName: detail.detail.salesName,
+          )
+        : divided.picked;
+    final joined = mergeLinesTracked(existing?.lines ?? const [], picked);
     final moved = joined.lines;
     final remaining = divided.remaining;
     // The override log and the promotions taken off the moved lines follow them, as in a merge.
@@ -471,6 +507,7 @@ class HoldController extends ChangeNotifier {
       idMap: joined.idMap,
     );
     final named = newLabel.trim();
+    final newHeld = heldSales(detail.detail);
     // A basket that exists keeps its own channel, and the moved lines are priced on it once it is
     // on the till; a new one carries on on the till's.
     final target = existing != null
@@ -480,6 +517,9 @@ class HoldController extends ChangeNotifier {
             HeldOrderDraft(
               label: named.isNotEmpty ? named : _timeLabel(),
               outletId: outletId,
+              cashierId: cashierId,
+              salesId: newHeld.salesId,
+              salesName: newHeld.salesName,
               salesChannelId: heldSalesChannel(detail.detail),
               headerDiscount: 0,
               lines: moved,
@@ -602,6 +642,11 @@ TransactionDetail heldTransactionDetail(HeldOrder order) => TransactionDetail(
   queueNumber: order.queueNumber ?? '',
   // A basket held before channels has none: it reads as the outlet's default.
   salesChannelId: order.salesChannelId ?? '',
+  // Held before salespeople, or without one: none.
+  salesId: order.salesId ?? '',
+  salesName: order.salesId != null && order.salesId!.isNotEmpty
+      ? order.salesName
+      : null,
 );
 
 String? _orNull(String text) {

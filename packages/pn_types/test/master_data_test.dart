@@ -68,6 +68,16 @@ void main() {
         isNull,
       );
     });
+
+    test('is_active absent reads as true, false as false', () {
+      expect(Contact.fromJson(obj('{"id":"c","name":"n"}')).isActive, isTrue);
+      expect(
+        Contact.fromJson(
+          obj('{"id":"c","name":"n","is_active":false}'),
+        ).isActive,
+        isFalse,
+      );
+    });
   });
 
   // Replaces `CreateContactDTO`: the till now adds a customer through `POST /pos/customers`

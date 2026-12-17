@@ -22,13 +22,19 @@ class EntryRow extends StatelessWidget {
     required this.title,
     required this.lines,
     required this.value,
+    this.valueLines = const [],
     this.onTap,
+    this.divider = true,
   });
 
   final String title;
   final List<Widget> lines;
   final String value;
+  final List<Widget> valueLines;
   final VoidCallback? onTap;
+
+  /// The hairline under the row. False for the last one in a card, whose own edge is the line.
+  final bool divider;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +44,7 @@ class EntryRow extends StatelessWidget {
       onTap: onTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: pn.border)),
+          border: divider ? Border(bottom: BorderSide(color: pn.border)) : null,
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -62,7 +68,15 @@ class EntryRow extends StatelessWidget {
                 const SizedBox(width: 16),
                 Expanded(
                   flex: 2,
-                  child: MoneyText(value, style: theme.bodyLarge),
+                  child: valueLines.isEmpty
+                      ? MoneyText(value, style: theme.bodyLarge)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            MoneyText(value, style: theme.bodyLarge),
+                            ...valueLines,
+                          ],
+                        ),
                 ),
               ],
             ),

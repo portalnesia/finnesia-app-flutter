@@ -19,6 +19,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pn_types/src/tenant.dart';
 import 'package:test/test.dart';
 
 // The queue entry, the two pure functions that read it, and the store it lives behind.
@@ -106,6 +107,8 @@ PendingSale sale({
   PendingSaleStatus status = PendingSaleStatus.pending,
   String? error,
   int attempts = 0,
+  String? salesId,
+  String? lineSalesId,
 }) =>
     PendingSale(
       clientRef: clientRef,
@@ -121,12 +124,13 @@ PendingSale sale({
       payload: POSCheckoutDTO(
         outletId: outletId,
         transactionDate: '2026-09-11',
-        items: const [
+        items: [
           POSCheckoutItemDTO(
             productId: 'prd_1',
             unitId: 'unt_1',
             quantity: 1,
             price: 1000,
+            salesId: lineSalesId,
           ),
         ],
         payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
@@ -135,11 +139,47 @@ PendingSale sale({
         tableNumber: tableNumber,
         queueNumber: queueNumber,
         notes: notes,
+        salesId: salesId,
       ),
       receipt: receipt(),
     );
 
 void main() {
+  test('pending shift scope accepts only per-cashier complete IDs', () {
+    expect(pendingShiftScope(OutletShiftMode.perCashier, 's', 'c'),
+        const PendingShiftScope(shiftId: 's', cashierId: 'c'));
+    expect(pendingShiftScope(OutletShiftMode.sharedDrawer, 's', 'c'), isNull);
+    expect(pendingShiftScope(null, 's', 'c'), isNull);
+    expect(pendingShiftScope(OutletShiftMode.perCashier, '', 'c'), isNull);
+    expect(pendingShiftScope(OutletShiftMode.perCashier, 's', ''), isNull);
+  });
+
+  test('fake count scopes shift ownership and preserves outlet/status filters',
+      () async {
+    final store = FakePendingSaleStore();
+    await store
+        .enqueue(sale(clientRef: 'scope-1', shiftId: 's', cashierId: 'other'));
+    await store
+        .enqueue(sale(clientRef: 'scope-2', shiftId: null, cashierId: 'c'));
+    await store
+        .enqueue(sale(clientRef: 'scope-3', shiftId: null, cashierId: ''));
+    await store.enqueue(
+        sale(clientRef: 'scope-4', shiftId: 'other-shift', cashierId: 'c'));
+    await store.enqueue(sale(
+        clientRef: 'scope-5', outletId: 'out_2', shiftId: 's', cashierId: 'c'));
+    await store.enqueue(sale(
+        clientRef: 'scope-6',
+        shiftId: '',
+        cashierId: 'c',
+        status: PendingSaleStatus.failed));
+    const shift = PendingShiftScope(shiftId: 's', cashierId: 'c');
+
+    expect(await store.count(outletId: 'out_1', shift: shift), 3);
+    expect(await store.count(outletId: 'out_1', shift: shift, status: null), 4);
+    expect(await store.count(outletId: 'out_2', shift: shift), 1);
+    expect(await store.count(outletId: 'out_1', status: null), 5);
+  });
+
   group('pending sale status', () {
     test('reads the two wire values the database stores', () {
       expect(PendingSaleStatus.tryParse('pending'), PendingSaleStatus.pending);
@@ -270,6 +310,25 @@ void main() {
       // two checks differ on purpose: `0` is a stated discount, absent is "not stated".
       expect(toCheckoutPayload(sale(discountAmount: 0)).discountAmount, 0);
       expect(toCheckoutPayload(sale()).discountAmount, isNull);
+    });
+
+    // Oracle: use-pos-sync.test.ts "a queued sale sends its salesperson and from_queue".
+    test('a queued sale sends its salesperson and from_queue', () {
+      final header = toCheckoutPayload(sale(salesId: 'sls_a'));
+      expect(header.salesId, 'sls_a');
+      expect(header.fromQueue, isTrue);
+
+      // A salesperson only on a line is enough to say it comes from the queue.
+      final lineOnly = toCheckoutPayload(sale(lineSalesId: 'sls_b'));
+      expect(lineOnly.toJson().containsKey('sales_id'), isFalse);
+      expect(lineOnly.items.single.salesId, 'sls_b');
+      expect(lineOnly.fromQueue, isTrue);
+
+      // A sale without any posts exactly as before (antrean lama tanpa sales_id).
+      final plain = toCheckoutPayload(sale());
+      expect(plain.toJson().containsKey('sales_id'), isFalse);
+      expect(plain.toJson().containsKey('from_queue'), isFalse);
+      expect(plain.fromQueue, isNull);
     });
   });
 
@@ -1130,6 +1189,8 @@ void main() {
       List<AppliedTransactionPromo> transactionPromotions = const [],
       List<CartDiscountOverride> discountOverrides = const [],
       String salesChannelId = '',
+      String? salesId,
+      bool salesCommission = false,
     }) =>
         buildPendingSale(
           transactionPromotions: transactionPromotions,
@@ -1153,7 +1214,44 @@ void main() {
               payments ?? [POSTenderDTO(method: 'CASH', amount: tendered)],
           now: now,
           salesChannelId: salesChannelId,
+          salesId: salesId,
+          salesCommission: salesCommission,
         );
+
+    test('queues the salesperson when the add-on is on, none when it is off',
+        () {
+      final basket = [
+        const CartLine(
+          id: 'l1',
+          product: Product(
+            id: 'p1',
+            name: 'Kopi Susu',
+            unitId: 'u1',
+            sellPrice: 15000,
+          ),
+          qty: 1,
+          salesId: 'sls_b',
+        ),
+      ];
+      final on = build(
+        basket: basket,
+        salesId: 'sls_a',
+        salesCommission: true,
+      );
+      expect(on.payload.salesId, 'sls_a');
+      expect(on.payload.items.single.salesId, 'sls_b');
+
+      final off = build(
+        basket: basket,
+        salesId: 'sls_a',
+        salesCommission: false,
+      );
+      expect(off.payload.salesId, isNull);
+      expect(off.payload.items.single.salesId, isNull);
+
+      expect(build().payload.salesId, isNull);
+      expect(build().payload.toJson().containsKey('sales_id'), isFalse);
+    });
 
     test('queues the sales channel of the cart, none when it has none', () {
       final picked = build(salesChannelId: 'ch_gofood');

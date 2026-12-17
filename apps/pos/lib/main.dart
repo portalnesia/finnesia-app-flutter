@@ -71,9 +71,10 @@ Future<void> main() async {
 
   final language = languagePreference(preferences);
   final theme = themePreference(preferences);
+  final productView = productViewPreference(preferences);
   // Before the first frame, so the boot screen is already in the cashier's language and theme.
   // Neither load throws: a storage that cannot be read leaves the defaults.
-  await Future.wait([language.load(), theme.load()]);
+  await Future.wait([language.load(), theme.load(), productView.load()]);
 
   runApp(
     PosApp(
@@ -97,6 +98,7 @@ Future<void> main() async {
         analytics: analytics,
         language: language,
         theme: theme,
+        productView: productView,
         pushMessaging: pushMessaging,
       ),
       language: language,

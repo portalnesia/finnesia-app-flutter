@@ -55,6 +55,7 @@ typedef Rig = ({
 /// [clock] is the cart's own: the hour a promotion with hours is read at.
 Rig rig({
   List<HeldOrder>? seed,
+  String? cashierId,
   DateTime? now,
   DateTime Function()? clock,
   String? defaultCustomerId,
@@ -83,6 +84,7 @@ Rig rig({
     analytics: analytics,
     now: () => now ?? noon,
     serialRecipes: serialRecipes,
+    cashierId: cashierId,
   );
   addTearDown(() {
     hold.dispose();
@@ -125,6 +127,12 @@ void main() {
   });
 
   group('holding the basket', () {
+    test('assigns the signed-in cashier to a newly held basket', () async {
+      final r = rig(cashierId: 'user_1');
+      r.cart.add(product('owner'));
+      expect(await r.hold.hold(label: 'Owner'), HoldOutcome.held);
+      expect((await r.store.readAll()).single.cashierId, 'user_1');
+    });
     test('parks it, with the goods and what was filled in, and clears the '
         'till for the next customer', () async {
       final r = rig();
@@ -144,6 +152,7 @@ void main() {
       final held = (await r.store.readAll()).single;
       expect(held.label, 'Meja 4');
       expect(held.outletId, 'out_1');
+      expect(held.cashierId, isNull);
       expect(held.lines.map((l) => (l.product.id, l.qty)), [
         ('a', 2),
         ('b', 1),
@@ -425,8 +434,12 @@ void main() {
     test(
       'updates the same slot, and keeps its name when none is typed',
       () async {
-        final r = rig(seed: [heldOrder('h1', label: 'Meja 1')]);
-        await r.hold.resume(heldOrder('h1', label: 'Meja 1'));
+        final source = heldOrder(
+          'h1',
+          label: 'Meja 1',
+        ).copyWith(cashierId: 'user_2');
+        final r = rig(seed: [source], cashierId: 'user_1');
+        await r.hold.resume(source);
         r.cart.add(product('extra'));
 
         await r.hold.hold();
@@ -435,6 +448,7 @@ void main() {
         expect(all, hasLength(1));
         expect(all.single.id, 'h1');
         expect(all.single.label, 'Meja 1');
+        expect(all.single.cashierId, 'user_1');
         expect(
           all.single.lines.map((l) => l.product.id),
           containsAll(['a', 'extra']),
@@ -745,8 +759,12 @@ void main() {
       'the resumed basket is rewritten with what is left, not dropped',
       () async {
         final r = rig(
+          cashierId: 'user_1',
           seed: [
-            heldOrder('a', goods: [product('a'), product('b')]),
+            heldOrder(
+              'a',
+              goods: [product('a'), product('b')],
+            ).copyWith(cashierId: 'user_2'),
           ],
         );
         await r.hold.refresh();
@@ -763,6 +781,7 @@ void main() {
         expect(stored, hasLength(1));
         expect(stored.single.id, 'a');
         expect(stored.single.lines.map((l) => l.product.id), ['b']);
+        expect(stored.single.cashierId, 'user_1');
         expect(stored.single.queueNumber, 'A7');
         expect(r.hold.resumedLabel, 'Meja');
       },
@@ -879,9 +898,12 @@ void main() {
     });
 
     test('a resumed till updates its own slot and keeps its name', () async {
-      final target = heldOrder('tgt', label: 'Meja 1');
+      final target = heldOrder(
+        'tgt',
+        label: 'Meja 1',
+      ).copyWith(cashierId: 'user_2');
       final source = basket('src');
-      final r = rig(seed: [target, source]);
+      final r = rig(seed: [target, source], cashierId: 'user_1');
       await r.hold.refresh();
       await r.hold.resume(target);
 
@@ -891,6 +913,7 @@ void main() {
       final stored = await r.store.readAll();
       expect(stored.map((o) => o.id), ['tgt']);
       expect(stored.single.label, 'Meja 1');
+      expect(stored.single.cashierId, 'user_1');
       expect(stored.single.lines.map((l) => l.product.id), ['a', 'b']);
       expect(r.hold.resumedLabel, 'Meja 1');
     });
@@ -1107,8 +1130,11 @@ void main() {
 
     test('into a basket that exists: lines join it, what is left stays on the '
         'till, in one write', () async {
-      final target = heldOrder('tgt', label: 'Meja 2');
-      final r = rig(seed: [target]);
+      final target = heldOrder(
+        'tgt',
+        label: 'Meja 2',
+      ).copyWith(cashierId: 'user_2');
+      final r = rig(seed: [target], cashierId: 'user_1');
       await r.hold.refresh();
       r.cart
         ..add(product('a'))
@@ -1126,6 +1152,7 @@ void main() {
       expect(r.store.writeCount, 1);
       final stored = (await r.store.readAll()).single;
       expect(stored.id, 'tgt');
+      expect(stored.cashierId, 'user_2');
       expect(stored.lines.map((l) => (l.product.id, l.qty)), [('a', 2)]);
       expect(r.cart.lines.map((l) => (l.product.id, l.qty)), [
         ('a', 1),
@@ -1136,7 +1163,7 @@ void main() {
     test(
       'into a new basket: created with the name given and no header',
       () async {
-        final r = rig();
+        final r = rig(cashierId: 'user_1');
         r.detail.setMemo('Punya cart');
         r.cart
           ..add(product('a'))
@@ -1152,6 +1179,7 @@ void main() {
         final stored = (await r.store.readAll()).single;
         expect(stored.label, 'Meja 9');
         expect(stored.outletId, 'out_1');
+        expect(stored.cashierId, 'user_1');
         expect(stored.lines.map((l) => l.product.id), ['b']);
         expect(stored.customerMemo, isNull);
         expect(stored.headerDiscount, 0);
@@ -1174,9 +1202,12 @@ void main() {
     test(
       'a resumed till has its own slot rewritten with what is left',
       () async {
-        final source = twoLines('src');
-        final target = heldOrder('tgt', label: 'Meja 2');
-        final r = rig(seed: [source, target]);
+        final source = twoLines('src').copyWith(cashierId: 'user_2');
+        final target = heldOrder(
+          'tgt',
+          label: 'Meja 2',
+        ).copyWith(cashierId: 'user_3');
+        final r = rig(seed: [source, target], cashierId: 'user_1');
         await r.hold.refresh();
         await r.hold.resume(source);
 
@@ -1189,6 +1220,8 @@ void main() {
         expect(r.store.writeCount, 1);
         final stored = {for (final o in await r.store.readAll()) o.id: o};
         expect(stored['src']!.lines.map((l) => l.product.id), ['b']);
+        expect(stored['src']!.cashierId, 'user_1');
+        expect(stored['tgt']!.cashierId, 'user_3');
         expect(stored['tgt']!.lines.map((l) => (l.product.id, l.qty)), [
           ('a', 2),
         ]);
@@ -2502,5 +2535,345 @@ void main() {
         expect(stored.salesChannelId, 'ch_gofood');
       },
     );
+  });
+
+  group('salespeople on held, merged and moved baskets', () {
+    CartLine line(
+      String id,
+      String productId, {
+      String? salesId,
+      String? salesName,
+      num qty = 1,
+    }) => CartLine(
+      id: id,
+      product: product(productId),
+      qty: qty,
+      salesId: salesId,
+      salesName: salesName,
+    );
+
+    HeldOrder salesBasket(
+      String id, {
+      String? salesId,
+      String? salesName,
+      String? cashierId,
+      List<CartLine>? lines,
+    }) => HeldOrder(
+      id: id,
+      label: id,
+      outletId: 'out_1',
+      cashierId: cashierId,
+      salesId: salesId,
+      salesName: salesName,
+      headerDiscount: 0,
+      lines: lines ?? [line('line_1', 'a')],
+      heldAt: '2026-09-21T03:00:00.000Z',
+    );
+
+    test('holding keeps header sales and a line own sales', () async {
+      final r = rig(cashierId: 'usr_a');
+      r.cart.add(product('a'));
+      r.cart.add(product('b'));
+      r.cart.setLineSales(
+        r.cart.lines.firstWhere((l) => l.product.id == 'b').id,
+        id: 'usr_line',
+        name: 'Line Sales',
+      );
+      r.detail.setSales('usr_head', 'Header Sales');
+
+      expect(await r.hold.hold(label: 'Sales'), HoldOutcome.held);
+
+      final held = (await r.store.readAll()).single;
+      expect(held.cashierId, 'usr_a');
+      expect(held.salesId, 'usr_head');
+      expect(held.salesName, 'Header Sales');
+      expect(
+        held.lines.firstWhere((l) => l.product.id == 'b').salesId,
+        'usr_line',
+      );
+      expect(
+        held.lines.firstWhere((l) => l.product.id == 'b').salesName,
+        'Line Sales',
+      );
+    });
+
+    test(
+      'resuming a held basket restores header sales, line sales stay on lines',
+      () async {
+        final order = salesBasket(
+          'h1',
+          salesId: 'usr_head',
+          salesName: 'Header Sales',
+          cashierId: 'usr_a',
+          lines: [
+            line('line_1', 'a', salesId: 'usr_line', salesName: 'Line Sales'),
+          ],
+        );
+        final r = rig(seed: [order]);
+        r.transport.fail(TransportException('offline'));
+
+        await r.hold.resume(order);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(r.detail.detail.salesId, 'usr_head');
+        expect(r.detail.detail.salesName, 'Header Sales');
+        expect(r.cart.lines.single.salesId, 'usr_line');
+        expect(r.cart.inputLines.single.salesId, 'usr_line');
+      },
+    );
+
+    test('sisa nota (keepRemaining) keeps header and line sales', () async {
+      final order = salesBasket(
+        'h1',
+        salesId: 'usr_head',
+        salesName: 'Header Sales',
+        cashierId: 'usr_a',
+        lines: [
+          line('line_1', 'a'),
+          line('line_2', 'b', salesId: 'usr_line', salesName: 'Line Sales'),
+        ],
+      );
+      final r = rig(seed: [order], cashierId: 'usr_a');
+      r.transport.fail(TransportException('offline'));
+      await r.hold.refresh();
+      await r.hold.resume(r.hold.waiting.single);
+      final first = r.cart.lines.first.id;
+      r.cart.applyPaidPart(
+        planSplit(r.cart.lines.toList(), {first: 1}, r.cart.billDiscount),
+      );
+
+      await r.hold.keepRemaining();
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.cashierId, 'usr_a');
+      expect(stored.salesId, 'usr_head');
+      expect(stored.salesName, 'Header Sales');
+      expect(stored.lines.single.salesId, 'usr_line');
+    });
+
+    test('gabung: source sales beda di-stamp ke baris tanpa sales sendiri, header tujuan tetap', () async {
+      final source = salesBasket(
+        'src',
+        salesId: 'usr_src',
+        salesName: 'Source Sales',
+        lines: [
+          line('line_1', 'b'),
+          line('line_2', 'c', salesId: 'usr_own', salesName: 'Own Sales'),
+        ],
+      );
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.detail.setSales('usr_tgt', 'Target Sales');
+
+      await r.hold.merge(source);
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.salesId, 'usr_tgt');
+      expect(stored.salesName, 'Target Sales');
+      final b = stored.lines.firstWhere((l) => l.product.id == 'b');
+      final c = stored.lines.firstWhere((l) => l.product.id == 'c');
+      expect(b.salesId, 'usr_src');
+      expect(b.salesName, 'Source Sales');
+      expect(c.salesId, 'usr_own');
+      expect(c.salesName, 'Own Sales');
+      expect(r.detail.detail.salesId, 'usr_tgt');
+    });
+
+    test('gabung: source tanpa sales, baris apa adanya, header tujuan lewat mergeHeldHeader', () async {
+      final source = salesBasket('src', lines: [line('line_1', 'b')]);
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.detail.setSales('usr_tgt', 'Target Sales');
+
+      await r.hold.merge(source);
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.salesId, 'usr_tgt');
+      expect(
+        stored.lines.firstWhere((l) => l.product.id == 'b').salesId,
+        isNull,
+      );
+    });
+
+    test('gabung: source sales sama dgn tujuan fold seperti biasa', () async {
+      final source = salesBasket(
+        'src',
+        salesId: 'usr_same',
+        salesName: 'Same Sales',
+        lines: [line('line_1', 'a', qty: 1)],
+      );
+      final r = rig(seed: [source]);
+      await r.hold.refresh();
+      r.cart.add(product('a'));
+      r.detail.setSales('usr_same', 'Same Sales');
+
+      await r.hold.merge(source);
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.salesId, 'usr_same');
+      expect(stored.lines, hasLength(1));
+      expect(stored.lines.single.qty, 2);
+      expect(stored.lines.single.salesId, isNull);
+    });
+
+    test('pindah ke nota ada: baris di-stamp sales nota sekarang, header+cashierId tujuan tetap (0.4)', () async {
+      final target = salesBasket(
+        'tgt',
+        salesId: 'usr_b',
+        salesName: 'Target B',
+        cashierId: 'usr_b',
+        lines: [line('line_t', 'c')],
+      );
+      final r = rig(seed: [target], cashierId: 'usr_a');
+      await r.hold.refresh();
+      r.cart.add(product('mine'));
+      r.cart.setLineSales(
+        r.cart.lines.single.id,
+        id: 'usr_line',
+        name: 'Line Sales',
+      );
+      r.detail.setSales('usr_a', 'Sales A');
+
+      final result = await r.hold.moveLines({
+        r.cart.lines.single.id: 1,
+      }, targetId: 'tgt');
+
+      expect(result.outcome, MoveOutcome.moved);
+      final stored = (await r.store.readAll()).single;
+      expect(stored.id, 'tgt');
+      expect(stored.salesId, 'usr_b');
+      expect(stored.salesName, 'Target B');
+      expect(stored.cashierId, 'usr_b');
+      final movedLine = stored.lines.firstWhere((l) => l.product.id == 'mine');
+      expect(movedLine.salesId, 'usr_line');
+      expect(movedLine.salesName, 'Line Sales');
+      expect(r.cart.lines, isEmpty);
+      expect(r.detail.detail.salesId, isEmpty);
+    });
+
+    test('pindah ke nota ada: baris tanpa sales sendiri di-stamp sales nota sekarang', () async {
+      final target = salesBasket(
+        'tgt',
+        salesId: 'usr_b',
+        salesName: 'Target B',
+        cashierId: 'usr_b',
+        lines: [line('line_t', 'c')],
+      );
+      final r = rig(seed: [target], cashierId: 'usr_a');
+      await r.hold.refresh();
+      r.cart.add(product('mine'));
+      r.detail.setSales('usr_a', 'Sales A');
+
+      await r.hold.moveLines({r.cart.lines.single.id: 1}, targetId: 'tgt');
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.salesId, 'usr_b');
+      expect(stored.cashierId, 'usr_b');
+      final movedLine = stored.lines.firstWhere((l) => l.product.id == 'mine');
+      expect(movedLine.salesId, 'usr_a');
+      expect(movedLine.salesName, 'Sales A');
+    });
+
+    test('pindah ke nota ada dgn sales sama: baris tanpa stamp', () async {
+      final target = salesBasket(
+        'tgt',
+        salesId: 'usr_a',
+        salesName: 'Sales A',
+        cashierId: 'usr_b',
+        lines: [line('line_t', 'c')],
+      );
+      final r = rig(seed: [target], cashierId: 'usr_a');
+      await r.hold.refresh();
+      r.cart.add(product('mine'));
+      r.detail.setSales('usr_a', 'Sales A');
+
+      await r.hold.moveLines({r.cart.lines.single.id: 1}, targetId: 'tgt');
+
+      final stored = (await r.store.readAll()).single;
+      expect(stored.salesId, 'usr_a');
+      expect(stored.cashierId, 'usr_b');
+      expect(
+        stored.lines.firstWhere((l) => l.product.id == 'mine').salesId,
+        isNull,
+      );
+    });
+
+    test(
+      'pindah ke nota baru: draft bawa sales nota, baris tanpa stamp',
+      () async {
+        final r = rig(cashierId: 'usr_a');
+        r.cart.add(product('a'));
+        r.cart.add(product('b'));
+        r.detail.setSales('usr_head', 'Header Sales');
+        final moveId = r.cart.lines.firstWhere((l) => l.product.id == 'b').id;
+
+        final result = await r.hold.moveLines({moveId: 1}, newLabel: 'Baru');
+
+        expect(result.outcome, MoveOutcome.moved);
+        final stored = (await r.store.readAll()).single;
+        expect(stored.label, 'Baru');
+        expect(stored.salesId, 'usr_head');
+        expect(stored.salesName, 'Header Sales');
+        expect(stored.cashierId, 'usr_a');
+        expect(stored.lines.single.salesId, isNull);
+        expect(stored.lines.single.salesName, isNull);
+        expect(r.cart.lines.single.product.id, 'a');
+        expect(r.detail.detail.salesId, 'usr_head');
+      },
+    );
+
+    test('kasus gabungan 0.4: cashier usr_a + sales, pindah sebagian ke usr_b bersales beda', () async {
+      final r = rig(cashierId: 'usr_a');
+      r.cart.add(product('a'));
+      r.cart.add(product('b'));
+      r.cart.setLineSales(
+        r.cart.lines.firstWhere((l) => l.product.id == 'b').id,
+        id: 'usr_line',
+        name: 'Line Sales',
+      );
+      r.detail.setSales('usr_a', 'Sales A');
+
+      final target = salesBasket(
+        'tgt',
+        salesId: 'usr_b_sales',
+        salesName: 'Sales B',
+        cashierId: 'usr_b',
+        lines: [line('line_t', 'c')],
+      );
+      final seeded = rig(seed: [target], cashierId: 'usr_a');
+      // Use seeded rig's store for target; current cart is on r, so move via seeded after re-setup.
+      seeded.cart.setLines(r.cart.inputLines.toList());
+      seeded.detail.setSales('usr_a', 'Sales A');
+      await seeded.hold.refresh();
+      final bId = seeded.cart.lines.firstWhere((l) => l.product.id == 'b').id;
+
+      final result = await seeded.hold.moveLines({bId: 1}, targetId: 'tgt');
+
+      expect(result.outcome, MoveOutcome.moved);
+      final stored = {for (final o in await seeded.store.readAll()) o.id: o};
+      expect(stored['tgt']!.cashierId, 'usr_b');
+      expect(stored['tgt']!.salesId, 'usr_b_sales');
+      final moved = stored['tgt']!.lines.firstWhere((l) => l.product.id == 'b');
+      expect(moved.salesId, 'usr_line');
+      expect(seeded.cart.lines.single.product.id, 'a');
+    });
+
+    test('heldTransactionDetail mengembalikan salesId/salesName', () {
+      final order = salesBasket(
+        'h1',
+        salesId: 'usr_head',
+        salesName: 'Header Sales',
+        lines: [line('line_1', 'a')],
+      );
+      final detail = heldTransactionDetail(order);
+      expect(detail.salesId, 'usr_head');
+      expect(detail.salesName, 'Header Sales');
+
+      final none = heldTransactionDetail(salesBasket('h2'));
+      expect(none.salesId, '');
+      expect(none.salesName, isNull);
+    });
   });
 }

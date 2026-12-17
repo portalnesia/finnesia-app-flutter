@@ -1649,6 +1649,10 @@ class L10nId extends L10n {
       'Belum ada jawaban pasti dari server, jadi shift mungkin sudah tertutup. Periksa dulu sebelum mencoba menutup lagi.';
 
   @override
+  String get shiftCloseCheckingQueue =>
+      'Memeriksa penjualan yang belum terkirim…';
+
+  @override
   String shiftCloseBlockedByQueue(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1658,6 +1662,79 @@ class L10nId extends L10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String shiftCloseBlockedByShiftQueue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count penjualan shift ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shiftHistoryOpenShiftsTitle => 'Shift terbuka di outlet ini';
+
+  @override
+  String get shiftHistoryOpenShiftsDesc =>
+      'Semua kasir yang masih memegang shift. Buka satu shift untuk melihat rinciannya atau menutupnya.';
+
+  @override
+  String shiftHistoryOpenedAt(String time) {
+    return 'Buka $time';
+  }
+
+  @override
+  String shiftHistoryTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transaksi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftsTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Gabungan $count shift',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftRowLabel(String number, String cashier) {
+    return 'Buka shift $number milik $cashier';
+  }
+
+  @override
+  String get shiftHistoryCashierAll => 'Semua kasir';
+
+  @override
+  String get shiftHistoryCashierClear => 'Hapus filter kasir';
+
+  @override
+  String get shiftHistorySearchCashier => 'Cari kasir...';
+
+  @override
+  String get shiftHistorySearch => 'Cari nomor shift atau kasir';
+
+  @override
+  String get shiftHistorySearchClear => 'Hapus pencarian';
+
+  @override
+  String get shiftHistoryDatesAll => 'Semua tanggal';
+
+  @override
+  String get shiftHistoryDatesClear => 'Hapus filter tanggal';
+
+  @override
+  String get shiftHistoryNoMatch =>
+      'Tidak ada shift yang cocok dengan pencarian atau filter.';
 
   @override
   String get cashMovementTitle => 'Catat kas masuk atau keluar';
@@ -2501,6 +2578,9 @@ class L10nId extends L10n {
   String get tillRefreshPartPaymentMethods => 'metode pembayaran';
 
   @override
+  String get tillRefreshPartSales => 'sales';
+
+  @override
   String get tillRefreshPartProfile => 'profil';
 
   @override
@@ -2545,6 +2625,12 @@ class L10nId extends L10n {
   String get tillGridBasePrice => 'Harga jual';
 
   @override
+  String get tillProductViewGrid => 'Tampilan kotak';
+
+  @override
+  String get tillProductViewList => 'Tampilan daftar';
+
+  @override
   String get quickProductNameRequired => 'Nama produk (wajib)';
 
   @override
@@ -2568,4 +2654,45 @@ class L10nId extends L10n {
 
   @override
   String get pairingCodeLabelRequired => 'Kode pairing (wajib)';
+
+  @override
+  String get salesPerson => 'Sales';
+
+  @override
+  String get noSalesPerson => 'Tanpa Sales';
+
+  @override
+  String get salesPersonSearch => 'Cari sales';
+
+  @override
+  String get salesPersonEmpty => 'Tidak ada sales yang cocok';
+
+  @override
+  String detailSales(String name) {
+    return 'Sales: $name';
+  }
+
+  @override
+  String get lineNoteAndSales => 'Catatan & Sales';
+
+  @override
+  String lineNoteAndSalesFor(String name) {
+    return 'Catatan & Sales untuk $name';
+  }
+
+  @override
+  String get lineNoteAndSalesFilled => 'Catatan & Sales, sudah diisi';
+
+  @override
+  String lineSalesFollowsBill(String name) {
+    return 'Ikut sales nota ($name)';
+  }
+
+  @override
+  String get lineSalesNone => 'Ikut sales nota (kosong)';
+
+  @override
+  String lineSalesName(String name) {
+    return 'Sales: $name';
+  }
 }

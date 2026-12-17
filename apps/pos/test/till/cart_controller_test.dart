@@ -503,6 +503,58 @@ void main() {
     });
   });
 
+  group('line salespeople', () {
+    test('setLineSales puts id and name on its line', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      var told = 0;
+      cart.addListener(() => told++);
+
+      cart.setLineSales(cart.lines.single.id, id: 'usr_sales_a', name: 'Andi');
+
+      expect(cart.lines.single.salesId, 'usr_sales_a');
+      expect(cart.lines.single.salesName, 'Andi');
+      expect(cart.inputLines.single.salesId, 'usr_sales_a');
+      expect(told, 1);
+    });
+
+    test('null id clears both', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      final id = cart.lines.single.id;
+      cart.setLineSales(id, id: 'usr_sales_a', name: 'Andi');
+
+      cart.setLineSales(id, id: null, name: 'Stale');
+
+      expect(cart.lines.single.salesId, isNull);
+      expect(cart.lines.single.salesName, isNull);
+    });
+
+    test('empty id clears both', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      final id = cart.lines.single.id;
+      cart.setLineSales(id, id: 'usr_sales_a', name: 'Andi');
+
+      cart.setLineSales(id, id: '', name: 'Stale');
+
+      expect(cart.lines.single.salesId, isNull);
+      expect(cart.lines.single.salesName, isNull);
+    });
+
+    test('an unknown line id changes nothing and announces nothing', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(product('a'));
+      var calls = 0;
+      cart.addListener(() => calls++);
+
+      cart.setLineSales('nope', id: 'usr_sales_a', name: 'Andi');
+
+      expect(calls, 0);
+      expect(cart.lines.single.salesId, isNull);
+    });
+  });
+
   group('bill discount', () {
     CartController filled() =>
         CartController(analytics: FakeAnalytics())

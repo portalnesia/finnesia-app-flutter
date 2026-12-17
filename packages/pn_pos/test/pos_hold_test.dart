@@ -48,17 +48,23 @@ List<CartLine> lines([num qty = 2]) => [
 HeldOrderDraft draft({
   String label = 'Bu Sri',
   String outletId = 'out_1',
+  String? cashierId,
   String? customerId,
   num headerDiscount = 0,
   num? headerDiscountPercent,
   List<CartLine>? cartLines,
+  String? salesId,
+  String? salesName,
 }) =>
     HeldOrderDraft(
       label: label,
       outletId: outletId,
+      cashierId: cashierId,
       customerId: customerId,
       headerDiscount: headerDiscount,
       headerDiscountPercent: headerDiscountPercent,
+      salesId: salesId,
+      salesName: salesName,
       lines: cartLines ?? lines(),
     );
 
@@ -67,7 +73,91 @@ void main() {
 
   setUp(() => store = FakeHoldOrderStore());
 
+  // Oracle: pos-hold.test.ts "held salespeople" @ 7b014eb6.
+  group('held salespeople', () {
+    test("a held basket keeps its salesperson and the lines' salespeople",
+        () async {
+      final held = await holdOrder(
+        store,
+        draft(
+          label: 'Sales',
+          salesId: 'sls_a',
+          salesName: 'Ayu',
+          cartLines: const [
+            CartLine(
+              id: 'l1',
+              product: Product(id: 'prd_1', name: 'Kopi', unitId: 'unt_1'),
+              qty: 1,
+            ),
+            CartLine(
+              id: 'l2',
+              product: Product(id: 'prd_2', name: 'Teh', unitId: 'unt_1'),
+              qty: 1,
+              salesId: 'sls_b',
+              salesName: 'Bayu',
+            ),
+          ],
+        ),
+      );
+      expect(held.salesId, 'sls_a');
+      expect(held.salesName, 'Ayu');
+      expect(held.lines[0].salesId, isNull);
+      expect(held.lines[1].salesId, 'sls_b');
+      expect(held.lines[1].salesName, 'Bayu');
+
+      final updated = await updateHeldOrder(
+        store,
+        held.id,
+        draft(salesId: 'sls_c', salesName: 'Citra'),
+      );
+      expect(updated!.salesId, 'sls_c');
+      expect(updated.salesName, 'Citra');
+    });
+
+    test('a basket held before salespeople read as having none', () async {
+      final held = await holdOrder(store, draft());
+      expect(held.salesId, isNull);
+      expect(held.salesName, isNull);
+      expect(held.lines[0].salesId, isNull);
+    });
+  });
+
   group('held orders', () {
+    test('hold and update copy cashier owner', () async {
+      final held = await holdOrder(store, draft(cashierId: 'cashier_a'));
+      expect(held.cashierId, 'cashier_a');
+      final updated =
+          await updateHeldOrder(store, held.id, draft(cashierId: 'cashier_b'));
+      expect(updated!.cashierId, 'cashier_b');
+    });
+
+    test('scoped clear removes own and legacy owners only', () async {
+      await holdOrder(store, draft(label: 'own', cashierId: 'a'));
+      await holdOrder(store, draft(label: 'legacy-null'));
+      await holdOrder(store, draft(label: 'legacy-empty', cashierId: ''));
+      await holdOrder(store, draft(label: 'other', cashierId: 'b'));
+      await holdOrder(store,
+          draft(label: 'other outlet', outletId: 'out_2', cashierId: 'a'));
+      await clearHeldOrders(store, 'out_1', cashierId: 'a');
+      expect((await store.readAll()).map((e) => e.label),
+          ['other', 'other outlet']);
+    });
+
+    for (final cashierId in [null, '']) {
+      test(
+          'clears all notes at the outlet with a ${cashierId == null ? 'null' : 'blank'} cashier',
+          () async {
+        await holdOrder(store, draft(cashierId: 'a'));
+        await holdOrder(store, draft(cashierId: 'b'));
+        await holdOrder(store, draft(outletId: 'out_2', cashierId: 'a'));
+
+        await clearHeldOrders(store, 'out_1', cashierId: cashierId);
+
+        expect(await listHeldOrders(store, 'out_1'), isEmpty);
+        expect(await listHeldOrders(store, 'out_2'), hasLength(1));
+      });
+    }
+
     test('parks a basket and reads it back', () async {
       await holdOrder(store, draft());
       final held = await listHeldOrders(store, 'out_1');

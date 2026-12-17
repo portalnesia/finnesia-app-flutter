@@ -640,6 +640,44 @@ void main() {
 
       expect(rig.http.calls.single.baseUrl, productionHost);
     });
+
+    testWidgets('takes away what the server picked before had answered', (
+      tester,
+    ) async {
+      final rig = Rig()
+        ..http.respond(TransportResponse(status: 401, body: '{}'));
+      await pumpScreen(tester, rig);
+      await tester.enterText(codeField, 'AB3K7M');
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Kode ini tidak dikenali'), findsOneWidget);
+
+      await tester.tap(find.text(EndpointEnvironment.production.name));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Kode ini tidak dikenali'), findsNothing);
+      expect(tester.widget<TextField>(codeField).controller!.text, 'AB3K7M');
+    });
+
+    testWidgets('cannot be changed while a request is out', (tester) async {
+      final http = HeldHttp();
+      final rig = Rig();
+      useSize(tester, const Size(1280, 800), 1);
+      await tester.pumpWidget(appWith(rig, () => rig.bootWith(http: http)));
+      await tester.pumpAndSettle();
+      await tester.enterText(codeField, 'AB3K7M');
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.tap(find.text(EndpointEnvironment.production.name));
+      await tester.pump();
+
+      expect(
+        find.text(canonicalHost(EndpointEnvironment.staging)),
+        findsOneWidget,
+      );
+      http.completer.complete(activatedResponse());
+      await tester.pumpAndSettle();
+    });
   });
 
   group('the layout', () {

@@ -109,6 +109,7 @@ class FakePendingSaleStore implements PendingSaleStore {
   Future<int> count({
     String? outletId,
     PendingSaleStatus? status = PendingSaleStatus.pending,
+    PendingShiftScope? shift,
   }) async {
     // Counts through [readAll] so the read counter and the failure switch behave the same for
     // both, exactly as the real store's one query does.
@@ -116,7 +117,13 @@ class FakePendingSaleStore implements PendingSaleStore {
     return all
         .where((e) => outletId == null || e.outletId == outletId)
         .where((e) => status == null || e.status == status)
-        .length;
+        .where((sale) {
+      if (shift == null) return true;
+      final shiftId = sale.shiftId ?? '';
+      return shiftId == shift.shiftId ||
+          (shiftId.isEmpty &&
+              (sale.cashierId == shift.cashierId || sale.cashierId.isEmpty));
+    }).length;
   }
 
   @override

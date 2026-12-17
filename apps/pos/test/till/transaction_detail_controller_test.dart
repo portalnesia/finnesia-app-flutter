@@ -291,6 +291,28 @@ void main() {
       expect(contactRequests(transport), hasLength(2));
     });
 
+    // `open()` reads the list once, so it is no retry for a search that failed later.
+    test('a failed search can be asked again', () async {
+      final (:controller, :transport) = rig(debounce: Duration.zero);
+      opening(transport);
+      transport.fail(TransportException('offline'));
+      transport.respond(page([contactJson('c2', 'Sari')]));
+
+      await controller.open();
+      controller.setSearch('sar');
+      await settle();
+      expect(controller.state, isA<Failed<List<TransactionDetail>>>());
+
+      await controller.retryContacts();
+
+      final rows = (controller.state as Ready<List<TransactionDetail>>).data;
+      expect(rows.single.customerId, 'c2');
+      expect(
+        uriOf(contactRequests(transport).last).queryParameters['q'],
+        'sar',
+      );
+    });
+
     test('a search that is only spaces is not a search', () async {
       final (:controller, :transport) = rig();
       opening(transport);
@@ -689,6 +711,91 @@ void main() {
 
   // `plan/saluran-penjualan` SPEC §A.9: the picked channel is part of the detail. `''` is the
   // outlet's default, where every sale starts.
+  group('the salesperson of the bill', () {
+    test('setSales puts id and name on the detail, other fields stay, listeners told', () {
+      final (:controller, transport: _) = rig();
+      controller.setTableNumber('4');
+      var told = 0;
+      controller.addListener(() => told++);
+
+      controller.setSales('usr_sales_a', 'Andi Sales');
+
+      expect(controller.detail.salesId, 'usr_sales_a');
+      expect(controller.detail.salesName, 'Andi Sales');
+      expect(controller.detail.tableNumber, '4');
+      expect(told, 1);
+    });
+
+    test('null id clears both id and name', () {
+      final (:controller, transport: _) = rig();
+      controller.setSales('usr_sales_a', 'Andi Sales');
+
+      controller.setSales(null, 'Stale Name');
+
+      expect(controller.detail.salesId, '');
+      expect(controller.detail.salesName, isNull);
+    });
+
+    test('empty id clears both id and name', () {
+      final (:controller, transport: _) = rig();
+      controller.setSales('usr_sales_a', 'Andi Sales');
+
+      controller.setSales('', 'Stale Name');
+
+      expect(controller.detail.salesId, '');
+      expect(controller.detail.salesName, isNull);
+    });
+
+    test('id without a name carries no stale name', () {
+      final (:controller, transport: _) = rig();
+      controller.setSales('usr_sales_a', 'Andi Sales');
+
+      controller.setSales('usr_sales_b', null);
+
+      expect(controller.detail.salesId, 'usr_sales_b');
+      expect(controller.detail.salesName, isNull);
+    });
+
+    test('picking another customer keeps the salesperson', () {
+      final (:controller, transport: _) = rig();
+      controller.setSales('usr_sales_a', 'Andi Sales');
+
+      controller.pickCustomer(
+        const TransactionDetail(customerId: 'c5', customerName: 'Sari'),
+      );
+
+      expect(controller.detail.salesId, 'usr_sales_a');
+      expect(controller.detail.salesName, 'Andi Sales');
+    });
+
+    test('reset clears the salesperson with the rest of the detail', () {
+      final (:controller, transport: _) = rig(defaultCustomerId: 'c9');
+      controller.setSales('usr_sales_a', 'Andi Sales');
+
+      controller.reset();
+
+      expect(controller.detail.salesId, '');
+      expect(controller.detail.salesName, isNull);
+      expect(controller.detail.customerId, 'c9');
+    });
+
+    test('a resumed basket brings its salesperson', () async {
+      final (:controller, transport: _) = rig();
+      controller.setSales('usr_sales_a', 'Andi Sales');
+
+      await controller.restore(
+        const TransactionDetail(
+          tableNumber: '4',
+          salesId: 'usr_sales_b',
+          salesName: 'Budi Sales',
+        ),
+      );
+
+      expect(controller.detail.salesId, 'usr_sales_b');
+      expect(controller.detail.salesName, 'Budi Sales');
+    });
+  });
+
   group('the sales channel', () {
     test('a picked channel is kept and told, the other fields stay', () {
       final (:controller, :transport) = rig();

@@ -1658,6 +1658,9 @@ class L10nEn extends L10n {
       'There was no clear answer from the server, so the shift may already be closed. Check before trying to close it again.';
 
   @override
+  String get shiftCloseCheckingQueue => 'Checking for sales not sent yet…';
+
+  @override
   String shiftCloseBlockedByQueue(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1669,6 +1672,80 @@ class L10nEn extends L10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String shiftCloseBlockedByShiftQueue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count sales of this shift have not been sent. Tap to open Pending sales.',
+      one: '1 sale of this shift has not been sent. Tap to open Pending sales.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shiftHistoryOpenShiftsTitle => 'Open shifts at this outlet';
+
+  @override
+  String get shiftHistoryOpenShiftsDesc =>
+      'Every cashier still holding a shift. Open one to see its details or close it.';
+
+  @override
+  String shiftHistoryOpenedAt(String time) {
+    return 'Opened $time';
+  }
+
+  @override
+  String shiftHistoryTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions',
+      one: '1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftsTotal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count shifts combined',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shiftHistoryOpenShiftRowLabel(String number, String cashier) {
+    return 'Open shift $number held by $cashier';
+  }
+
+  @override
+  String get shiftHistoryCashierAll => 'All cashiers';
+
+  @override
+  String get shiftHistoryCashierClear => 'Clear the cashier filter';
+
+  @override
+  String get shiftHistorySearchCashier => 'Search cashier...';
+
+  @override
+  String get shiftHistorySearch => 'Search shift number or cashier';
+
+  @override
+  String get shiftHistorySearchClear => 'Clear the search';
+
+  @override
+  String get shiftHistoryDatesAll => 'All dates';
+
+  @override
+  String get shiftHistoryDatesClear => 'Clear the date filter';
+
+  @override
+  String get shiftHistoryNoMatch => 'No shifts match the search or filters.';
 
   @override
   String get cashMovementTitle => 'Record cash in or out';
@@ -2512,6 +2589,9 @@ class L10nEn extends L10n {
   String get tillRefreshPartPaymentMethods => 'payment methods';
 
   @override
+  String get tillRefreshPartSales => 'salespeople';
+
+  @override
   String get tillRefreshPartProfile => 'profile';
 
   @override
@@ -2556,6 +2636,12 @@ class L10nEn extends L10n {
   String get tillGridBasePrice => 'Selling price';
 
   @override
+  String get tillProductViewGrid => 'Grid view';
+
+  @override
+  String get tillProductViewList => 'List view';
+
+  @override
   String get quickProductNameRequired => 'Product name (required)';
 
   @override
@@ -2579,4 +2665,45 @@ class L10nEn extends L10n {
 
   @override
   String get pairingCodeLabelRequired => 'Pairing code (required)';
+
+  @override
+  String get salesPerson => 'Salesperson';
+
+  @override
+  String get noSalesPerson => 'No salesperson';
+
+  @override
+  String get salesPersonSearch => 'Search salespeople';
+
+  @override
+  String get salesPersonEmpty => 'No matching salesperson';
+
+  @override
+  String detailSales(String name) {
+    return 'Salesperson: $name';
+  }
+
+  @override
+  String get lineNoteAndSales => 'Note & Salesperson';
+
+  @override
+  String lineNoteAndSalesFor(String name) {
+    return 'Note & Salesperson for $name';
+  }
+
+  @override
+  String get lineNoteAndSalesFilled => 'Note & Salesperson, filled in';
+
+  @override
+  String lineSalesFollowsBill(String name) {
+    return 'Same as the bill ($name)';
+  }
+
+  @override
+  String get lineSalesNone => 'Same as the bill (none)';
+
+  @override
+  String lineSalesName(String name) {
+    return 'Salesperson: $name';
+  }
 }

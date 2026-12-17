@@ -14,6 +14,318 @@ part of 'pos_pending_sale.dart';
 T _$identity<T>(T value) => value;
 
 /// @nodoc
+mixin _$PendingShiftScope {
+  String get shiftId;
+  String get cashierId;
+
+  /// Create a copy of PendingShiftScope
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $PendingShiftScopeCopyWith<PendingShiftScope> get copyWith =>
+      _$PendingShiftScopeCopyWithImpl<PendingShiftScope>(
+          this as PendingShiftScope, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as PendingShiftScope;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is PendingShiftScope &&
+            (identical(other.shiftId, _this.shiftId) ||
+                other.shiftId == _this.shiftId) &&
+            (identical(other.cashierId, _this.cashierId) ||
+                other.cashierId == _this.cashierId));
+  }
+
+  @override
+  int get hashCode {
+    final _this = this as PendingShiftScope;
+    return Object.hash(runtimeType, _this.shiftId, _this.cashierId);
+  }
+
+  @override
+  String toString() {
+    final _this = this as PendingShiftScope;
+    return 'PendingShiftScope(shiftId: ${_this.shiftId}, cashierId: ${_this.cashierId})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $PendingShiftScopeCopyWith<$Res> {
+  factory $PendingShiftScopeCopyWith(
+          PendingShiftScope value, $Res Function(PendingShiftScope) _then) =
+      _$PendingShiftScopeCopyWithImpl;
+  @useResult
+  $Res call({String shiftId, String cashierId});
+}
+
+/// @nodoc
+class _$PendingShiftScopeCopyWithImpl<$Res>
+    implements $PendingShiftScopeCopyWith<$Res> {
+  _$PendingShiftScopeCopyWithImpl(this._self, this._then);
+
+  final PendingShiftScope _self;
+  final $Res Function(PendingShiftScope) _then;
+
+  /// Create a copy of PendingShiftScope
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? shiftId = null,
+    Object? cashierId = null,
+  }) {
+    return _then(PendingShiftScope(
+      shiftId: null == shiftId
+          ? _self.shiftId
+          : shiftId // ignore: cast_nullable_to_non_nullable
+              as String,
+      cashierId: null == cashierId
+          ? _self.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [PendingShiftScope].
+extension PendingShiftScopePatterns on PendingShiftScope {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_PendingShiftScope value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _PendingShiftScope() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_PendingShiftScope value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _PendingShiftScope():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_PendingShiftScope value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _PendingShiftScope() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(String shiftId, String cashierId)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _PendingShiftScope() when $default != null:
+        return $default(_that.shiftId, _that.cashierId);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(String shiftId, String cashierId) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _PendingShiftScope():
+        return $default(_that.shiftId, _that.cashierId);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(String shiftId, String cashierId)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _PendingShiftScope() when $default != null:
+        return $default(_that.shiftId, _that.cashierId);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+
+class _PendingShiftScope implements PendingShiftScope {
+  const _PendingShiftScope({required this.shiftId, required this.cashierId});
+
+  @override
+  final String shiftId;
+  @override
+  final String cashierId;
+
+  /// Create a copy of PendingShiftScope
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$PendingShiftScopeCopyWith<_PendingShiftScope> get copyWith =>
+      __$PendingShiftScopeCopyWithImpl<_PendingShiftScope>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _PendingShiftScope &&
+            (identical(other.shiftId, shiftId) || other.shiftId == shiftId) &&
+            (identical(other.cashierId, cashierId) ||
+                other.cashierId == cashierId));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, shiftId, cashierId);
+  }
+
+  @override
+  String toString() {
+    return 'PendingShiftScope(shiftId: $shiftId, cashierId: $cashierId)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$PendingShiftScopeCopyWith<$Res>
+    implements $PendingShiftScopeCopyWith<$Res> {
+  factory _$PendingShiftScopeCopyWith(
+          _PendingShiftScope value, $Res Function(_PendingShiftScope) _then) =
+      __$PendingShiftScopeCopyWithImpl;
+  @override
+  @useResult
+  $Res call({String shiftId, String cashierId});
+}
+
+/// @nodoc
+class __$PendingShiftScopeCopyWithImpl<$Res>
+    implements _$PendingShiftScopeCopyWith<$Res> {
+  __$PendingShiftScopeCopyWithImpl(this._self, this._then);
+
+  final _PendingShiftScope _self;
+  final $Res Function(_PendingShiftScope) _then;
+
+  /// Create a copy of PendingShiftScope
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? shiftId = null,
+    Object? cashierId = null,
+  }) {
+    return _then(_PendingShiftScope(
+      shiftId: null == shiftId
+          ? _self.shiftId
+          : shiftId // ignore: cast_nullable_to_non_nullable
+              as String,
+      cashierId: null == cashierId
+          ? _self.cashierId
+          : cashierId // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
 mixin _$PendingSaleReceipt {
   /// Null when the outlet's name was not known at the till. Printed only when present,
   /// matching `formatReceiptEscPos`.

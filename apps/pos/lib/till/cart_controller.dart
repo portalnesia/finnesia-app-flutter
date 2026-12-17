@@ -713,6 +713,14 @@ class CartController extends ChangeNotifier {
     _changed();
   }
 
+  /// The salesperson of one line; a null or empty [id] clears it, so the line
+  /// follows the bill's salesperson again. Delegates to `pn_pos` `setLineSales`.
+  void setLineSales(String lineId, {String? id, String? name}) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = pos_cart.setLineSales(_entered, lineId, id: id, name: name);
+    _changed();
+  }
+
   /// Percent or amount, never both: the server applies the amount when it is present and ignores
   /// the percentage, so the other kind is cleared.
   void setLineDiscount(String lineId, CartDiscount discount) {

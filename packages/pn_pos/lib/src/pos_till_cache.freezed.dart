@@ -338,6 +338,13 @@ mixin _$TillCache {
   TillCachePart<Contact>? get defaultCustomer;
   TillCachePart<POSPreferences>? get preferences;
 
+  /// Whether the sales commission add-on was on when last read. Absent is "never read":
+  /// the till then treats it as off, so no sales UI shows before a first read answers.
+  TillCachePart<bool>? get salesCommission;
+
+  /// The sales picker's first page: no search, filtered offline like [customers].
+  TillCachePart<List<Contact>>? get salesPeople;
+
   /// Create a copy of TillCache
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -362,20 +369,32 @@ mixin _$TillCache {
             (identical(other.defaultCustomer, _this.defaultCustomer) ||
                 other.defaultCustomer == _this.defaultCustomer) &&
             (identical(other.preferences, _this.preferences) ||
-                other.preferences == _this.preferences));
+                other.preferences == _this.preferences) &&
+            (identical(other.salesCommission, _this.salesCommission) ||
+                other.salesCommission == _this.salesCommission) &&
+            (identical(other.salesPeople, _this.salesPeople) ||
+                other.salesPeople == _this.salesPeople));
   }
 
   @override
   int get hashCode {
     final _this = this as TillCache;
-    return Object.hash(runtimeType, _this.categories, _this.products,
-        _this.stock, _this.customers, _this.defaultCustomer, _this.preferences);
+    return Object.hash(
+        runtimeType,
+        _this.categories,
+        _this.products,
+        _this.stock,
+        _this.customers,
+        _this.defaultCustomer,
+        _this.preferences,
+        _this.salesCommission,
+        _this.salesPeople);
   }
 
   @override
   String toString() {
     final _this = this as TillCache;
-    return 'TillCache(categories: ${_this.categories}, products: ${_this.products}, stock: ${_this.stock}, customers: ${_this.customers}, defaultCustomer: ${_this.defaultCustomer}, preferences: ${_this.preferences})';
+    return 'TillCache(categories: ${_this.categories}, products: ${_this.products}, stock: ${_this.stock}, customers: ${_this.customers}, defaultCustomer: ${_this.defaultCustomer}, preferences: ${_this.preferences}, salesCommission: ${_this.salesCommission}, salesPeople: ${_this.salesPeople})';
   }
 }
 
@@ -390,7 +409,9 @@ abstract mixin class $TillCacheCopyWith<$Res> {
       TillCachePart<Map<String, num>>? stock,
       TillCachePart<List<Contact>>? customers,
       TillCachePart<Contact>? defaultCustomer,
-      TillCachePart<POSPreferences>? preferences});
+      TillCachePart<POSPreferences>? preferences,
+      TillCachePart<bool>? salesCommission,
+      TillCachePart<List<Contact>>? salesPeople});
 
   $TillCachePartCopyWith<List<Category>, $Res>? get categories;
   $TillCachePartCopyWith<List<Product>, $Res>? get products;
@@ -398,6 +419,8 @@ abstract mixin class $TillCacheCopyWith<$Res> {
   $TillCachePartCopyWith<List<Contact>, $Res>? get customers;
   $TillCachePartCopyWith<Contact, $Res>? get defaultCustomer;
   $TillCachePartCopyWith<POSPreferences, $Res>? get preferences;
+  $TillCachePartCopyWith<bool, $Res>? get salesCommission;
+  $TillCachePartCopyWith<List<Contact>, $Res>? get salesPeople;
 }
 
 /// @nodoc
@@ -418,6 +441,8 @@ class _$TillCacheCopyWithImpl<$Res> implements $TillCacheCopyWith<$Res> {
     Object? customers = freezed,
     Object? defaultCustomer = freezed,
     Object? preferences = freezed,
+    Object? salesCommission = freezed,
+    Object? salesPeople = freezed,
   }) {
     return _then(TillCache(
       categories: freezed == categories
@@ -444,6 +469,14 @@ class _$TillCacheCopyWithImpl<$Res> implements $TillCacheCopyWith<$Res> {
           ? _self.preferences
           : preferences // ignore: cast_nullable_to_non_nullable
               as TillCachePart<POSPreferences>?,
+      salesCommission: freezed == salesCommission
+          ? _self.salesCommission
+          : salesCommission // ignore: cast_nullable_to_non_nullable
+              as TillCachePart<bool>?,
+      salesPeople: freezed == salesPeople
+          ? _self.salesPeople
+          : salesPeople // ignore: cast_nullable_to_non_nullable
+              as TillCachePart<List<Contact>>?,
     ));
   }
 
@@ -534,6 +567,35 @@ class _$TillCacheCopyWithImpl<$Res> implements $TillCacheCopyWith<$Res> {
     return $TillCachePartCopyWith<POSPreferences, $Res>(_self.preferences!,
         (value) {
       return _then(_self.copyWith(preferences: value));
+    });
+  }
+
+  /// Create a copy of TillCache
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TillCachePartCopyWith<bool, $Res>? get salesCommission {
+    if (_self.salesCommission == null) {
+      return null;
+    }
+
+    return $TillCachePartCopyWith<bool, $Res>(_self.salesCommission!, (value) {
+      return _then(_self.copyWith(salesCommission: value));
+    });
+  }
+
+  /// Create a copy of TillCache
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TillCachePartCopyWith<List<Contact>, $Res>? get salesPeople {
+    if (_self.salesPeople == null) {
+      return null;
+    }
+
+    return $TillCachePartCopyWith<List<Contact>, $Res>(_self.salesPeople!,
+        (value) {
+      return _then(_self.copyWith(salesPeople: value));
     });
   }
 }
@@ -637,15 +699,24 @@ extension TillCachePatterns on TillCache {
             TillCachePart<Map<String, num>>? stock,
             TillCachePart<List<Contact>>? customers,
             TillCachePart<Contact>? defaultCustomer,
-            TillCachePart<POSPreferences>? preferences)?
+            TillCachePart<POSPreferences>? preferences,
+            TillCachePart<bool>? salesCommission,
+            TillCachePart<List<Contact>>? salesPeople)?
         $default, {
     required TResult orElse(),
   }) {
     final _that = this;
     switch (_that) {
       case _TillCache() when $default != null:
-        return $default(_that.categories, _that.products, _that.stock,
-            _that.customers, _that.defaultCustomer, _that.preferences);
+        return $default(
+            _that.categories,
+            _that.products,
+            _that.stock,
+            _that.customers,
+            _that.defaultCustomer,
+            _that.preferences,
+            _that.salesCommission,
+            _that.salesPeople);
       case _:
         return orElse();
     }
@@ -672,14 +743,23 @@ extension TillCachePatterns on TillCache {
             TillCachePart<Map<String, num>>? stock,
             TillCachePart<List<Contact>>? customers,
             TillCachePart<Contact>? defaultCustomer,
-            TillCachePart<POSPreferences>? preferences)
+            TillCachePart<POSPreferences>? preferences,
+            TillCachePart<bool>? salesCommission,
+            TillCachePart<List<Contact>>? salesPeople)
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _TillCache():
-        return $default(_that.categories, _that.products, _that.stock,
-            _that.customers, _that.defaultCustomer, _that.preferences);
+        return $default(
+            _that.categories,
+            _that.products,
+            _that.stock,
+            _that.customers,
+            _that.defaultCustomer,
+            _that.preferences,
+            _that.salesCommission,
+            _that.salesPeople);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -705,14 +785,23 @@ extension TillCachePatterns on TillCache {
             TillCachePart<Map<String, num>>? stock,
             TillCachePart<List<Contact>>? customers,
             TillCachePart<Contact>? defaultCustomer,
-            TillCachePart<POSPreferences>? preferences)?
+            TillCachePart<POSPreferences>? preferences,
+            TillCachePart<bool>? salesCommission,
+            TillCachePart<List<Contact>>? salesPeople)?
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _TillCache() when $default != null:
-        return $default(_that.categories, _that.products, _that.stock,
-            _that.customers, _that.defaultCustomer, _that.preferences);
+        return $default(
+            _that.categories,
+            _that.products,
+            _that.stock,
+            _that.customers,
+            _that.defaultCustomer,
+            _that.preferences,
+            _that.salesCommission,
+            _that.salesPeople);
       case _:
         return null;
     }
@@ -728,7 +817,9 @@ class _TillCache extends TillCache {
       this.stock,
       this.customers,
       this.defaultCustomer,
-      this.preferences})
+      this.preferences,
+      this.salesCommission,
+      this.salesPeople})
       : super._();
 
   @override
@@ -747,6 +838,15 @@ class _TillCache extends TillCache {
   final TillCachePart<Contact>? defaultCustomer;
   @override
   final TillCachePart<POSPreferences>? preferences;
+
+  /// Whether the sales commission add-on was on when last read. Absent is "never read":
+  /// the till then treats it as off, so no sales UI shows before a first read answers.
+  @override
+  final TillCachePart<bool>? salesCommission;
+
+  /// The sales picker's first page: no search, filtered offline like [customers].
+  @override
+  final TillCachePart<List<Contact>>? salesPeople;
 
   /// Create a copy of TillCache
   /// with the given fields replaced by the non-null parameter values.
@@ -771,18 +871,22 @@ class _TillCache extends TillCache {
             (identical(other.defaultCustomer, defaultCustomer) ||
                 other.defaultCustomer == defaultCustomer) &&
             (identical(other.preferences, preferences) ||
-                other.preferences == preferences));
+                other.preferences == preferences) &&
+            (identical(other.salesCommission, salesCommission) ||
+                other.salesCommission == salesCommission) &&
+            (identical(other.salesPeople, salesPeople) ||
+                other.salesPeople == salesPeople));
   }
 
   @override
   int get hashCode {
     return Object.hash(runtimeType, categories, products, stock, customers,
-        defaultCustomer, preferences);
+        defaultCustomer, preferences, salesCommission, salesPeople);
   }
 
   @override
   String toString() {
-    return 'TillCache(categories: $categories, products: $products, stock: $stock, customers: $customers, defaultCustomer: $defaultCustomer, preferences: $preferences)';
+    return 'TillCache(categories: $categories, products: $products, stock: $stock, customers: $customers, defaultCustomer: $defaultCustomer, preferences: $preferences, salesCommission: $salesCommission, salesPeople: $salesPeople)';
   }
 }
 
@@ -800,7 +904,9 @@ abstract mixin class _$TillCacheCopyWith<$Res>
       TillCachePart<Map<String, num>>? stock,
       TillCachePart<List<Contact>>? customers,
       TillCachePart<Contact>? defaultCustomer,
-      TillCachePart<POSPreferences>? preferences});
+      TillCachePart<POSPreferences>? preferences,
+      TillCachePart<bool>? salesCommission,
+      TillCachePart<List<Contact>>? salesPeople});
 
   @override
   $TillCachePartCopyWith<List<Category>, $Res>? get categories;
@@ -814,6 +920,10 @@ abstract mixin class _$TillCacheCopyWith<$Res>
   $TillCachePartCopyWith<Contact, $Res>? get defaultCustomer;
   @override
   $TillCachePartCopyWith<POSPreferences, $Res>? get preferences;
+  @override
+  $TillCachePartCopyWith<bool, $Res>? get salesCommission;
+  @override
+  $TillCachePartCopyWith<List<Contact>, $Res>? get salesPeople;
 }
 
 /// @nodoc
@@ -834,6 +944,8 @@ class __$TillCacheCopyWithImpl<$Res> implements _$TillCacheCopyWith<$Res> {
     Object? customers = freezed,
     Object? defaultCustomer = freezed,
     Object? preferences = freezed,
+    Object? salesCommission = freezed,
+    Object? salesPeople = freezed,
   }) {
     return _then(_TillCache(
       categories: freezed == categories
@@ -860,6 +972,14 @@ class __$TillCacheCopyWithImpl<$Res> implements _$TillCacheCopyWith<$Res> {
           ? _self.preferences
           : preferences // ignore: cast_nullable_to_non_nullable
               as TillCachePart<POSPreferences>?,
+      salesCommission: freezed == salesCommission
+          ? _self.salesCommission
+          : salesCommission // ignore: cast_nullable_to_non_nullable
+              as TillCachePart<bool>?,
+      salesPeople: freezed == salesPeople
+          ? _self.salesPeople
+          : salesPeople // ignore: cast_nullable_to_non_nullable
+              as TillCachePart<List<Contact>>?,
     ));
   }
 
@@ -950,6 +1070,35 @@ class __$TillCacheCopyWithImpl<$Res> implements _$TillCacheCopyWith<$Res> {
     return $TillCachePartCopyWith<POSPreferences, $Res>(_self.preferences!,
         (value) {
       return _then(_self.copyWith(preferences: value));
+    });
+  }
+
+  /// Create a copy of TillCache
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TillCachePartCopyWith<bool, $Res>? get salesCommission {
+    if (_self.salesCommission == null) {
+      return null;
+    }
+
+    return $TillCachePartCopyWith<bool, $Res>(_self.salesCommission!, (value) {
+      return _then(_self.copyWith(salesCommission: value));
+    });
+  }
+
+  /// Create a copy of TillCache
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TillCachePartCopyWith<List<Contact>, $Res>? get salesPeople {
+    if (_self.salesPeople == null) {
+      return null;
+    }
+
+    return $TillCachePartCopyWith<List<Contact>, $Res>(_self.salesPeople!,
+        (value) {
+      return _then(_self.copyWith(salesPeople: value));
     });
   }
 }

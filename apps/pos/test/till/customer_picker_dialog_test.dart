@@ -92,6 +92,37 @@ Iterable<TransportRequest> posts(FakeApiTransport t) =>
 void main() {
   final l10n = lookupL10n(const Locale('id'));
 
+  testWidgets('a search that failed can be retried from the button', (
+    tester,
+  ) async {
+    Object contact(String id, String name) => {
+      'id': id,
+      'name': name,
+      'type': 'CUSTOMER',
+    };
+    final transport = FakeApiTransport()
+      ..respond(_ok([contact('c1', 'Budi')]))
+      ..fail(TransportException('offline'))
+      ..respond(_ok([contact('c2', 'Sari')]));
+    final controller = TransactionDetailController(
+      client: ApiClient(transport: transport, language: () => 'id'),
+      outletId: 'out_1',
+      debounce: Duration.zero,
+    );
+    addTearDown(controller.dispose);
+    await controller.open();
+    await tester.pumpWidget(
+      harness(CustomerPickerDialog(controller: controller)),
+    );
+
+    await tester.enterText(find.byKey(const Key('customer-search')), 'sar');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.commonRetry));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('customer-c2')), findsOneWidget);
+  });
+
   group('the new-customer form', () {
     testWidgets('marks the name required', (tester) async {
       await openNewCustomer(tester);

@@ -38,6 +38,7 @@ const kopi = Product(
 
 HeldOrder order(
   String id, {
+  String? cashierId,
   String outletId = 'out_1',
   String heldAt = '2026-09-21T03:00:00.000Z',
   List<CartLine>? lines,
@@ -48,6 +49,7 @@ HeldOrder order(
   headerDiscount: 0,
   lines: lines ?? [const CartLine(id: 'l1', product: kopi, qty: 2)],
   heldAt: heldAt,
+  cashierId: cashierId,
 );
 
 Future<SqliteHoldOrderStore> store() async {
@@ -84,11 +86,25 @@ void main() {
           ),
         ],
         heldAt: '2026-09-21T03:00:00.000Z',
+        cashierId: 'usr_a',
       );
 
       await s.writeAll([full]);
 
       expect(await s.readAll(), [full]);
+    });
+
+    test('clears the closing cashier and legacy baskets from SQLite', () async {
+      final s = await store();
+      await s.writeAll([
+        order('mine', cashierId: 'usr_a'),
+        order('other', cashierId: 'usr_b'),
+        order('legacy'),
+      ]);
+
+      await clearHeldOrders(s, 'out_1', cashierId: 'usr_a');
+
+      expect((await s.readAll()).map((order) => order.id), ['other']);
     });
 
     test('a new database has nothing held', () async {
@@ -583,6 +599,97 @@ void main() {
 
       expect(back.map((o) => o.id), ['old', 'older']);
       expect(back.map((o) => o.salesChannelId), [null, null]);
+      expect(back.map((o) => o.cashierId), [null, null]);
+    });
+  });
+
+  // Komisi Sales (K1, §C.1): header and line salespeople live in the lines JSON, no migration.
+  // Absent keys read as none, so a basket held before salespeople stays readable.
+  group('salespeople', () {
+    test(
+      'the bill salesperson and a line salesperson come back as they went in',
+      () async {
+        final s = await store();
+        final held = order(
+          'o1',
+          lines: const [
+            CartLine(
+              id: 'l1',
+              product: kopi,
+              qty: 1,
+              salesId: 's_2',
+              salesName: 'Tono',
+            ),
+            CartLine(id: 'l2', product: kopi, qty: 1),
+          ],
+        ).copyWith(salesId: 's_1', salesName: 'Sari');
+
+        await s.writeAll([held]);
+
+        final back = (await s.readAll()).single;
+        expect(back, held);
+        expect(back.salesId, 's_1');
+        expect(back.salesName, 'Sari');
+        expect(back.lines.first.salesId, 's_2');
+        expect(back.lines.first.salesName, 'Tono');
+        expect(back.lines.last.salesId, isNull);
+        expect(back.lines.last.salesName, isNull);
+      },
+    );
+
+    // §0.4: cashier, bill salesperson and a line's own salesperson are independent; a round
+    // trip must keep all three, none overwriting another.
+    test(
+      'combined with the shift cashier: all three survive the round trip',
+      () async {
+        final s = await store();
+        final held = order(
+          'o1',
+          cashierId: 'usr_a',
+          lines: const [
+            CartLine(
+              id: 'l1',
+              product: kopi,
+              qty: 2,
+              salesId: 's_9',
+              salesName: 'Rina',
+            ),
+          ],
+        ).copyWith(salesId: 's_1', salesName: 'Sari');
+
+        await s.writeAll([held]);
+
+        final back = (await s.readAll()).single;
+        expect(back, held);
+        expect(back.cashierId, 'usr_a');
+        expect(back.salesId, 's_1');
+        expect(back.salesName, 'Sari');
+        expect(back.lines.single.salesId, 's_9');
+        expect(back.lines.single.salesName, 'Rina');
+      },
+    );
+
+    test('a basket held before salespeople reads without them', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      await sqlite.insert('held_orders', {
+        'id': 'old',
+        'label': 'Lama',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines':
+            '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}],'
+            '"cashier_id":"usr_a"}',
+      });
+
+      final back = (await s.readAll()).single;
+
+      expect(back.cashierId, 'usr_a');
+      expect(back.salesId, isNull);
+      expect(back.salesName, isNull);
+      expect(back.lines.single.salesId, isNull);
+      expect(back.lines.single.salesName, isNull);
     });
   });
 }

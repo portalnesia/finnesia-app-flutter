@@ -186,6 +186,8 @@ const _stock = 'stock';
 const _customers = 'customers';
 const _defaultCustomer = 'default_customer';
 const _preferences = 'preferences';
+const _salesCommission = 'sales_commission';
+const _salesPeople = 'sales_people';
 
 List<(String, DateTime, String)> _rowsOf(TillCache parts) => [
   if (parts.categories case final p?)
@@ -198,6 +200,10 @@ List<(String, DateTime, String)> _rowsOf(TillCache parts) => [
     (_defaultCustomer, p.savedAt, jsonEncode(p.value)),
   if (parts.preferences case final p?)
     (_preferences, p.savedAt, jsonEncode(p.value)),
+  if (parts.salesCommission case final p?)
+    (_salesCommission, p.savedAt, jsonEncode(p.value)),
+  if (parts.salesPeople case final p?)
+    (_salesPeople, p.savedAt, jsonEncode(p.value)),
 ];
 
 /// [cache] with the part [row] holds, or unchanged when the row cannot be read: a part another
@@ -226,6 +232,10 @@ TillCache _withRow(TillCache cache, Map<String, Object?> row) {
       ),
       _preferences => cache.copyWith(
         preferences: part(POSPreferences.fromJson(_map(json))),
+      ),
+      _salesCommission => cache.copyWith(salesCommission: part(json as bool)),
+      _salesPeople => cache.copyWith(
+        salesPeople: part(_list(json, Contact.fromJson)),
       ),
       _ => cache,
     };

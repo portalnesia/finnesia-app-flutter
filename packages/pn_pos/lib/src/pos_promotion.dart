@@ -780,12 +780,20 @@ bool sendsDiscountParts(CartLine line) =>
 /// while it was on still carries: the server refuses numbers while the add-on is off
 /// (`serial_feature_off`), and the cashier could not remove them from a cart that no longer shows
 /// them.
+///
+/// A line that names its own salesperson sends `sales_id` only while the commission
+/// add-on is on ([salesCommission]); the others follow the bill's, which the server
+/// applies. With the add-on off the server would drop it, so the till does not send it,
+/// not even from a basket held while it was on. `''` counts as none (JavaScript falsy).
 POSCheckoutItemDTO posCheckoutItem(
   CartLine line, {
   required bool taxEnabled,
   bool serials = true,
+  bool salesCommission = false,
 }) {
   final note = line.note;
+  final hasSales =
+      salesCommission && line.salesId != null && line.salesId!.isNotEmpty;
   final head = POSCheckoutItemDTO(
     productId: line.product.id,
     unitId: line.product.unitId,
@@ -793,6 +801,7 @@ POSCheckoutItemDTO posCheckoutItem(
     price: linePrice(line),
     note: note == null || note.isEmpty ? null : note,
     taxId: taxEnabled ? line.product.taxId : null,
+    salesId: hasSales ? line.salesId : null,
     // A bundle sends its components' numbers on its own line.
     serialNumbers: serials
         ? bundleCheckoutPayload(line) ?? serialCheckoutPayload(line)

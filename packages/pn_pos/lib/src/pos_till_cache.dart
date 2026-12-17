@@ -47,6 +47,13 @@ abstract class TillCache with _$TillCache {
     TillCachePart<List<Contact>>? customers,
     TillCachePart<Contact>? defaultCustomer,
     TillCachePart<POSPreferences>? preferences,
+
+    /// Whether the sales commission add-on was on when last read. Absent is "never read":
+    /// the till then treats it as off, so no sales UI shows before a first read answers.
+    TillCachePart<bool>? salesCommission,
+
+    /// The sales picker's first page: no search, filtered offline like [customers].
+    TillCachePart<List<Contact>>? salesPeople,
   }) = _TillCache;
 
   /// This copy with the parts set in [parts] put in place; the parts [parts] leaves null stay.
@@ -57,6 +64,8 @@ abstract class TillCache with _$TillCache {
         customers: parts.customers ?? customers,
         defaultCustomer: parts.defaultCustomer ?? defaultCustomer,
         preferences: parts.preferences ?? preferences,
+        salesCommission: parts.salesCommission ?? salesCommission,
+        salesPeople: parts.salesPeople ?? salesPeople,
       );
 
   bool get isEmpty =>
@@ -65,7 +74,9 @@ abstract class TillCache with _$TillCache {
       stock == null &&
       customers == null &&
       defaultCustomer == null &&
-      preferences == null;
+      preferences == null &&
+      salesCommission == null &&
+      salesPeople == null;
 }
 
 /// Where [TillCache] is kept.

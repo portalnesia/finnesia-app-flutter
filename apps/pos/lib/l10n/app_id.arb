@@ -756,6 +756,7 @@
   "closeShiftDone": "Shift ditutup.",
   "closeShiftRefused": "Shift belum bisa ditutup.",
   "closeShiftUncertain": "Belum ada jawaban pasti dari server, jadi shift mungkin sudah tertutup. Periksa dulu sebelum mencoba menutup lagi.",
+  "shiftCloseCheckingQueue": "Memeriksa penjualan yang belum terkirim…",
   "shiftCloseBlockedByQueue": "{count, plural, other{{count} penjualan di outlet ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}",
   "@shiftCloseBlockedByQueue": {
     "placeholders": {
@@ -764,6 +765,55 @@
       }
     }
   },
+  "shiftCloseBlockedByShiftQueue": "{count, plural, other{{count} penjualan shift ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}",
+  "@shiftCloseBlockedByShiftQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTitle": "Shift terbuka di outlet ini",
+  "shiftHistoryOpenShiftsDesc": "Semua kasir yang masih memegang shift. Buka satu shift untuk melihat rinciannya atau menutupnya.",
+  "shiftHistoryOpenedAt": "Buka {time}",
+  "@shiftHistoryOpenedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftHistoryTransactions": "{count, plural, other{{count} transaksi}}",
+  "@shiftHistoryTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTotal": "{count, plural, other{Gabungan {count} shift}}",
+  "@shiftHistoryOpenShiftsTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftRowLabel": "Buka shift {number} milik {cashier}",
+  "@shiftHistoryOpenShiftRowLabel": {
+    "placeholders": {
+      "number": { "type": "String" },
+      "cashier": { "type": "String" }
+    }
+  },
+  "shiftHistoryCashierAll": "Semua kasir",
+  "shiftHistoryCashierClear": "Hapus filter kasir",
+  "shiftHistorySearchCashier": "Cari kasir...",
+  "shiftHistorySearch": "Cari nomor shift atau kasir",
+  "shiftHistorySearchClear": "Hapus pencarian",
+  "shiftHistoryDatesAll": "Semua tanggal",
+  "shiftHistoryDatesClear": "Hapus filter tanggal",
+  "shiftHistoryNoMatch": "Tidak ada shift yang cocok dengan pencarian atau filter.",
   "cashMovementTitle": "Catat kas masuk atau keluar",
   "cashMovementAmount": "Jumlah",
   "cashMovementReasonRequired": "Alasan (wajib)",
@@ -1523,6 +1573,7 @@
   "tillRefreshPartSerials": "nomor seri",
   "tillRefreshPartPermissions": "izin kasir",
   "tillRefreshPartPaymentMethods": "metode pembayaran",
+  "tillRefreshPartSales": "sales",
   "tillRefreshPartProfile": "profil",
   "tillPricingStale": "Promo dan harga khusus belum bisa diperbarui. Kasir memakai daftar terakhir yang tersimpan.",
   "tillStatusCopy": "Data terakhir diperbarui {time}",
@@ -1555,6 +1606,8 @@
     }
   },
   "tillGridBasePrice": "Harga jual",
+  "tillProductViewGrid": "Tampilan kotak",
+  "tillProductViewList": "Tampilan daftar",
   "quickProductNameRequired": "Nama produk (wajib)",
   "quickCustomerNameRequired": "Nama pelanggan (wajib)",
   "cashMovementAmountRequired": "Jumlah (wajib)",
@@ -1562,5 +1615,44 @@
   "cashMovementReasonMissing": "Tulis untuk apa uang ini.",
   "cashMovementAccountMissing": "Pilih akun di sisi lain mutasi ini.",
   "closeShiftNotesLabelRequired": "Catatan (wajib)",
-  "pairingCodeLabelRequired": "Kode pairing (wajib)"
+  "pairingCodeLabelRequired": "Kode pairing (wajib)",
+  "salesPerson": "Sales",
+  "noSalesPerson": "Tanpa Sales",
+  "salesPersonSearch": "Cari sales",
+  "salesPersonEmpty": "Tidak ada sales yang cocok",
+  "detailSales": "Sales: {name}",
+  "@detailSales": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNoteAndSales": "Catatan & Sales",
+  "lineNoteAndSalesFor": "Catatan & Sales untuk {name}",
+  "@lineNoteAndSalesFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNoteAndSalesFilled": "Catatan & Sales, sudah diisi",
+  "lineSalesFollowsBill": "Ikut sales nota ({name})",
+  "@lineSalesFollowsBill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineSalesNone": "Ikut sales nota (kosong)",
+  "lineSalesName": "Sales: {name}",
+  "@lineSalesName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

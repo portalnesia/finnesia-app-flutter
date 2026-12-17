@@ -683,6 +683,7 @@
   "closeShiftDone": "Shift closed.",
   "closeShiftRefused": "The shift could not be closed.",
   "closeShiftUncertain": "There was no clear answer from the server, so the shift may already be closed. Check before trying to close it again.",
+  "shiftCloseCheckingQueue": "Checking for sales not sent yet…",
   "shiftCloseBlockedByQueue": "{count, plural, one{{count} sale at this outlet has not been sent. Tap to open Pending sales.} other{{count} sales at this outlet have not been sent. Tap to open Pending sales.}}",
   "@shiftCloseBlockedByQueue": {
     "placeholders": {
@@ -691,6 +692,55 @@
       }
     }
   },
+  "shiftCloseBlockedByShiftQueue": "{count, plural, =1{1 sale of this shift has not been sent. Tap to open Pending sales.} other{{count} sales of this shift have not been sent. Tap to open Pending sales.}}",
+  "@shiftCloseBlockedByShiftQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTitle": "Open shifts at this outlet",
+  "shiftHistoryOpenShiftsDesc": "Every cashier still holding a shift. Open one to see its details or close it.",
+  "shiftHistoryOpenedAt": "Opened {time}",
+  "@shiftHistoryOpenedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftHistoryTransactions": "{count, plural, =1{1 transaction} other{{count} transactions}}",
+  "@shiftHistoryTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftsTotal": "{count, plural, other{{count} shifts combined}}",
+  "@shiftHistoryOpenShiftsTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftHistoryOpenShiftRowLabel": "Open shift {number} held by {cashier}",
+  "@shiftHistoryOpenShiftRowLabel": {
+    "placeholders": {
+      "number": { "type": "String" },
+      "cashier": { "type": "String" }
+    }
+  },
+  "shiftHistoryCashierAll": "All cashiers",
+  "shiftHistoryCashierClear": "Clear the cashier filter",
+  "shiftHistorySearchCashier": "Search cashier...",
+  "shiftHistorySearch": "Search shift number or cashier",
+  "shiftHistorySearchClear": "Clear the search",
+  "shiftHistoryDatesAll": "All dates",
+  "shiftHistoryDatesClear": "Clear the date filter",
+  "shiftHistoryNoMatch": "No shifts match the search or filters.",
   "cashMovementTitle": "Record cash in or out",
   "cashMovementAmount": "Amount",
   "cashMovementReasonRequired": "Reason (required)",
@@ -1092,6 +1142,7 @@
   "tillRefreshPartSerials": "serial numbers",
   "tillRefreshPartPermissions": "cashier permissions",
   "tillRefreshPartPaymentMethods": "payment methods",
+  "tillRefreshPartSales": "salespeople",
   "tillRefreshPartProfile": "profile",
   "tillPricingStale": "Promotions and special prices could not be updated. The till is using the last ones it saved.",
   "tillStatusCopy": "Data last updated {time}",
@@ -1103,6 +1154,8 @@
   "tillDetailSalesChannelLocked": "Changing the channel needs the Change Sales Channel at the Till permission. Ask the store owner to grant it.",
   "tillSalesChannelMark": "Sales channel: {name}",
   "tillGridBasePrice": "Selling price",
+  "tillProductViewGrid": "Grid view",
+  "tillProductViewList": "List view",
   "quickProductNameRequired": "Product name (required)",
   "quickCustomerNameRequired": "Customer name (required)",
   "cashMovementAmountRequired": "Amount (required)",
@@ -1110,5 +1163,44 @@
   "cashMovementReasonMissing": "Say what the money was for.",
   "cashMovementAccountMissing": "Pick the account on the other side of this movement.",
   "closeShiftNotesLabelRequired": "Note (required)",
-  "pairingCodeLabelRequired": "Pairing code (required)"
+  "pairingCodeLabelRequired": "Pairing code (required)",
+  "salesPerson": "Salesperson",
+  "noSalesPerson": "No salesperson",
+  "salesPersonSearch": "Search salespeople",
+  "salesPersonEmpty": "No matching salesperson",
+  "detailSales": "Salesperson: {name}",
+  "@detailSales": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNoteAndSales": "Note & Salesperson",
+  "lineNoteAndSalesFor": "Note & Salesperson for {name}",
+  "@lineNoteAndSalesFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNoteAndSalesFilled": "Note & Salesperson, filled in",
+  "lineSalesFollowsBill": "Same as the bill ({name})",
+  "@lineSalesFollowsBill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineSalesNone": "Same as the bill (none)",
+  "lineSalesName": "Salesperson: {name}",
+  "@lineSalesName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

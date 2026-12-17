@@ -26,10 +26,8 @@ import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:test/test.dart';
 
-// The table is the contract: the 38 endpoints the POS uses, with the method and path the
-// monorepo's own registry (`packages/shared/src/api/all-endpoints/`) declares. Each
-// `path` below was copied from that registry's output, and `plan/api-client/findings.md`
-// records the comparison of this table against it. `:id` marks a path parameter.
+// Methods and paths come from the monorepo registry (`packages/shared/src/api/all-endpoints/`).
+// `:id` marks a path parameter.
 
 // The parameter used when a path has one. Not a real id: it lets the test tell a built path
 // from a template and check that the parameter was actually substituted.
@@ -178,6 +176,11 @@ void main() {
       '/api/v1/pos/shifts/:id',
       PosApi.shiftsGetSummary,
     ),
+    read(
+      'pos.shifts.cashiers',
+      '/api/v1/pos/shifts/cashiers',
+      PosApi.shiftsCashiers,
+    ),
     paged('pos.shifts.list', '/api/v1/pos/shifts', PosApi.shiftsList),
     write(
       'pos.shifts.open',
@@ -265,8 +268,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 38 endpoints the POS uses', () {
-      expect(rows, hasLength(38));
+    test('has the 39 endpoints the POS uses', () {
+      expect(rows, hasLength(39));
     });
 
     test(
@@ -465,6 +468,26 @@ void main() {
         );
       },
     );
+
+    test('searches shift cashiers and parses their IDs and names', () async {
+      final t = makeClient('{"data":[{"id":"u1","name":"Ayu"}]}');
+
+      final cashiers = await PosApi.shiftsCashiers(
+        t.client,
+        query: {'q': 'ayu', 'page_size': 20},
+      );
+
+      expect(cashiers, [const POSShiftCashier(id: 'u1', name: 'Ayu')]);
+      final uri = Uri.parse(t.transport.requests.single.path);
+      expect(uri.path, '/api/v1/pos/shifts/cashiers');
+      expect(uri.queryParameters, {'q': 'ayu', 'page_size': '20'});
+    });
+
+    test('a null shift cashier list comes back empty', () async {
+      final t = makeClient('{"data":null}');
+
+      expect(await PosApi.shiftsCashiers(t.client), isEmpty);
+    });
 
     test('the active shift comes back as a POSShift', () async {
       final t = makeClient('{"data":$shiftJson}');

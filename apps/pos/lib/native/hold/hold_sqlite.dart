@@ -121,6 +121,11 @@ Map<String, Object?> _toRow(HeldOrder o) => {
           'discount_percent': l.discountPercent,
           'discount_amount': l.discountAmount,
           'note': l.note,
+          // The line's own salesperson (Komisi Sales), for the reason the note is: only ever
+          // read with the lines, and absent (null) on a line stored before salespeople. A
+          // column would need a schema step for a value only the basket reads.
+          'sales_id': l.salesId,
+          'sales_name': l.salesName,
           // The pricing parts (`plan/promo-diskon`): the price, the starting discount and whether
           // the cashier changed it, and the promotions worked out when the basket was held.
           // Absent on a basket held before promotions, which then reads as a plain line.
@@ -158,6 +163,11 @@ Map<String, Object?> _toRow(HeldOrder o) => {
     // The channel the cashier picked (`plan/saluran-penjualan`), in the JSON for the reason the
     // percent is. Absent (null, or a basket held before channels) is the outlet's default.
     'sales_channel_id': o.salesChannelId,
+    'cashier_id': o.cashierId,
+    // The bill's salesperson (Komisi Sales), for the reason the channel is. Absent (null, or
+    // a basket held before salespeople) is no salesperson on the bill.
+    'sales_id': o.salesId,
+    'sales_name': o.salesName,
     // In the same JSON for the reason the percent is: a column would need a schema step, and it
     // is only ever read together with the lines.
     'promotion_header': {
@@ -206,6 +216,8 @@ CartLine _readLine(Map<String, Object?> l) {
     discountPercent: l['discount_percent'] as num?,
     discountAmount: l['discount_amount'] as num?,
     note: l['note'] as String?,
+    salesId: l['sales_id'] as String?,
+    salesName: l['sales_name'] as String?,
     discountFormula: l['discount_formula'] as String?,
     unitPrice: l['unit_price'] as num?,
     // A value a newer build wrote reads as none: an unknown name must not cost the cashier the
@@ -276,6 +288,15 @@ HeldOrder _fromRow(Map<String, Object?> row) {
     queueNumber: row['queue_number'] as String?,
     salesChannelId: stored is Map<String, Object?>
         ? stored['sales_channel_id'] as String?
+        : null,
+    cashierId: stored is Map<String, Object?>
+        ? stored['cashier_id'] as String?
+        : null,
+    salesId: stored is Map<String, Object?>
+        ? stored['sales_id'] as String?
+        : null,
+    salesName: stored is Map<String, Object?>
+        ? stored['sales_name'] as String?
         : null,
     headerDiscount: row['header_discount']! as num,
     headerDiscountPercent: percent,

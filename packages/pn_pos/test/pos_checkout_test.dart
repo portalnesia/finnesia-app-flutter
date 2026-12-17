@@ -42,6 +42,8 @@ POSCheckoutDTO build({
   num discountPercent = 0,
   List<CartLine> lines = const [line],
   String salesChannelId = '',
+  String? salesId,
+  bool salesCommission = false,
 }) =>
     buildCheckoutPayload(
       shiftId: shiftId,
@@ -56,6 +58,8 @@ POSCheckoutDTO build({
       lines: lines,
       payments: const [cash],
       salesChannelId: salesChannelId,
+      salesId: salesId,
+      salesCommission: salesCommission,
     );
 
 POSCheckoutDTO buildWithTaxSettings({
@@ -244,6 +248,57 @@ void main() {
           'shift_id',
         ]),
       );
+    });
+
+    // Oracle: pos-cart-page.test.tsx 3 judul checkout @ 7b014eb6
+    // ("sends no sales_id without a salesperson on the bill", "the add-on off sends no salesperson",
+    // dan judul sales nota+baris).
+    test('sends the bill salesperson and a line salesperson', () {
+      final p = build(
+        salesId: 'sls_a',
+        salesCommission: true,
+        lines: const [
+          CartLine(
+            id: 'line_1',
+            product: product,
+            qty: 1,
+            salesId: 'sls_b',
+            salesName: 'Bayu',
+          ),
+          CartLine(id: 'line_2', product: product, qty: 1),
+        ],
+      );
+      expect(p.salesId, 'sls_a');
+      expect(p.toJson()['sales_id'], 'sls_a');
+      final items = p.toJson()['items']! as List;
+      expect((items[0] as Map)['sales_id'], 'sls_b');
+      // The line that names no one posts no key: the server books it to the bill's salesperson.
+      expect((items[1] as Map).containsKey('sales_id'), isFalse);
+    });
+
+    test('sends no sales_id without a salesperson on the bill', () {
+      final p = build(salesCommission: true);
+      expect(p.salesId, isNull);
+      expect(p.toJson().containsKey('sales_id'), isFalse);
+      expect(p.items.single.toJson().containsKey('sales_id'), isFalse);
+    });
+
+    test('the add-on off sends no salesperson', () {
+      final p = build(
+        salesId: 'sls_a',
+        salesCommission: false,
+        lines: const [
+          CartLine(
+            id: 'line_1',
+            product: product,
+            qty: 1,
+            salesId: 'sls_b',
+          ),
+        ],
+      );
+      expect(p.salesId, isNull);
+      expect(p.toJson().containsKey('sales_id'), isFalse);
+      expect(p.items.any((i) => i.toJson().containsKey('sales_id')), isFalse);
     });
   });
 

@@ -69,6 +69,7 @@ class AppServices extends ChangeNotifier {
     required this.analytics,
     required this.language,
     required this.theme,
+    required this.productView,
     LinkPort? link,
     PushMessagingPort? pushMessaging,
     this.pricingCacheStore,
@@ -304,6 +305,10 @@ class AppServices extends ChangeNotifier {
   final EnumPreference<AppLanguage> language;
   final EnumPreference<ThemeMode> theme;
 
+  /// How the catalogue is drawn at the till: grid or one row per product. Read by the till
+  /// screen through [AppScope]; the toggle writes it.
+  final EnumPreference<ProductViewMode> productView;
+
   // Not persisted: a pick before pairing lasts one launch (README §13.2).
   var _endpoint = EndpointEnvironment.staging;
 
@@ -518,6 +523,7 @@ Future<BootResult> bootstrap({
   required AnalyticsPort analytics,
   required EnumPreference<AppLanguage> language,
   required EnumPreference<ThemeMode> theme,
+  required EnumPreference<ProductViewMode> productView,
   LinkPort? link,
   PushMessagingPort? pushMessaging,
   PricingCacheStore? pricingCacheStore,
@@ -580,6 +586,7 @@ Future<BootResult> bootstrap({
       analytics: analytics,
       language: language,
       theme: theme,
+      productView: productView,
       link: link,
       pushMessaging: pushMessaging,
       pricingCacheStore: pricingCacheStore,

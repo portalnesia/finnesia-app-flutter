@@ -9,7 +9,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_hold.dart';
-import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
@@ -19,12 +18,9 @@ import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pos/state/loadable.dart';
+import 'package:pos/till/contact_search.dart';
 import 'package:pos/till/quick_create.dart';
 import 'package:pos/till/till_copy.dart';
-
-/// One page of the customer picker. The server does the searching, so a shop with more customers
-/// than fit on a screen can still find the one standing at the till.
-const _pageSize = 50;
 
 /// The transaction detail being filled in, and the customer picker it is filled from.
 ///
@@ -364,6 +360,15 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
+  /// Asks again for what is in the picker's search field now: the failed state's button. Not
+  /// [open], which reads the list once and so does nothing for a search that failed later.
+  Future<void> retryContacts() async {
+    _debounceTimer?.cancel();
+    _applied = _search.trim();
+    await _readContacts();
+    if (_state is Ready) _opened = true;
+  }
+
   /// Records what the cashier typed, and asks the server once they stop.
   void setSearch(String text) {
     _search = text;
@@ -403,6 +408,18 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// starts on the default again ([reset]).
   void setSalesChannel(String id) {
     _detail = _detail.copyWith(salesChannelId: id);
+    notifyListeners();
+  }
+
+  /// The bill's salesperson. A null or empty id clears both id and name, as in
+  /// JavaScript (`''` is falsy): a name behind no id would name nobody. A fresh
+  /// detail ([reset]) carries none, with the rest of the detail.
+  void setSales(String? id, String? name) {
+    if (id == null || id.isEmpty) {
+      _detail = _detail.copyWith(salesId: '', salesName: null);
+    } else {
+      _detail = _detail.copyWith(salesId: id, salesName: name);
+    }
     notifyListeners();
   }
 
@@ -485,6 +502,9 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
       // make the picker blink empty on every letter.
       _state = Ready(shown.data, refreshing: true);
       notifyListeners();
+    } else if (shown is Failed<List<TransactionDetail>>) {
+      _state = const Loading();
+      notifyListeners();
     }
     try {
       final contacts = await _fetchContacts(_applied);
@@ -535,25 +555,24 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// The picker's page for [search]: the server's, kept as the copy when it is the first page;
   /// or, when the server cannot be reached, the copy searched here. A server error is thrown as
   /// before: it is an answer, and the picker shows it.
+  ///
+  /// The search itself lives in [searchContacts], shared with the salesperson picker. What stays
+  /// here is the customer copy in both directions: the first page is kept for the offline till,
+  /// and a fallback to that copy is remembered for [_refreshContacts] to report. The helper
+  /// cannot do either, because it does not know which part of the copy a type belongs to.
   Future<List<Contact>> _fetchContacts(String search) async {
-    try {
-      final contacts = await MasterApi.contactsList(
-        client,
-        query: {
-          'type': ContactType.customer.wire,
-          'page_size': _pageSize,
-          // An empty `q` would be a LIKE on nothing.
-          if (search.isNotEmpty) 'q': search,
-        },
-      );
-      if (search.isEmpty) unawaited(copy?.keep(customers: contacts));
-      return contacts;
-    } on TransportException catch (error) {
-      final kept = (await copy?.read())?.customers?.value;
-      if (kept == null) rethrow;
-      _contactsFellBack = error;
-      return filterCachedContacts(kept, search);
+    final kept = (await copy?.read())?.customers?.value;
+    final result = await searchContacts(
+      client,
+      type: ContactType.customer,
+      query: search,
+      cached: kept,
+    );
+    if (result.fellBack case final error?) _contactsFellBack = error;
+    if (search.isEmpty && result.fellBack == null) {
+      unawaited(copy?.keep(customers: result.contacts));
     }
+    return result.contacts;
   }
 
   void _showContacts(List<Contact> contacts) {

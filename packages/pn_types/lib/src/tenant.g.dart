@@ -45,10 +45,23 @@ _CompanyRef _$CompanyRefFromJson(Map<String, dynamic> json) => _CompanyRef(
 Map<String, dynamic> _$CompanyRefToJson(_CompanyRef instance) =>
     <String, dynamic>{'name': instance.name, 'logo': instance.logo};
 
-_Outlet _$OutletFromJson(Map<String, dynamic> json) =>
-    _Outlet(id: json['id'] as String, name: json['name'] as String);
+_Outlet _$OutletFromJson(Map<String, dynamic> json) => _Outlet(
+  id: json['id'] as String,
+  name: json['name'] as String,
+  shiftMode: $enumDecodeNullable(
+    _$OutletShiftModeEnumMap,
+    json['shift_mode'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
+);
 
 Map<String, dynamic> _$OutletToJson(_Outlet instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
+  'shift_mode': _$OutletShiftModeEnumMap[instance.shiftMode],
+};
+
+const _$OutletShiftModeEnumMap = {
+  OutletShiftMode.sharedDrawer: 'SHARED_DRAWER',
+  OutletShiftMode.perCashier: 'PER_CASHIER',
 };

@@ -250,3 +250,12 @@ abstract class POSShift with _$POSShift {
   factory POSShift.fromJson(Map<String, dynamic> json) =>
       _$POSShiftFromJson(json);
 }
+
+@freezed
+abstract class POSShiftCashier with _$POSShiftCashier {
+  const factory POSShiftCashier({required String id, required String name}) =
+      _POSShiftCashier;
+
+  factory POSShiftCashier.fromJson(Map<String, dynamic> json) =>
+      _$POSShiftCashierFromJson(json);
+}

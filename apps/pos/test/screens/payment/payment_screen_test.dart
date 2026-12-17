@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_serial.dart';
@@ -104,8 +105,14 @@ Widget paymentScreen({
   bool? serials,
   List<TenderMethodOption>? methods,
   String salesChannelId = '',
+  String? salesId,
+  bool salesCommission = false,
+  TransactionDetail detail = TransactionDetail.empty,
 }) => harness(
   PaymentScreen(
+    salesId: salesId,
+    salesCommission: salesCommission,
+    detail: detail,
     salesChannelId: salesChannelId,
     methods: methods,
     transactionPromotions: transactionPromotions,
@@ -1078,6 +1085,130 @@ void main() {
       );
       expect(r.entry.payload.items.single.serialNumbers, isNull);
       expect(r.entry.receipt.items.single.serialNumbers, isNull);
+    });
+  });
+
+  group('sales commission', () {
+    final withLineSales = [
+      CartLine(
+        id: 'line_1',
+        product: const Product(
+          id: 'p1',
+          name: 'Kopi',
+          unitId: 'u1',
+          sellPrice: 15000,
+        ),
+        qty: 1,
+      ),
+      CartLine(
+        id: 'line_2',
+        product: const Product(
+          id: 'p2',
+          name: 'Teh',
+          unitId: 'u1',
+          sellPrice: 10000,
+        ),
+        qty: 1,
+        salesId: 'usr_line',
+        salesName: 'Line Sales',
+      ),
+    ];
+
+    Future<({POSCheckoutDTO payload, PendingSale entry})> pay(
+      WidgetTester tester, {
+      String? salesId,
+      bool salesCommission = false,
+      List<CartLine>? basket,
+    }) async {
+      late POSCheckoutDTO sent;
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          basket: basket ?? withLineSales,
+          total: 25000,
+          salesId: salesId,
+          salesCommission: salesCommission,
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+      return (payload: sent, entry: queued);
+    }
+
+    testWidgets('checkout sends header sales and line sales, queued copy too', (
+      tester,
+    ) async {
+      final r = await pay(tester, salesId: 'usr_head', salesCommission: true);
+
+      expect(r.payload.salesId, 'usr_head');
+      expect(r.payload.toJson()['sales_id'], 'usr_head');
+      expect(r.payload.items[0].salesId, isNull);
+      expect(r.payload.items[1].salesId, 'usr_line');
+      expect(r.entry.payload.salesId, 'usr_head');
+      expect(r.entry.payload.items[1].salesId, 'usr_line');
+      expect(toCheckoutPayload(r.entry).fromQueue, isTrue);
+    });
+
+    testWidgets('without bill sales no sales_id header is sent', (
+      tester,
+    ) async {
+      final r = await pay(tester, salesId: null, salesCommission: true);
+
+      expect(r.payload.salesId, isNull);
+      expect(r.payload.toJson().containsKey('sales_id'), isFalse);
+      expect(r.entry.payload.salesId, isNull);
+      expect(r.payload.items[1].salesId, 'usr_line');
+    });
+
+    testWidgets('empty bill sales is no header', (tester) async {
+      final r = await pay(tester, salesId: '', salesCommission: true);
+
+      expect(r.payload.salesId, isNull);
+      expect(r.payload.toJson().containsKey('sales_id'), isFalse);
+    });
+
+    testWidgets('add-on off sends no sales_id anywhere, queued copy too', (
+      tester,
+    ) async {
+      final r = await pay(tester, salesId: 'usr_head', salesCommission: false);
+
+      expect(r.payload.salesId, isNull);
+      expect(r.payload.toJson().containsKey('sales_id'), isFalse);
+      expect(r.payload.items[1].salesId, isNull);
+      expect(r.payload.items[1].toJson().containsKey('sales_id'), isFalse);
+      expect(r.entry.payload.salesId, isNull);
+      expect(r.entry.payload.items[1].salesId, isNull);
+    });
+
+    testWidgets('detail salesId is the fallback when param is null', (
+      tester,
+    ) async {
+      late POSCheckoutDTO sent;
+      await tester.pumpWidget(
+        paymentScreen(
+          basket: withLineSales,
+          total: 25000,
+          salesCommission: true,
+          detail: const TransactionDetail(
+            salesId: 'usr_from_detail',
+            salesName: 'Detail Sales',
+          ),
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async =>
+              CheckoutQueued(entry('REF-1')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(sent.salesId, 'usr_from_detail');
     });
   });
 }

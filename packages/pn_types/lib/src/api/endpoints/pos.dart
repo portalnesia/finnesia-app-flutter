@@ -69,6 +69,14 @@ abstract final class PosApi {
     parseObject(ShiftSummaryResponse.fromJson),
   );
 
+  // Go can send `null` for an empty cashier list.
+  static final shiftsCashiers = ReadEndpoint<List<POSShiftCashier>>(
+    '/api/v1/pos/shifts/cashiers',
+    (data) => data == null
+        ? <POSShiftCashier>[]
+        : parseList(POSShiftCashier.fromJson)(data),
+  );
+
   // Paged: the history screen scrolls it. Newest first, which is the server's default order.
   static final shiftsList = PagedEndpoint<POSShift>(
     '/api/v1/pos/shifts',
@@ -89,9 +97,7 @@ abstract final class PosApi {
     (dto) => dto.toJson(),
   );
 
-  // The only POS list endpoint the server does not paginate, so a drawer with no movements
-  // arrives as `{"data":null}` (a Go nil slice) instead of `[]`. Null here means "none", the
-  // same reading `parseStrings` and `ShiftSummaryResponse` give the collections Go nils.
+  // A shift with no cash movements can return `null` from a Go nil slice.
   static final shiftsCashMovements = ReadEndpointP<ById, List<POSCashMovement>>(
     (p) => '/api/v1/pos/shifts/${Uri.encodeComponent(p.id)}/cash-movements',
     (data) => data == null

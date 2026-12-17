@@ -2965,11 +2965,107 @@ abstract class L10n {
   /// **'Belum ada jawaban pasti dari server, jadi shift mungkin sudah tertutup. Periksa dulu sebelum mencoba menutup lagi.'**
   String get closeShiftUncertain;
 
+  /// No description provided for @shiftCloseCheckingQueue.
+  ///
+  /// In id, this message translates to:
+  /// **'Memeriksa penjualan yang belum terkirim…'**
+  String get shiftCloseCheckingQueue;
+
   /// No description provided for @shiftCloseBlockedByQueue.
   ///
   /// In id, this message translates to:
   /// **'{count, plural, other{{count} penjualan di outlet ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}'**
   String shiftCloseBlockedByQueue(int count);
+
+  /// No description provided for @shiftCloseBlockedByShiftQueue.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{{count} penjualan shift ini belum terkirim. Ketuk untuk membuka Penjualan tertunda.}}'**
+  String shiftCloseBlockedByShiftQueue(int count);
+
+  /// No description provided for @shiftHistoryOpenShiftsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Shift terbuka di outlet ini'**
+  String get shiftHistoryOpenShiftsTitle;
+
+  /// No description provided for @shiftHistoryOpenShiftsDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua kasir yang masih memegang shift. Buka satu shift untuk melihat rinciannya atau menutupnya.'**
+  String get shiftHistoryOpenShiftsDesc;
+
+  /// No description provided for @shiftHistoryOpenedAt.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka {time}'**
+  String shiftHistoryOpenedAt(String time);
+
+  /// No description provided for @shiftHistoryTransactions.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{{count} transaksi}}'**
+  String shiftHistoryTransactions(int count);
+
+  /// No description provided for @shiftHistoryOpenShiftsTotal.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{Gabungan {count} shift}}'**
+  String shiftHistoryOpenShiftsTotal(int count);
+
+  /// No description provided for @shiftHistoryOpenShiftRowLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka shift {number} milik {cashier}'**
+  String shiftHistoryOpenShiftRowLabel(String number, String cashier);
+
+  /// No description provided for @shiftHistoryCashierAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua kasir'**
+  String get shiftHistoryCashierAll;
+
+  /// No description provided for @shiftHistoryCashierClear.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus filter kasir'**
+  String get shiftHistoryCashierClear;
+
+  /// No description provided for @shiftHistorySearchCashier.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari kasir...'**
+  String get shiftHistorySearchCashier;
+
+  /// No description provided for @shiftHistorySearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari nomor shift atau kasir'**
+  String get shiftHistorySearch;
+
+  /// No description provided for @shiftHistorySearchClear.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus pencarian'**
+  String get shiftHistorySearchClear;
+
+  /// No description provided for @shiftHistoryDatesAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua tanggal'**
+  String get shiftHistoryDatesAll;
+
+  /// No description provided for @shiftHistoryDatesClear.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus filter tanggal'**
+  String get shiftHistoryDatesClear;
+
+  /// No description provided for @shiftHistoryNoMatch.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada shift yang cocok dengan pencarian atau filter.'**
+  String get shiftHistoryNoMatch;
 
   /// No description provided for @cashMovementTitle.
   ///
@@ -4325,6 +4421,12 @@ abstract class L10n {
   /// **'metode pembayaran'**
   String get tillRefreshPartPaymentMethods;
 
+  /// No description provided for @tillRefreshPartSales.
+  ///
+  /// In id, this message translates to:
+  /// **'sales'**
+  String get tillRefreshPartSales;
+
   /// No description provided for @tillRefreshPartProfile.
   ///
   /// In id, this message translates to:
@@ -4391,6 +4493,18 @@ abstract class L10n {
   /// **'Harga jual'**
   String get tillGridBasePrice;
 
+  /// No description provided for @tillProductViewGrid.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampilan kotak'**
+  String get tillProductViewGrid;
+
+  /// No description provided for @tillProductViewList.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampilan daftar'**
+  String get tillProductViewList;
+
   /// No description provided for @quickProductNameRequired.
   ///
   /// In id, this message translates to:
@@ -4438,6 +4552,72 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Kode pairing (wajib)'**
   String get pairingCodeLabelRequired;
+
+  /// No description provided for @salesPerson.
+  ///
+  /// In id, this message translates to:
+  /// **'Sales'**
+  String get salesPerson;
+
+  /// No description provided for @noSalesPerson.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanpa Sales'**
+  String get noSalesPerson;
+
+  /// No description provided for @salesPersonSearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari sales'**
+  String get salesPersonSearch;
+
+  /// No description provided for @salesPersonEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada sales yang cocok'**
+  String get salesPersonEmpty;
+
+  /// No description provided for @detailSales.
+  ///
+  /// In id, this message translates to:
+  /// **'Sales: {name}'**
+  String detailSales(String name);
+
+  /// No description provided for @lineNoteAndSales.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan & Sales'**
+  String get lineNoteAndSales;
+
+  /// No description provided for @lineNoteAndSalesFor.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan & Sales untuk {name}'**
+  String lineNoteAndSalesFor(String name);
+
+  /// No description provided for @lineNoteAndSalesFilled.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan & Sales, sudah diisi'**
+  String get lineNoteAndSalesFilled;
+
+  /// No description provided for @lineSalesFollowsBill.
+  ///
+  /// In id, this message translates to:
+  /// **'Ikut sales nota ({name})'**
+  String lineSalesFollowsBill(String name);
+
+  /// No description provided for @lineSalesNone.
+  ///
+  /// In id, this message translates to:
+  /// **'Ikut sales nota (kosong)'**
+  String get lineSalesNone;
+
+  /// No description provided for @lineSalesName.
+  ///
+  /// In id, this message translates to:
+  /// **'Sales: {name}'**
+  String lineSalesName(String name);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

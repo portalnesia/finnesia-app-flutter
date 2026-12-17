@@ -54,6 +54,10 @@ abstract class Contact with _$Contact {
 
     /// The customer's starting discount, as a canonical formula such as "10+5".
     @JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula,
+
+    /// Whether the contact may still be picked. Absent reads true: a cached or older
+    /// record without the flag must not hide a person the server still offers.
+    @JsonKey(name: 'is_active') @Default(true) bool isActive,
   }) = _Contact;
 
   factory Contact.fromJson(Map<String, dynamic> json) =>

@@ -266,6 +266,7 @@ _POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(
   ),
   initialDiscountLabel: json['initial_discount_label'] as String?,
   excludesHeaderDiscount: json['excludes_header_discount'] as bool?,
+  salesId: json['sales_id'] as String?,
   serialNumbers: (json['serial_numbers'] as List<dynamic>?)
       ?.map((e) => POSSerialAssignmentInput.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -290,6 +291,7 @@ Map<String, dynamic> _$POSCheckoutItemDTOToJson(
       ?_$POSInitialDiscountSourceEnumMap[instance.initialDiscountSource],
   'initial_discount_label': ?instance.initialDiscountLabel,
   'excludes_header_discount': ?instance.excludesHeaderDiscount,
+  'sales_id': ?instance.salesId,
   'serial_numbers': ?instance.serialNumbers?.map((e) => e.toJson()).toList(),
 };
 
@@ -313,6 +315,7 @@ _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
       clientRef: json['client_ref'] as String?,
       paidAt: json['paid_at'] as String?,
       salesChannelId: json['sales_channel_id'] as String?,
+      salesId: json['sales_id'] as String?,
       promotions: (json['promotions'] as List<dynamic>?)
           ?.map(
             (e) => POSAppliedPromotionInput.fromJson(e as Map<String, dynamic>),
@@ -340,6 +343,7 @@ Map<String, dynamic> _$POSCheckoutDTOToJson(_POSCheckoutDTO instance) =>
       'client_ref': ?instance.clientRef,
       'paid_at': ?instance.paidAt,
       'sales_channel_id': ?instance.salesChannelId,
+      'sales_id': ?instance.salesId,
       'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
       'discount_overrides': ?instance.discountOverrides
           ?.map((e) => e.toJson())

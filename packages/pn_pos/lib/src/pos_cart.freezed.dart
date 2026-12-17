@@ -2128,6 +2128,12 @@ mixin _$CartLine {
   /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
   String? get note;
 
+  /// The salesperson of this line alone (Komisi Sales). Absent (null): the line goes to
+  /// the bill's salesperson. [salesName] rides along so the till can name them without a
+  /// second read. Null on a line stored before salespeople existed.
+  String? get salesId;
+  String? get salesName;
+
   /// The serial (IMEI) or production numbers of a numbered product, at most one per unit.
   /// Null on a product without numbers and on lines stored before numbers existed.
   List<CartSerial>? get serials;
@@ -2179,6 +2185,10 @@ mixin _$CartLine {
                     _this.excludesHeaderDiscount) ||
                 other.excludesHeaderDiscount == _this.excludesHeaderDiscount) &&
             (identical(other.note, _this.note) || other.note == _this.note) &&
+            (identical(other.salesId, _this.salesId) ||
+                other.salesId == _this.salesId) &&
+            (identical(other.salesName, _this.salesName) ||
+                other.salesName == _this.salesName) &&
             const DeepCollectionEquality()
                 .equals(other.serials, _this.serials) &&
             const DeepCollectionEquality()
@@ -2205,6 +2215,8 @@ mixin _$CartLine {
         const DeepCollectionEquality().hash(_this.promotions),
         _this.excludesHeaderDiscount,
         _this.note,
+        _this.salesId,
+        _this.salesName,
         const DeepCollectionEquality().hash(_this.serials),
         const DeepCollectionEquality().hash(_this.bundleComponents),
         const DeepCollectionEquality().hash(_this.componentSerials));
@@ -2213,7 +2225,7 @@ mixin _$CartLine {
   @override
   String toString() {
     final _this = this as CartLine;
-    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note}, serials: ${_this.serials}, bundleComponents: ${_this.bundleComponents}, componentSerials: ${_this.componentSerials})';
+    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note}, salesId: ${_this.salesId}, salesName: ${_this.salesName}, serials: ${_this.serials}, bundleComponents: ${_this.bundleComponents}, componentSerials: ${_this.componentSerials})';
   }
 }
 
@@ -2236,6 +2248,8 @@ abstract mixin class $CartLineCopyWith<$Res> {
       List<AppliedLinePromo>? promotions,
       bool? excludesHeaderDiscount,
       String? note,
+      String? salesId,
+      String? salesName,
       List<CartSerial>? serials,
       List<BundleSerialComponent>? bundleComponents,
       Map<String, List<CartSerial>>? componentSerials});
@@ -2269,6 +2283,8 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
     Object? promotions = freezed,
     Object? excludesHeaderDiscount = freezed,
     Object? note = freezed,
+    Object? salesId = freezed,
+    Object? salesName = freezed,
     Object? serials = freezed,
     Object? bundleComponents = freezed,
     Object? componentSerials = freezed,
@@ -2325,6 +2341,14 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
       note: freezed == note
           ? _self.note
           : note // ignore: cast_nullable_to_non_nullable
+              as String?,
+      salesId: freezed == salesId
+          ? _self.salesId
+          : salesId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      salesName: freezed == salesName
+          ? _self.salesName
+          : salesName // ignore: cast_nullable_to_non_nullable
               as String?,
       serials: freezed == serials
           ? _self.serials
@@ -2473,6 +2497,8 @@ extension CartLinePatterns on CartLine {
             List<AppliedLinePromo>? promotions,
             bool? excludesHeaderDiscount,
             String? note,
+            String? salesId,
+            String? salesName,
             List<CartSerial>? serials,
             List<BundleSerialComponent>? bundleComponents,
             Map<String, List<CartSerial>>? componentSerials)?
@@ -2496,6 +2522,8 @@ extension CartLinePatterns on CartLine {
             _that.promotions,
             _that.excludesHeaderDiscount,
             _that.note,
+            _that.salesId,
+            _that.salesName,
             _that.serials,
             _that.bundleComponents,
             _that.componentSerials);
@@ -2533,6 +2561,8 @@ extension CartLinePatterns on CartLine {
             List<AppliedLinePromo>? promotions,
             bool? excludesHeaderDiscount,
             String? note,
+            String? salesId,
+            String? salesName,
             List<CartSerial>? serials,
             List<BundleSerialComponent>? bundleComponents,
             Map<String, List<CartSerial>>? componentSerials)
@@ -2555,6 +2585,8 @@ extension CartLinePatterns on CartLine {
             _that.promotions,
             _that.excludesHeaderDiscount,
             _that.note,
+            _that.salesId,
+            _that.salesName,
             _that.serials,
             _that.bundleComponents,
             _that.componentSerials);
@@ -2591,6 +2623,8 @@ extension CartLinePatterns on CartLine {
             List<AppliedLinePromo>? promotions,
             bool? excludesHeaderDiscount,
             String? note,
+            String? salesId,
+            String? salesName,
             List<CartSerial>? serials,
             List<BundleSerialComponent>? bundleComponents,
             Map<String, List<CartSerial>>? componentSerials)?
@@ -2613,6 +2647,8 @@ extension CartLinePatterns on CartLine {
             _that.promotions,
             _that.excludesHeaderDiscount,
             _that.note,
+            _that.salesId,
+            _that.salesName,
             _that.serials,
             _that.bundleComponents,
             _that.componentSerials);
@@ -2639,6 +2675,8 @@ class _CartLine implements CartLine {
       List<AppliedLinePromo>? promotions,
       this.excludesHeaderDiscount,
       this.note,
+      this.salesId,
+      this.salesName,
       List<CartSerial>? serials,
       List<BundleSerialComponent>? bundleComponents,
       Map<String, List<CartSerial>>? componentSerials})
@@ -2696,6 +2734,14 @@ class _CartLine implements CartLine {
   /// Free text for the kitchen or the bar ("tidak pedas"); never merges with other taps.
   @override
   final String? note;
+
+  /// The salesperson of this line alone (Komisi Sales). Absent (null): the line goes to
+  /// the bill's salesperson. [salesName] rides along so the till can name them without a
+  /// second read. Null on a line stored before salespeople existed.
+  @override
+  final String? salesId;
+  @override
+  final String? salesName;
 
   /// The serial (IMEI) or production numbers of a numbered product, at most one per unit.
   /// Null on a product without numbers and on lines stored before numbers existed.
@@ -2779,6 +2825,9 @@ class _CartLine implements CartLine {
             (identical(other.excludesHeaderDiscount, excludesHeaderDiscount) ||
                 other.excludesHeaderDiscount == excludesHeaderDiscount) &&
             (identical(other.note, note) || other.note == note) &&
+            (identical(other.salesId, salesId) || other.salesId == salesId) &&
+            (identical(other.salesName, salesName) ||
+                other.salesName == salesName) &&
             const DeepCollectionEquality().equals(other.serials, _serials) &&
             const DeepCollectionEquality()
                 .equals(other.bundleComponents, _bundleComponents) &&
@@ -2803,6 +2852,8 @@ class _CartLine implements CartLine {
         const DeepCollectionEquality().hash(_promotions),
         excludesHeaderDiscount,
         note,
+        salesId,
+        salesName,
         const DeepCollectionEquality().hash(_serials),
         const DeepCollectionEquality().hash(_bundleComponents),
         const DeepCollectionEquality().hash(_componentSerials));
@@ -2810,7 +2861,7 @@ class _CartLine implements CartLine {
 
   @override
   String toString() {
-    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note, serials: $serials, bundleComponents: $bundleComponents, componentSerials: $componentSerials)';
+    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note, salesId: $salesId, salesName: $salesName, serials: $serials, bundleComponents: $bundleComponents, componentSerials: $componentSerials)';
   }
 }
 
@@ -2835,6 +2886,8 @@ abstract mixin class _$CartLineCopyWith<$Res>
       List<AppliedLinePromo>? promotions,
       bool? excludesHeaderDiscount,
       String? note,
+      String? salesId,
+      String? salesName,
       List<CartSerial>? serials,
       List<BundleSerialComponent>? bundleComponents,
       Map<String, List<CartSerial>>? componentSerials});
@@ -2870,6 +2923,8 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
     Object? promotions = freezed,
     Object? excludesHeaderDiscount = freezed,
     Object? note = freezed,
+    Object? salesId = freezed,
+    Object? salesName = freezed,
     Object? serials = freezed,
     Object? bundleComponents = freezed,
     Object? componentSerials = freezed,
@@ -2926,6 +2981,14 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
       note: freezed == note
           ? _self.note
           : note // ignore: cast_nullable_to_non_nullable
+              as String?,
+      salesId: freezed == salesId
+          ? _self.salesId
+          : salesId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      salesName: freezed == salesName
+          ? _self.salesName
+          : salesName // ignore: cast_nullable_to_non_nullable
               as String?,
       serials: freezed == serials
           ? _self._serials

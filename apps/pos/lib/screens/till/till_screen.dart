@@ -42,6 +42,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/checkout/checkout_service.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/printer/print_receipt.dart'
     show printBill, readCachedOutletName;
 import 'package:pos/screens/common/print_flow.dart';
@@ -66,6 +67,8 @@ import 'package:pos/till/catalog_controller.dart';
 import 'package:pos/till/hold_controller.dart';
 import 'package:pos/till/pricing_sync.dart';
 import 'package:pos/till/quick_create_access.dart';
+import 'package:pos/till/sales_commission_feature.dart';
+import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/scan_buffer.dart';
 import 'package:pos/till/serial_sync.dart';
 import 'package:pos/till/till_copy.dart';
@@ -122,6 +125,8 @@ class _TillScreenState extends State<TillScreen> {
   QueueSync? _queueSync;
   TillCopy? _copy;
   TillRefresh? _tillRefresh;
+  SalesCommissionFeature? _salesFeature;
+  SalesPickerController? _salesPicker;
   Timer? _minute;
 
   /// The company's POS settings in use: the gate's, until a refresh reads them again.
@@ -172,6 +177,17 @@ class _TillScreenState extends State<TillScreen> {
     } else {
       unawaited(_preferencesFromCopy());
     }
+    // The sales commission add-on, read now and with each refresh: the sales fields and checkout read
+    // [SalesCommissionFeature.isOn], so it is a listenable held here, not a request per
+    // render or per line. A failed read answers what was kept (or off), and the till
+    // sells the same either way; nothing is awaited, so the first draw never waits.
+    final salesFeature = SalesCommissionFeature(
+      api: services.client,
+      copy: copy,
+    );
+    _salesFeature = salesFeature;
+    _salesPicker = SalesPickerController(client: services.client, copy: copy);
+    unawaited(salesFeature.read(now: DateTime.now()));
     final cart = CartController(
       analytics: services.analytics,
       preferences: _preferences,
@@ -243,12 +259,14 @@ class _TillScreenState extends State<TillScreen> {
     // The customer's categories and the picked channel price the cart.
     _detail!.addListener(_applyDetail);
 
+    final cashierId = services.session.current?.user?.id;
     _hold = HoldController(
       store: services.holdStore,
       outletId: services.session.current?.outletId ?? '',
       cart: _cart!,
       detail: _detail!,
       analytics: services.analytics,
+      cashierId: cashierId == null || cashierId.isEmpty ? null : cashierId,
       serialRecipes: () {
         final sync = _serialSync;
         return sync != null && sync.enabled ? sync.recipes : null;
@@ -360,6 +378,17 @@ class _TillScreenState extends State<TillScreen> {
           _readPart(() async {
             await services.tenderMethods.load();
             return services.tenderMethods.lastFailure;
+          }),
+        ),
+        (
+          l10n.tillRefreshPartSales,
+          _readPart(() async {
+            final feature = _salesFeature!;
+            final on = await feature.read(now: DateTime.now());
+            if (!on || !mounted) return feature.lastFailure;
+            // Read even when the add-on's own read failed: what was kept says it is on.
+            final people = await _salesPicker!.refresh();
+            return feature.lastFailure ?? people;
           }),
         ),
         (
@@ -559,6 +588,8 @@ class _TillScreenState extends State<TillScreen> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _access?.removeListener(_applyAccess);
     _access?.dispose();
+    _salesPicker?.dispose();
+    _salesFeature?.dispose();
     _search.dispose();
     _hold?.dispose();
     _detail?.dispose();
@@ -1015,6 +1046,8 @@ class _TillScreenState extends State<TillScreen> {
           cashierName: current.user?.name,
           outletName: outletName,
           detail: _detail!.detail,
+          salesId: _detail!.detail.salesId,
+          salesCommission: _salesFeature?.isOn.value ?? false,
           // The effective channel, the outlet's default included: what the basket was priced on.
           salesChannelId: cart.salesChannelId,
           onCancel: () => Navigator.of(context).pop(),
@@ -1300,13 +1333,20 @@ class _TillScreenState extends State<TillScreen> {
     final access = _access!;
     final wide = context.windowClass != WindowClass.compact;
     final catalogPane = ListenableBuilder(
-      listenable: access,
+      listenable: Listenable.merge([access, services.productView]),
       builder: (context, _) => CatalogPane(
         catalog: catalog,
         onPick: _add,
         onCreateProduct: access.canAddProduct ? _addNewProduct : null,
         serverBase: session?.baseUrl,
         pricing: cart.gridPricing,
+        viewMode: services.productView.value,
+        stripAction: wide
+            ? null
+            : _ViewModeSwitch(
+                viewMode: services.productView.value,
+                onPick: services.productView.select,
+              ),
       ),
     );
     final body = wide
@@ -1328,6 +1368,8 @@ class _TillScreenState extends State<TillScreen> {
                     onMove: _moveLines,
                     onPrintBill: _printBill,
                     serial: _serialSupport,
+                    salesOn: _salesFeature?.isOn,
+                    salesPicker: _salesPicker,
                     payBlockedReason: cart.lines.isEmpty
                         ? null
                         : _payBlockedReason(cart.lines),
@@ -1350,6 +1392,8 @@ class _TillScreenState extends State<TillScreen> {
                 onPrintBill: _printBill,
                 serialChanges: _serialSync,
                 serial: () => _serialSupport,
+                salesOn: _salesFeature?.isOn,
+                salesPicker: _salesPicker,
                 payBlockedReason: () =>
                     cart.lines.isEmpty ? null : _payBlockedReason(cart.lines),
               ),
@@ -1439,6 +1483,19 @@ class _TillScreenState extends State<TillScreen> {
                       onSubmitted: _submitSearch,
                     ),
                   ),
+                  // A narrow screen has it on the category strip instead: two more buttons here
+                  // would leave the search no room to type in.
+                  if (wide)
+                    ListenableBuilder(
+                      listenable: services.productView,
+                      builder: (context, _) => Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: _ViewModeToggle(
+                          viewMode: services.productView.value,
+                          onPick: services.productView.select,
+                        ),
+                      ),
+                    ),
                   ListenableBuilder(
                     listenable: access,
                     builder: (context, _) => access.canAddProduct
@@ -1540,6 +1597,114 @@ class _HeaderButton extends StatelessWidget {
   }
 }
 
+/// The two ways to draw the catalogue, beside the search field. Icon buttons, because the
+/// search is what the cashier types into all day and the row has no room for two labels; the
+/// mode in use is the accent one, and says so to a screen reader.
+class _ViewModeToggle extends StatelessWidget {
+  const _ViewModeToggle({required this.viewMode, required this.onPick});
+
+  final ProductViewMode viewMode;
+  final ValueChanged<ProductViewMode> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _ViewModeButton(
+          key: const Key('product-view-grid'),
+          icon: Icons.view_module_outlined,
+          label: l10n.tillProductViewGrid,
+          selected: viewMode == ProductViewMode.grid,
+          onPressed: () => onPick(ProductViewMode.grid),
+        ),
+        const SizedBox(width: 8),
+        _ViewModeButton(
+          key: const Key('product-view-list'),
+          icon: Icons.view_list_outlined,
+          label: l10n.tillProductViewList,
+          selected: viewMode == ProductViewMode.list,
+          onPressed: () => onPick(ProductViewMode.list),
+        ),
+      ],
+    );
+  }
+}
+
+/// The same choice as one button, for a narrow screen: it shows, and names, the drawing it
+/// switches to.
+class _ViewModeSwitch extends StatelessWidget {
+  const _ViewModeSwitch({required this.viewMode, required this.onPick});
+
+  final ProductViewMode viewMode;
+  final ValueChanged<ProductViewMode> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return switch (viewMode) {
+      ProductViewMode.grid => _HeaderButton(
+        key: const Key('product-view-list'),
+        icon: Icons.view_list_outlined,
+        label: l10n.tillProductViewList,
+        iconOnly: true,
+        onPressed: () => onPick(ProductViewMode.list),
+      ),
+      ProductViewMode.list => _HeaderButton(
+        key: const Key('product-view-grid'),
+        icon: Icons.view_module_outlined,
+        label: l10n.tillProductViewGrid,
+        iconOnly: true,
+        onPressed: () => onPick(ProductViewMode.grid),
+      ),
+    };
+  }
+}
+
+class _ViewModeButton extends StatelessWidget {
+  const _ViewModeButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final pn = context.pn;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: SizedBox.square(
+          dimension: PnTouch.min,
+          child: OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size.square(PnTouch.min),
+              backgroundColor: selected ? pn.accent : null,
+              foregroundColor: selected ? pn.onAccent : null,
+              side: BorderSide(color: selected ? pn.accent : pn.outline),
+            ),
+            child: Icon(icon),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CartColumn extends StatelessWidget {
   const _CartColumn({required this.width, required this.child});
 
@@ -1578,6 +1743,8 @@ class _SummaryBar extends StatelessWidget {
     required this.serialChanges,
     required this.serial,
     required this.payBlockedReason,
+    this.salesOn,
+    this.salesPicker,
   });
 
   /// The serial sync, when there is one: the sheet's rows of numbers and the Pay gate follow it.
@@ -1586,6 +1753,10 @@ class _SummaryBar extends StatelessWidget {
   /// Read live inside the sheet, like [access]: the add-on and the gate change while it is open.
   final CartSerialSupport? Function() serial;
   final String? Function() payBlockedReason;
+
+  /// The sales commission add-on and its picker, for the cart sheet this bar opens.
+  final ValueListenable<bool>? salesOn;
+  final SalesPickerController? salesPicker;
 
   final CartController cart;
   final TransactionDetailController detail;
@@ -1624,6 +1795,8 @@ class _SummaryBar extends StatelessWidget {
                 onSplit: onSplit,
                 onPrintBill: onPrintBill,
                 serial: serial(),
+                salesOn: salesOn,
+                salesPicker: salesPicker,
                 payBlockedReason: payBlockedReason(),
                 onMove: () async {
                   await onMove();

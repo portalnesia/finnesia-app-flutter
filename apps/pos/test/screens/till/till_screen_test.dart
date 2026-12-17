@@ -58,6 +58,7 @@ const categoriesPath = '/api/v1/master/categories';
 const productsPath = '/api/v1/products';
 const stockPath = '/api/v1/pos/stock';
 const permissionsPath = '/api/v1/team/my-permissions';
+const companyFeaturesPath = '/api/v1/company-features';
 const unitsPath = '/api/v1/master/units';
 const quickProductPath = '/api/v1/pos/products';
 const contactsPath = '/api/v1/master/contacts';
@@ -107,6 +108,15 @@ void catalog(
     ]),
   );
   http.respond(productsPath, page(products ?? [kopi, teh, jasa], next: next));
+  // The till reads the company's add-ons when it opens (sales commission). Off here: these
+  // cases predate the sales fields. The inactive record is what the server sends a company
+  // that has not turned the add-on on.
+  http.respond(
+    companyFeaturesPath,
+    ok([
+      {'feature_id': 'feat_sales_commission', 'is_active': false},
+    ]),
+  );
   // The opening read, and the reads after each sale the server records (a split bill is up to
   // three sales); an answer left over is never asked for.
   for (var read = 0; read < 4; read++) {
@@ -179,6 +189,14 @@ Future<void> pumpTill(
 }) async {
   useSize(tester, size, textScale);
   http.respond(permissionsPath, ok(granted));
+  // As in [catalog]: opening the till reads the add-ons. Off, so the sales fields these
+  // cases predate stay out of the way.
+  http.respond(
+    companyFeaturesPath,
+    ok([
+      {'feature_id': 'feat_sales_commission', 'is_active': false},
+    ]),
+  );
   await tester.pumpWidget(
     appWith(
       rig ?? Rig(storedSession(signedIn)),
@@ -3625,6 +3643,12 @@ void main() {
         ..respond(permissionsPath, ok(['pos.cashier.access']))
         ..respond(contactsPath, ok(<Object?>[]))
         ..respond(
+          companyFeaturesPath,
+          ok([
+            {'feature_id': 'feat_sales_commission', 'is_active': false},
+          ]),
+        )
+        ..respond(
           '/api/auth/me',
           ok({
             'user': {'id': 'user_1', 'name': name},
@@ -3706,6 +3730,38 @@ void main() {
 
       expect(tester.widget<Text>(cartTotal).data, 'Rp 16.650');
     });
+
+    for (final on in [false, true]) {
+      testWidgets('reads the sales add-on again, and its people while it is '
+          '${on ? 'on' : 'off'}', (tester) async {
+        final http = RoutedHttp();
+        catalog(http);
+        await pumpTill(tester, http);
+        expect(http.count(companyFeaturesPath), 1);
+        http.hold(companyFeaturesPath);
+        catalog(http);
+        refreshAnswers(http);
+        http.respond(contactsPath, ok(<Object?>[]));
+
+        unawaited(servicesOf(tester).tillRefresh.refresh());
+        await tester.pump();
+        http.release(
+          companyFeaturesPath,
+          ok([
+            {'feature_id': 'feat_sales_commission', 'is_active': on},
+          ]),
+        );
+        await tester.pumpAndSettle();
+
+        expect(http.count(companyFeaturesPath), 2);
+        final salesReads = http.calls.where(
+          (c) =>
+              c.path.startsWith(contactsPath) && c.path.contains('type=SALES'),
+        );
+        // Off: nobody to list, so nobody is asked for.
+        expect(salesReads, hasLength(on ? 1 : 0));
+      });
+    }
 
     testWidgets('takes the profile it read again', (tester) async {
       final http = RoutedHttp();
@@ -4458,6 +4514,136 @@ void main() {
       await tapProduct(tester, 'Kopi');
 
       expect(find.byKey(const Key('summary-sales-channel')), findsNothing);
+    });
+  });
+
+  group('product view toggle', () {
+    Finder row(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(ProductRow));
+
+    testWidgets('defaults to grid with both toggle buttons in the header', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+
+      await pumpTill(tester, http);
+
+      expect(find.byType(ProductCard), findsWidgets);
+      expect(find.byType(ProductRow), findsNothing);
+      expect(find.byKey(const Key('product-view-grid')), findsOneWidget);
+      expect(find.byKey(const Key('product-view-list')), findsOneWidget);
+    });
+
+    testWidgets('tapping list shows rows and tapping a row adds to the cart', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+
+      await pumpTill(tester, http);
+      await tester.tap(find.byKey(const Key('product-view-list')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProductRow), findsWidgets);
+      expect(find.byType(ProductCard), findsNothing);
+
+      await tester.tap(row('Kopi'));
+      await tester.pump();
+
+      expect(line('Kopi'), findsOneWidget);
+    });
+
+    // Two 48 px buttons beside the search left a phone 44 px to type in. There the switch is
+    // one button, on the category strip.
+    for (final size in const [Size(360, 800), Size(412, 915)]) {
+      testWidgets(
+        'on a ${size.width.round()} dp phone one button switches and the search keeps its room',
+        (tester) async {
+          final http = RoutedHttp();
+          catalog(http);
+          await pumpTill(tester, http, size: size);
+          final search = find.byType(TextField).first;
+          final grid = find.byKey(const Key('product-view-grid'));
+          final list = find.byKey(const Key('product-view-list'));
+
+          expect(grid, findsNothing);
+          // Padding, the two header buttons and their gaps are all that stands beside it.
+          expect(
+            tester.getSize(search).width,
+            moreOrLessEquals(size.width - 24 - 2 * 56, epsilon: 1),
+          );
+          expect(
+            tester.getTopLeft(list).dy,
+            greaterThan(tester.getBottomLeft(search).dy),
+          );
+
+          await tester.tap(list);
+          await tester.pumpAndSettle();
+          expect(find.byType(ProductRow), findsWidgets);
+          expect(list, findsNothing);
+
+          await tester.tap(grid);
+          await tester.pumpAndSettle();
+          expect(find.byType(ProductCard), findsWidgets);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('tapping list writes pos_product_view=list', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+
+      await pumpTill(tester, http, rig: rig);
+      await tester.tap(find.byKey(const Key('product-view-list')));
+      await tester.pumpAndSettle();
+
+      expect(rig.preferences.values['pos_product_view'], 'list');
+    });
+
+    testWidgets('a stored list choice survives a restart', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      rig.preferences.values['pos_product_view'] = 'list';
+      await rig.productView.load();
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(find.byType(ProductRow), findsWidgets);
+      expect(find.byType(ProductCard), findsNothing);
+    });
+
+    testWidgets('a corrupt stored view falls back to grid without crashing', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      rig.preferences.values['pos_product_view'] = 'bogus';
+      await rig.productView.load();
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(find.byType(ProductCard), findsWidgets);
+      expect(find.byType(ProductRow), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('loading in list mode shows the list skeleton', (tester) async {
+      final http = RoutedHttp();
+      http.respond(categoriesPath, ok([]));
+      http.respond(stockPath, ok({}));
+      http.hold(productsPath);
+      final rig = Rig(storedSession(signedIn));
+      rig.preferences.values['pos_product_view'] = 'list';
+      await rig.productView.load();
+
+      await pumpTill(tester, http, rig: rig);
+
+      expect(find.byKey(const Key('product-list-skeleton')), findsOneWidget);
     });
   });
 }

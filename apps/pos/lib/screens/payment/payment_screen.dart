@@ -60,6 +60,8 @@ class PaymentScreen extends StatefulWidget {
     this.serials = false,
     this.methods,
     this.salesChannelId = '',
+    this.salesId,
+    this.salesCommission = false,
   });
 
   /// The cart's sales channel (`CartController.salesChannelId`), sent with the sale and kept in
@@ -67,6 +69,15 @@ class PaymentScreen extends StatefulWidget {
   /// is off or the sync carries no channels: no channel is sent and the server books the outlet's
   /// default.
   final String salesChannelId;
+
+  /// The bill's salesperson (`TransactionDetail.salesId`). When null, [detail]'s
+  /// sales is used, so a caller that already passes the detail needs no second
+  /// copy. Sent only while [salesCommission] is on; `''` is none.
+  final String? salesId;
+
+  /// Whether the sales commission add-on is on at this till. Off sends no
+  /// `sales_id` on the header or any line, now or from the queue.
+  final bool salesCommission;
 
   /// The company's payment methods for the till, as last loaded, in button order. Null when
   /// this device never loaded a list: the screen then offers the five methods the server has
@@ -303,6 +314,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       discountOverrides: widget.discountOverrides,
       serials: widget.serials,
       salesChannelId: widget.salesChannelId,
+      salesId: widget.salesId ?? widget.detail.salesId,
+      salesCommission: widget.salesCommission,
     );
     widget.onSent?.call(payload);
 
@@ -335,6 +348,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             discountOverrides: widget.discountOverrides,
             serials: widget.serials,
             salesChannelId: widget.salesChannelId,
+            salesId: widget.salesId ?? widget.detail.salesId,
+            salesCommission: widget.salesCommission,
           ),
         ),
         payload: payload,

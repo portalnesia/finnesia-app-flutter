@@ -8,6 +8,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_pos/src/pos_till_cache_fake.dart';
+import 'package:pn_types/src/master_data.dart';
 import 'package:pos/till/till_copy.dart';
 
 // The till's handle on the copy of its first screen: read once for every part of the till, kept
@@ -88,6 +89,46 @@ void main() {
       expect(store.writes, 0);
     },
   );
+
+  // Komisi Sales (K2/K5): the add-on status and the salespeople's first page are kept like
+  // every other part; null keeps nothing (the caller read nothing worth keeping).
+  test(
+    'keeps the sales commission status and the salespeople, stamped now',
+    () async {
+      final store = FakeTillCacheStore();
+      final copy = copyOver(store);
+      const people = [
+        Contact(id: 's_1', name: 'Sari', type: ContactType.sales),
+      ];
+
+      await copy.keep(salesCommission: true, salesPeople: people);
+
+      final stored = await store.read('comp_1', 'out_1');
+      expect(
+        stored.salesCommission,
+        TillCachePart<bool>(value: true, savedAt: at),
+      );
+      expect(
+        stored.salesPeople,
+        TillCachePart<List<Contact>>(value: people, savedAt: at),
+      );
+      expect((await copy.read()).salesCommission?.value, isTrue);
+      expect((await copy.read()).salesPeople?.value, people);
+    },
+  );
+
+  test('keeps an off status too: off is an answer worth keeping', () async {
+    final store = FakeTillCacheStore();
+    final copy = copyOver(store);
+
+    await copy.keep(salesCommission: false);
+
+    expect((await copy.read()).salesCommission?.value, isFalse);
+    expect(
+      (await store.read('comp_1', 'out_1')).salesCommission?.value,
+      isFalse,
+    );
+  });
 
   // A device reset clears the store after the till is gone; a late answer must not put the
   // tenant's data back.

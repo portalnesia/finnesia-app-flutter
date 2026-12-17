@@ -130,6 +130,30 @@ void main() {
       expect(o.name, 'Kasir Utama');
     });
 
+    test('reads an outlet with a drawer per cashier', () {
+      final o = outlet('{"id":"o1","name":"X","shift_mode":"PER_CASHIER"}');
+
+      expect(o.shiftMode, OutletShiftMode.perCashier);
+    });
+
+    test('reads an outlet with a shared drawer', () {
+      final o = outlet('{"id":"o1","name":"X","shift_mode":"SHARED_DRAWER"}');
+
+      expect(o.shiftMode, OutletShiftMode.sharedDrawer);
+    });
+
+    test('leaves the shift mode null when the API omits it', () {
+      final o = outlet('{"id":"o1","name":"X"}');
+
+      expect(o.shiftMode, isNull);
+    });
+
+    test('leaves an unrecognized shift mode null', () {
+      final o = outlet('{"id":"o1","name":"X","shift_mode":"FOO"}');
+
+      expect(o.shiftMode, isNull);
+    });
+
     test('ignores the rest of the record', () {
       // The record carries 15+ fields (branch, warehouses, per-outlet accounts). The till
       // shows a name, so the rest is not modelled and must not be an error.

@@ -77,6 +77,18 @@ Future<List<MoveLinesRequest?>> show(
 }
 
 void main() {
+  testWidgets('the sheet stays clear of the keyboard', (tester) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+
+    await show(tester, [line('a', 2)]);
+
+    expect(
+      tester.getBottomLeft(key('move-confirm')).dy,
+      lessThanOrEqualTo(1200 - 300 / tester.view.devicePixelRatio),
+    );
+  });
+
   group('what the sheet lists', () {
     testWidgets('every line, and every basket it can move into', (
       tester,
