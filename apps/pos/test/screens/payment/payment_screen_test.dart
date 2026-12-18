@@ -662,6 +662,71 @@ void main() {
     });
   });
 
+  // A phone puts the figures in a scroll area above the keypad, and that area ends around the
+  // payment rows. A message written at the bottom of it is built, so `find.text` finds it, yet
+  // the cashier never sees it: the button just goes back to "Selesaikan". `hitTestable` is what
+  // tells the two apart, because a widget clipped by the scroll area cannot be tapped.
+  group('on a phone, the reason the sale did not go through is in view', () {
+    // The phone the cashier reported it on, in logical pixels.
+    const phone = Size(360, 780);
+
+    testWidgets('the server refusal', (tester) async {
+      await tester.useSize(phone);
+      await tester.pumpWidget(
+        paymentScreen(
+          submit: (_, {required entry}) async => CheckoutRejected(
+            'Stok Kopi tidak cukup: tersedia 0.00, diminta 1.00',
+            422,
+            'pos_insufficient_stock',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('checkout-refusal')).hitTestable(),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the failed write', (tester) async {
+      await tester.useSize(phone);
+      await tester.pumpWidget(
+        paymentScreen(
+          submit: (_, {required entry}) async =>
+              throw PendingSaleStoreException('disk full (fake)'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('checkout-write-failed')).hitTestable(),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the payment that does not add up', (tester) async {
+      await tester.useSize(phone);
+      await tester.pumpWidget(paymentScreen());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('tender-amount')));
+      await tester.pumpAndSettle();
+      await type(tester, '10000');
+
+      expect(
+        find.byKey(const Key('tender-problem')).hitTestable(),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('the done screen', () {
     Widget done({VoidCallback? onNewSale}) =>
         harness(DoneScreen(sale: sale, onNewSale: onNewSale ?? () {}));
