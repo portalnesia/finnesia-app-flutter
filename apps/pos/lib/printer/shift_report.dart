@@ -81,7 +81,8 @@ ShiftReportEscPosLabels shiftReportLabels(
 ///
 /// The layout is `formatShiftReportEscPos`'s, ported from the web app and checked byte for byte
 /// against it. [printedAt] is passed in so the same summary prints the same bytes; optional product
-/// sales and footer come from the tenant's settings.
+/// sales and footer come from the tenant's settings. [logo] is the receipt logo's printer command,
+/// pasted above the title.
 Uint8List shiftReportBytes(
   ShiftSummaryResponse summary, {
   required L10n l10n,
@@ -92,6 +93,7 @@ Uint8List shiftReportBytes(
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
   Map<String, String> methodNames = const {},
+  Uint8List? logo,
 }) => formatShiftReportEscPos(
   shiftReportData(summary),
   printedAt.toIso8601String(),
@@ -102,4 +104,5 @@ Uint8List shiftReportBytes(
   columns,
   autoCutter,
   tearFeedLines,
+  logo,
 );

@@ -36,7 +36,8 @@ const receiptBrandingText = 'Finnesia.com\nAplikasi Kasir Otomatis';
 /// sale without them prints "no item details", which is a receipt that says nothing of what was
 /// bought. [outletName] and [footerText] are the shop's; the Finnesia branding always follows any
 /// configured footer. [methodNames] is the till's last loaded method list (code to name), for a
-/// payment the server sent without its name ([tenderMethodLabel]).
+/// payment the server sent without its name ([tenderMethodLabel]). [logo] is the receipt logo's
+/// printer command, pasted above the title; without one the bytes are the ones printed before.
 Uint8List receiptBytes(
   POSSale sale, {
   required L10n l10n,
@@ -46,6 +47,7 @@ Uint8List receiptBytes(
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
   Map<String, String> methodNames = const {},
+  Uint8List? logo,
 }) => receiptBytesFor(
   receiptData(sale, outletName: outletName),
   l10n: l10n,
@@ -54,6 +56,7 @@ Uint8List receiptBytes(
   autoCutter: autoCutter,
   tearFeedLines: tearFeedLines,
   methodNames: methodNames,
+  logo: logo,
 );
 
 /// The normalized receipt fields shared by the ESC/POS and Windows PDF renderers.
@@ -97,6 +100,7 @@ Uint8List receiptBytesFor(
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
   Map<String, String> methodNames = const {},
+  Uint8List? logo,
 }) => formatReceiptEscPos(
   sale,
   l10n.saleDetailUnknownProduct,
@@ -106,6 +110,7 @@ Uint8List receiptBytesFor(
   columns,
   autoCutter,
   tearFeedLines,
+  logo,
 );
 
 /// The bill of a basket not paid yet, as the bytes for the printer (KONTRAK-POS-FLUTTER §12).
@@ -119,6 +124,7 @@ Uint8List billBytesFor(
   int columns = 32,
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Uint8List? logo,
 }) => formatBillEscPos(
   bill,
   l10n.saleDetailUnknownProduct,
@@ -132,6 +138,7 @@ Uint8List billBytesFor(
   columns: columns,
   autoCutter: autoCutter,
   tearFeedLines: tearFeedLines,
+  logo: logo,
 );
 
 /// Translated labels shared by ESC/POS and PDF receipt renderers. [methodNames] names a method

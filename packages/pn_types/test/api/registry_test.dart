@@ -167,6 +167,11 @@ void main() {
     readP('pos.sales.get', '/api/v1/pos/sales/:id', PosApi.salesGet),
     read('pos.settings.get', '/api/v1/pos/settings', PosApi.settingsGet),
     read(
+      'pos.settings.receiptLogo',
+      '/api/v1/pos/settings/receipt-logo',
+      PosApi.settingsReceiptLogo,
+    ),
+    read(
       'pos.shifts.getActive',
       '/api/v1/pos/shifts/active',
       PosApi.shiftsGetActive,
@@ -268,8 +273,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 39 endpoints the POS uses', () {
-      expect(rows, hasLength(39));
+    test('has the 40 endpoints the POS uses', () {
+      expect(rows, hasLength(40));
     });
 
     test(
@@ -390,6 +395,46 @@ void main() {
       expect(settings.requireShift, isTrue);
       expect(settings.showTableNumber, isTrue);
       expect(settings.showQueueNumber, isFalse);
+    });
+
+    test(
+      'the receipt logo comes back as POSReceiptLogo, for the columns asked',
+      () async {
+        final t = makeClient(
+          '{"data":{"version":"v1","columns":42,"width":336,"height":128,'
+          '"escpos":"G2EB","png":"iVBO"}}',
+        );
+
+        final logo = await PosApi.settingsReceiptLogo(
+          t.client,
+          query: {'columns': 42},
+        );
+
+        expect(logo, isNotNull);
+        expect(logo!.version, 'v1');
+        expect(logo.columns, 42);
+        expect(logo.width, 336);
+        expect(logo.height, 128);
+        expect(logo.escpos, 'G2EB');
+        expect(logo.png, 'iVBO');
+        expect(
+          t.transport.requests.single.path,
+          '/api/v1/pos/settings/receipt-logo?columns=42',
+        );
+      },
+    );
+
+    // No logo chosen, none uploaded, or a file the server could not read as a picture: an answer,
+    // not a malformed response.
+    test('no receipt logo comes back as null', () async {
+      final t = makeClient('{"data":null}');
+
+      final logo = await PosApi.settingsReceiptLogo(
+        t.client,
+        query: {'columns': 32},
+      );
+
+      expect(logo, isNull);
     });
 
     test('the sales of a shift come back as POSSales', () async {

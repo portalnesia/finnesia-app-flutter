@@ -10,6 +10,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pn_pos/src/escpos.dart';
 import 'package:pn_pos/src/escpos_pdf_layout.dart';
+import 'package:pn_pos/src/pos_receipt_logo.dart';
 
 import 'windows_print_format.dart';
 
@@ -43,28 +44,62 @@ Future<_WindowsPrintFonts> _fonts() async {
 }
 
 /// Renders the same ESC/POS text stream sent over BLE, using the driver's page size.
+///
+/// [escPosBytes] must not carry the receipt logo: the text reader refuses a picture command.
+/// [logo] is drawn from its PNG above the text instead, at its printed size (8 dots to the
+/// millimetre), never wider than the page. A PNG the document cannot read leaves the logo out and
+/// prints the ticket: a logo is never a reason to hold one back.
 Future<Uint8List> renderWindowsPrintPdf({
   required Uint8List escPosBytes,
   required int columns,
   required PdfPageFormat pageFormat,
+  PrintLogo? logo,
 }) async {
   final lines = parseEscPosPdfLayout(escPosBytes);
   final metrics = windowsPrintMetrics(pageFormat, columns: columns);
   final fonts = await _fonts();
-  final document = pw.Document();
+  if (logo != null) {
+    try {
+      return await _document(lines, columns, pageFormat, metrics, fonts, logo);
+    } on Object {
+      // The picture could not be read into the page; the ticket goes without it.
+    }
+  }
+  return _document(lines, columns, pageFormat, metrics, fonts, null);
+}
 
+/// Thermal heads print 203 dots per inch: 8 dots to the millimetre.
+const _logoDotsPerMm = 8;
+
+Future<Uint8List> _document(
+  List<EscPosPdfLine> lines,
+  int columns,
+  PdfPageFormat pageFormat,
+  WindowsPrintMetrics metrics,
+  _WindowsPrintFonts fonts,
+  PrintLogo? logo,
+) {
+  final document = pw.Document();
   document.addPage(
     pw.MultiPage(
       pageFormat: pageFormat,
       margin: const pw.EdgeInsets.all(windowsPrintPageMargin),
       build: (_) => [
+        if (logo != null) _logoWidget(logo, metrics),
         for (final line in lines)
           _lineWidget(line, columns: columns, metrics: metrics, fonts: fonts),
       ],
     ),
   );
-
   return document.save();
+}
+
+pw.Widget _logoWidget(PrintLogo logo, WindowsPrintMetrics metrics) {
+  final printed = logo.width / _logoDotsPerMm * PdfPageFormat.mm;
+  final width = printed < metrics.availableWidth
+      ? printed
+      : metrics.availableWidth;
+  return pw.Center(child: pw.Image(pw.MemoryImage(logo.png), width: width));
 }
 
 pw.Widget _lineWidget(

@@ -625,6 +625,13 @@ class L10nId extends L10n {
       'Matikan untuk printer yang kertasnya disobek manual.';
 
   @override
+  String get printerPrintLogo => 'Cetak logo';
+
+  @override
+  String get printerPrintLogoHelp =>
+      'Matikan bila di bagian atas struk keluar huruf acak atau kertas kosong. Logo juga memperlambat printer serial.';
+
+  @override
   String get printerTearFeed => 'Jarak sobek';
 
   @override

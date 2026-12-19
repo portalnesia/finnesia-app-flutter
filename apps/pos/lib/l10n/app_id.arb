@@ -308,6 +308,8 @@
   },
   "printerAutoCutter": "Printer ini memiliki pemotong otomatis",
   "printerAutoCutterHelp": "Matikan untuk printer yang kertasnya disobek manual.",
+  "printerPrintLogo": "Cetak logo",
+  "printerPrintLogoHelp": "Matikan bila di bagian atas struk keluar huruf acak atau kertas kosong. Logo juga memperlambat printer serial.",
   "printerTearFeed": "Jarak sobek",
   "printerTearFeedHelp": "Baris kosong setelah struk supaya bagian bawahnya melewati gerigi sobek. Tambah bila footer masih tertahan di printer; cek dengan halaman tes.",
   "printerTearFeedOption": "{lines} baris",

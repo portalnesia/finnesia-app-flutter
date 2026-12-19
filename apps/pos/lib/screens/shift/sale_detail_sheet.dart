@@ -173,6 +173,7 @@ class _SaleBody extends StatelessWidget {
         l10n: l10n,
         platform: defaultTargetPlatform,
         methodNames: services.tenderMethods.names,
+        receiptLogo: services.receiptLogo,
       ),
     );
   }

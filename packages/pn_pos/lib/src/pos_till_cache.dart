@@ -8,7 +8,8 @@
 /// The till's first screen as this device last read it, per company and outlet, kept so a till
 /// that cannot reach the server still shows the shop: the categories, up to 500 sellable products,
 /// the stock, the customer picker's first page, the default customer and the POS settings. Beside
-/// it, per cashier, the shift gate's last answer ([KeptShiftContext]).
+/// it, per cashier, the shift gate's last answer ([KeptShiftContext]). The receipt logo is kept
+/// here too, so a ticket printed without a connection still carries it.
 ///
 /// It is only what the till opens with. The server's answer replaces each part as it arrives, and
 /// every successful read writes its part again. Search and the category strip filter this copy
@@ -54,6 +55,11 @@ abstract class TillCache with _$TillCache {
 
     /// The sales picker's first page: no search, filtered offline like [customers].
     TillCachePart<List<Contact>>? salesPeople,
+
+    /// The receipt logo as the server last answered it, for one paper width
+    /// (`pickReceiptLogo`). A kept null is the server saying there is no logo, which replaces a
+    /// logo kept before; an absent part is "never read".
+    TillCachePart<POSReceiptLogo?>? receiptLogo,
   }) = _TillCache;
 
   /// This copy with the parts set in [parts] put in place; the parts [parts] leaves null stay.
@@ -66,6 +72,7 @@ abstract class TillCache with _$TillCache {
         preferences: parts.preferences ?? preferences,
         salesCommission: parts.salesCommission ?? salesCommission,
         salesPeople: parts.salesPeople ?? salesPeople,
+        receiptLogo: parts.receiptLogo ?? receiptLogo,
       );
 
   bool get isEmpty =>
@@ -76,7 +83,8 @@ abstract class TillCache with _$TillCache {
       defaultCustomer == null &&
       preferences == null &&
       salesCommission == null &&
-      salesPeople == null;
+      salesPeople == null &&
+      receiptLogo == null;
 }
 
 /// Where [TillCache] is kept.
