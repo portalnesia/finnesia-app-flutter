@@ -201,6 +201,10 @@ class _TillScreenState extends State<TillScreen> {
     // Not awaited, and never throws for a failed read: the payment screen offers the stored list,
     // or the methods the server has always accepted, meanwhile.
     unawaited(services.tenderMethods.load());
+    // The receipt logo for this printer's paper width, kept for the bill and receipts printed
+    // later, offline included. Not awaited and never a failure the cashier sees: without it the
+    // tickets print without a logo.
+    unawaited(services.receiptLogo.refresh());
     _checkout = CheckoutService(
       client: services.client,
       // The queue belongs to the tenant the device is paired with, which is why the store is
@@ -338,6 +342,9 @@ class _TillScreenState extends State<TillScreen> {
     try {
       // The queue goes too, but its failures are the queue's own status item's to show.
       unawaited(services.queueSync.sync());
+      // So does the receipt logo, which is not a part the cashier is told about: a ticket without
+      // it still prints.
+      unawaited(services.receiptLogo.refresh());
       // The settings first, then the customers: a new default customer is the one read.
       final settings = _readPart(() async {
         final next = await PosApi.settingsGet(client);
@@ -714,6 +721,7 @@ class _TillScreenState extends State<TillScreen> {
         store: services.store,
         l10n: l10n,
         platform: defaultTargetPlatform,
+        receiptLogo: services.receiptLogo,
       ),
     );
   }

@@ -282,6 +282,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
         now: DateTime.now(),
         platform: defaultTargetPlatform,
         methodNames: services.tenderMethods.names,
+        receiptLogo: services.receiptLogo,
       ),
     );
   }

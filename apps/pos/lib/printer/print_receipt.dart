@@ -25,6 +25,7 @@ import 'package:pos/printer/print_settings.dart';
 import 'package:pos/printer/printer_output.dart';
 import 'package:pos/printer/printer_service.dart';
 import 'package:pos/printer/receipt.dart';
+import 'package:pos/printer/receipt_logo.dart';
 import 'package:pos/printer/windows_print_format.dart';
 import 'package:pos/printer/windows_receipt_pdf.dart';
 import 'package:pos/sale/invoice_item.dart';
@@ -41,7 +42,8 @@ import 'package:pos/sale/invoice_item.dart';
 /// renders the exact ESC/POS bytes used by Bluetooth into a PDF for the selected queue.
 ///
 /// [methodNames] is the till's last loaded method list, for a payment the server sent without a
-/// name (an older server).
+/// name (an older server). [receiptLogo] gives the company's receipt logo from the copy kept on the
+/// tablet; without it, or without a logo kept, the receipt prints as it did before logos existed.
 Future<void> printReceipt(
   POSSale sale, {
   required ApiClient client,
@@ -51,6 +53,7 @@ Future<void> printReceipt(
   required L10n l10n,
   required TargetPlatform platform,
   Map<String, String> methodNames = const {},
+  ReceiptLogoSource? receiptLogo,
 }) async {
   final complete = sale.invoice != null && sale.payments != null
       ? sale
@@ -60,8 +63,9 @@ Future<void> printReceipt(
     readOutletName(client, sale.outletId, store),
   ).wait;
   final printerFormat = await readPrinterFormatSettings(store);
+  final logo = await receiptLogo?.forPrint(printerFormat);
   final receipt = receiptData(complete, outletName: outletName);
-  final bluetoothBytes = receiptBytesFor(
+  Uint8List bytes(Uint8List? logoCommand) => receiptBytesFor(
     receipt,
     l10n: l10n,
     footerText: settings?.receiptFooterText,
@@ -69,11 +73,15 @@ Future<void> printReceipt(
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
     methodNames: methodNames,
+    logo: logoCommand,
   );
   await printSelectedDocument(
-    bluetoothBytes: bluetoothBytes,
+    bluetoothBytes: bytes(logo?.escpos),
+    // The driver route reads the text back out of the bytes and refuses a picture command: it gets
+    // the bytes without the logo, and draws the logo from its picture.
     buildWindowsPdf: (pageSize) => renderReceiptPdf(
-      escPosBytes: bluetoothBytes,
+      escPosBytes: bytes(null),
+      logo: logo,
       columns: printerFormat.columns,
       pageFormat: windowsQueuePageFormat(pageSize),
     ),
@@ -156,7 +164,8 @@ Future<String?> readCachedOutletName(StorePort store, String outletId) async {
 /// Nothing here reaches the network: a guest asks for the bill whether or not the till is online,
 /// and the bill has no record to read. [footerText] is the shop's receipt footer when the till
 /// already holds its settings. Failures are the printer's, reported by the caller exactly as for a
-/// receipt (`runPrint`).
+/// receipt (`runPrint`). The logo comes from the copy kept on the tablet ([receiptLogo]), so it
+/// prints offline too.
 Future<void> printBill(
   BillSale bill, {
   String? footerText,
@@ -165,20 +174,24 @@ Future<void> printBill(
   required StorePort store,
   required L10n l10n,
   required TargetPlatform platform,
+  ReceiptLogoSource? receiptLogo,
 }) async {
   final printerFormat = await readPrinterFormatSettings(store);
-  final bluetoothBytes = billBytesFor(
+  final logo = await receiptLogo?.forPrint(printerFormat);
+  Uint8List bytes(Uint8List? logoCommand) => billBytesFor(
     bill,
     l10n: l10n,
     footerText: footerText,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
+    logo: logoCommand,
   );
   await printSelectedDocument(
-    bluetoothBytes: bluetoothBytes,
+    bluetoothBytes: bytes(logo?.escpos),
     buildWindowsPdf: (pageSize) => renderReceiptPdf(
-      escPosBytes: bluetoothBytes,
+      escPosBytes: bytes(null),
+      logo: logo,
       columns: printerFormat.columns,
       pageFormat: windowsQueuePageFormat(pageSize),
     ),
@@ -211,7 +224,8 @@ String shortRef(String clientRef) => clientRef.length <= 6
 /// record to read them from, which is exactly why the copy exists. Nothing here reaches the network.
 ///
 /// The queued payments carry codes only, so a method the company added is named from
-/// [methodNames], the till's last loaded list; without it the code prints as it is.
+/// [methodNames], the till's last loaded list; without it the code prints as it is. The logo comes
+/// from the copy kept on the tablet ([receiptLogo]).
 Future<void> printPendingReceipt(
   PendingSale entry, {
   required PrinterPort printer,
@@ -220,8 +234,10 @@ Future<void> printPendingReceipt(
   required L10n l10n,
   required TargetPlatform platform,
   Map<String, String> methodNames = const {},
+  ReceiptLogoSource? receiptLogo,
 }) async {
   final printerFormat = await readPrinterFormatSettings(store);
+  final logo = await receiptLogo?.forPrint(printerFormat);
   final receipt = (
     number: l10n.posReceiptTemporary,
     createdAt: entry.paidAt,
@@ -247,18 +263,20 @@ Future<void> printPendingReceipt(
     promotionDiscountAmount: entry.receipt.promotionDiscountAmount,
     promotions: entry.receipt.promotions,
   );
-  final bluetoothBytes = receiptBytesFor(
+  Uint8List bytes(Uint8List? logoCommand) => receiptBytesFor(
     receipt,
     l10n: l10n,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
     methodNames: methodNames,
+    logo: logoCommand,
   );
   await printSelectedDocument(
-    bluetoothBytes: bluetoothBytes,
+    bluetoothBytes: bytes(logo?.escpos),
     buildWindowsPdf: (pageSize) => renderReceiptPdf(
-      escPosBytes: bluetoothBytes,
+      escPosBytes: bytes(null),
+      logo: logo,
       columns: printerFormat.columns,
       pageFormat: windowsQueuePageFormat(pageSize),
     ),

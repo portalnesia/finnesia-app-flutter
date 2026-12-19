@@ -164,7 +164,7 @@ void main() {
         ),
       );
 
-      expect(paper, contains('Metode Pembayaran'));
+      expect(paper, contains('Metode: QRIS'));
       expect(paper, contains('QRIS'));
       expect(paper, isNot(contains('Kembalian')));
     });
@@ -201,7 +201,7 @@ void main() {
         ),
       );
 
-      expect(paper, contains('Metode Pembayaran: Dompet Toko'));
+      expect(paper, contains('Metode: Dompet Toko'));
       expect(paper, isNot(contains('01JPM')));
     });
 
@@ -243,7 +243,7 @@ void main() {
         ),
       );
 
-      expect(paper, contains('Metode Pembayaran: QRIS Toko'));
+      expect(paper, contains('Metode: QRIS Toko'));
     });
 
     // An older server sends no name: the stored list names a method the company added.
@@ -256,9 +256,9 @@ void main() {
 
       expect(
         _paper(sale, methodNames: const {'01JPM': 'Dompet Toko'}),
-        contains('Metode Pembayaran: Dompet Toko'),
+        contains('Metode: Dompet Toko'),
       );
-      expect(_paper(sale), contains('Metode Pembayaran: 01JPM'));
+      expect(_paper(sale), contains('Metode: 01JPM'));
     });
 
     test('a retired GIRO is named in the cashier language', () {
@@ -268,7 +268,7 @@ void main() {
         ],
       );
 
-      expect(_paper(sale), contains('Metode Pembayaran: Giro'));
+      expect(_paper(sale), contains('Metode: Giro'));
       expect(_paper(sale, locale: 'en'), contains('Giro'));
     });
   });

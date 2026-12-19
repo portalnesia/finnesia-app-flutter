@@ -3361,6 +3361,291 @@ as String?,
 
 
 /// @nodoc
+mixin _$POSReceiptLogo {
+
+ String get version; int get columns; int get width; int get height; String get escpos; String get png;
+/// Create a copy of POSReceiptLogo
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$POSReceiptLogoCopyWith<POSReceiptLogo> get copyWith => _$POSReceiptLogoCopyWithImpl<POSReceiptLogo>(this as POSReceiptLogo, _$identity);
+
+  /// Serializes this POSReceiptLogo to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as POSReceiptLogo;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSReceiptLogo&&(identical(other.version, _this.version) || other.version == _this.version)&&(identical(other.columns, _this.columns) || other.columns == _this.columns)&&(identical(other.width, _this.width) || other.width == _this.width)&&(identical(other.height, _this.height) || other.height == _this.height)&&(identical(other.escpos, _this.escpos) || other.escpos == _this.escpos)&&(identical(other.png, _this.png) || other.png == _this.png));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as POSReceiptLogo;
+  return Object.hash(runtimeType,_this.version,_this.columns,_this.width,_this.height,_this.escpos,_this.png);
+}
+
+@override
+String toString() {
+  final _this = this as POSReceiptLogo;
+  return 'POSReceiptLogo(version: ${_this.version}, columns: ${_this.columns}, width: ${_this.width}, height: ${_this.height}, escpos: ${_this.escpos}, png: ${_this.png})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $POSReceiptLogoCopyWith<$Res>  {
+  factory $POSReceiptLogoCopyWith(POSReceiptLogo value, $Res Function(POSReceiptLogo) _then) = _$POSReceiptLogoCopyWithImpl;
+@useResult
+$Res call({
+ String version, int columns, int width, int height, String escpos, String png
+});
+
+
+
+
+}
+/// @nodoc
+class _$POSReceiptLogoCopyWithImpl<$Res>
+    implements $POSReceiptLogoCopyWith<$Res> {
+  _$POSReceiptLogoCopyWithImpl(this._self, this._then);
+
+  final POSReceiptLogo _self;
+  final $Res Function(POSReceiptLogo) _then;
+
+/// Create a copy of POSReceiptLogo
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? version = null,Object? columns = null,Object? width = null,Object? height = null,Object? escpos = null,Object? png = null,}) {
+  return _then(POSReceiptLogo(
+version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
+as String,columns: null == columns ? _self.columns : columns // ignore: cast_nullable_to_non_nullable
+as int,width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
+as int,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
+as int,escpos: null == escpos ? _self.escpos : escpos // ignore: cast_nullable_to_non_nullable
+as String,png: null == png ? _self.png : png // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [POSReceiptLogo].
+extension POSReceiptLogoPatterns on POSReceiptLogo {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _POSReceiptLogo value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _POSReceiptLogo() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _POSReceiptLogo value)  $default,){
+final _that = this;
+switch (_that) {
+case _POSReceiptLogo():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _POSReceiptLogo value)?  $default,){
+final _that = this;
+switch (_that) {
+case _POSReceiptLogo() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String version,  int columns,  int width,  int height,  String escpos,  String png)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _POSReceiptLogo() when $default != null:
+return $default(_that.version,_that.columns,_that.width,_that.height,_that.escpos,_that.png);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String version,  int columns,  int width,  int height,  String escpos,  String png)  $default,) {final _that = this;
+switch (_that) {
+case _POSReceiptLogo():
+return $default(_that.version,_that.columns,_that.width,_that.height,_that.escpos,_that.png);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String version,  int columns,  int width,  int height,  String escpos,  String png)?  $default,) {final _that = this;
+switch (_that) {
+case _POSReceiptLogo() when $default != null:
+return $default(_that.version,_that.columns,_that.width,_that.height,_that.escpos,_that.png);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _POSReceiptLogo implements POSReceiptLogo {
+  const _POSReceiptLogo({required this.version, required this.columns, required this.width, required this.height, required this.escpos, required this.png});
+  factory _POSReceiptLogo.fromJson(Map<String, dynamic> json) => _$POSReceiptLogoFromJson(json);
+
+@override final  String version;
+@override final  int columns;
+@override final  int width;
+@override final  int height;
+@override final  String escpos;
+@override final  String png;
+
+/// Create a copy of POSReceiptLogo
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$POSReceiptLogoCopyWith<_POSReceiptLogo> get copyWith => __$POSReceiptLogoCopyWithImpl<_POSReceiptLogo>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$POSReceiptLogoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSReceiptLogo&&(identical(other.version, version) || other.version == version)&&(identical(other.columns, columns) || other.columns == columns)&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height)&&(identical(other.escpos, escpos) || other.escpos == escpos)&&(identical(other.png, png) || other.png == png));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,version,columns,width,height,escpos,png);
+}
+
+@override
+String toString() {
+    return 'POSReceiptLogo(version: $version, columns: $columns, width: $width, height: $height, escpos: $escpos, png: $png)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$POSReceiptLogoCopyWith<$Res> implements $POSReceiptLogoCopyWith<$Res> {
+  factory _$POSReceiptLogoCopyWith(_POSReceiptLogo value, $Res Function(_POSReceiptLogo) _then) = __$POSReceiptLogoCopyWithImpl;
+@override @useResult
+$Res call({
+ String version, int columns, int width, int height, String escpos, String png
+});
+
+
+
+
+}
+/// @nodoc
+class __$POSReceiptLogoCopyWithImpl<$Res>
+    implements _$POSReceiptLogoCopyWith<$Res> {
+  __$POSReceiptLogoCopyWithImpl(this._self, this._then);
+
+  final _POSReceiptLogo _self;
+  final $Res Function(_POSReceiptLogo) _then;
+
+/// Create a copy of POSReceiptLogo
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? version = null,Object? columns = null,Object? width = null,Object? height = null,Object? escpos = null,Object? png = null,}) {
+  return _then(_POSReceiptLogo(
+version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
+as String,columns: null == columns ? _self.columns : columns // ignore: cast_nullable_to_non_nullable
+as int,width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
+as int,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
+as int,escpos: null == escpos ? _self.escpos : escpos // ignore: cast_nullable_to_non_nullable
+as String,png: null == png ? _self.png : png // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$POSTenderDTO {
 
 /// The method's code, sent as it is: the server accepts every code it ever offered, so

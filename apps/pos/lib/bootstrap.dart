@@ -42,6 +42,7 @@ import 'package:pos/pairing/pairing.dart';
 import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
+import 'package:pos/printer/receipt_logo.dart';
 import 'package:pos/session/profile.dart';
 import 'package:pos/session/session_holder.dart';
 import 'package:pos/till/cart_parking.dart';
@@ -231,6 +232,21 @@ class AppServices extends ChangeNotifier {
   /// still shows the shop. Null: the till keeps no copy, which is what a test that boots the app
   /// without one wants.
   final TillCacheStore? tillCacheStore;
+
+  /// The company's receipt logo for every POS ticket, kept in [tillCacheStore] for the paired
+  /// company and outlet. Read when the till opens or refreshes and when the paper width changes;
+  /// a print only reads the kept copy.
+  late final receiptLogo = ReceiptLogoKeeper(
+    client: client,
+    cache: tillCacheStore,
+    place: () {
+      final current = session.current;
+      if (current == null || current.companyId.isEmpty) return null;
+      return (companyId: current.companyId, outletId: current.outletId);
+    },
+    store: store,
+    now: loginDeps.now,
+  );
 
   /// When the till's data is read again: the refresh button, and the return to the front
   /// ([onForeground]). The till screen attaches the work while it is open.

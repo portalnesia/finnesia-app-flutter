@@ -1108,6 +1108,18 @@ abstract class L10n {
   /// **'Matikan untuk printer yang kertasnya disobek manual.'**
   String get printerAutoCutterHelp;
 
+  /// No description provided for @printerPrintLogo.
+  ///
+  /// In id, this message translates to:
+  /// **'Cetak logo'**
+  String get printerPrintLogo;
+
+  /// No description provided for @printerPrintLogoHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Matikan bila di bagian atas struk keluar huruf acak atau kertas kosong. Logo juga memperlambat printer serial.'**
+  String get printerPrintLogoHelp;
+
   /// No description provided for @printerTearFeed.
   ///
   /// In id, this message translates to:
@@ -1723,7 +1735,7 @@ abstract class L10n {
   /// No description provided for @receiptPaymentMethod.
   ///
   /// In id, this message translates to:
-  /// **'Metode Pembayaran'**
+  /// **'Metode'**
   String get receiptPaymentMethod;
 
   /// No description provided for @receiptVoided.

@@ -15,6 +15,7 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_settings.dart';
 import 'package:pos/printer/printer_output.dart';
 import 'package:pos/printer/printer_service.dart';
+import 'package:pos/printer/receipt_logo.dart';
 import 'package:pos/printer/shift_report.dart';
 import 'package:pos/printer/windows_print_format.dart';
 import 'package:pos/printer/windows_shift_report_pdf.dart';
@@ -25,7 +26,7 @@ import 'package:pos/printer/windows_shift_report_pdf.dart';
 /// selected installed system queue. Other platforms keep the existing BLE ESC/POS output. The
 /// tenant's settings decide whether the product breakdown and footer appear; unreadable settings
 /// still leave the core report printable. [methodNames] is the till's last loaded method list, for
-/// a method the server sent without a name.
+/// a method the server sent without a name. The receipt logo heads it ([receiptLogo]).
 Future<void> printShiftReport(
   ShiftSummaryResponse summary, {
   required ApiClient client,
@@ -36,12 +37,14 @@ Future<void> printShiftReport(
   required DateTime now,
   required TargetPlatform platform,
   Map<String, String> methodNames = const {},
+  ReceiptLogoSource? receiptLogo,
 }) async {
   final settings = await readPrintSettings(client);
   final showProductSales = settings?.showProductSalesSummary ?? false;
   final footerText = settings?.receiptFooterText;
   final printerFormat = await readPrinterFormatSettings(store);
-  final bluetoothBytes = shiftReportBytes(
+  final logo = await receiptLogo?.forPrint(printerFormat);
+  Uint8List bytes(Uint8List? logoCommand) => shiftReportBytes(
     summary,
     l10n: l10n,
     printedAt: now,
@@ -51,11 +54,14 @@ Future<void> printShiftReport(
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
     methodNames: methodNames,
+    logo: logoCommand,
   );
   await printSelectedDocument(
-    bluetoothBytes: bluetoothBytes,
+    bluetoothBytes: bytes(logo?.escpos),
+    // Without the logo for the driver route, which draws it from its picture: see printReceipt.
     buildWindowsPdf: (pageSize) => renderShiftReportPdf(
-      escPosBytes: bluetoothBytes,
+      escPosBytes: bytes(null),
+      logo: logo,
       columns: printerFormat.columns,
       pageFormat: windowsQueuePageFormat(pageSize),
     ),

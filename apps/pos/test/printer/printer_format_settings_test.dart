@@ -30,7 +30,12 @@ void main() {
       'saves and reads columns, the auto-cutter and the tear margin',
       () async {
         final store = FakeStorePort();
-        const settings = (columns: 48, autoCutter: true, tearFeedLines: 10);
+        const settings = (
+          columns: 48,
+          autoCutter: true,
+          tearFeedLines: 10,
+          printLogo: false,
+        );
 
         await savePrinterFormatSettings(settings, store);
 
@@ -38,6 +43,7 @@ void main() {
           'columns': 48,
           'autoCutter': true,
           'tearFeedLines': 10,
+          'printLogo': false,
         });
         expect(await readPrinterFormatSettings(store), settings);
       },
@@ -52,10 +58,34 @@ void main() {
               printerFormatSettingsKey: '{"columns": 48, "autoCutter": false}',
             }),
           ),
-          (columns: 48, autoCutter: false, tearFeedLines: defaultTearFeedLines),
+          (
+            columns: 48,
+            autoCutter: false,
+            tearFeedLines: defaultTearFeedLines,
+            printLogo: true,
+          ),
         );
       },
     );
+
+    // The device switch for the receipt logo is on until the cashier turns it off: settings saved
+    // before it existed, or holding something that is not a yes or a no, print the logo.
+    test('prints the logo unless it was turned off', () async {
+      expect(defaultPrinterFormatSettings.printLogo, isTrue);
+      for (final (raw, expected) in [
+        ('{"columns": 42, "autoCutter": true, "tearFeedLines": 6}', true),
+        ('{"columns": 42, "autoCutter": true, "printLogo": "false"}', true),
+        ('{"columns": 42, "autoCutter": true, "printLogo": 0}', true),
+        ('{"columns": 42, "autoCutter": true, "printLogo": false}', false),
+        ('{"columns": 42, "autoCutter": true, "printLogo": true}', true),
+      ]) {
+        final read = await readPrinterFormatSettings(
+          FakeStorePort({printerFormatSettingsKey: raw}),
+        );
+        expect(read.printLogo, expected, reason: raw);
+        expect(read.columns, 42, reason: raw);
+      }
+    });
 
     test('falls back safely for malformed or unsupported stored values', () async {
       for (final raw in ['not json', '[]']) {
@@ -73,7 +103,12 @@ void main() {
             printerFormatSettingsKey: '{"columns": 49, "autoCutter": true}',
           }),
         ),
-        (columns: 32, autoCutter: true, tearFeedLines: defaultTearFeedLines),
+        (
+          columns: 32,
+          autoCutter: true,
+          tearFeedLines: defaultTearFeedLines,
+          printLogo: true,
+        ),
       );
       expect(
         await readPrinterFormatSettings(
@@ -81,7 +116,12 @@ void main() {
             printerFormatSettingsKey: '{"columns": 48, "autoCutter": "true"}',
           }),
         ),
-        (columns: 48, autoCutter: false, tearFeedLines: defaultTearFeedLines),
+        (
+          columns: 48,
+          autoCutter: false,
+          tearFeedLines: defaultTearFeedLines,
+          printLogo: true,
+        ),
       );
       for (final tear in ['7', '"6"', '0', '-1', '6.5']) {
         expect(
@@ -91,7 +131,12 @@ void main() {
                   '{"columns": 40, "autoCutter": false, "tearFeedLines": $tear}',
             }),
           ),
-          (columns: 40, autoCutter: false, tearFeedLines: defaultTearFeedLines),
+          (
+            columns: 40,
+            autoCutter: false,
+            tearFeedLines: defaultTearFeedLines,
+            printLogo: true,
+          ),
           reason: tear,
         );
       }
@@ -105,6 +150,7 @@ void main() {
             columns: 49,
             autoCutter: false,
             tearFeedLines: defaultTearFeedLines,
+            printLogo: true,
           ), FakeStorePort()),
           throwsArgumentError,
         );
@@ -120,6 +166,7 @@ void main() {
             columns: 32,
             autoCutter: false,
             tearFeedLines: 7,
+            printLogo: true,
           ), store),
           throwsArgumentError,
         );

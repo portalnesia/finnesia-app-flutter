@@ -5,6 +5,8 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart' show formatTestPageEscPos;
@@ -69,12 +71,19 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
 
   Future<void> _save(PrinterFormatSettings next) async {
     final previous = _settings!;
+    final services = AppScope.of(context);
     setState(() {
       _settings = next;
       _saving = true;
     });
     try {
-      await savePrinterFormatSettings(next, AppScope.of(context).store);
+      await savePrinterFormatSettings(next, services.store);
+      // The kept logo is printer dots for one paper width: a new width, or a logo turned back on,
+      // asks for the dots it now needs (`plan/logo-struk-pos/SPEC.md` §7).
+      if (next.columns != previous.columns ||
+          (next.printLogo && !previous.printLogo)) {
+        unawaited(services.receiptLogo.refresh());
+      }
     } on StoreException {
       if (mounted) {
         setState(() => _settings = previous);
@@ -94,17 +103,21 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
     final services = AppScope.of(context);
     setState(() => _printing = true);
     try {
-      final bytes = formatTestPageEscPos(
+      // The test page carries the kept logo, so the cashier sees whether this printer prints it.
+      final logo = await services.receiptLogo.forPrint(settings);
+      Uint8List bytes(Uint8List? logoCommand) => formatTestPageEscPos(
         l10n.printerTestPrintTitle,
         l10n.printerLineColumnsOption(settings.columns),
         settings.columns,
         settings.autoCutter,
         settings.tearFeedLines,
+        logoCommand,
       );
       await printSelectedDocument(
-        bluetoothBytes: bytes,
+        bluetoothBytes: bytes(logo?.escpos),
         buildWindowsPdf: (pageSize) => renderWindowsPrintPdf(
-          escPosBytes: bytes,
+          escPosBytes: bytes(null),
+          logo: logo,
           columns: settings.columns,
           pageFormat: windowsQueuePageFormat(pageSize),
         ),
@@ -189,6 +202,7 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
                       columns: columns,
                       autoCutter: settings.autoCutter,
                       tearFeedLines: settings.tearFeedLines,
+                      printLogo: settings.printLogo,
                     ));
                   }
                 },
@@ -206,6 +220,24 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
                     columns: settings.columns,
                     autoCutter: autoCutter,
                     tearFeedLines: settings.tearFeedLines,
+                    printLogo: settings.printLogo,
+                  )),
+          ),
+        ),
+        Material(
+          color: Colors.transparent,
+          child: SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.printerPrintLogo),
+            subtitle: Text(l10n.printerPrintLogoHelp),
+            value: settings.printLogo,
+            onChanged: _saving
+                ? null
+                : (printLogo) => _save((
+                    columns: settings.columns,
+                    autoCutter: settings.autoCutter,
+                    tearFeedLines: settings.tearFeedLines,
+                    printLogo: printLogo,
                   )),
           ),
         ),
@@ -270,6 +302,7 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
                     columns: settings.columns,
                     autoCutter: settings.autoCutter,
                     tearFeedLines: lines,
+                    printLogo: settings.printLogo,
                   ));
                 }
               },

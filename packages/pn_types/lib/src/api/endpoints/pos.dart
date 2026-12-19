@@ -58,6 +58,13 @@ abstract final class PosApi {
     parseObject(POSPreferences.fromJson),
   );
 
+  // The chosen logo as printer dots for `?columns=` (32, 33, 40, 42, 48). Null when the company
+  // prints without one or its file cannot be read as a picture: an answer, not a malformed one.
+  static final settingsReceiptLogo = ReadEndpoint<POSReceiptLogo?>(
+    '/api/v1/pos/settings/receipt-logo',
+    parseOrNull(POSReceiptLogo.fromJson),
+  );
+
   // Null when no shift is open: that is an answer, not a malformed response.
   static final shiftsGetActive = ReadEndpoint<POSShift?>(
     '/api/v1/pos/shifts/active',

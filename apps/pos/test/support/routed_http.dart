@@ -51,6 +51,7 @@ class RoutedHttp implements PublicHttpPort {
 const activePath = '/api/v1/pos/shifts/active';
 const settingsPath = '/api/v1/pos/settings';
 const openPath = '/api/v1/pos/shifts/open';
+const receiptLogoPath = '/api/v1/pos/settings/receipt-logo';
 
 const _json = {'content-type': 'application/json'};
 
