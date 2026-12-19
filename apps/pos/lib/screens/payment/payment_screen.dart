@@ -429,9 +429,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 onEdit: _edit,
                 onRemove: _remove,
                 onSuggest: _suggest,
-                problem: problem,
-                refusal: _refusal,
-                writeFailed: _writeFailed,
                 shown: _shown,
               );
               final pad = KeypadShortcuts(
@@ -474,6 +471,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           ),
                   ),
                   if (!wide) pad,
+                  // Outside the scroll area, right above the button: on a phone that area ends
+                  // around the payment rows, and a message written at its bottom was never seen.
+                  // The cashier only saw the button go back to "Selesaikan".
+                  _Notices(
+                    problem: problem,
+                    refusal: _refusal,
+                    writeFailed: _writeFailed,
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     child: SizedBox(
@@ -520,9 +525,6 @@ class _Figures extends StatelessWidget {
     required this.onEdit,
     required this.onRemove,
     required this.onSuggest,
-    required this.problem,
-    required this.refusal,
-    required this.writeFailed,
     required this.shown,
   });
 
@@ -532,9 +534,6 @@ class _Figures extends StatelessWidget {
   final ValueChanged<String> onEdit;
   final ValueChanged<String> onRemove;
   final ValueChanged<num> onSuggest;
-  final TenderProblem? problem;
-  final String? refusal;
-  final bool writeFailed;
   final num shown;
 
   /// Amounts a cashier reaches for most: round notes, and the ones a 15.000 bill is paid with.
@@ -544,7 +543,6 @@ class _Figures extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
-    final pn = context.pn;
     final summary = controller.summary;
 
     return Column(
@@ -624,45 +622,68 @@ class _Figures extends StatelessWidget {
             value: formatCurrency(summary.change),
             emphasized: true,
           ),
+      ],
+    );
+  }
+}
 
-        // Why the button is not usable, in words. A button that refuses without saying why
-        // leaves the cashier to guess what is wrong with the money in their hand.
-        if (problem != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(switch (problem!) {
-              TenderProblem.insufficient => l10n.posInsufficientCash,
-              TenderProblem.overpaidNonCash => l10n.posTenderOverpaidNonCash,
-              TenderProblem.emptyCart => l10n.posTenderEmptyCart,
-            }, style: theme.bodySmall!.copyWith(color: pn.errorText)),
-          ),
+/// Why the payment did not go through, or cannot yet: in view on every screen size, above the
+/// button that was just pressed.
+class _Notices extends StatelessWidget {
+  const _Notices({
+    required this.problem,
+    required this.refusal,
+    required this.writeFailed,
+  });
 
-        if (refusal != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              refusal!,
-              key: const Key('checkout-refusal'),
-              style: theme.bodySmall!.copyWith(color: pn.errorText),
+  final TenderProblem? problem;
+  final String? refusal;
+  final bool writeFailed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (problem == null && refusal == null && !writeFailed) {
+      return const SizedBox.shrink();
+    }
+    final l10n = L10n.of(context);
+    final style = Theme.of(context).textTheme.bodySmall!
+        .copyWith(color: context.pn.errorText);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Why the button is not usable, in words. A button that refuses without saying why
+          // leaves the cashier to guess what is wrong with the money in their hand.
+          if (problem != null)
+            Text(
+              switch (problem!) {
+                TenderProblem.insufficient => l10n.posInsufficientCash,
+                TenderProblem.overpaidNonCash => l10n.posTenderOverpaidNonCash,
+                TenderProblem.emptyCart => l10n.posTenderEmptyCart,
+              },
+              key: const Key('tender-problem'),
+              style: style,
             ),
-          ),
 
-        if (writeFailed)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            // A live region: this appears without the cashier tapping anything that would
-            // normally draw a screen reader's attention to it, and it is the one message here
-            // that says outright not to hand over the goods.
-            child: Semantics(
+          if (refusal != null)
+            Text(refusal!, key: const Key('checkout-refusal'), style: style),
+
+          // A live region: this appears without the cashier tapping anything that would
+          // normally draw a screen reader's attention to it, and it is the one message here
+          // that says outright not to hand over the goods.
+          if (writeFailed)
+            Semantics(
               liveRegion: true,
               child: Text(
                 l10n.posCheckoutStorageFailed,
                 key: const Key('checkout-write-failed'),
-                style: theme.bodySmall!.copyWith(color: pn.errorText),
+                style: style,
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
