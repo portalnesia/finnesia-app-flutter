@@ -380,6 +380,26 @@ Map<String, dynamic> _$POSPreferencesToJson(_POSPreferences instance) =>
       'receipt_footer_text': instance.receiptFooterText,
     };
 
+_POSReceiptLogo _$POSReceiptLogoFromJson(Map<String, dynamic> json) =>
+    _POSReceiptLogo(
+      version: json['version'] as String,
+      columns: (json['columns'] as num).toInt(),
+      width: (json['width'] as num).toInt(),
+      height: (json['height'] as num).toInt(),
+      escpos: json['escpos'] as String,
+      png: json['png'] as String,
+    );
+
+Map<String, dynamic> _$POSReceiptLogoToJson(_POSReceiptLogo instance) =>
+    <String, dynamic>{
+      'version': instance.version,
+      'columns': instance.columns,
+      'width': instance.width,
+      'height': instance.height,
+      'escpos': instance.escpos,
+      'png': instance.png,
+    };
+
 _POSTenderDTO _$POSTenderDTOFromJson(Map<String, dynamic> json) =>
     _POSTenderDTO(
       method: json['method'] as String,

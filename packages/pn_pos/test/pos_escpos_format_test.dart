@@ -2416,6 +2416,143 @@ void main() {
       expect(text, contains('PS/010 Dompet Toko'));
     });
   });
+
+  // Port of `describe('receipt logo')`: 5 tickets x (2 cutter modes + 1 without a logo) = 15
+  // cases. The web passes `unpaid` to formatReceiptEscPos for the bill; here the bill has its own
+  // formatter, so that row calls formatBillEscPos.
+  //
+  // The receipt logo arrives as a complete ESC/POS command from the server (centring on, picture,
+  // centring off). It goes right after the ticket start, above the title, on every POS ticket. A
+  // ticket without one keeps the bytes it always had, so a company that never chose a logo prints
+  // exactly what it printed before.
+  group('receipt logo', () {
+    final logo = Uint8List.fromList([
+      0x1b, 0x61, 0x01, 0x1d, 0x76, 0x30, 0x00, 0x01, //
+      0x00, 0x01, 0x00, 0xff, 0x1b, 0x61, 0x00,
+    ]);
+    const categoryLabels = CategoryTicketEscPosLabels(
+      noItems: 'Kosong',
+      tableNumber: 'Meja',
+      queueNumber: 'Antrian',
+      note: 'Catatan',
+      finnesiaBranding: 'Finnesia.com',
+    );
+    final lines = <PrintableLine>[
+      (
+        id: 'l1',
+        name: 'Nasi',
+        quantity: 1,
+        categoryKey: 'c',
+        categoryName: 'Makanan',
+        note: null,
+      ),
+    ];
+    final clock = DateTime.utc(2026, 9, 9, 12);
+    const billLabels = BillEscPosLabels(
+      title: 'TAGIHAN - BELUM DIBAYAR',
+      customer: 'Pelanggan',
+      receipt: receiptLabels,
+    );
+    final bill = (
+      printedAt: '2026-09-09T12:00:00Z',
+      outletName: null,
+      cashierName: 'Budi',
+      customerName: 'Budi',
+      tableNumber: null,
+      queueNumber: null,
+      subtotal: 10000,
+      discountAmount: 0,
+      discountPercent: 0,
+      taxAmount: 0,
+      grandTotal: 10000,
+      invoiceItems: [invoiceItem()],
+      taxItems: null,
+      promotionDiscountAmount: null,
+      promotions: null,
+    );
+    final docs = <String, Uint8List Function(bool autoCutter, Uint8List? logo)>{
+      'receipt': (c, l) => formatReceiptEscPos(
+            receiptSale(payments: [payment('CASH', 10000)]),
+            'Barang',
+            receiptLabels,
+            'Terima kasih',
+            true,
+            32,
+            c,
+            6,
+            l,
+          ),
+      'unpaidBill': (c, l) => formatBillEscPos(
+            bill,
+            'Barang',
+            billLabels,
+            footerText: 'Terima kasih',
+            showBranding: true,
+            autoCutter: c,
+            tearFeedLines: 6,
+            logo: l,
+          ),
+      'category': (c, l) => formatCategoryTicketEscPos(
+            'Makanan',
+            lines,
+            null,
+            null,
+            categoryLabels,
+            null,
+            null,
+            clock,
+            32,
+            c,
+            true,
+            6,
+            l,
+          ),
+      'shift': (c, l) => formatShiftReportEscPos(
+            summary(),
+            printedAt,
+            shiftLabels,
+            false,
+            null,
+            true,
+            32,
+            c,
+            6,
+            l,
+          ),
+      'testPage': (c, l) => formatTestPageEscPos('T', 'L', 32, c, 6, l),
+    };
+
+    for (final MapEntry(key: name, value: build) in docs.entries) {
+      for (final autoCutter in [false, true]) {
+        final start = autoCutter ? [0x1b, 0x40] : [0x1b, 0x40, 0x0a, 0x0a];
+        test(
+            '$name${autoCutter ? ' (auto cutter)' : ''}: the logo sits right '
+            'after the ticket start', () {
+          final arr = build(autoCutter, logo).toList();
+          expect(arr.sublist(0, start.length), start);
+          expect(
+            arr.sublist(start.length, start.length + logo.length),
+            logo.toList(),
+          );
+          // The rest of the ticket is the one printed without a logo.
+          final without = build(autoCutter, null).toList();
+          expect(
+            [
+              ...arr.sublist(0, start.length),
+              ...arr.sublist(start.length + logo.length),
+            ],
+            without,
+          );
+        });
+      }
+
+      test(
+          '$name: without a logo the bytes are the ones printed before the '
+          'logo existed', () {
+        expect(build(false, null), build(false, Uint8List(0)));
+      });
+    }
+  });
 }
 
 /// [labels] with other method callbacks, every other word as it is.

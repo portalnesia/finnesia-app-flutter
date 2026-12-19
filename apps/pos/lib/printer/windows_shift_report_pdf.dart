@@ -8,16 +8,20 @@
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
+import 'package:pn_pos/src/pos_receipt_logo.dart';
 
 import 'windows_print_pdf.dart';
 
-/// Renders the already-formatted Bluetooth shift-report stream for a Windows queue.
+/// Renders the already-formatted Bluetooth shift-report stream for a Windows queue, with the
+/// receipt [logo] drawn above it (the stream itself carries none).
 Future<Uint8List> renderShiftReportPdf({
   required Uint8List escPosBytes,
   required int columns,
   required PdfPageFormat pageFormat,
+  PrintLogo? logo,
 }) => renderWindowsPrintPdf(
   escPosBytes: escPosBytes,
   columns: columns,
   pageFormat: pageFormat,
+  logo: logo,
 );

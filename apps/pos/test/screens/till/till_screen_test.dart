@@ -3883,7 +3883,8 @@ void main() {
         final http = RoutedHttp()
           ..fail(categoriesPath)
           ..fail(productsPath)
-          ..fail(stockPath);
+          ..fail(stockPath)
+          ..fail(receiptLogoPath);
 
         await pumpTill(
           tester,
@@ -3919,7 +3920,8 @@ void main() {
           ]),
         )
         ..fail(productsPath)
-        ..respond(stockPath, ok({'a': 5}));
+        ..respond(stockPath, ok({'a': 5}))
+        ..fail(receiptLogoPath);
 
       await pumpTill(
         tester,
@@ -3939,7 +3941,9 @@ void main() {
       final http = RoutedHttp();
       catalog(http);
       // The copy's own read of up to 500 products, once the grid has its page.
-      http.respond(productsPath, page([teh, kopi]));
+      http
+        ..respond(productsPath, page([teh, kopi]))
+        ..respond(receiptLogoPath, ok(null));
 
       await pumpTill(tester, http, rig: rig);
 
@@ -3952,6 +3956,42 @@ void main() {
       ).queryParameters;
       expect(copyRead['page_size'], '500');
       expect(kept.stock?.value, {'a': 5, 'b': 0});
+    });
+
+    // The receipt logo is read when the till opens, at this device's paper width, and kept with
+    // the copy, so the bill prints it offline (`plan/logo-struk-pos/SPEC.md` §7).
+    testWidgets('keeps the receipt logo for this paper width when it opens', (
+      tester,
+    ) async {
+      final store = FakeTillCacheStore();
+      final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+      final http = RoutedHttp();
+      catalog(http);
+      http
+        ..respond(productsPath, page([teh, kopi]))
+        ..respond(
+          receiptLogoPath,
+          ok({
+            'version': 'v1',
+            'columns': 32,
+            'width': 256,
+            'height': 64,
+            'escpos': 'G2EB',
+            'png': 'iVBO',
+          }),
+        );
+
+      await pumpTill(tester, http, rig: rig);
+      await AppScope.of(tester.element(find.byType(TillScreen)))
+          .receiptLogo
+          .refreshing;
+
+      final logoRead = http.calls.singleWhere(
+        (c) => c.path.startsWith(receiptLogoPath),
+      );
+      expect(Uri.parse(logoRead.path).queryParameters['columns'], '32');
+      final kept = await store.read('comp_1', 'out_1');
+      expect(kept.receiptLogo?.value?.version, 'v1');
     });
 
     // Pricing from the last lists is said once, not at every five-minute ask that fails.

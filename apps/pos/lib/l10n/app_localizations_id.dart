@@ -625,6 +625,13 @@ class L10nId extends L10n {
       'Matikan untuk printer yang kertasnya disobek manual.';
 
   @override
+  String get printerPrintLogo => 'Cetak logo';
+
+  @override
+  String get printerPrintLogoHelp =>
+      'Matikan bila di bagian atas struk keluar huruf acak atau kertas kosong. Logo juga memperlambat printer serial.';
+
+  @override
   String get printerTearFeed => 'Jarak sobek';
 
   @override
@@ -972,7 +979,7 @@ class L10nId extends L10n {
   String get receiptLoadFailed => 'Struk belum bisa dimuat. Coba lagi.';
 
   @override
-  String get receiptPaymentMethod => 'Metode Pembayaran';
+  String get receiptPaymentMethod => 'Metode';
 
   @override
   String get receiptVoided => '*** TRANSAKSI DIBATALKAN ***';

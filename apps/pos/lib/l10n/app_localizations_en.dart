@@ -630,6 +630,13 @@ class L10nEn extends L10n {
       'Turn this off for manual tear-off printers.';
 
   @override
+  String get printerPrintLogo => 'Print the logo';
+
+  @override
+  String get printerPrintLogoHelp =>
+      'Turn this off if random characters or blank paper come out at the top of the receipt. The logo also slows down serial printers.';
+
+  @override
   String get printerTearFeed => 'Tear-off margin';
 
   @override
@@ -978,7 +985,7 @@ class L10nEn extends L10n {
   String get receiptLoadFailed => 'The receipt could not be loaded. Try again.';
 
   @override
-  String get receiptPaymentMethod => 'Payment Method';
+  String get receiptPaymentMethod => 'Method';
 
   @override
   String get receiptVoided => '*** TRANSACTION VOIDED ***';

@@ -63,9 +63,14 @@ const _topPaddingLines = 2;
 /// A printer with its own cutter supplies that margin after each cut, so it needs no padding.
 ///
 /// Both margins are bare LFs, not ESC d n: see [cmdLineFeeds] for the printers that ignore it.
-List<Uint8List> _ticketStart(bool autoCutter) => [
+///
+/// The receipt logo, when there is one, comes next: the server sends it as a complete command
+/// (centring on, the picture, centring off), so it is pasted as it is, above the title. Without one
+/// (null or empty) the ticket keeps the bytes it had before logos existed.
+List<Uint8List> _ticketStart(bool autoCutter, Uint8List? logo) => [
       cmdInit(),
       if (!autoCutter) cmdLineFeeds(_topPaddingLines),
+      if (logo != null && logo.isNotEmpty) logo,
     ];
 
 /// Automatic cutters feed past their blade before a partial cut; manual-tear printers get
@@ -413,11 +418,12 @@ Uint8List formatReceiptEscPos(
   int columns = 32,
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Uint8List? logo,
 ]) {
   final payments = sale.payments ?? const <PaymentLine>[];
   final singleMethod = payments.length == 1;
   final ops = <Uint8List>[
-    ..._ticketStart(autoCutter),
+    ..._ticketStart(autoCutter, logo),
     ..._saleTitleRows(labels.title, sale.outletName),
   ];
   ops.add(cmdText(sale.number));
@@ -561,10 +567,11 @@ Uint8List formatBillEscPos(
   int columns = 32,
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Uint8List? logo,
 }) {
   final words = labels.receipt;
   final ops = <Uint8List>[
-    ..._ticketStart(autoCutter),
+    ..._ticketStart(autoCutter, logo),
     ..._saleTitleRows(labels.title, bill.outletName),
     cmdAlign(EscPosAlign.left),
     cmdText(formatDateTime(bill.printedAt)),
@@ -660,9 +667,10 @@ Uint8List formatCategoryTicketEscPos(
   bool autoCutter = false,
   bool? showBranding,
   int tearFeedLines = defaultTearFeedLines,
+  Uint8List? logo,
 ]) {
   final ops = <Uint8List>[
-    ..._ticketStart(autoCutter),
+    ..._ticketStart(autoCutter, logo),
     cmdAlign(EscPosAlign.center),
     cmdBold(true),
     cmdText(categoryName),
@@ -814,6 +822,7 @@ Uint8List formatShiftReportEscPos(
   int columns = 32,
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Uint8List? logo,
 ]) {
   // `?? 0` is load-bearing, not defensive: a card-only shift has no CASH key at all, and
   // the deposit total would become NaN without it.
@@ -822,7 +831,7 @@ Uint8List formatShiftReportEscPos(
       summary.openingCash + cashSales - summary.cashOut - summary.cashDrop;
 
   final ops = <Uint8List>[
-    ..._ticketStart(autoCutter),
+    ..._ticketStart(autoCutter, logo),
     cmdAlign(EscPosAlign.center),
     cmdBold(true),
     cmdText(labels.title),
@@ -943,10 +952,11 @@ Uint8List formatTestPageEscPos(
   int columns, [
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
+  Uint8List? logo,
 ]) {
   final ruler = List.generate(columns, (index) => '${(index + 1) % 10}').join();
   return buildCommands([
-    ..._ticketStart(autoCutter),
+    ..._ticketStart(autoCutter, logo),
     cmdAlign(EscPosAlign.center),
     cmdBold(true),
     cmdText(title),

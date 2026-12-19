@@ -62,6 +62,16 @@ TillCache everything(DateTime savedAt) => TillCache(
   ),
   salesCommission: TillCachePart(value: true, savedAt: savedAt),
   salesPeople: TillCachePart(value: const [sari], savedAt: savedAt),
+  receiptLogo: TillCachePart(value: logo, savedAt: savedAt),
+);
+
+const logo = POSReceiptLogo(
+  version: 'v1',
+  columns: 32,
+  width: 256,
+  height: 128,
+  escpos: 'G2EB',
+  png: 'iVBO',
 );
 
 Future<Database> memoryDb() async {
@@ -115,7 +125,7 @@ void main() {
     );
     expect(read.products, everything(at).products);
     // One row per part, not one per write.
-    expect(await db.query('till_cache'), hasLength(8));
+    expect(await db.query('till_cache'), hasLength(9));
   });
 
   test('clearAll removes every company', () async {
@@ -211,6 +221,42 @@ void main() {
       (await store.read('co_1', 'out_1')).salesCommission,
       TillCachePart<bool>(value: false, savedAt: at),
     );
+  });
+
+  // "No logo" is the server's answer, kept as such: it must replace a logo kept before, and must
+  // not read back as "never read" (which would ask the server again at every print).
+  test('a kept "no logo" comes back as no logo, not as nothing kept', () async {
+    final db = await memoryDb();
+    final store = SqliteTillCacheStore(() async => db);
+    await store.write('co_1', 'out_1', everything(at));
+
+    await store.write(
+      'co_1',
+      'out_1',
+      TillCache(receiptLogo: TillCachePart(value: null, savedAt: at)),
+    );
+
+    expect(
+      (await store.read('co_1', 'out_1')).receiptLogo,
+      TillCachePart<POSReceiptLogo?>(value: null, savedAt: at),
+    );
+  });
+
+  test('a broken logo part reads as not kept, the rest still read', () async {
+    final db = await memoryDb();
+    final store = SqliteTillCacheStore(() async => db);
+    await store.write('co_1', 'out_1', everything(at));
+    await db.update(
+      'till_cache',
+      {'payload': '{"columns":"wide"}'},
+      where: 'part = ?',
+      whereArgs: ['receipt_logo'],
+    );
+
+    final read = await store.read('co_1', 'out_1');
+
+    expect(read.receiptLogo, isNull);
+    expect(read.products, everything(at).products);
   });
 
   // One statement for the read, whatever the number of parts (`optimization.md`).

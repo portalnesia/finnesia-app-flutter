@@ -26,7 +26,9 @@ const windowsPrinterQueueKey = 'printer_windows_queue';
 const windowsQueueFormatKey = 'printer_windows_queue_format';
 
 /// Saved text columns, auto-cutter and tear margin shape the ESC/POS bytes sent over BLE or RAW
-/// to a Windows queue; the PDF route only takes the columns.
+/// to a Windows queue; the PDF route only takes the columns. [printLogo] is whether this printer
+/// gets the company's receipt logo: on by default, the way out for a printer that turns the picture
+/// into stray characters or blank paper, or a serial line too slow for it.
 const printerFormatSettingsKey = 'printer_format_settings';
 const printerColumnOptions = [32, 33, 40, 42, 48];
 
@@ -37,11 +39,13 @@ typedef PrinterFormatSettings = ({
   int columns,
   bool autoCutter,
   int tearFeedLines,
+  bool printLogo,
 });
 const defaultPrinterFormatSettings = (
   columns: 32,
   autoCutter: false,
   tearFeedLines: defaultTearFeedLines,
+  printLogo: true,
 );
 
 enum PrinterMode { bluetooth, windowsQueue }
@@ -63,7 +67,8 @@ Future<void> saveWindowsQueueFormat(
   WindowsQueueFormat.pdf => 'pdf',
 });
 
-/// Reads saved text-column, cutter and tear-margin preferences; malformed values use the defaults.
+/// Reads saved text-column, cutter, tear-margin and logo preferences; malformed values use the
+/// defaults.
 Future<PrinterFormatSettings> readPrinterFormatSettings(StorePort store) async {
   final raw = await store.read(printerFormatSettingsKey);
   if (raw == null) return defaultPrinterFormatSettings;
@@ -73,6 +78,7 @@ Future<PrinterFormatSettings> readPrinterFormatSettings(StorePort store) async {
     final columns = value['columns'];
     final autoCutter = value['autoCutter'];
     final tearFeedLines = value['tearFeedLines'];
+    final printLogo = value['printLogo'];
     return (
       columns: columns is int && printerColumnOptions.contains(columns)
           ? columns
@@ -85,6 +91,10 @@ Future<PrinterFormatSettings> readPrinterFormatSettings(StorePort store) async {
           tearFeedLines is int && printerTearFeedOptions.contains(tearFeedLines)
           ? tearFeedLines
           : defaultPrinterFormatSettings.tearFeedLines,
+      // Absent in settings saved before the logo existed, which read as on.
+      printLogo: printLogo is bool
+          ? printLogo
+          : defaultPrinterFormatSettings.printLogo,
     );
   } on FormatException {
     return defaultPrinterFormatSettings;
@@ -116,6 +126,7 @@ Future<void> savePrinterFormatSettings(
       'columns': settings.columns,
       'autoCutter': settings.autoCutter,
       'tearFeedLines': settings.tearFeedLines,
+      'printLogo': settings.printLogo,
     }),
   );
 }

@@ -5,7 +5,10 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/escpos.dart';
@@ -486,6 +489,84 @@ void main() {
           row('Subtotal', 'Rp 45.000'),
           row('Total', 'Rp 45.000'),
         ],
+      );
+    });
+  });
+
+  // The Windows driver route reads the ticket's text back out of the ESC/POS bytes, and that
+  // reader refuses a picture command. So it is handed the bytes without the logo, and the logo is
+  // drawn from its PNG above the text (`plan/logo-struk-pos/SPEC.md` §7).
+  group('the receipt logo on the Windows driver route', () {
+    Uint8List onePixelPng() => img.encodePng(
+      img.Image(width: 8, height: 4)..clear(img.ColorRgb8(0, 0, 0)),
+    );
+
+    Uint8List receipt() =>
+        formatReceiptEscPos(_sale(), 'Unknown item', _labels, null, true, 32);
+
+    bool hasImage(Uint8List pdf) =>
+        String.fromCharCodes(pdf).contains('/Subtype/Image');
+
+    test('draws the logo picture above the text', () async {
+      final png = onePixelPng();
+      final withLogo = await renderReceiptPdf(
+        escPosBytes: receipt(),
+        columns: 32,
+        pageFormat: _thermalPageFormat,
+        logo: (escpos: Uint8List(0), png: png, width: 256, height: 128),
+      );
+      final without = await renderReceiptPdf(
+        escPosBytes: receipt(),
+        columns: 32,
+        pageFormat: _thermalPageFormat,
+      );
+
+      expect(hasImage(withLogo), isTrue);
+      expect(hasImage(without), isFalse);
+    });
+
+    // A picture the driver route cannot read is no reason to hold the ticket back.
+    test(
+      'a logo picture that cannot be read prints the ticket without it',
+      () async {
+        final bytes = await renderReceiptPdf(
+          escPosBytes: receipt(),
+          columns: 32,
+          pageFormat: _thermalPageFormat,
+          logo: (
+            escpos: Uint8List(0),
+            png: Uint8List.fromList([1, 2, 3]),
+            width: 256,
+            height: 128,
+          ),
+        );
+
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+        expect(hasImage(bytes), isFalse);
+      },
+    );
+
+    // Why the logo never travels inside the bytes this route reads.
+    test('the text reader refuses the bytes with the logo in them', () {
+      final logo = Uint8List.fromList([
+        0x1b, 0x61, 0x01, 0x1d, 0x76, 0x30, 0x00, 0x01, //
+        0x00, 0x01, 0x00, 0xff, 0x1b, 0x61, 0x00,
+      ]);
+      expect(
+        () => parseEscPosPdfLayout(
+          formatReceiptEscPos(
+            _sale(),
+            'Unknown item',
+            _labels,
+            null,
+            true,
+            32,
+            false,
+            6,
+            logo,
+          ),
+        ),
+        throwsA(anything),
       );
     });
   });

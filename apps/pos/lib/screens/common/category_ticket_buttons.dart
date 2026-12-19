@@ -114,6 +114,7 @@ Future<void> printCategoryGroup(
       store: services.store,
       l10n: l10n,
       platform: defaultTargetPlatform,
+      receiptLogo: services.receiptLogo,
     ),
   );
 }

@@ -11,6 +11,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_till_cache_fake.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/print_queue_fake.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
@@ -66,7 +68,11 @@ class MenuHttp implements PublicHttpPort {
     this.shiftStatus = 200,
     this.shiftOpen = true,
     this.notificationUnreadCount = 0,
+    this.receiptLogo,
   });
+
+  /// What the receipt logo read answers: the logo's JSON, or null for "no logo".
+  final Map<String, Object?>? receiptLogo;
 
   final int outletStatus;
   final int shiftStatus;
@@ -130,6 +136,9 @@ class MenuHttp implements PublicHttpPort {
       return held != null ? held.future : _shiftAnswer();
     }
     final path = request.path.split('?').first;
+    if (path == '/api/v1/pos/settings/receipt-logo') {
+      return _answer(200, receiptLogo);
+    }
     if (path == '/api/v1/notifications/unread-count') {
       return _answer(200, {'total': notificationUnreadCount});
     }
@@ -220,6 +229,7 @@ Future<Rig> pumpMenu(
   bool printerUnreadable = false,
   Map<String, String> extraStored = const {},
   bool settle = true,
+  TillCacheStore? tillCacheStore,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -242,6 +252,7 @@ Future<Rig> pumpMenu(
   );
   if (!versionKnown) rig.appInfo.answer = null;
   if (printer != null) rig.printer = printer;
+  rig.tillCacheStore = tillCacheStore;
   await tester.pumpWidget(appWith(rig, http ?? MenuHttp()));
   if (settle) {
     await tester.pumpAndSettle();
@@ -251,6 +262,20 @@ Future<Rig> pumpMenu(
   }
   return rig;
 }
+
+/// A receipt logo's printer command, as the server would send it.
+const _logoCommand = [
+  0x1b,
+  0x61,
+  0x01,
+  0x1d,
+  0x76,
+  0x30,
+  0x00,
+  0x1b,
+  0x61,
+  0x00,
+];
 
 Finder get signOutButton => find.widgetWithText(FilledButton, 'Keluar');
 Finder get confirmSignOut => find.widgetWithText(FilledButton, 'Ya, keluar');
@@ -502,10 +527,103 @@ void main() {
           'columns': 32,
           'autoCutter': false,
           'tearFeedLines': 10,
+          'printLogo': true,
         });
       },
       variant: windows,
     );
+
+    // The device switch for the receipt logo: on until the cashier turns it off, for a printer
+    // that turns the picture into stray characters (`plan/logo-struk-pos/SPEC.md` §5).
+    testWidgets('the logo prints by default, and turning it off saves it', (
+      tester,
+    ) async {
+      final rig = await pumpMenu(tester, extraStored: queueStored);
+
+      final logoSwitch = find.widgetWithText(SwitchListTile, 'Cetak logo');
+      await tester.ensureVisible(logoSwitch);
+      expect(tester.widget<SwitchListTile>(logoSwitch).value, isTrue);
+      await tester.tap(logoSwitch);
+      await tester.pumpAndSettle();
+
+      expect(
+        jsonDecode((await rig.store.read(printerFormatSettingsKey))!),
+        containsPair('printLogo', false),
+      );
+    }, variant: windows);
+
+    // The test page shows whether this printer prints the logo, so it carries the kept one.
+    testWidgets('the test page carries the kept logo right after its start', (
+      tester,
+    ) async {
+      final cache = FakeTillCacheStore();
+      await cache.write(
+        'comp_1',
+        'out_1',
+        TillCache(
+          receiptLogo: TillCachePart(
+            value: POSReceiptLogo(
+              version: 'v1',
+              columns: 32,
+              width: 256,
+              height: 128,
+              escpos: base64Encode(_logoCommand),
+              png: 'iVBO',
+            ),
+            savedAt: DateTime.utc(2026, 9, 20),
+          ),
+        ),
+      );
+      final rig = await pumpMenu(
+        tester,
+        extraStored: queueStored,
+        tillCacheStore: cache,
+      );
+      rig.printQueue.queues.add(epson);
+
+      await tester.ensureVisible(find.text('Cetak halaman tes'));
+      await tester.tap(find.text('Cetak halaman tes'));
+      await tester.pumpAndSettle();
+
+      final bytes = rig.printQueue.rawPrinted.single.bytes;
+      expect(bytes.sublist(4, 4 + _logoCommand.length), _logoCommand);
+    }, variant: windows);
+
+    // The kept dots are for one paper width: a new width asks for its own.
+    testWidgets('choosing another width reads the logo for it', (tester) async {
+      final http = MenuHttp(
+        receiptLogo: {
+          'version': 'v2',
+          'columns': 48,
+          'width': 384,
+          'height': 128,
+          'escpos': base64Encode(_logoCommand),
+          'png': 'iVBO',
+        },
+      );
+      final cache = FakeTillCacheStore();
+      await pumpMenu(
+        tester,
+        http: http,
+        extraStored: queueStored,
+        tillCacheStore: cache,
+      );
+
+      await tester.ensureVisible(find.text('32 karakter').first);
+      await tester.tap(find.text('32 karakter').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('48 karakter').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        http.calls.map((c) => c.path),
+        contains('/api/v1/pos/settings/receipt-logo?columns=48'),
+      );
+      expect(
+        (await cache.read('comp_1', 'out_1')).receiptLogo?.value?.columns,
+        48,
+      );
+    }, variant: windows);
 
     testWidgets('hides the tear margin for a printer that cuts its own paper', (
       tester,

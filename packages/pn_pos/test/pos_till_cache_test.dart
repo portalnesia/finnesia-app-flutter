@@ -239,6 +239,48 @@ void main() {
     });
   });
 
+  // The receipt logo as the server last answered it. "No logo" is an answer too (a kept null), and
+  // must replace a logo kept before: a company that turned the logo off must not keep printing it.
+  group('receipt logo part', () {
+    const logo = POSReceiptLogo(
+      version: 'v1',
+      columns: 32,
+      width: 256,
+      height: 128,
+      escpos: 'AA==',
+      png: 'AA==',
+    );
+
+    test('withParts carries the logo', () {
+      final next = const TillCache().withParts(
+        TillCache(receiptLogo: TillCachePart(value: logo, savedAt: at)),
+      );
+      expect(next.receiptLogo?.value, logo);
+      expect(next.isEmpty, isFalse);
+    });
+
+    test('a kept "no logo" replaces the logo kept before', () {
+      final kept = TillCache(
+        receiptLogo: TillCachePart(value: logo, savedAt: at),
+      );
+      final next = kept.withParts(
+        TillCache(receiptLogo: TillCachePart(value: null, savedAt: at)),
+      );
+      expect(next.receiptLogo, isNotNull);
+      expect(next.receiptLogo!.value, isNull);
+    });
+
+    test('another part written leaves the logo alone', () {
+      final kept = TillCache(
+        receiptLogo: TillCachePart(value: logo, savedAt: at),
+      );
+      final next = kept.withParts(
+        TillCache(stock: TillCachePart(value: const {'a': 1}, savedAt: at)),
+      );
+      expect(next.receiptLogo?.value, logo);
+    });
+  });
+
   group('TillCache.withParts', () {
     test('takes the parts given and keeps the rest', () {
       final later = at.add(const Duration(hours: 1));

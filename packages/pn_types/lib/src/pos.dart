@@ -457,6 +457,27 @@ abstract class POSPreferences with _$POSPreferences {
       _$POSPreferencesFromJson(json);
 }
 
+/// The company's receipt logo already turned into printer dots for one paper width.
+///
+/// Ported from `POSReceiptLogo` in `packages/types/src/pos.ts`. [escpos] is the complete command
+/// (centring included) to paste after the ticket start; [png] is the same 1-bit picture, one pixel
+/// per dot, for the Windows driver route. Both are base64. [version] changes whenever the file, the
+/// columns or the server's renderer change.
+@freezed
+abstract class POSReceiptLogo with _$POSReceiptLogo {
+  const factory POSReceiptLogo({
+    required String version,
+    required int columns,
+    required int width,
+    required int height,
+    required String escpos,
+    required String png,
+  }) = _POSReceiptLogo;
+
+  factory POSReceiptLogo.fromJson(Map<String, dynamic> json) =>
+      _$POSReceiptLogoFromJson(json);
+}
+
 /// One payment row as the checkout payload carries it.
 ///
 /// Ported from `POSTenderDTO` in `packages/types/src/pos.ts`. `accountId` is

@@ -188,6 +188,7 @@ const _defaultCustomer = 'default_customer';
 const _preferences = 'preferences';
 const _salesCommission = 'sales_commission';
 const _salesPeople = 'sales_people';
+const _receiptLogo = 'receipt_logo';
 
 List<(String, DateTime, String)> _rowsOf(TillCache parts) => [
   if (parts.categories case final p?)
@@ -204,6 +205,9 @@ List<(String, DateTime, String)> _rowsOf(TillCache parts) => [
     (_salesCommission, p.savedAt, jsonEncode(p.value)),
   if (parts.salesPeople case final p?)
     (_salesPeople, p.savedAt, jsonEncode(p.value)),
+  // A null logo is kept as JSON `null`: the server said there is none.
+  if (parts.receiptLogo case final p?)
+    (_receiptLogo, p.savedAt, jsonEncode(p.value)),
 ];
 
 /// [cache] with the part [row] holds, or unchanged when the row cannot be read: a part another
@@ -236,6 +240,11 @@ TillCache _withRow(TillCache cache, Map<String, Object?> row) {
       _salesCommission => cache.copyWith(salesCommission: part(json as bool)),
       _salesPeople => cache.copyWith(
         salesPeople: part(_list(json, Contact.fromJson)),
+      ),
+      _receiptLogo => cache.copyWith(
+        receiptLogo: part<POSReceiptLogo?>(
+          json == null ? null : POSReceiptLogo.fromJson(_map(json)),
+        ),
       ),
       _ => cache,
     };
