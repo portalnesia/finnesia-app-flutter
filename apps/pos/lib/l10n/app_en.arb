@@ -426,7 +426,7 @@
   "receiptPrint": "Print receipt",
   "receiptSent": "Receipt sent to the printer",
   "receiptLoadFailed": "The receipt could not be loaded. Try again.",
-  "receiptPaymentMethod": "Payment Method",
+  "receiptPaymentMethod": "Method",
   "receiptVoided": "*** TRANSACTION VOIDED ***",
   "billPrint": "Print Bill",
   "billTitle": "BILL - NOT PAID",

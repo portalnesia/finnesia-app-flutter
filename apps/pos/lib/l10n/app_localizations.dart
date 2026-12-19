@@ -1738,7 +1738,7 @@ abstract class L10n {
   /// No description provided for @receiptPaymentMethod.
   ///
   /// In id, this message translates to:
-  /// **'Metode Pembayaran'**
+  /// **'Metode'**
   String get receiptPaymentMethod;
 
   /// No description provided for @receiptVoided.

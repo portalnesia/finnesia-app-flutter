@@ -979,7 +979,7 @@ class L10nId extends L10n {
   String get receiptLoadFailed => 'Struk belum bisa dimuat. Coba lagi.';
 
   @override
-  String get receiptPaymentMethod => 'Metode Pembayaran';
+  String get receiptPaymentMethod => 'Metode';
 
   @override
   String get receiptVoided => '*** TRANSAKSI DIBATALKAN ***';

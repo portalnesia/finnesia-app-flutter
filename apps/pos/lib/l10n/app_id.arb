@@ -464,7 +464,7 @@
   "receiptPrint": "Cetak struk",
   "receiptSent": "Struk terkirim ke printer",
   "receiptLoadFailed": "Struk belum bisa dimuat. Coba lagi.",
-  "receiptPaymentMethod": "Metode Pembayaran",
+  "receiptPaymentMethod": "Metode",
   "receiptVoided": "*** TRANSAKSI DIBATALKAN ***",
   "billPrint": "Cetak Tagihan",
   "billTitle": "TAGIHAN - BELUM DIBAYAR",

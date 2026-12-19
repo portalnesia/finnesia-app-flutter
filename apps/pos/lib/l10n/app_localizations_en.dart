@@ -985,7 +985,7 @@ class L10nEn extends L10n {
   String get receiptLoadFailed => 'The receipt could not be loaded. Try again.';
 
   @override
-  String get receiptPaymentMethod => 'Payment Method';
+  String get receiptPaymentMethod => 'Method';
 
   @override
   String get receiptVoided => '*** TRANSACTION VOIDED ***';

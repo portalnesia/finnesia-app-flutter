@@ -99,8 +99,18 @@ pw.Widget _logoWidget(PrintLogo logo, WindowsPrintMetrics metrics) {
   final width = printed < metrics.availableWidth
       ? printed
       : metrics.availableWidth;
-  return pw.Center(child: pw.Image(pw.MemoryImage(logo.png), width: width));
+  // One empty line under the picture, as the ESC/POS logo leaves one, so the title does not
+  // touch it.
+  return pw.Column(
+    children: [
+      pw.Center(child: pw.Image(pw.MemoryImage(logo.png), width: width)),
+      _blankLine(metrics),
+    ],
+  );
 }
+
+pw.Widget _blankLine(WindowsPrintMetrics metrics) =>
+    pw.SizedBox(height: metrics.fontSize * 1.2);
 
 pw.Widget _lineWidget(
   EscPosPdfLine line, {
@@ -109,7 +119,7 @@ pw.Widget _lineWidget(
   required _WindowsPrintFonts fonts,
 }) {
   if (line.text.isEmpty) {
-    return pw.SizedBox(height: metrics.fontSize * 1.2);
+    return _blankLine(metrics);
   }
 
   final (alignment, textAlignment, width) = switch (line.alignment) {
