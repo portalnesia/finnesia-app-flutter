@@ -107,8 +107,8 @@ dipakai produksi; port langsung dari sana. Detail: `.claude/rules/cross-repo.md`
 
 | Lapisan | Teknologi |
 | ------- | --------- |
-| Bahasa | **Dart 3.13.3** |
-| Framework | **Flutter 3.47.4** stable |
+| Bahasa | **Dart 3.14.3** |
+| Framework | **Flutter 3.50.3** stable |
 | Target | **Android** (arm64 + armv7 wajib; x86_64 untuk emulator) untuk dirilis. **Windows** dipakai untuk pengembangan dan pengujian harian, dan build `--debug`-nya terverifikasi — tapi jalur distribusinya belum ada (`.claude/rules/windows.md`). |
 | Monorepo | **Dart pub workspaces** — `dart pub get` di root menyelesaikan semuanya |
 | Logika POS | `packages/pn_pos` — **tanpa Flutter**, diuji dengan `dart test` |
@@ -117,16 +117,16 @@ dipakai produksi; port langsung dari sana. Detail: `.claude/rules/cross-repo.md`
 | HTTP | bearer token ke host tenant |
 | Test | **TDD unit test** (`dart test` / `flutter test`). Dependency eksternal di-mock lewat port |
 
-### 3.1 Toolchain Android yang di-pin Flutter 3.47.4
+### 3.1 Toolchain Android yang di-pin Flutter 3.50.3
 
 Dibaca dari `packages/flutter_tools/lib/src/android/gradle_utils.dart` dan
 `packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt`:
 
 | Konstanta | Nilai |
 | --------- | ----- |
-| Gradle | `9.3.1` |
-| AGP | `9.1.0` |
-| Kotlin | `2.4.0` |
+| Gradle | `9.5.0` |
+| AGP | `9.3.1` |
+| Kotlin | `2.4.20` |
 | compileSdk / targetSdk | `36` |
 | minSdk | `24` |
 | ndkVersion | **`28.2.13676358`** |
@@ -140,7 +140,7 @@ Dibaca dari `packages/flutter_tools/lib/src/android/gradle_utils.dart` dan
 
 ### 3.2 Java — biarkan `JAVA_HOME` apa adanya
 
-Flutter memakai Gradle 9.3.1, yang mendukung JDK 25, dan `flutter doctor` justru otomatis
+Flutter memakai Gradle 9.5.0, yang mendukung JDK 25, dan `flutter doctor` justru otomatis
 memilih JBR Android Studio.
 
 **Tidak ada tindakan.** Biarkan `JAVA_HOME` menunjuk Liberica JDK 17.
