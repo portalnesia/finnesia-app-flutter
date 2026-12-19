@@ -39,8 +39,8 @@ Ini monorepo **Dart pub workspace**: satu `dart pub get` di root menyelesaikan s
 
 | Alat | Versi | Catatan |
 | ---- | ----- | ------- |
-| **Flutter** | **`3.47.4` stable** (membawa Dart `3.13.3`) | Di-pin. Workflow di `.github/workflows/` memakai versi yang sama; versi lain mem-pin Gradle/AGP/Kotlin/NDK yang berbeda |
-| **JDK** | 17 | JDK yang lebih baru (mis. JBR Android Studio) juga jalan: Gradle 9.3.1 mendukungnya |
+| **Flutter** | **`3.50.3` stable** (membawa Dart `3.14.3`) | Di-pin. Workflow di `.github/workflows/` memakai versi yang sama; versi lain mem-pin Gradle/AGP/Kotlin/NDK yang berbeda |
+| **JDK** | 17 | JDK yang lebih baru (mis. JBR Android Studio) juga jalan: Gradle 9.5.0 mendukungnya |
 | **Android SDK** | platform **36**, build-tools, **NDK `28.2.13676358`** | Lihat "Memasang NDK" di bawah |
 | **Git** | — | — |
 | **adb** | dari `platform-tools` | Harus ada di `PATH` |
@@ -53,12 +53,12 @@ Versi minimum Android untuk **menjalankan** app: **Android 12 (API 31)**. Ini `m
 
 > [!IMPORTANT]
 > **`flutter doctor` hijau tidak berarti build akan jalan.** Ia memeriksa *keberadaan* toolchain, bukan
-> kecocokan versi yang dibutuhkan Flutter 3.47.4. NDK tidak pernah disebutnya. Kalau build pertama gagal,
+> kecocokan versi yang dibutuhkan Flutter 3.50.3. NDK tidak pernah disebutnya. Kalau build pertama gagal,
 > lihat [Troubleshooting](#troubleshooting).
 
 ### Memasang NDK
 
-Flutter 3.47.4 mewajibkan NDK `28.2.13676358`. Tanpa itu **setiap** build Android gagal, bukan hanya yang
+Flutter 3.50.3 mewajibkan NDK `28.2.13676358`. Tanpa itu **setiap** build Android gagal, bukan hanya yang
 butuh kode native.
 
 ```bash

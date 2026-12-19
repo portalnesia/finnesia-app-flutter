@@ -90,8 +90,8 @@ on:
 # `windows-pos.yml`, agar kedua publisher boleh build paralel tanpa berebut draft yang sama.
 
 env:
-  FLUTTER_VERSION: "3.47.4"
-  # Harus sama dengan `ndkVersion` yang di-pin Flutter 3.47.4. Kalau tidak, Gradle
+  FLUTTER_VERSION: "3.50.3"
+  # Harus sama dengan `ndkVersion` yang di-pin Flutter 3.50.3. Kalau tidak, Gradle
   # gagal dengan "Package ndk not found" — dan `flutter doctor` tidak memberi tahu,
   # karena doctor memeriksa keberadaan toolchain, bukan kecocokan versinya.
   NDK_VERSION: "28.2.13676358"

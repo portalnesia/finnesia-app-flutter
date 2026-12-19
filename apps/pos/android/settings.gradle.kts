@@ -19,7 +19,7 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.1.0" apply false
+    id("com.android.application") version "9.3.1" apply false
     // START: FlutterFire Configuration
     // 4.3.15 is not enough for Crashlytics Gradle plugin 3, which hard-fails with
     // "requires Google-Services 4.4.1 and above". 4.5.0 is the current release.
@@ -32,7 +32,7 @@ plugins {
     // dependency (verified by unzipping the jars: 2.8.1 has the symbol, 3.0.8 does not).
     id("com.google.firebase.crashlytics") version("3.0.8") apply false
     // END: FlutterFire Configuration
-    id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.20" apply false
 }
 
 include(":app")
