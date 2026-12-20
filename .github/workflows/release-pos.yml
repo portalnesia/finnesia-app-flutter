@@ -203,7 +203,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       # Default action adalah `tools platform-tools`, dan paket `tools` sudah tidak ada di
       # repository Android SDK modern, jadi `sdkmanager tools` gagal exit 1 sebelum memasang
