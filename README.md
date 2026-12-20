@@ -40,7 +40,7 @@ Ini monorepo **Dart pub workspace**: satu `dart pub get` di root menyelesaikan s
 | Alat | Versi | Catatan |
 | ---- | ----- | ------- |
 | **Flutter** | **`3.50.3` stable** (membawa Dart `3.14.3`) | Di-pin. Workflow di `.github/workflows/` memakai versi yang sama; versi lain mem-pin Gradle/AGP/Kotlin/NDK yang berbeda |
-| **JDK** | 17 | JDK yang lebih baru (mis. JBR Android Studio) juga jalan: Gradle 9.5.0 mendukungnya |
+| **JDK** | **21** atau lebih baru (mis. JBR Android Studio) | JDK 17 gagal di build release: lint AGP 9.3.1 memanggil API Java 21 (`List.removeLast()`). Kode tetap dikompilasi ke target Java 17 |
 | **Android SDK** | platform **36**, build-tools, **NDK `28.2.13676358`** | Lihat "Memasang NDK" di bawah |
 | **Git** | — | — |
 | **adb** | dari `platform-tools` | Harus ada di `PATH` |

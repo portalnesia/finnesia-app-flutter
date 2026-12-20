@@ -138,12 +138,18 @@ Dibaca dari `packages/flutter_tools/lib/src/android/gradle_utils.dart` dan
 > Perbaikannya ada di `plan/scaffold/00-environment.md` §3 dan §4 — jangan dihapus dari
 > `android/gradle.properties`.
 
-### 3.2 Java — biarkan `JAVA_HOME` apa adanya
+### 3.2 Java — JDK 21 untuk menjalankan Gradle
 
-Flutter memakai Gradle 9.5.0, yang mendukung JDK 25, dan `flutter doctor` justru otomatis
-memilih JBR Android Studio.
+Lint AGP 9.3.1 (`lintVitalAnalyzeRelease`, ikut jalan di setiap build release) memanggil
+`List.removeLast()`, API Java 21. Dengan JDK 17 build release gagal `NoSuchMethodError` di
+tengah lint plugin (terbukti di CI pada upgrade Flutter 3.50). Build debug tidak menjalankan
+lint itu, jadi JDK 17 tidak ketahuan sampai build release.
 
-**Tidak ada tindakan.** Biarkan `JAVA_HOME` menunjuk Liberica JDK 17.
+- Workflow memasang `java-version: "21"`.
+- Lokal: arahkan `JAVA_HOME` ke JDK 21+ (JBR Android Studio memenuhi; Gradle 9.5.0 mendukung
+  sampai JDK 25).
+- Target compile tetap Java 17 (`VERSION_17` / `JVM_17` di `app/build.gradle.kts`); yang
+  naik hanya JDK yang menjalankan Gradle.
 
 ---
 
