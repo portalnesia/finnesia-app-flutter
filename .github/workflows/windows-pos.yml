@@ -75,7 +75,7 @@ on:
 # `release-pos.yml`, agar update ke draft release yang sama tidak berpacu.
 
 env:
-  FLUTTER_VERSION: "3.47.4"
+  FLUTTER_VERSION: "3.50.3"
   FINNESIA_POS_WINDOWS_APP_SDK_VERSION: "1.7.250909003"
   FINNESIA_POS_CPPWINRT_VERSION: "2.0.250303.1"
   # Partner Center: Package/Identity/Name. Sama dengan `msix_config: identity_name` di

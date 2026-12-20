@@ -71,7 +71,7 @@ Alurnya: `PO → PM → senior → developer`.
 
 ## Tech Stack
 
-Dart 3.13.3 · Flutter 3.47.4 stable · Dart pub workspaces · Android (arm64, armv7, x86_64
+Dart 3.14.3 · Flutter 3.50.3 stable · Dart pub workspaces · Android (arm64, armv7, x86_64
 emulator) untuk dirilis · Windows untuk pengembangan harian — folder `apps/pos/windows/` ada dan
 **jangan dihapus** · `sqflite` untuk antrian offline · `universal_ble` untuk
 printer BLE · TDD unit test, dependency eksternal di-mock lewat port.

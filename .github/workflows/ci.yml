@@ -29,8 +29,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Harus sama dengan pin Flutter 3.47.4 (`gradle_utils.dart`).
-  FLUTTER_VERSION: "3.47.4"
+  # Harus sama dengan pin Flutter 3.50.3 (`gradle_utils.dart`).
+  FLUTTER_VERSION: "3.50.3"
 
 jobs:
   verify:
@@ -41,8 +41,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Pin versi, jangan `channel: stable`: template Flutter 3.47.4 mengunci
-      # Gradle 9.3.1 / AGP 9.1.0 / Kotlin 2.4.0 / NDK 28.2.13676358. Flutter yang
+      # Pin versi, jangan `channel: stable`: template Flutter 3.50.3 mengunci
+      # Gradle 9.5.0 / AGP 9.3.1 / Kotlin 2.4.20 / NDK 28.2.13676358. Flutter yang
       # lebih baru mem-pin set lain, dan CI akan berbeda dari mesin developer tanpa
       # ada yang menyadarinya.
       - name: Setup Flutter
