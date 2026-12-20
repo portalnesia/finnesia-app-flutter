@@ -649,15 +649,28 @@ class _VersionLineState extends State<_VersionLine> {
           onTap: _onTap,
           child: SizedBox(
             height: PnTouch.min,
-            child: Center(
-              child: Text(
-                known == null
-                    ? l10n.menuVersionUnknown
-                    : l10n.menuVersion(known.version, known.build),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall!
-                    .copyWith(color: context.pn.inkMuted),
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Drawn here only so this store release keeps the glyph: a release keeps just
+                // the icon glyphs it draws, and the clinic till's visit button that needs this
+                // one arrives in a Shorebird patch (plan rekam-medis, SPEC-FLUTTER §3). Remove
+                // it once that button is released.
+                Icon(
+                  Icons.event_available_outlined,
+                  size: 12,
+                  color: context.pn.inkMuted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  known == null
+                      ? l10n.menuVersionUnknown
+                      : l10n.menuVersion(known.version, known.build),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall!
+                      .copyWith(color: context.pn.inkMuted),
+                ),
+              ],
             ),
           ),
         );

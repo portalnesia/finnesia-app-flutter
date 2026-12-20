@@ -658,6 +658,12 @@ Shorebird sendiri, aktif setelah restart app berikutnya. Hanya kode Dart yang bi
 tetap wajib lewat rilis native; guard di §4.1.1 menolaknya lebih awal jika tercampur. Shorebird
 **tidak pernah** aktif di build debug/profile — patch OTA murni fitur build release.
 
+**Ikon Material baru di patch.** Build rilis hanya menyimpan glyph MaterialIcons yang dipakai kode
+saat itu (pemangkasan ikon). Ikon yang baru dipakai di patch tidak punya glyph di tablet dan tampil
+kotak kosong. Karena itu ikon yang akan dipakai patch sudah harus tergambar di suatu tempat oleh
+**rilis native** sebelum patch itu (contoh: ikon Kunjungan klinik di baris versi Menu), lalu dihapus
+dari tempat itu setelah layar aslinya dirilis.
+
 Tag yang sama juga memicu `shorebird-patch-windows.yml`, yang mengirim patch Windows x64 ke
 baseline Windows dengan release version yang sama. Jika baseline Windows untuk versi dasar itu
 belum dirilis, job Windows gagal sendiri dan tidak membatalkan patch Android; buat dahulu rilis
