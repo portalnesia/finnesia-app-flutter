@@ -56,6 +56,11 @@ class TillCopy {
     _kept = stored.withParts(_kept);
   }
 
+  /// [contact] without what identifies the person: the tablet is shared, and nothing offline reads
+  /// these.
+  static Contact _withoutIdentity(Contact contact) =>
+      contact.copyWith(birthDate: null, gender: null, identityNumber: null);
+
   /// Keeps the parts given, stamped now, in memory and in the store. Never throws (the store's
   /// contract); nothing once [close]d.
   Future<void> keep({
@@ -67,6 +72,7 @@ class TillCopy {
     POSPreferences? preferences,
     bool? salesCommission,
     List<Contact>? salesPeople,
+    bool? activitySchedule,
   }) async {
     final store = this.store;
     if (store == null || !_usable || _closed) return;
@@ -77,11 +83,14 @@ class TillCopy {
       categories: part(categories),
       products: part(products),
       stock: part(stock),
-      customers: part(customers),
-      defaultCustomer: part(defaultCustomer),
+      customers: part(customers?.map(_withoutIdentity).toList()),
+      defaultCustomer: part(
+        defaultCustomer == null ? null : _withoutIdentity(defaultCustomer),
+      ),
       preferences: part(preferences),
       salesCommission: part(salesCommission),
-      salesPeople: part(salesPeople),
+      salesPeople: part(salesPeople?.map(_withoutIdentity).toList()),
+      activitySchedule: part(activitySchedule),
     );
     _kept = _kept.withParts(parts);
     await store.write(companyId, outletId, parts);

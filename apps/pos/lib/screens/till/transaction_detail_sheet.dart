@@ -17,8 +17,10 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/customer_picker_dialog.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
+import 'package:pos/screens/till/activity_picker_sheet.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/sales_picker_sheet.dart';
+import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -51,6 +53,7 @@ Future<void> showTransactionDetailSheet(
   required PromotionPermissions permissions,
   ValueListenable<bool>? salesOn,
   SalesPickerController? salesPicker,
+  ActivityItemsController? visits,
 }) => showPosSheet<void>(
   context,
   heightFactor: 0.9,
@@ -64,6 +67,7 @@ Future<void> showTransactionDetailSheet(
       permissions: permissions,
       salesOn: salesOn,
       salesPicker: salesPicker,
+      visits: visits,
     ),
   ),
 );
@@ -76,6 +80,7 @@ class TransactionDetailSheet extends StatefulWidget {
     required this.permissions,
     this.salesOn,
     this.salesPicker,
+    this.visits,
   });
 
   final TransactionDetailController controller;
@@ -90,6 +95,10 @@ class TransactionDetailSheet extends StatefulWidget {
 
   /// Where the salesperson is searched. Null: the picker cannot be opened.
   final SalesPickerController? salesPicker;
+
+  /// Today's visits. The field is drawn while the till offers them, and stays while the sale
+  /// carries one.
+  final ActivityItemsController? visits;
 
   @override
   State<TransactionDetailSheet> createState() => _TransactionDetailSheetState();
@@ -135,6 +144,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
         cart,
         ?permissions.changes,
         ?widget.salesOn,
+        ?widget.visits,
       ]),
       builder: (context, _) {
         final detail = controller.detail;
@@ -170,6 +180,24 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                       onOpen: widget.salesPicker == null
                           ? null
                           : () => _openSalesPicker(context),
+                    ),
+                  ],
+                  if ((widget.visits?.isOn ?? false) ||
+                      detail.activityItemId.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _SectionLabel(l10n.visit),
+                    const SizedBox(height: 8),
+                    _VisitField(
+                      detail: detail,
+                      onOpen: (widget.visits?.isOn ?? false)
+                          ? () => chooseVisit(
+                              context,
+                              visits: widget.visits!,
+                              detail: controller,
+                              salesOn: widget.salesOn?.value ?? false,
+                            )
+                          : null,
+                      onClear: controller.removeActivityItem,
                     ),
                   ],
                   if (picker.show) ...[
@@ -380,6 +408,70 @@ class _SalesField extends StatelessWidget {
                 ),
               ),
               Icon(Icons.arrow_drop_down, color: pn.inkMuted),
+              const SizedBox(width: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The visit the sale is paid for, the customer field's twin.
+class _VisitField extends StatelessWidget {
+  const _VisitField({
+    required this.detail,
+    required this.onOpen,
+    required this.onClear,
+  });
+
+  final TransactionDetail detail;
+
+  /// Null while the till does not offer visits: the one on the sale can still be taken off.
+  final VoidCallback? onOpen;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final chosen = detail.activityItemId.isNotEmpty;
+
+    return Material(
+      color: pn.surfaceMuted,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PnRadius.control),
+        side: BorderSide(color: pn.border),
+      ),
+      child: InkWell(
+        key: const Key('visit-field'),
+        onTap: onOpen,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: PnTouch.primary),
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  chosen
+                      ? (detail.activityItemLabel ?? l10n.visitChosen)
+                      : l10n.visitChoose,
+                  style: chosen
+                      ? theme.titleSmall
+                      : theme.bodyMedium!.copyWith(color: pn.inkMuted),
+                ),
+              ),
+              if (chosen)
+                IconButton(
+                  key: const Key('visit-clear'),
+                  onPressed: onClear,
+                  tooltip: l10n.visitRemove,
+                  icon: const Icon(Icons.close),
+                ),
+              if (onOpen != null)
+                Icon(Icons.arrow_drop_down, color: pn.inkMuted),
               const SizedBox(width: 8),
             ],
           ),

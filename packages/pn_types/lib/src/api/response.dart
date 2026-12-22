@@ -25,6 +25,9 @@ abstract class PaginationMeta with _$PaginationMeta {
     @JsonKey(name: 'page_size') int? pageSize,
     int? page,
     int? total,
+
+    /// `GET /pos/activity-items` only: the items of the whole day without a sale.
+    @JsonKey(name: 'unpaid_count') int? unpaidCount,
   }) = _PaginationMeta;
 
   factory PaginationMeta.fromJson(Map<String, dynamic> json) =>

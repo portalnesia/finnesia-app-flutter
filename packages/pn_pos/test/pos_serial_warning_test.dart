@@ -90,6 +90,14 @@ void main() {
       expect(bySale.keys, ['sale_1', 'sale_3']);
       expect(bySale['sale_3']!.clientRef, 'r3');
     });
+
+    test('leaves out a sale that only lost its activity link', () {
+      final linkOnly = entry('r1', saleId: 'sale_1').copyWith(
+        warnings: const [],
+        activityLinkWarning: 'activity_item_closed',
+      );
+      expect(serialWarningsBySale([linkOnly]), isEmpty);
+    });
   });
 
   group('the fake store', () {
@@ -125,6 +133,8 @@ void main() {
     test('survives a JSON round trip, as the SQLite store keeps it', () {
       final e = entry('r1', saleId: 'sale_1');
       expect(SerialWarningEntry.fromJson(e.toJson()), e);
+      final link = e.copyWith(activityLinkWarning: 'activity_item_closed');
+      expect(SerialWarningEntry.fromJson(link.toJson()), link);
     });
   });
 }

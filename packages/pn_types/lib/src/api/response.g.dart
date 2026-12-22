@@ -13,6 +13,7 @@ _PaginationMeta _$PaginationMetaFromJson(Map<String, dynamic> json) =>
       pageSize: (json['page_size'] as num?)?.toInt(),
       page: (json['page'] as num?)?.toInt(),
       total: (json['total'] as num?)?.toInt(),
+      unpaidCount: (json['unpaid_count'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$PaginationMetaToJson(_PaginationMeta instance) =>
@@ -22,6 +23,7 @@ Map<String, dynamic> _$PaginationMetaToJson(_PaginationMeta instance) =>
       'page_size': instance.pageSize,
       'page': instance.page,
       'total': instance.total,
+      'unpaid_count': instance.unpaidCount,
     };
 
 _ResponseData<R> _$ResponseDataFromJson<R>(

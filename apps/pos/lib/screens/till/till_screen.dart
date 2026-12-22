@@ -25,7 +25,9 @@ import 'package:pn_pos/src/pos_serial_cache.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/api/api_error.dart';
+import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
+import 'package:pn_types/src/api/endpoints/features.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/endpoints/products.dart';
 import 'package:pn_types/src/api/transport.dart';
@@ -50,6 +52,8 @@ import 'package:pos/screens/common/serial_warnings.dart' show formatSerialCount;
 import 'package:pos/screens/payment/done_screen.dart';
 import 'package:pos/screens/payment/payment_screen.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
+import 'package:pn_types/src/company_feature.dart';
+import 'package:pos/screens/till/activity_picker_sheet.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/held_orders_sheet.dart';
 import 'package:pos/screens/till/hold_dialogs.dart';
@@ -61,6 +65,7 @@ import 'package:pos/screens/till/quick_product_sheet.dart';
 import 'package:pos/screens/till/serial_number_sheet.dart';
 import 'package:pos/screens/till/split_bill_sheet.dart';
 import 'package:pos/queue/queue_sync.dart';
+import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/cart_parking.dart';
 import 'package:pos/till/catalog_controller.dart';
@@ -127,6 +132,14 @@ class _TillScreenState extends State<TillScreen> {
   TillRefresh? _tillRefresh;
   SalesCommissionFeature? _salesFeature;
   SalesPickerController? _salesPicker;
+  ActivityItemsController? _visits;
+  Future<List<CompanyFeature>>? _featuresRead;
+
+  /// One request for the add-ons when several parts ask for them at the same moment.
+  Future<List<CompanyFeature>> _companyFeatures(ApiClient client) =>
+      _featuresRead ??= FeaturesApi.company
+          .call(client)
+          .whenComplete(() => _featuresRead = null);
   Timer? _minute;
 
   /// The company's POS settings in use: the gate's, until a refresh reads them again.
@@ -184,10 +197,20 @@ class _TillScreenState extends State<TillScreen> {
     final salesFeature = SalesCommissionFeature(
       api: services.client,
       copy: copy,
+      load: () => _companyFeatures(services.client),
     );
     _salesFeature = salesFeature;
     _salesPicker = SalesPickerController(client: services.client, copy: copy);
     unawaited(salesFeature.read(now: DateTime.now()));
+    final visits = ActivityItemsController(
+      api: services.client,
+      outletId: outletId,
+      copy: copy,
+      loadFeatures: () => _companyFeatures(services.client),
+      now: _deviceNow,
+    );
+    _visits = visits;
+    unawaited(visits.refresh());
     final cart = CartController(
       analytics: services.analytics,
       preferences: _preferences,
@@ -345,6 +368,8 @@ class _TillScreenState extends State<TillScreen> {
       // So does the receipt logo, which is not a part the cashier is told about: a ticket without
       // it still prints.
       unawaited(services.receiptLogo.refresh());
+      // Nor the visit count: a read that fails keeps what the button shows.
+      unawaited(_visits?.refresh());
       // The settings first, then the customers: a new default customer is the one read.
       final settings = _readPart(() async {
         final next = await PosApi.settingsGet(client);
@@ -452,6 +477,7 @@ class _TillScreenState extends State<TillScreen> {
   /// Sales went out from the queue: their stock and their numbers left the outlet.
   void _onSalesSent() {
     _refreshSerials();
+    unawaited(_visits?.refreshCount());
     unawaited(_catalog?.refreshStock());
   }
 
@@ -596,6 +622,7 @@ class _TillScreenState extends State<TillScreen> {
     _access?.removeListener(_applyAccess);
     _access?.dispose();
     _salesPicker?.dispose();
+    _visits?.dispose();
     _salesFeature?.dispose();
     _search.dispose();
     _hold?.dispose();
@@ -1100,6 +1127,9 @@ class _TillScreenState extends State<TillScreen> {
         return;
     }
 
+    // Queued or posted, the visit it paid for is no longer waiting.
+    unawaited(_visits?.refreshCount());
+
     if (part == null) {
       // Before the cart is cleared, not after: emptying the cart makes the hold controller forget
       // which basket it was a copy of, and the paid one would stay in the queue to be sold again.
@@ -1378,6 +1408,7 @@ class _TillScreenState extends State<TillScreen> {
                     serial: _serialSupport,
                     salesOn: _salesFeature?.isOn,
                     salesPicker: _salesPicker,
+                    visits: _visits,
                     payBlockedReason: cart.lines.isEmpty
                         ? null
                         : _payBlockedReason(cart.lines),
@@ -1402,6 +1433,7 @@ class _TillScreenState extends State<TillScreen> {
                 serial: () => _serialSupport,
                 salesOn: _salesFeature?.isOn,
                 salesPicker: _salesPicker,
+                visits: _visits,
                 payBlockedReason: () =>
                     cart.lines.isEmpty ? null : _payBlockedReason(cart.lines),
               ),
@@ -1518,6 +1550,37 @@ class _TillScreenState extends State<TillScreen> {
                             ),
                           )
                         : const SizedBox.shrink(),
+                  ),
+                  ListenableBuilder(
+                    listenable: _visits!,
+                    builder: (context, _) {
+                      final visits = _visits!;
+                      if (!visits.isOn) return const SizedBox.shrink();
+                      final count = visits.unpaidCount;
+                      return Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: _HeaderButton(
+                          key: const Key('visits-button'),
+                          label: count == 0
+                              ? l10n.visit
+                              : l10n.visitCount(count),
+                          icon: Icons.event_available_outlined,
+                          iconOnly: !wide,
+                          badge: count == 0 ? null : '$count',
+                          onPressed: () => chooseVisit(
+                            context,
+                            visits: visits,
+                            detail: _detail!,
+                            salesOn: _salesFeature?.isOn.value ?? false,
+                            // The cart that names the visit is behind the bar here.
+                            onPicked: wide
+                                ? null
+                                : (visit) =>
+                                      _report(l10n.visitBilledTo(visit.label)),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 8),
                   ListenableBuilder(
@@ -1753,6 +1816,7 @@ class _SummaryBar extends StatelessWidget {
     required this.payBlockedReason,
     this.salesOn,
     this.salesPicker,
+    this.visits,
   });
 
   /// The serial sync, when there is one: the sheet's rows of numbers and the Pay gate follow it.
@@ -1765,6 +1829,7 @@ class _SummaryBar extends StatelessWidget {
   /// The sales commission add-on and its picker, for the cart sheet this bar opens.
   final ValueListenable<bool>? salesOn;
   final SalesPickerController? salesPicker;
+  final ActivityItemsController? visits;
 
   final CartController cart;
   final TransactionDetailController detail;
@@ -1805,6 +1870,7 @@ class _SummaryBar extends StatelessWidget {
                 serial: serial(),
                 salesOn: salesOn,
                 salesPicker: salesPicker,
+                visits: visits,
                 payBlockedReason: payBlockedReason(),
                 onMove: () async {
                   await onMove();

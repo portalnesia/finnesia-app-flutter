@@ -50,14 +50,28 @@ class ApiClient {
     required List<Item> Function(Object? data) parse,
     Map<String, Object?>? query,
   }) async {
+    return requestWithMeta(
+      method: method,
+      path: path,
+      query: query,
+      parse: (data, meta) =>
+          CursorPage(items: parse(data), nextCursor: meta.nextCursor),
+    );
+  }
+
+  /// Like [request] for an answer whose `meta` says more than the next cursor. A response without
+  /// `meta` hands [parse] an empty one, and an empty cursor reads as none.
+  Future<Res> requestWithMeta<Res>({
+    required HttpMethod method,
+    required String path,
+    required Res Function(Object? data, PaginationMeta meta) parse,
+    Map<String, Object?>? query,
+  }) async {
     final (response, decoded) = await _send(method, path, query, null);
     return _read(
       response,
       decoded,
-      () => CursorPage(
-        items: parse(_unwrap(decoded)),
-        nextCursor: _nextCursor(decoded),
-      ),
+      () => parse(_unwrap(decoded), _metaOf(decoded)),
     );
   }
 
@@ -99,13 +113,13 @@ class ApiClient {
 
   // An empty cursor is no cursor: a page that says "next is ''" would otherwise send the
   // list into a request for a page that does not exist.
-  String? _nextCursor(Object? decoded) {
-    final meta = decoded is Map<String, dynamic> ? decoded['meta'] : null;
-    if (meta == null) return null;
-    final cursor = PaginationMeta.fromJson(
-      meta as Map<String, dynamic>,
-    ).nextCursor;
-    return cursor == null || cursor.isEmpty ? null : cursor;
+  PaginationMeta _metaOf(Object? decoded) {
+    final json = decoded is Map<String, dynamic> ? decoded['meta'] : null;
+    if (json == null) return const PaginationMeta();
+    final meta = PaginationMeta.fromJson(json as Map<String, dynamic>);
+    return meta.nextCursor?.isEmpty ?? false
+        ? meta.copyWith(nextCursor: null)
+        : meta;
   }
 
   ApiError _failure(TransportResponse response, Object? decoded) {

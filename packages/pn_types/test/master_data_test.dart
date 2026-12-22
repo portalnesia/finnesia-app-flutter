@@ -69,6 +69,31 @@ void main() {
       );
     });
 
+    test('reads the code and the identity fields, null or absent as null', () {
+      final c = Contact.fromJson(
+        obj(
+          '{"id":"c1","name":"Budi","code":"P-001","birth_date":"1990-05-17",'
+          '"gender":"male","identity_number":"5201"}',
+        ),
+      );
+      expect(c.code, 'P-001');
+      expect(c.birthDate, '1990-05-17');
+      expect(c.gender, 'male');
+      expect(c.identityNumber, '5201');
+
+      for (final json in [
+        '{"id":"c1","name":"Budi"}',
+        '{"id":"c1","name":"Budi","code":null,"birth_date":null,"gender":null,'
+            '"identity_number":null}',
+      ]) {
+        final none = Contact.fromJson(obj(json));
+        expect(none.code, isNull);
+        expect(none.birthDate, isNull);
+        expect(none.gender, isNull);
+        expect(none.identityNumber, isNull);
+      }
+    });
+
     test('is_active absent reads as true, false as false', () {
       expect(Contact.fromJson(obj('{"id":"c","name":"n"}')).isActive, isTrue);
       expect(

@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
+import 'package:pn_types/src/api/endpoints/features.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
@@ -22,6 +23,7 @@ import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
+import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -122,6 +124,7 @@ Widget rowOn(
   double textScale = 1,
   ValueListenable<bool>? salesOn,
   SalesPickerController? salesPicker,
+  ActivityItemsController? visits,
 }) {
   final till = cart ?? cartFor();
   controller.addListener(
@@ -144,6 +147,7 @@ Widget rowOn(
         permissions: permissions,
         salesOn: salesOn,
         salesPicker: salesPicker,
+        visits: visits,
       ),
     ),
   );
@@ -167,6 +171,7 @@ Future<void> openSheet(
   PromotionPermissions permissions = PromotionPermissions.none,
   ValueListenable<bool>? salesOn,
   SalesPickerController? salesPicker,
+  ActivityItemsController? visits,
 }) async {
   await tester.pumpWidget(
     rowOn(
@@ -175,6 +180,7 @@ Future<void> openSheet(
       permissions: permissions,
       salesOn: salesOn,
       salesPicker: salesPicker,
+      visits: visits,
     ),
   );
   await tester.tap(find.byKey(const Key('transaction-detail-row')));
@@ -624,6 +630,7 @@ void main() {
       await openSheet(tester, controller);
       await openPicker(tester);
 
+      transport.respond(ok(null));
       await tester.tap(find.byKey(const Key('add-customer')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -678,6 +685,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Tambah pelanggan "Wati"'), findsOneWidget);
+      transport.respond(ok(null));
       await tester.tap(find.byKey(const Key('add-customer')));
       await tester.pumpAndSettle();
       expect(find.text('Wati'), findsOneWidget);
@@ -691,6 +699,7 @@ void main() {
       await openSheet(tester, controller);
       await openPicker(tester);
 
+      transport.respond(ok(null));
       await tester.tap(find.byKey(const Key('add-customer')));
       await tester.pumpAndSettle();
 
@@ -718,6 +727,7 @@ void main() {
       await openSheet(tester, controller);
       await openPicker(tester);
 
+      transport.respond(ok(null));
       await tester.tap(find.byKey(const Key('add-customer')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('new-customer-name')), '   ');
@@ -736,6 +746,7 @@ void main() {
       await openSheet(tester, controller);
       await openPicker(tester);
 
+      transport.respond(ok(null));
       await tester.tap(find.byKey(const Key('add-customer')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -1055,6 +1066,144 @@ void main() {
       tester.getBottomLeft(find.byKey(const Key('detail-done'))).dy,
       lessThanOrEqualTo(500),
     );
+  });
+
+  testWidgets('the customer picker shows the code under the name', (
+    tester,
+  ) async {
+    useTablet(tester);
+    final (:controller, :transport) = rig();
+    opening(
+      transport,
+      customers: [
+        {...contactJson('c1', 'Budi'), 'code': 'PLG-0001'},
+        contactJson('c2', 'Sari'),
+      ],
+    );
+
+    await openSheet(tester, controller);
+    await openPicker(tester);
+
+    final budi = find.byKey(const ValueKey('customer-c1'));
+    expect(
+      find.descendant(of: budi, matching: find.text('PLG-0001')),
+      findsOneWidget,
+    );
+    final sari = find.byKey(const ValueKey('customer-c2'));
+    expect(tester.widget<ListTile>(sari).subtitle, isNull);
+  });
+
+  group('the visit', () {
+    final field = find.byKey(const Key('visit-field'));
+
+    TransportResponse ok(Object? data) => TransportResponse(
+      status: 200,
+      headers: {'content-type': 'application/json'},
+      body: jsonEncode({'data': data, 'meta': <String, Object?>{}}),
+    );
+
+    Future<ActivityItemsController> visitsOf(FakeApiTransport transport) async {
+      final client = ApiClient(transport: transport, language: () => 'id');
+      final visits = ActivityItemsController(
+        api: client,
+        outletId: 'out_1',
+        copy: null,
+        loadFeatures: () => FeaturesApi.company.call(client),
+        now: () => DateTime(2026, 12, 23, 10),
+      );
+      addTearDown(visits.dispose);
+      transport
+        ..respond(
+          ok([
+            {'feature_id': 'feat_activity_schedule', 'is_active': true},
+          ]),
+        )
+        ..respond(ok({'enabled': true, 'items': <Object?>[]}));
+      await visits.refresh();
+      return visits;
+    }
+
+    Map<String, Object?> visitJson(String id) => {
+      'id': id,
+      'type_name': 'Servis',
+      'activity_date': '2026-12-23',
+      'time': '09:00',
+      'status': 'planned',
+      'customer': {'id': 'c9', 'name': 'Sari'},
+      'sales': null,
+      'staff_name': 'Ayu',
+      'sale_count': 0,
+    };
+
+    testWidgets('is not drawn without the add-on or a visit', (tester) async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+
+      await openSheet(tester, controller);
+
+      expect(field, findsNothing);
+    });
+
+    testWidgets('picking one puts its customer and label on the sale', (
+      tester,
+    ) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      final visitTransport = FakeApiTransport();
+      final visits = await visitsOf(visitTransport);
+      visitTransport.respond(
+        ok({
+          'enabled': true,
+          'items': [visitJson('act_1')],
+        }),
+      );
+      // The picked customer is read once, for their pricing.
+      transport.respond(ok(contactJson('c9', 'Sari')));
+
+      await openSheet(tester, controller, visits: visits);
+      expect(find.text(l10n.visitChoose), findsOneWidget);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('activity-act_1')));
+      await tester.pumpAndSettle();
+
+      expect(controller.detail.activityItemId, 'act_1');
+      expect(controller.detail.customerName, 'Sari');
+      expect(find.text('Servis · 23/12/2026 · 09.00'), findsOneWidget);
+    });
+
+    testWidgets('removing it keeps the customer', (tester) async {
+      useTablet(tester);
+      final (:controller, :transport) = rig();
+      opening(transport);
+      controller.pickCustomer(
+        const TransactionDetail(customerId: 'c9', customerName: 'Sari'),
+      );
+      controller.setActivityItem('act_1', 'Servis · 23/12/2026');
+      final visits = await visitsOf(FakeApiTransport());
+
+      await openSheet(tester, controller, visits: visits);
+      await tester.tap(find.byKey(const Key('visit-clear')));
+      await tester.pumpAndSettle();
+
+      expect(controller.detail.activityItemId, isEmpty);
+      expect(controller.detail.customerName, 'Sari');
+      expect(find.text(l10n.visitChoose), findsOneWidget);
+    });
+
+    testWidgets('a visit already on the sale shows without the add-on', (
+      tester,
+    ) async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      controller.setActivityItem('act_1', null);
+
+      await openSheet(tester, controller);
+
+      expect(find.text(l10n.visitChosen), findsOneWidget);
+      expect(find.byKey(const Key('visit-clear')), findsOneWidget);
+    });
   });
 
   group('the salesperson (Komisi Sales §D.2)', () {

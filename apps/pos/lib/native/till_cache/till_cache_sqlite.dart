@@ -188,6 +188,7 @@ const _defaultCustomer = 'default_customer';
 const _preferences = 'preferences';
 const _salesCommission = 'sales_commission';
 const _salesPeople = 'sales_people';
+const _activitySchedule = 'activity_schedule';
 const _receiptLogo = 'receipt_logo';
 
 List<(String, DateTime, String)> _rowsOf(TillCache parts) => [
@@ -205,6 +206,8 @@ List<(String, DateTime, String)> _rowsOf(TillCache parts) => [
     (_salesCommission, p.savedAt, jsonEncode(p.value)),
   if (parts.salesPeople case final p?)
     (_salesPeople, p.savedAt, jsonEncode(p.value)),
+  if (parts.activitySchedule case final p?)
+    (_activitySchedule, p.savedAt, jsonEncode(p.value)),
   // A null logo is kept as JSON `null`: the server said there is none.
   if (parts.receiptLogo case final p?)
     (_receiptLogo, p.savedAt, jsonEncode(p.value)),
@@ -241,6 +244,7 @@ TillCache _withRow(TillCache cache, Map<String, Object?> row) {
       _salesPeople => cache.copyWith(
         salesPeople: part(_list(json, Contact.fromJson)),
       ),
+      _activitySchedule => cache.copyWith(activitySchedule: part(json as bool)),
       _receiptLogo => cache.copyWith(
         receiptLogo: part<POSReceiptLogo?>(
           json == null ? null : POSReceiptLogo.fromJson(_map(json)),

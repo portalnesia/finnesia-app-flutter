@@ -243,6 +243,7 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
   }
 
   final keptCustomer = targetCustomer ?? sourceCustomer;
+  final targetItem = _filled(target.activityItemId);
   return MergedHeader(
     // The pricing and the name travel with the customer they belong to.
     header: (targetCustomer == null && sourceCustomer != null
@@ -271,6 +272,14 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
       // No salesperson on the target, no name: a stray one would name nobody.
       salesId: _filled(target.salesId),
       salesName: _filled(target.salesId) == null ? null : target.salesName,
+      // One sale is paid for one activity item: the target's wins, the source's fills a target
+      // without one. The label goes with its id.
+      activityItemId: targetItem ?? _filled(source.activityItemId),
+      activityItemLabel: targetItem == null
+          ? (_filled(source.activityItemId) == null
+              ? null
+              : source.activityItemLabel)
+          : target.activityItemLabel,
     ),
     droppedDiscount: heldBillDiscount(source),
     customerReplaced: sourceCustomer != null &&

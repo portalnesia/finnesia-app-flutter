@@ -2702,4 +2702,130 @@ class L10nId extends L10n {
   String lineSalesName(String name) {
     return 'Sales: $name';
   }
+
+  @override
+  String get queueActivityNotLinked =>
+      'Penjualan offline sudah masuk, tetapi tidak tertaut ke kunjungannya. Tautkan lewat web.';
+
+  @override
+  String get queueActivityNotLinkedCancelled =>
+      'Penjualan sudah tercatat tanpa tautan: kunjungannya sudah dibatalkan. Periksa kunjungan itu lewat web.';
+
+  @override
+  String get queueActivityNotLinkedNotConfirmed =>
+      'Penjualan sudah tercatat tanpa tautan: reservasinya belum dikonfirmasi. Konfirmasi lalu tautkan lewat web.';
+
+  @override
+  String get queueActivityNotLinkedNotFound =>
+      'Penjualan sudah tercatat tanpa tautan: kunjungannya tidak ditemukan. Periksa lewat web.';
+
+  @override
+  String get queueActivityNotLinkedRefused =>
+      'Penjualan sudah tercatat tanpa tautan: kunjungan itu tidak bisa ditautkan. Periksa lewat web.';
+
+  @override
+  String get visit => 'Kunjungan';
+
+  @override
+  String visitCount(int count) {
+    return 'Kunjungan ($count)';
+  }
+
+  @override
+  String get visitsTitle => 'Kunjungan hari ini';
+
+  @override
+  String get visitSearch => 'Cari nama atau kode pelanggan, atau petugas';
+
+  @override
+  String get visitNoCustomer => 'Tanpa pelanggan';
+
+  @override
+  String get visitNoTime => 'Tanpa jam';
+
+  @override
+  String get visitBilled => 'Sudah ada nota';
+
+  @override
+  String get visitsEmpty => 'Belum ada kunjungan hari ini.';
+
+  @override
+  String get visitsNoMatch =>
+      'Tidak ada kunjungan yang cocok dengan pencarian.';
+
+  @override
+  String get visitsLoadFailed =>
+      'Daftar kunjungan belum bisa dimuat. Periksa koneksi, lalu coba lagi.';
+
+  @override
+  String get visitChoose => 'Pilih kunjungan';
+
+  @override
+  String get visitChosen => 'Kunjungan dipilih';
+
+  @override
+  String get visitRemove => 'Lepas kunjungan dari nota ini';
+
+  @override
+  String visitBilledTo(String label) {
+    return 'Ditagihkan ke kunjungan: $label';
+  }
+
+  @override
+  String get visitStatusPlanned => 'Rencana';
+
+  @override
+  String get visitStatusRunning => 'Berjalan';
+
+  @override
+  String get visitStatusDone => 'Selesai';
+
+  @override
+  String get visitStatusNoShow => 'Tidak datang';
+
+  @override
+  String get attributesTitle => 'Atribut Tambahan';
+
+  @override
+  String attributeRequiredLabel(String label) {
+    return '$label (wajib)';
+  }
+
+  @override
+  String get attributeRequired => 'Isian ini wajib diisi.';
+
+  @override
+  String get attributeSelectPlaceholder => 'Pilih salah satu';
+
+  @override
+  String get attributeOtherOption => 'Lainnya';
+
+  @override
+  String get attributeOtherPlaceholder => 'Tulis jawaban lain';
+
+  @override
+  String get attributeAddRow => 'Tambah baris';
+
+  @override
+  String get attributeRemoveRow => 'Hapus baris';
+
+  @override
+  String get attributeCatalogPlaceholder => 'Cari lalu pilih';
+
+  @override
+  String get attributeCatalogSearch => 'Cari kode atau nama';
+
+  @override
+  String get attributeCatalogEmpty => 'Tidak ada yang cocok.';
+
+  @override
+  String get attributeCatalogFailed =>
+      'Daftar belum bisa dimuat. Periksa koneksi, lalu coba lagi.';
+
+  @override
+  String get attributeFileOnWeb =>
+      'Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.';
+
+  @override
+  String get commonClear => 'Kosongkan';
 }

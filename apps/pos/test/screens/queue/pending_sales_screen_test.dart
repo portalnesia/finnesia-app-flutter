@@ -448,6 +448,58 @@ void main() {
       },
     );
 
+    SerialWarningEntry unlinked(String key) => SerialWarningEntry(
+      companyId: 'comp_1',
+      clientRef: 'REF-9',
+      saleNumber: 'POS-0042',
+      paidAt: '2026-09-20T03:00:00.000Z',
+      warnings: const [],
+      activityLinkWarning: key,
+    );
+
+    for (final (key, text) in [
+      (
+        'pos_activity_item_cancelled',
+        () => l10n.queueActivityNotLinkedCancelled,
+      ),
+      (
+        'pos_activity_item_not_confirmed',
+        () => l10n.queueActivityNotLinkedNotConfirmed,
+      ),
+      (
+        'pos_activity_item_not_found',
+        () => l10n.queueActivityNotLinkedNotFound,
+      ),
+      (
+        'pos_activity_item_link_refused',
+        () => l10n.queueActivityNotLinkedRefused,
+      ),
+      ('a_key_this_version_does_not_know', () => l10n.queueActivityNotLinked),
+    ]) {
+      testWidgets('says why the visit was not linked: $key', (tester) async {
+        await pumpWarned(tester, notes: [unlinked(key)]);
+
+        expect(find.text('Penjualan POS-0042'), findsOneWidget);
+        expect(find.text(text()), findsOneWidget);
+        // Nothing about numbers: none were dropped.
+        expect(find.text(l10n.serialWarnedStatus), findsNothing);
+        expect(find.text(l10n.serialWarnedHint), findsNothing);
+      });
+    }
+
+    testWidgets('a sale with both says both', (tester) async {
+      await pumpWarned(
+        tester,
+        notes: [
+          note().copyWith(activityLinkWarning: 'pos_activity_item_cancelled'),
+        ],
+      );
+
+      expect(find.text(l10n.serialWarnedStatus), findsOneWidget);
+      expect(find.text(l10n.serialWarnedHint), findsOneWidget);
+      expect(find.text(l10n.queueActivityNotLinkedCancelled), findsOneWidget);
+    });
+
     testWidgets('closing the note removes it without asking', (tester) async {
       final store = await pumpWarned(tester, notes: [note()]);
 

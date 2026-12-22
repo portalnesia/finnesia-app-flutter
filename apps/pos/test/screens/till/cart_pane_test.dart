@@ -17,6 +17,7 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
@@ -108,6 +109,53 @@ class SalesPaneRig {
 }
 
 void main() {
+  group('the visit on the sale', () {
+    final marker = find.byKey(const Key('cart-visit'));
+
+    testWidgets('is named above the lines, and taken off with its button', (
+      tester,
+    ) async {
+      final r = rig();
+      r.detail.pickCustomer(
+        const TransactionDetail(customerId: 'c1', customerName: 'Sari'),
+      );
+      r.detail.setActivityItem('act_1', 'Servis · 23/12/2026');
+      await pumpPane(tester, r.cart, r.detail);
+
+      expect(
+        find.text(salesL10n.visitBilledTo('Servis · 23/12/2026')),
+        findsOneWidget,
+      );
+      final remove = find.byKey(const Key('cart-visit-remove'));
+      expect(tester.getSize(remove).height, greaterThanOrEqualTo(44));
+      expect(find.byTooltip(salesL10n.visitRemove), findsOneWidget);
+
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+
+      expect(marker, findsNothing);
+      expect(r.detail.detail.activityItemId, isEmpty);
+      expect(r.detail.detail.customerName, 'Sari');
+    });
+
+    testWidgets('says a visit is chosen when its label is not known', (
+      tester,
+    ) async {
+      final r = rig();
+      r.detail.setActivityItem('act_1', null);
+      await pumpPane(tester, r.cart, r.detail);
+
+      expect(find.text(salesL10n.visitChosen), findsOneWidget);
+    });
+
+    testWidgets('is absent without a visit', (tester) async {
+      final r = rig();
+      await pumpPane(tester, r.cart, r.detail);
+
+      expect(marker, findsNothing);
+    });
+  });
+
   group('the note on a line', () {
     testWidgets('each line has a note button named for its product', (
       tester,

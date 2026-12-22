@@ -117,6 +117,18 @@ void main() {
     },
   );
 
+  test('keeps the activity schedule status, off included', () async {
+    final store = FakeTillCacheStore();
+    final copy = copyOver(store);
+
+    await copy.keep(activitySchedule: false);
+
+    expect(
+      (await store.read('comp_1', 'out_1')).activitySchedule,
+      TillCachePart<bool>(value: false, savedAt: at),
+    );
+  });
+
   test('keeps an off status too: off is an answer worth keeping', () async {
     final store = FakeTillCacheStore();
     final copy = copyOver(store);
@@ -141,4 +153,43 @@ void main() {
 
     expect(store.writes, 0);
   });
+
+  // The copy sits on a shared tablet, and nothing offline reads these.
+  test(
+    'keeps a customer without birth date, gender or identity number',
+    () async {
+      final store = FakeTillCacheStore();
+      final copy = copyOver(store);
+      const contact = Contact(
+        id: 'c1',
+        name: 'Budi',
+        code: 'P-001',
+        priceCategoryId: 'grosir',
+        birthDate: '1990-05-17',
+        gender: 'male',
+        identityNumber: '5201',
+      );
+      const kept = Contact(
+        id: 'c1',
+        name: 'Budi',
+        code: 'P-001',
+        priceCategoryId: 'grosir',
+      );
+
+      await copy.keep(
+        customers: const [contact],
+        defaultCustomer: contact,
+        salesPeople: const [contact],
+      );
+
+      for (final cache in [
+        await store.read('comp_1', 'out_1'),
+        await copy.read(),
+      ]) {
+        expect(cache.customers?.value, [kept]);
+        expect(cache.defaultCustomer?.value, kept);
+        expect(cache.salesPeople?.value, [kept]);
+      }
+    },
+  );
 }

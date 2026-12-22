@@ -212,6 +212,29 @@ void main() {
       );
     });
 
+    test('the activity item of a queued sale survives, and a row stored before '
+        'activity items goes out without one', () async {
+      final db = await database();
+      final s = SqlitePendingSaleStore(() async => db, companyId: 'comp_1');
+      final linked = sale(clientRef: 'A').copyWith
+          .payload(activityItemId: 'ai_1');
+      await s.enqueue(linked);
+      final old = rawRow(clientRef: 'B');
+      expect(old['payload'], isNot(contains('activity_item_id')));
+      await db.insert('pending_sales', old);
+
+      final back = await s.readAll();
+
+      expect(back.first, linked);
+      final sent = toCheckoutPayload(back.first).toJson();
+      expect(sent['activity_item_id'], 'ai_1');
+      expect(sent['from_queue'], isTrue);
+      final before = toCheckoutPayload(back.last).toJson();
+      expect(before.containsKey('activity_item_id'), isFalse);
+      expect(before.containsKey('from_queue'), isFalse);
+      expect(before['items'], hasLength(1));
+    });
+
     test('the goods of the temporary receipt survive: the printed copy comes '
         'from here, not from the server', () async {
       // A sale that has not been sent has no server record to print from, so this copy is the

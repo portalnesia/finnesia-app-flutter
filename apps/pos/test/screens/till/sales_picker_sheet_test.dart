@@ -124,6 +124,34 @@ void main() {
       expect(tickOf(const Key('sales-none')), findsNothing);
     });
 
+    testWidgets('shows the code under the name, when there is one', (
+      tester,
+    ) async {
+      final transport = FakeApiTransport()
+        ..respond(
+          ok([
+            {...person('s_1', 'Sari'), 'code': 'SLS-01'},
+            person('s_2', 'Tono'),
+          ]),
+        );
+
+      await openPicker(tester, pickerFor(transport));
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('sales-s_1')),
+          matching: find.text('SLS-01'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<ListTile>(find.byKey(const ValueKey('sales-s_2')))
+            .subtitle,
+        isNull,
+      );
+    });
+
     testWidgets('ticks Tanpa Sales when nobody is chosen', (tester) async {
       final transport = FakeApiTransport()
         ..respond(ok([person('s_1', 'Sari')]));

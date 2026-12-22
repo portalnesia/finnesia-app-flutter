@@ -2876,4 +2876,127 @@ void main() {
       expect(none.salesName, isNull);
     });
   });
+
+  // Oracle: pos-cart-page.tsx (hold, resume, merge, move, split) with `heldActivityItem` and
+  // `activityFromHeld`.
+  group('the activity item of a basket', () {
+    HeldOrder linked(String id, String item, {String? customerId}) =>
+        heldOrder(id, goods: [product('a'), product('b')]).copyWith(
+          activityItemId: item,
+          activityItemLabel: 'Label $item',
+          customerId: customerId,
+        );
+
+    (String, String?) onTill(Rig r) =>
+        (r.detail.detail.activityItemId, r.detail.detail.activityItemLabel);
+
+    test('is held with it, off the next sale, and back when resumed', () async {
+      final r = rig();
+      r.cart.add(product('a'));
+      r.detail.setActivityItem('ai_1', 'Janji Temu');
+
+      expect(await r.hold.hold(label: 'Meja 1'), HoldOutcome.held);
+      final held = (await r.store.readAll()).single;
+      expect(held.activityItemId, 'ai_1');
+      expect(held.activityItemLabel, 'Janji Temu');
+      expect(onTill(r), ('', null));
+
+      await r.hold.resume(held);
+      expect(onTill(r), ('ai_1', 'Janji Temu'));
+    });
+
+    test(
+      'a basket held without one takes the item of the last sale off',
+      () async {
+        final plain = heldOrder('plain');
+        final r = rig(seed: [plain]);
+        r.detail.setActivityItem('ai_1', 'Janji Temu');
+        await r.hold.resume(plain);
+        expect(onTill(r), ('', null));
+      },
+    );
+
+    test('a merge keeps the item of the till', () async {
+      final source = linked('src', 'ai_s');
+      final r = rig(seed: [source]);
+      r.cart.add(product('c'));
+      r.detail.setActivityItem('ai_t', 'Tujuan');
+
+      expect(await r.hold.merge(source), MergeOutcome.merged);
+
+      expect((await r.store.readAll()).single.activityItemId, 'ai_t');
+      expect(onTill(r), ('ai_t', 'Tujuan'));
+    });
+
+    // Both ways the merged header reaches the till: with the customer unchanged, and with the
+    // source's customer brought in.
+    for (final customerId in [null, 'c1']) {
+      test('a merge brings the item of the source to a till without one '
+          '(customer $customerId)', () async {
+        final source = linked('src', 'ai_s', customerId: customerId);
+        final r = rig(seed: [source]);
+        r.cart.add(product('c'));
+        if (customerId != null) r.transport.fail(TransportException('offline'));
+
+        await r.hold.merge(source);
+        await Future<void>.delayed(Duration.zero);
+
+        expect((await r.store.readAll()).single.activityItemId, 'ai_s');
+        expect(onTill(r), ('ai_s', 'Label ai_s'));
+      });
+    }
+
+    test('lines moved to a new basket leave the item with the till', () async {
+      final mine = linked('mine', 'ai_1');
+      final r = rig(seed: [mine]);
+      await r.hold.resume(mine);
+
+      await r.hold.moveLines({r.cart.lines.first.id: 1}, newLabel: 'Meja 9');
+
+      final stored = await r.store.readAll();
+      expect(
+        stored.firstWhere((o) => o.label == 'Meja 9').activityItemId,
+        isNull,
+      );
+      expect(stored.firstWhere((o) => o.id == 'mine').activityItemId, 'ai_1');
+      expect(onTill(r).$1, 'ai_1');
+    });
+
+    test(
+      'lines moved into a basket that exists leave it its own item',
+      () async {
+        final r = rig(seed: [linked('other', 'ai_o'), heldOrder('plain')]);
+        await r.hold.refresh();
+        r.cart
+          ..add(product('c'))
+          ..add(product('d'))
+          ..add(product('e'));
+        r.detail.setActivityItem('ai_t', 'Tujuan');
+
+        await r.hold.moveLines({r.cart.lines.first.id: 1}, targetId: 'other');
+        await r.hold.moveLines({r.cart.lines.first.id: 1}, targetId: 'plain');
+
+        final stored = {for (final o in await r.store.readAll()) o.id: o};
+        expect(stored['other']!.activityItemId, 'ai_o');
+        expect(stored['plain']!.activityItemId, isNull);
+      },
+    );
+
+    test('what is left of a split bill keeps the item, on the till and in its '
+        'slot', () async {
+      final mine = linked('mine', 'ai_1');
+      final r = rig(seed: [mine]);
+      await r.hold.resume(mine);
+      r.cart.applyPaidPart(
+        planSplit(r.cart.lines.toList(), {
+          r.cart.lines.first.id: 1,
+        }, r.cart.billDiscount),
+      );
+
+      await r.hold.keepRemaining();
+
+      expect((await r.store.readAll()).single.activityItemId, 'ai_1');
+      expect(onTill(r).$1, 'ai_1');
+    });
+  });
 }

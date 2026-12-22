@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PaginationMeta {
 
-@JsonKey(name: 'next_cursor') String? get nextCursor;@JsonKey(name: 'prev_cursor') String? get prevCursor;@JsonKey(name: 'page_size') int? get pageSize; int? get page; int? get total;
+@JsonKey(name: 'next_cursor') String? get nextCursor;@JsonKey(name: 'prev_cursor') String? get prevCursor;@JsonKey(name: 'page_size') int? get pageSize; int? get page; int? get total;/// `GET /pos/activity-items` only: the items of the whole day without a sale.
+@JsonKey(name: 'unpaid_count') int? get unpaidCount;
 /// Create a copy of PaginationMeta
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +31,20 @@ $PaginationMetaCopyWith<PaginationMeta> get copyWith => _$PaginationMetaCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as PaginationMeta;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PaginationMeta&&(identical(other.nextCursor, _this.nextCursor) || other.nextCursor == _this.nextCursor)&&(identical(other.prevCursor, _this.prevCursor) || other.prevCursor == _this.prevCursor)&&(identical(other.pageSize, _this.pageSize) || other.pageSize == _this.pageSize)&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.total, _this.total) || other.total == _this.total));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PaginationMeta&&(identical(other.nextCursor, _this.nextCursor) || other.nextCursor == _this.nextCursor)&&(identical(other.prevCursor, _this.prevCursor) || other.prevCursor == _this.prevCursor)&&(identical(other.pageSize, _this.pageSize) || other.pageSize == _this.pageSize)&&(identical(other.page, _this.page) || other.page == _this.page)&&(identical(other.total, _this.total) || other.total == _this.total)&&(identical(other.unpaidCount, _this.unpaidCount) || other.unpaidCount == _this.unpaidCount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PaginationMeta;
-  return Object.hash(runtimeType,_this.nextCursor,_this.prevCursor,_this.pageSize,_this.page,_this.total);
+  return Object.hash(runtimeType,_this.nextCursor,_this.prevCursor,_this.pageSize,_this.page,_this.total,_this.unpaidCount);
 }
 
 @override
 String toString() {
   final _this = this as PaginationMeta;
-  return 'PaginationMeta(nextCursor: ${_this.nextCursor}, prevCursor: ${_this.prevCursor}, pageSize: ${_this.pageSize}, page: ${_this.page}, total: ${_this.total})';
+  return 'PaginationMeta(nextCursor: ${_this.nextCursor}, prevCursor: ${_this.prevCursor}, pageSize: ${_this.pageSize}, page: ${_this.page}, total: ${_this.total}, unpaidCount: ${_this.unpaidCount})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $PaginationMetaCopyWith<$Res>  {
   factory $PaginationMetaCopyWith(PaginationMeta value, $Res Function(PaginationMeta) _then) = _$PaginationMetaCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'next_cursor') String? nextCursor,@JsonKey(name: 'prev_cursor') String? prevCursor,@JsonKey(name: 'page_size') int? pageSize, int? page, int? total
+@JsonKey(name: 'next_cursor') String? nextCursor,@JsonKey(name: 'prev_cursor') String? prevCursor,@JsonKey(name: 'page_size') int? pageSize, int? page, int? total,@JsonKey(name: 'unpaid_count') int? unpaidCount
 });
 
 
@@ -71,13 +72,14 @@ class _$PaginationMetaCopyWithImpl<$Res>
 
 /// Create a copy of PaginationMeta
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? nextCursor = freezed,Object? prevCursor = freezed,Object? pageSize = freezed,Object? page = freezed,Object? total = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? nextCursor = freezed,Object? prevCursor = freezed,Object? pageSize = freezed,Object? page = freezed,Object? total = freezed,Object? unpaidCount = freezed,}) {
   return _then(PaginationMeta(
 nextCursor: freezed == nextCursor ? _self.nextCursor : nextCursor // ignore: cast_nullable_to_non_nullable
 as String?,prevCursor: freezed == prevCursor ? _self.prevCursor : prevCursor // ignore: cast_nullable_to_non_nullable
 as String?,pageSize: freezed == pageSize ? _self.pageSize : pageSize // ignore: cast_nullable_to_non_nullable
 as int?,page: freezed == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as int?,total: freezed == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
+as int?,unpaidCount: freezed == unpaidCount ? _self.unpaidCount : unpaidCount // ignore: cast_nullable_to_non_nullable
 as int?,
   ));
 }
@@ -163,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'next_cursor')  String? nextCursor, @JsonKey(name: 'prev_cursor')  String? prevCursor, @JsonKey(name: 'page_size')  int? pageSize,  int? page,  int? total)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'next_cursor')  String? nextCursor, @JsonKey(name: 'prev_cursor')  String? prevCursor, @JsonKey(name: 'page_size')  int? pageSize,  int? page,  int? total, @JsonKey(name: 'unpaid_count')  int? unpaidCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PaginationMeta() when $default != null:
-return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_that.total);case _:
+return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_that.total,_that.unpaidCount);case _:
   return orElse();
 
 }
@@ -184,10 +186,10 @@ return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'next_cursor')  String? nextCursor, @JsonKey(name: 'prev_cursor')  String? prevCursor, @JsonKey(name: 'page_size')  int? pageSize,  int? page,  int? total)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'next_cursor')  String? nextCursor, @JsonKey(name: 'prev_cursor')  String? prevCursor, @JsonKey(name: 'page_size')  int? pageSize,  int? page,  int? total, @JsonKey(name: 'unpaid_count')  int? unpaidCount)  $default,) {final _that = this;
 switch (_that) {
 case _PaginationMeta():
-return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_that.total);case _:
+return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_that.total,_that.unpaidCount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +206,10 @@ return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'next_cursor')  String? nextCursor, @JsonKey(name: 'prev_cursor')  String? prevCursor, @JsonKey(name: 'page_size')  int? pageSize,  int? page,  int? total)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'next_cursor')  String? nextCursor, @JsonKey(name: 'prev_cursor')  String? prevCursor, @JsonKey(name: 'page_size')  int? pageSize,  int? page,  int? total, @JsonKey(name: 'unpaid_count')  int? unpaidCount)?  $default,) {final _that = this;
 switch (_that) {
 case _PaginationMeta() when $default != null:
-return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_that.total);case _:
+return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_that.total,_that.unpaidCount);case _:
   return null;
 
 }
@@ -219,7 +221,7 @@ return $default(_that.nextCursor,_that.prevCursor,_that.pageSize,_that.page,_tha
 @JsonSerializable()
 
 class _PaginationMeta implements PaginationMeta {
-  const _PaginationMeta({@JsonKey(name: 'next_cursor') this.nextCursor, @JsonKey(name: 'prev_cursor') this.prevCursor, @JsonKey(name: 'page_size') this.pageSize, this.page, this.total});
+  const _PaginationMeta({@JsonKey(name: 'next_cursor') this.nextCursor, @JsonKey(name: 'prev_cursor') this.prevCursor, @JsonKey(name: 'page_size') this.pageSize, this.page, this.total, @JsonKey(name: 'unpaid_count') this.unpaidCount});
   factory _PaginationMeta.fromJson(Map<String, dynamic> json) => _$PaginationMetaFromJson(json);
 
 @override@JsonKey(name: 'next_cursor') final  String? nextCursor;
@@ -227,6 +229,8 @@ class _PaginationMeta implements PaginationMeta {
 @override@JsonKey(name: 'page_size') final  int? pageSize;
 @override final  int? page;
 @override final  int? total;
+/// `GET /pos/activity-items` only: the items of the whole day without a sale.
+@override@JsonKey(name: 'unpaid_count') final  int? unpaidCount;
 
 /// Create a copy of PaginationMeta
 /// with the given fields replaced by the non-null parameter values.
@@ -241,18 +245,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PaginationMeta&&(identical(other.nextCursor, nextCursor) || other.nextCursor == nextCursor)&&(identical(other.prevCursor, prevCursor) || other.prevCursor == prevCursor)&&(identical(other.pageSize, pageSize) || other.pageSize == pageSize)&&(identical(other.page, page) || other.page == page)&&(identical(other.total, total) || other.total == total));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PaginationMeta&&(identical(other.nextCursor, nextCursor) || other.nextCursor == nextCursor)&&(identical(other.prevCursor, prevCursor) || other.prevCursor == prevCursor)&&(identical(other.pageSize, pageSize) || other.pageSize == pageSize)&&(identical(other.page, page) || other.page == page)&&(identical(other.total, total) || other.total == total)&&(identical(other.unpaidCount, unpaidCount) || other.unpaidCount == unpaidCount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,nextCursor,prevCursor,pageSize,page,total);
+    return Object.hash(runtimeType,nextCursor,prevCursor,pageSize,page,total,unpaidCount);
 }
 
 @override
 String toString() {
-    return 'PaginationMeta(nextCursor: $nextCursor, prevCursor: $prevCursor, pageSize: $pageSize, page: $page, total: $total)';
+    return 'PaginationMeta(nextCursor: $nextCursor, prevCursor: $prevCursor, pageSize: $pageSize, page: $page, total: $total, unpaidCount: $unpaidCount)';
 }
 
 
@@ -263,7 +267,7 @@ abstract mixin class _$PaginationMetaCopyWith<$Res> implements $PaginationMetaCo
   factory _$PaginationMetaCopyWith(_PaginationMeta value, $Res Function(_PaginationMeta) _then) = __$PaginationMetaCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'next_cursor') String? nextCursor,@JsonKey(name: 'prev_cursor') String? prevCursor,@JsonKey(name: 'page_size') int? pageSize, int? page, int? total
+@JsonKey(name: 'next_cursor') String? nextCursor,@JsonKey(name: 'prev_cursor') String? prevCursor,@JsonKey(name: 'page_size') int? pageSize, int? page, int? total,@JsonKey(name: 'unpaid_count') int? unpaidCount
 });
 
 
@@ -280,13 +284,14 @@ class __$PaginationMetaCopyWithImpl<$Res>
 
 /// Create a copy of PaginationMeta
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? nextCursor = freezed,Object? prevCursor = freezed,Object? pageSize = freezed,Object? page = freezed,Object? total = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? nextCursor = freezed,Object? prevCursor = freezed,Object? pageSize = freezed,Object? page = freezed,Object? total = freezed,Object? unpaidCount = freezed,}) {
   return _then(_PaginationMeta(
 nextCursor: freezed == nextCursor ? _self.nextCursor : nextCursor // ignore: cast_nullable_to_non_nullable
 as String?,prevCursor: freezed == prevCursor ? _self.prevCursor : prevCursor // ignore: cast_nullable_to_non_nullable
 as String?,pageSize: freezed == pageSize ? _self.pageSize : pageSize // ignore: cast_nullable_to_non_nullable
 as int?,page: freezed == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
 as int?,total: freezed == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
+as int?,unpaidCount: freezed == unpaidCount ? _self.unpaidCount : unpaidCount // ignore: cast_nullable_to_non_nullable
 as int?,
   ));
 }

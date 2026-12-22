@@ -1073,4 +1073,90 @@ void main() {
       expect(dto.items.single.salesId, 'sls_b');
     });
   });
+
+  group('activity items', () {
+    test('a row without a customer, salesperson or time still reads', () {
+      final item = POSActivityItem.fromJson(
+        jsonDecode(
+              '{"id":"ai_1","type_name":"Home Visit","activity_date":"2026-12-21",'
+              '"time":null,"status":"no_show","customer":null,"sales":null,'
+              '"staff_name":"","sale_count":2}',
+            )
+            as Map<String, dynamic>,
+      );
+      expect(item.time, isNull);
+      expect(item.customer, isNull);
+      expect(item.sales, isNull);
+      expect(item.status, POSActivityItemStatus.noShow);
+      expect(item.saleCount, 2);
+    });
+
+    test('a status this build does not know reads as null', () {
+      final item = POSActivityItem.fromJson(
+        jsonDecode(
+              '{"id":"ai_1","type_name":"X","activity_date":"2026-12-21",'
+              '"status":"arrived"}',
+            )
+            as Map<String, dynamic>,
+      );
+      expect(item.status, isNull);
+      expect(item.saleCount, 0);
+    });
+
+    test('a sale reads its item and the link warning, null when absent', () {
+      const base =
+          '"id":"x1","number":"P1","shift_id":"s1","outlet_id":"o1",'
+          '"cashier_id":"u1","transaction_date":"2026-12-21","subtotal":1,'
+          '"discount_amount":0,"tax_amount":0,"grand_total":1,'
+          '"tendered_amount":1,"change_amount":0,"created_at":"x"';
+      POSSale read(String extra) =>
+          POSSale.fromJson(jsonDecode('{$base$extra}') as Map<String, dynamic>);
+
+      final linked = read(
+        ',"activity_item":{"id":"ai_1","type_name":"Janji Temu",'
+        '"activity_date":"2026-12-21","time":"09:00","staff_name":"Dewi"}',
+      );
+      expect(linked.activityItem?.typeName, 'Janji Temu');
+      expect(linked.activityItem?.time, '09:00');
+      expect(linked.activityLinkWarning, isNull);
+
+      expect(read(',"activity_item":null').activityItem, isNull);
+      expect(read('').activityItem, isNull);
+      expect(
+        read(
+          ',"activity_link_warning":"activity_item_closed"',
+        ).activityLinkWarning,
+        'activity_item_closed',
+      );
+    });
+
+    test('checkout writes activity_item_id only when set', () {
+      const dto = POSCheckoutDTO(
+        outletId: 'o1',
+        transactionDate: '2026-12-21',
+        items: [],
+        payments: [],
+      );
+      expect(dto.toJson().containsKey('activity_item_id'), isFalse);
+      final linked = dto.copyWith(activityItemId: 'ai_1');
+      expect(linked.toJson()['activity_item_id'], 'ai_1');
+      expect(POSCheckoutDTO.fromJson(linked.toJson()), linked);
+    });
+
+    test('a customer sends its attributes only when there are any', () {
+      expect(const POSQuickCustomerDTO(name: 'Sari').toJson(), {
+        'name': 'Sari',
+      });
+      expect(
+        const POSQuickCustomerDTO(
+          name: 'Sari',
+          attributes: {'blood': 'a'},
+        ).toJson(),
+        {
+          'name': 'Sari',
+          'attributes': {'blood': 'a'},
+        },
+      );
+    });
+  });
 }

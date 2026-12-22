@@ -164,7 +164,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 6);
+      expect(await after.getVersion(), 7);
       expect(
         await _tableNames(after),
         containsAll(['serial_cache', 'pos_serial_warnings']),
@@ -185,7 +185,7 @@ void main() {
 
         final after = await reopen();
 
-        expect(await after.getVersion(), 6);
+        expect(await after.getVersion(), 7);
         expect(await after.query('held_orders'), hasLength(1));
         expect(
           await _tableNames(after),
@@ -265,7 +265,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 6);
+      expect(await after.getVersion(), 7);
       expect(await _tableNames(after), contains('payment_method_cache'));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -293,7 +293,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 6);
+      expect(await after.getVersion(), 7);
       expect(await _tableNames(after), contains('payment_method_cache'));
     });
 
@@ -368,7 +368,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 6);
+      expect(await after.getVersion(), 7);
       expect(await _tableNames(after), contains('till_cache'));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -413,7 +413,7 @@ void main() {
 
         final after = await reopen();
 
-        expect(await after.getVersion(), 6);
+        expect(await after.getVersion(), 7);
         expect(await after.query('held_orders'), hasLength(1));
         expect(
           await _tableNames(after),
@@ -497,7 +497,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 6);
+      expect(await after.getVersion(), 7);
       expect(await _tableNames(after), contains('shift_gate_cache'));
       final sale = (await after.query('pending_sales')).single;
       expect(sale['shift_id'], 's_1');
@@ -529,7 +529,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 6);
+      expect(await after.getVersion(), 7);
       expect(await after.query('held_orders'), hasLength(1));
       expect(
         await _tableNames(after),
@@ -548,6 +548,127 @@ void main() {
         final again = await reopen();
 
         expect(await again.query('shift_gate_cache'), hasLength(1));
+      },
+    );
+  });
+
+  group('the upgrade to version 7 (activity link warnings)', () {
+    Future<Database> reopen() async {
+      final after = await openAppDatabase(
+        factory: databaseFactoryFfi,
+        supportDirectory: () async => support,
+      );
+      addTearDown(after.close);
+      return after;
+    }
+
+    test('a version 6 file keeps its baskets, queue and warnings, and takes an '
+        'activity link warning', () async {
+      final before = await databaseFactoryFfi.openDatabase(
+        '${support.path}/finnesia_pos.db',
+        options: OpenDatabaseOptions(
+          version: 6,
+          onCreate: (db, _) async {
+            await SqliteHoldOrderStore.createTable(db);
+            await SqlitePendingSaleStore.createTable(db);
+            await SqlitePricingCacheStore.createTable(db);
+            await SqliteSerialCacheStore.createTable(db);
+            // As version 6 shipped it, spelled out so this stays the old shape.
+            await db.execute('''
+              CREATE TABLE pos_serial_warnings (
+                position INTEGER PRIMARY KEY AUTOINCREMENT,
+                company_id TEXT NOT NULL,
+                client_ref TEXT NOT NULL,
+                sale_id TEXT,
+                sale_number TEXT,
+                paid_at TEXT NOT NULL,
+                item_names TEXT NOT NULL,
+                warnings TEXT NOT NULL,
+                UNIQUE (company_id, client_ref)
+              )
+            ''');
+            await SqlitePaymentMethodCacheStore.createTable(db);
+            await SqliteTillCacheStore.createTable(db);
+            await SqliteTillCacheStore.createShiftTable(db);
+          },
+        ),
+      );
+      await before.insert('held_orders', {
+        'id': 'h1',
+        'label': 'Meja 1',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '[]',
+      });
+      await before.insert('pending_sales', {
+        'client_ref': 'ref_1',
+        'company_id': 'co_1',
+        'outlet_id': 'out_1',
+        'cashier_id': 'u_1',
+        'status': 'pending',
+        'paid_at': '2026-12-13T03:00:00.000Z',
+        'created_at': '2026-12-13T03:00:00.000Z',
+        'payload': '{"payments":[]}',
+        'receipt': '{}',
+      });
+      await before.insert('pos_serial_warnings', {
+        'company_id': 'co_1',
+        'client_ref': 'ref_0',
+        'sale_id': 'sale_0',
+        'paid_at': '2026-12-13T03:00:00.000Z',
+        'item_names': '["Ponsel"]',
+        'warnings': '[{"line_no":1,"product_id":"p1","number":"N1","code":"serial_not_available"}]',
+      });
+      await before.close();
+
+      final after = await reopen();
+
+      expect(await after.getVersion(), 7);
+      expect(await after.query('held_orders'), hasLength(1));
+      expect(
+        (await after.query('pending_sales')).single['payload'],
+        '{"payments":[]}',
+      );
+      final store = SqliteSerialWarningStore(() async => after);
+      final old = (await store.readAll('co_1')).single;
+      expect(old.warnings.single.number, 'N1');
+      expect(old.activityLinkWarning, isNull);
+      final linkOnly = old.copyWith(
+        clientRef: 'ref_1',
+        warnings: const [],
+        activityLinkWarning: 'activity_item_closed',
+      );
+      await store.put(linkOnly);
+      expect(await store.readAll('co_1'), [old, linkOnly]);
+    });
+
+    test(
+      'a new file and one upgraded from version 1 have the same column',
+      () async {
+        Future<bool> hasColumn(Database db) async => [
+          for (final c in await db.rawQuery(
+            'PRAGMA table_info(pos_serial_warnings)',
+          ))
+            c['name'],
+        ].contains('activity_link_warning');
+
+        final old = await databaseFactoryFfi.openDatabase(
+          '${support.path}/finnesia_pos.db',
+          options: OpenDatabaseOptions(
+            version: 1,
+            onCreate: (db, _) => SqliteHoldOrderStore.createTable(db),
+          ),
+        );
+        await old.close();
+        expect(await hasColumn(await reopen()), isTrue);
+
+        final fresh = await openAppDatabase(
+          factory: databaseFactoryFfi,
+          path: inMemoryDatabasePath,
+        );
+        addTearDown(fresh.close);
+        expect(await hasColumn(fresh), isTrue);
       },
     );
   });
@@ -770,7 +891,7 @@ void main() {
         );
         addTearDown(after.close);
 
-        expect(await after.getVersion(), 6);
+        expect(await after.getVersion(), 7);
         expect(await _tableNames(after), isNot(contains('pending_sales')));
         expect(await _tableNames(after), contains('pricing_cache'));
         expect(await _tableNames(after), contains('serial_cache'));

@@ -12,7 +12,7 @@ import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// The numbers dropped from queued sales, in SQLite (`pos_serial_warnings`). Kept apart from
+/// What the server dropped from queued sales (numbers, the link to an activity item), in SQLite (`pos_serial_warnings`). Kept apart from
 /// `pending_sales` so the money queue and its counters are not touched.
 class SqliteSerialWarningStore implements SerialWarningStore {
   SqliteSerialWarningStore(this._open);
@@ -36,6 +36,11 @@ class SqliteSerialWarningStore implements SerialWarningStore {
       UNIQUE (company_id, client_ref)
     )
   ''');
+
+  /// Called by `openAppDatabase` after [createTable] on create, and on the upgrade to version 7.
+  /// Null on a sale that kept its activity link or never had one.
+  static Future<void> addActivityLinkColumn(DatabaseExecutor db) =>
+      db.execute('ALTER TABLE $_table ADD COLUMN activity_link_warning TEXT');
 
   /// A row that cannot be read is left out and the rest returned; an unreadable database reads as
   /// empty (the port's contract).
@@ -69,6 +74,7 @@ class SqliteSerialWarningStore implements SerialWarningStore {
         'paid_at': entry.paidAt,
         'item_names': jsonEncode(entry.itemNames),
         'warnings': jsonEncode([for (final w in entry.warnings) w.toJson()]),
+        'activity_link_warning': entry.activityLinkWarning,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     } on Object {
       // See above.
@@ -117,6 +123,7 @@ SerialWarningEntry? _tryRead(Map<String, Object?> row) {
         for (final w in jsonDecode(row['warnings']! as String) as List<Object?>)
           POSSerialWarning.fromJson(w! as Map<String, dynamic>),
       ],
+      activityLinkWarning: row['activity_link_warning'] as String?,
     );
   } on Object {
     return null;

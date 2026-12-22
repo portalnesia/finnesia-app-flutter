@@ -417,6 +417,68 @@ void main() {
       },
     );
 
+    test('sends the answers to the contact attributes, and no key without '
+        'any', () async {
+      final (:controller, :transport) = rig();
+      for (final attributes in [
+        {'blood': 'a'},
+        <String, Object?>{},
+      ]) {
+        transport.respond(ok(contactJson('c9', 'Sari')));
+        await controller.create(
+          name: 'Sari',
+          phone: '',
+          email: '',
+          attributes: attributes,
+        );
+      }
+
+      expect(
+        [for (final r in transport.requests) jsonDecode(r.body!)],
+        [
+          {
+            'name': 'Sari',
+            'attributes': {'blood': 'a'},
+          },
+          {'name': 'Sari'},
+        ],
+      );
+    });
+
+    test('a refused attribute is placed on its field, once the form says it '
+        'shows it', () async {
+      final (:controller, :transport) = rig();
+      final refusal = TransportResponse(
+        status: 422,
+        headers: _json,
+        body: jsonEncode({
+          'error': {
+            'message': 'Periksa isian',
+            'details': [
+              {
+                'field': 'values.blood',
+                'message': 'Golongan Darah wajib diisi',
+              },
+            ],
+          },
+        }),
+      );
+      Future<QuickCreateRejected<Contact>> send(List<String> fields) async {
+        transport.respond(refusal);
+        return await controller.create(
+          name: 'Sari',
+          phone: '',
+          email: '',
+          attributeFields: fields,
+        ) as QuickCreateRejected<Contact>;
+      }
+
+      final placed = await send(['values.blood']);
+      expect(placed.fieldErrors['values.blood'], 'Golongan Darah wajib diisi');
+      expect(placed.placedOnFields, isTrue);
+      expect((await send(const [])).placedOnFields, isFalse);
+    });
+
     test('a name of only spaces is not sent', () async {
       final (:controller, :transport) = rig();
       opening(transport);
@@ -1166,6 +1228,107 @@ void restoring() {
       transport.respond(ok(priced('c2', 'Budi')));
       await controller.restore(const TransactionDetail(customerId: 'c2'));
       expect(controller.detail.pricingCustomer.priceCategoryId, 'grosir');
+    });
+  });
+
+  group('the activity item of the sale', () {
+    const item = ActivityItemForSale(
+      itemId: 'ai_1',
+      label: 'Janji Temu · 21 Des 2026',
+      customer: (id: 'c1', name: 'Budi'),
+      sales: (id: 's1', name: 'Dr. Dewi'),
+    );
+    Map<String, Object?> priced(String id, String name) => {
+      ...contactJson(id, name),
+      'price_category_id': 'grosir',
+    };
+
+    test('brings its customer, then their pricing', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      transport.respond(ok(priced('c1', 'Budi')));
+      controller.setMemo('catatan');
+
+      final done = controller.pickActivityItem(item, salesOn: true);
+      // On the sale at once: the read only prices it.
+      expect(controller.detail.activityItemId, 'ai_1');
+      expect(controller.detail.customerId, 'c1');
+      expect(controller.detail.customerName, 'Budi');
+      expect(controller.detail.salesId, 's1');
+      await done;
+
+      expect(uriOf(transport.requests.single).path, endsWith('/c1'));
+      expect(controller.detail.customerPriceCategoryId, 'grosir');
+      expect(controller.detail.activityItemLabel, item.label);
+      expect(controller.detail.customerMemo, 'catatan');
+    });
+
+    test(
+      'offline the customer is priced once the connection is back',
+      () async {
+        final (:controller, :transport) = rig();
+        transport.fail(TransportException('offline'));
+        await controller.pickActivityItem(item, salesOn: false);
+        expect(controller.detail.customerId, 'c1');
+        expect(controller.detail.salesId, '');
+
+        transport.respond(ok(priced('c1', 'Budi')));
+        await controller.retryUnreadContacts();
+
+        expect(controller.detail.customerPriceCategoryId, 'grosir');
+      },
+    );
+
+    test('the customer already on the sale keeps their pricing, without a '
+        'read', () async {
+      final (:controller, :transport) = rig();
+      controller.pickCustomer(
+        const TransactionDetail(
+          customerId: 'c1',
+          customerName: 'Budi',
+          customerPriceCategoryId: 'grosir',
+        ),
+      );
+
+      await controller.pickActivityItem(item, salesOn: false);
+
+      expect(controller.detail.customerPriceCategoryId, 'grosir');
+      expect(controller.detail.activityItemId, 'ai_1');
+      expect(transport.requests, isEmpty);
+    });
+
+    test('an item without a customer leaves the one on the sale, without a '
+        'read', () async {
+      final (:controller, :transport) = rig(defaultCustomerId: 'c9');
+      await controller.pickActivityItem(
+        const ActivityItemForSale(itemId: 'ai_2', label: 'x'),
+        salesOn: true,
+      );
+      expect(controller.detail.customerId, 'c9');
+      expect(controller.detail.activityItemId, 'ai_2');
+      expect(transport.requests, isEmpty);
+    });
+
+    test('is taken off by the cashier, leaving the customer, and by the next '
+        'sale', () async {
+      final (:controller, :transport) = rig();
+      var told = 0;
+      controller
+        ..setActivityItem('ai_1', 'Janji Temu')
+        ..pickCustomer(const TransactionDetail(customerId: 'c1'))
+        ..addListener(() => told++)
+        ..removeActivityItem();
+      expect(told, 1);
+      expect(controller.detail.activityItemId, '');
+      expect(controller.detail.activityItemLabel, isNull);
+      expect(controller.detail.customerId, 'c1');
+
+      controller
+        ..setActivityItem('ai_1', 'Janji Temu')
+        ..reset();
+      expect(controller.detail.activityItemId, '');
+      controller.setActivityItem(null, 'tanpa id');
+      expect(controller.detail.activityItemLabel, isNull);
+      expect(transport.requests, isEmpty);
     });
   });
 

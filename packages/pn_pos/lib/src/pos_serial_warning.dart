@@ -13,7 +13,9 @@
 // The web keeps such a sale in its queue as `warned` (`pos-offline-queue.ts`
 // `markSentWithWarnings`, `serialWarningsBySale`). The till keeps it in a store of its own
 // (`SerialWarningStore`, table `pos_serial_warnings`), so the money queue and its counters are not
-// touched. The reason words are `reasonKey` of `pos-serial-warnings.tsx`.
+// touched. The same entry keeps why a queued sale was taken without its activity item
+// (`activity_link_warning`, a toast on the web), so one sale has one card to dismiss. The reason
+// words are `reasonKey` of `pos-serial-warnings.tsx`.
 
 // ignore_for_file: invalid_annotation_target (freezed reads json_serializable's options from the factory constructor, which is the pattern its docs prescribe)
 
@@ -21,12 +23,14 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_serial.dart';
 
+import 'js_compat.dart' show orAbsent;
 import 'pos_pending_sale.dart';
 
 part 'pos_serial_warning.freezed.dart';
 part 'pos_serial_warning.g.dart';
 
-/// A queued sale the server posted with numbers dropped, and the numbers.
+/// A queued sale the server posted with something dropped: numbers ([warnings]), the link to its
+/// activity item ([activityLinkWarning]), or both.
 ///
 /// One per sale ([companyId], [clientRef]): a replay of the same `client_ref` answers the same
 /// warnings, and storing it again replaces it.
@@ -46,7 +50,13 @@ abstract class SerialWarningEntry with _$SerialWarningEntry {
 
     /// The goods' name of each item, in item order: a warning names its line by place.
     @JsonKey(name: 'item_names') @Default(<String>[]) List<String> itemNames,
+
+    /// Empty when only the activity link was dropped.
     required List<POSSerialWarning> warnings,
+
+    /// The error key of the activity link the server did not make; null when it made it or there
+    /// was none to make.
+    @JsonKey(name: 'activity_link_warning') String? activityLinkWarning,
   }) = _SerialWarningEntry;
 
   factory SerialWarningEntry.fromJson(Map<String, dynamic> json) =>
@@ -79,20 +89,23 @@ String? serialWarningItemName(SerialWarningEntry entry, POSSerialWarning w) {
   return name.isEmpty ? null : name;
 }
 
-/// The sales posted with dropped numbers, by sale id, for the sales history.
+/// The sales posted with dropped numbers, by sale id, for the sales history. A sale that only lost
+/// its activity link has no number to name there.
 Map<String, SerialWarningEntry> serialWarningsBySale(
   List<SerialWarningEntry> entries,
 ) =>
     {
       for (final e in entries)
-        if (e.saleId case final id? when id.isNotEmpty) id: e,
+        if (e.warnings.isNotEmpty)
+          if (e.saleId case final id? when id.isNotEmpty) id: e,
     };
 
 /// The entry to keep for a queued [sale] the server answered with [posted]; null when nothing was
 /// dropped (the sale simply leaves the queue).
 SerialWarningEntry? serialWarningEntryOf(PendingSale sale, POSSale? posted) {
-  final warnings = posted?.serialWarnings;
-  if (warnings == null || warnings.isEmpty) return null;
+  final warnings = posted?.serialWarnings ?? const <POSSerialWarning>[];
+  final activityLinkWarning = orAbsent(posted?.activityLinkWarning);
+  if (warnings.isEmpty && activityLinkWarning == null) return null;
   return SerialWarningEntry(
     companyId: sale.companyId,
     clientRef: sale.clientRef,
@@ -105,5 +118,6 @@ SerialWarningEntry? serialWarningEntryOf(PendingSale sale, POSSale? posted) {
         item.product?.name ?? item.description ?? '',
     ],
     warnings: warnings,
+    activityLinkWarning: activityLinkWarning,
   );
 }

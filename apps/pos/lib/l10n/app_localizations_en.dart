@@ -2713,4 +2713,129 @@ class L10nEn extends L10n {
   String lineSalesName(String name) {
     return 'Salesperson: $name';
   }
+
+  @override
+  String get queueActivityNotLinked =>
+      'The offline sale was posted, but it was not linked to its visit. Link it on the web.';
+
+  @override
+  String get queueActivityNotLinkedCancelled =>
+      'The sale is recorded without the link: the visit was cancelled. Check it on the web.';
+
+  @override
+  String get queueActivityNotLinkedNotConfirmed =>
+      'The sale is recorded without the link: the reservation is not confirmed yet. Confirm it, then link the sale on the web.';
+
+  @override
+  String get queueActivityNotLinkedNotFound =>
+      'The sale is recorded without the link: the visit was not found. Check it on the web.';
+
+  @override
+  String get queueActivityNotLinkedRefused =>
+      'The sale is recorded without the link: that visit cannot be linked. Check it on the web.';
+
+  @override
+  String get visit => 'Visit';
+
+  @override
+  String visitCount(int count) {
+    return 'Visit ($count)';
+  }
+
+  @override
+  String get visitsTitle => 'Today\'s visits';
+
+  @override
+  String get visitSearch => 'Search customer name or code, or staff';
+
+  @override
+  String get visitNoCustomer => 'No customer';
+
+  @override
+  String get visitNoTime => 'No time';
+
+  @override
+  String get visitBilled => 'Has a sale';
+
+  @override
+  String get visitsEmpty => 'No visits today.';
+
+  @override
+  String get visitsNoMatch => 'No visit matches the search.';
+
+  @override
+  String get visitsLoadFailed =>
+      'The visit list couldn\'t be loaded. Check the connection, then try again.';
+
+  @override
+  String get visitChoose => 'Choose a visit';
+
+  @override
+  String get visitChosen => 'Visit chosen';
+
+  @override
+  String get visitRemove => 'Remove the visit from this sale';
+
+  @override
+  String visitBilledTo(String label) {
+    return 'Billed to visit: $label';
+  }
+
+  @override
+  String get visitStatusPlanned => 'Planned';
+
+  @override
+  String get visitStatusRunning => 'In progress';
+
+  @override
+  String get visitStatusDone => 'Done';
+
+  @override
+  String get visitStatusNoShow => 'No-show';
+
+  @override
+  String get attributesTitle => 'Additional Attributes';
+
+  @override
+  String attributeRequiredLabel(String label) {
+    return '$label (required)';
+  }
+
+  @override
+  String get attributeRequired => 'This field is required.';
+
+  @override
+  String get attributeSelectPlaceholder => 'Choose one';
+
+  @override
+  String get attributeOtherOption => 'Other';
+
+  @override
+  String get attributeOtherPlaceholder => 'Write another answer';
+
+  @override
+  String get attributeAddRow => 'Add row';
+
+  @override
+  String get attributeRemoveRow => 'Remove row';
+
+  @override
+  String get attributeCatalogPlaceholder => 'Search, then choose';
+
+  @override
+  String get attributeCatalogSearch => 'Search by code or name';
+
+  @override
+  String get attributeCatalogEmpty => 'Nothing matches.';
+
+  @override
+  String get attributeCatalogFailed =>
+      'The list couldn\'t be loaded. Check the connection, then try again.';
+
+  @override
+  String get attributeFileOnWeb =>
+      'Add this customer on the web: this field needs a file attached.';
+
+  @override
+  String get commonClear => 'Clear';
 }

@@ -4686,6 +4686,270 @@ void main() {
       expect(find.byKey(const Key('product-list-skeleton')), findsOneWidget);
     });
   });
+  group('visits', () {
+    const activityPath = '/api/v1/pos/activity-items';
+    const checkoutPath = '/api/v1/pos/sales/checkout';
+    final button = find.byKey(const Key('visits-button'));
+
+    TransportResponse features() => ok([
+      {'feature_id': 'feat_sales_commission', 'is_active': false},
+      {'feature_id': 'feat_activity_schedule', 'is_active': true},
+    ]);
+
+    TransportResponse visits({
+      bool enabled = true,
+      int unpaid = 0,
+      List<Object?> items = const [],
+    }) => TransportResponse(
+      status: 200,
+      headers: const {'content-type': 'application/json'},
+      body: jsonEncode({
+        'data': {'enabled': enabled, 'items': items},
+        'meta': {'unpaid_count': unpaid, 'next_cursor': null},
+      }),
+    );
+
+    const visit = {
+      'id': 'act_1',
+      'type_name': 'Servis',
+      'activity_date': '2026-09-20',
+      'time': '09:00',
+      'status': 'planned',
+      'customer': null,
+      'sales': null,
+      'staff_name': 'Ayu',
+      'sale_count': 0,
+    };
+
+    TransportResponse sale() => ok({
+      'id': 'x1',
+      'number': 'POS-0001',
+      'shift_id': 's1',
+      'outlet_id': 'out_1',
+      'cashier_id': 'user_1',
+      'transaction_date': '2026-09-20',
+      'subtotal': 15000,
+      'discount_amount': 0,
+      'tax_amount': 0,
+      'grand_total': 15000,
+      'tendered_amount': 15000,
+      'change_amount': 0,
+      'status': 'POSTED',
+      'created_at': '2026-09-20T03:00:00Z',
+    });
+
+    /// The till with the schedule add-on on, and [badge] as the first count it reads.
+    Future<void> pumpWithSchedule(
+      WidgetTester tester,
+      RoutedHttp http,
+      TransportResponse? badge, {
+      Size size = const Size(1280, 800),
+      double textScale = 1,
+    }) async {
+      http.respond(companyFeaturesPath, features());
+      catalog(http);
+      if (badge == null) {
+        http.fail(activityPath);
+      } else {
+        http.respond(activityPath, badge);
+      }
+      await pumpTill(tester, http, size: size, textScale: textScale);
+    }
+
+    testWidgets('there is no button and no read without the add-on', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http);
+
+      expect(button, findsNothing);
+      expect(http.count(activityPath), 0);
+    });
+
+    testWidgets('the button counts the unpaid visits, on one add-on read', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, visits(unpaid: 2));
+
+      expect(
+        find.descendant(of: button, matching: find.text(l10n.visitCount(2))),
+        findsOneWidget,
+      );
+      expect(http.count(companyFeaturesPath), 1);
+      expect(http.count(activityPath), 1);
+    });
+
+    testWidgets('there is no button when the server says it is off', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, visits(enabled: false));
+
+      expect(button, findsNothing);
+    });
+
+    testWidgets('a till opened offline keeps the button it had', (
+      tester,
+    ) async {
+      final store = FakeTillCacheStore();
+      final at = DateTime(2026, 9, 20);
+      await store.write(
+        'comp_1',
+        'out_1',
+        TillCache(activitySchedule: TillCachePart(value: true, savedAt: at)),
+      );
+      final http = RoutedHttp()
+        ..fail(companyFeaturesPath)
+        ..fail(receiptLogoPath);
+      catalog(http);
+      // The copy's own read of the catalogue, apart from the grid.
+      http.fail(productsPath);
+      await pumpTill(
+        tester,
+        http,
+        rig: Rig(storedSession(signedIn))..tillCacheStore = store,
+      );
+
+      expect(button, findsOneWidget);
+    });
+
+    for (final (size, says) in const [
+      (Size(360, 800), true),
+      (Size(1280, 800), false),
+    ]) {
+      testWidgets('picking a visit at ${size.width} wide '
+          '${says ? 'says so: the cart is hidden' : 'needs no notice'}', (
+        tester,
+      ) async {
+        final http = RoutedHttp();
+        await pumpWithSchedule(tester, http, visits(unpaid: 1), size: size);
+        http.respond(activityPath, visits(unpaid: 1, items: [visit]));
+
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('activity-act_1')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(
+          find.textContaining('Ditagihkan ke kunjungan: Servis'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('cart-visit')),
+          says ? findsNothing : findsOneWidget,
+        );
+        await tester.pumpAndSettle(const Duration(seconds: 10));
+      });
+    }
+
+    testWidgets('a count that cannot be read stays quiet', (tester) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, null);
+
+      expect(
+        find.descendant(of: button, matching: find.text(l10n.visit)),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a picked visit goes with the sale, and the count is read '
+        'again after it', (tester) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, visits(unpaid: 1));
+      http
+        ..respond(activityPath, visits(unpaid: 1, items: [visit]))
+        ..respond(checkoutPath, sale())
+        ..respond(activityPath, visits());
+      await tapProduct(tester, 'Kopi');
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('activity-act_1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cart-visit')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final body = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
+      expect(body['activity_item_id'], 'act_1');
+      expect(http.count(activityPath), 3);
+    });
+
+    testWidgets('the count is read again after the queue is sent', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, visits(unpaid: 1));
+      http
+        ..respond('/api/v1/pos/shifts/active', ok(shift.toJson()))
+        ..respond(checkoutPath, sale())
+        ..respond(activityPath, visits());
+      final services = AppScope.of(tester.element(find.byType(TillScreen)));
+      await services.pendingSaleStore.enqueue(
+        const PendingSale(
+          clientRef: 'REF-1',
+          companyId: 'comp_1',
+          outletId: 'out_1',
+          cashierId: 'user_1',
+          status: PendingSaleStatus.pending,
+          paidAt: '2026-09-20T03:00:00.000Z',
+          createdAt: '2026-09-20T03:00:00.000Z',
+          payload: POSCheckoutDTO(
+            outletId: 'out_1',
+            transactionDate: '2026-09-20',
+            items: [],
+            payments: [POSTenderDTO(method: 'CASH', amount: 15000)],
+          ),
+          receipt: PendingSaleReceipt(
+            subtotal: 15000,
+            discountAmount: 0,
+            taxAmount: 0,
+            grandTotal: 15000,
+            tenderedAmount: 15000,
+            changeAmount: 0,
+            items: [],
+          ),
+        ),
+      );
+
+      await services.queueSync.sync();
+      await tester.pumpAndSettle();
+
+      expect(http.count(activityPath), 2);
+      expect(http.count(companyFeaturesPath), 1);
+    });
+
+    for (final size in const [
+      Size(360, 800),
+      Size(600, 960),
+      Size(800, 1280),
+      Size(1280, 800),
+    ]) {
+      testWidgets('the header fits at ${size.width} wide with large text', (
+        tester,
+      ) async {
+        final http = RoutedHttp();
+        await pumpWithSchedule(
+          tester,
+          http,
+          visits(unpaid: 12),
+          size: size,
+          textScale: 1.6,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(button, findsOneWidget);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      });
+    }
+  });
 }
 
 const _digit = {

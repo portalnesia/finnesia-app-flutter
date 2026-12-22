@@ -405,14 +405,6 @@ void main() {
 
       expect(find.text(l10n.menuVersionUnknown), findsOneWidget);
     });
-
-    // The clinic till's visit button arrives in a Shorebird patch, and a release keeps only the
-    // icon glyphs it draws, so this release draws it here (plan rekam-medis, SPEC-FLUTTER §3).
-    testWidgets('carries the visit icon', (tester) async {
-      await pumpMenu(tester);
-
-      expect(find.byIcon(Icons.event_available_outlined), findsOneWidget);
-    });
   });
 
   // A Windows queue is usually the receipt printer, which a driver-rendered PDF clipped and

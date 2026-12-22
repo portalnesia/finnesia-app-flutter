@@ -1656,5 +1656,63 @@
         "type": "String"
       }
     }
-  }
+  },
+  "queueActivityNotLinked": "Penjualan offline sudah masuk, tetapi tidak tertaut ke kunjungannya. Tautkan lewat web.",
+  "queueActivityNotLinkedCancelled": "Penjualan sudah tercatat tanpa tautan: kunjungannya sudah dibatalkan. Periksa kunjungan itu lewat web.",
+  "queueActivityNotLinkedNotConfirmed": "Penjualan sudah tercatat tanpa tautan: reservasinya belum dikonfirmasi. Konfirmasi lalu tautkan lewat web.",
+  "queueActivityNotLinkedNotFound": "Penjualan sudah tercatat tanpa tautan: kunjungannya tidak ditemukan. Periksa lewat web.",
+  "queueActivityNotLinkedRefused": "Penjualan sudah tercatat tanpa tautan: kunjungan itu tidak bisa ditautkan. Periksa lewat web.",
+  "visit": "Kunjungan",
+  "visitCount": "Kunjungan ({count})",
+  "@visitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitsTitle": "Kunjungan hari ini",
+  "visitSearch": "Cari nama atau kode pelanggan, atau petugas",
+  "visitNoCustomer": "Tanpa pelanggan",
+  "visitNoTime": "Tanpa jam",
+  "visitBilled": "Sudah ada nota",
+  "visitsEmpty": "Belum ada kunjungan hari ini.",
+  "visitsNoMatch": "Tidak ada kunjungan yang cocok dengan pencarian.",
+  "visitsLoadFailed": "Daftar kunjungan belum bisa dimuat. Periksa koneksi, lalu coba lagi.",
+  "visitChoose": "Pilih kunjungan",
+  "visitChosen": "Kunjungan dipilih",
+  "visitRemove": "Lepas kunjungan dari nota ini",
+  "visitBilledTo": "Ditagihkan ke kunjungan: {label}",
+  "@visitBilledTo": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "visitStatusPlanned": "Rencana",
+  "visitStatusRunning": "Berjalan",
+  "visitStatusDone": "Selesai",
+  "visitStatusNoShow": "Tidak datang",
+  "attributesTitle": "Atribut Tambahan",
+  "attributeRequiredLabel": "{label} (wajib)",
+  "@attributeRequiredLabel": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "attributeRequired": "Isian ini wajib diisi.",
+  "attributeSelectPlaceholder": "Pilih salah satu",
+  "attributeOtherOption": "Lainnya",
+  "attributeOtherPlaceholder": "Tulis jawaban lain",
+  "attributeAddRow": "Tambah baris",
+  "attributeRemoveRow": "Hapus baris",
+  "attributeCatalogPlaceholder": "Cari lalu pilih",
+  "attributeCatalogSearch": "Cari kode atau nama",
+  "attributeCatalogEmpty": "Tidak ada yang cocok.",
+  "attributeCatalogFailed": "Daftar belum bisa dimuat. Periksa koneksi, lalu coba lagi.",
+  "attributeFileOnWeb": "Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.",
+  "commonClear": "Kosongkan"
 }

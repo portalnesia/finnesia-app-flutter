@@ -8,6 +8,7 @@
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/master_data.dart';
+import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:test/test.dart';
 
@@ -442,6 +443,160 @@ void main() {
         heldSales(const TransactionDetail(salesId: 'sls_a')),
         (salesId: 'sls_a', salesName: null),
       );
+    });
+  });
+
+  // Oracle: pos-transaction-detail.test.ts "activity item on the sale".
+  group('activity item on the sale', () {
+    const item = ActivityItemForSale(
+      itemId: 'ai_1',
+      label: 'Janji Temu · 21 Des 2026 · 09.00',
+      customer: (id: 'cust_budi', name: 'Budi'),
+      sales: (id: 'sls_dewi', name: 'Dr. Dewi'),
+    );
+    const umum = TransactionDetail(
+      customerId: 'cust_umum',
+      customerName: 'UMUM',
+      customerPriceCategoryId: 'pc_1',
+      customerDiscountCategoryId: 'dc_1',
+      customerDiscountFormula: '10',
+    );
+
+    test('starts with no item', () {
+      expect(TransactionDetail.empty.activityItemId, '');
+      expect(TransactionDetail.empty.activityItemLabel, isNull);
+    });
+
+    test(
+        'puts the item and its customer on the sale, replacing the default customer',
+        () {
+      final detail = umum.withActivityItem(item, salesOn: false);
+      expect(detail.activityItemId, 'ai_1');
+      expect(detail.activityItemLabel, item.label);
+      expect(detail.customerId, 'cust_budi');
+      expect(detail.customerName, 'Budi');
+      // The default customer's pricing must not stay behind on the new customer.
+      expect(detail.customerPriceCategoryId, '');
+      expect(detail.customerDiscountCategoryId, '');
+      expect(detail.customerDiscountFormula, isNull);
+    });
+
+    test('keeps the customer already on the sale when the item names none', () {
+      final detail = umum.withActivityItem(
+        const ActivityItemForSale(itemId: 'ai_1', label: 'x'),
+        salesOn: false,
+      );
+      expect(detail.customerId, 'cust_umum');
+      expect(detail.customerPriceCategoryId, 'pc_1');
+      expect(detail.activityItemId, 'ai_1');
+    });
+
+    test('takes the salesperson only while Komisi Sales is on', () {
+      final on = TransactionDetail.empty.withActivityItem(item, salesOn: true);
+      expect((on.salesId, on.salesName), ('sls_dewi', 'Dr. Dewi'));
+      final off =
+          TransactionDetail.empty.withActivityItem(item, salesOn: false);
+      expect((off.salesId, off.salesName), ('', null));
+      const none = ActivityItemForSale(itemId: 'ai_1', label: 'x');
+      expect(
+        TransactionDetail.empty.withActivityItem(none, salesOn: true).salesId,
+        '',
+      );
+    });
+
+    test('lets the cashier take the item off again without losing the customer',
+        () {
+      final detail = TransactionDetail.empty
+          .withActivityItem(item, salesOn: true)
+          .withoutActivityItem();
+      expect(detail.activityItemId, '');
+      expect(detail.activityItemLabel, isNull);
+      expect(detail.customerId, 'cust_budi');
+      expect(detail.salesId, 'sls_dewi');
+    });
+
+    // The web spreads the detail when the customer changes, so the item stays.
+    test('another customer keeps the item', () {
+      final detail = TransactionDetail.empty
+          .withActivityItem(item, salesOn: false)
+          .withCustomerOf(umum);
+      expect(detail.customerId, 'cust_umum');
+      expect(detail.activityItemId, 'ai_1');
+    });
+  });
+
+  // Oracle: pos-transaction-detail.test.ts "activity item in a held basket".
+  group('activity item in a held basket', () {
+    test('stores the item and its text only while one is on the sale', () {
+      expect(
+        heldActivityItem(
+          const TransactionDetail(
+            activityItemId: 'ai_1',
+            activityItemLabel: 'Janji Temu · 21 Des 2026',
+          ),
+        ),
+        (id: 'ai_1', label: 'Janji Temu · 21 Des 2026'),
+      );
+      expect(
+        heldActivityItem(TransactionDetail.empty),
+        (id: null, label: null),
+      );
+    });
+
+    test('keeps the id even when the label was not known', () {
+      for (final label in [null, '']) {
+        expect(
+          heldActivityItem(
+            TransactionDetail(activityItemId: 'ai_1', activityItemLabel: label),
+          ),
+          (id: 'ai_1', label: null),
+        );
+      }
+    });
+
+    test('reads them back, and reads a basket held before as having none', () {
+      expect(
+        activityFromHeld('ai_1', 'Janji Temu'),
+        (id: 'ai_1', label: 'Janji Temu'),
+      );
+      expect(activityFromHeld(null, null), (id: '', label: null));
+      // A label with no id is no item.
+      expect(activityFromHeld(null, 'x'), (id: '', label: null));
+      expect(activityFromHeld('', 'x'), (id: '', label: null));
+    });
+  });
+
+  // Oracle: the label of `use-activity-item-for-sale.ts`.
+  group('an activity item picked from the list', () {
+    const row = POSActivityItem(
+      id: 'ai_1',
+      typeName: 'Janji Temu',
+      activityDate: '2026-12-21',
+      time: '09:00',
+      customer: POSActivityCustomer(id: 'c1', code: 'P-1', name: 'Budi'),
+      sales: NamedRef(id: 's1', name: 'Dr. Dewi'),
+    );
+
+    test('is named by its type, date and time', () {
+      expect(
+        ActivityItemForSale.of(row, dateText: '21 Des 2026', timeText: '09.00'),
+        const ActivityItemForSale(
+          itemId: 'ai_1',
+          label: 'Janji Temu · 21 Des 2026 · 09.00',
+          customer: (id: 'c1', name: 'Budi'),
+          sales: (id: 's1', name: 'Dr. Dewi'),
+        ),
+      );
+    });
+
+    test('leaves out a time it does not have, and names nobody it lacks', () {
+      final item = ActivityItemForSale.of(
+        row.copyWith(customer: null, sales: null),
+        dateText: '21 Des 2026',
+      );
+      expect(item.label, 'Janji Temu · 21 Des 2026');
+      expect(item.customer, isNull);
+      expect(item.sales, isNull);
     });
   });
 }

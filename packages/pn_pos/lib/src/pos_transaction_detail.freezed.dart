@@ -55,6 +55,11 @@ mixin _$TransactionDetail {
   String get salesId;
   String? get salesName;
 
+  /// The activity item the sale is paid for; `''` is none. [activityItemLabel] is the text the
+  /// cart shows for it, null when only the id is known.
+  String get activityItemId;
+  String? get activityItemLabel;
+
   /// Create a copy of TransactionDetail
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -96,7 +101,11 @@ mixin _$TransactionDetail {
             (identical(other.salesId, _this.salesId) ||
                 other.salesId == _this.salesId) &&
             (identical(other.salesName, _this.salesName) ||
-                other.salesName == _this.salesName));
+                other.salesName == _this.salesName) &&
+            (identical(other.activityItemId, _this.activityItemId) ||
+                other.activityItemId == _this.activityItemId) &&
+            (identical(other.activityItemLabel, _this.activityItemLabel) ||
+                other.activityItemLabel == _this.activityItemLabel));
   }
 
   @override
@@ -114,13 +123,15 @@ mixin _$TransactionDetail {
         _this.customerDiscountFormula,
         _this.salesChannelId,
         _this.salesId,
-        _this.salesName);
+        _this.salesName,
+        _this.activityItemId,
+        _this.activityItemLabel);
   }
 
   @override
   String toString() {
     final _this = this as TransactionDetail;
-    return 'TransactionDetail(customerId: ${_this.customerId}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, salesChannelId: ${_this.salesChannelId}, salesId: ${_this.salesId}, salesName: ${_this.salesName})';
+    return 'TransactionDetail(customerId: ${_this.customerId}, customerName: ${_this.customerName}, customerMemo: ${_this.customerMemo}, tableNumber: ${_this.tableNumber}, queueNumber: ${_this.queueNumber}, customerPriceCategoryId: ${_this.customerPriceCategoryId}, customerDiscountCategoryId: ${_this.customerDiscountCategoryId}, customerDiscountFormula: ${_this.customerDiscountFormula}, salesChannelId: ${_this.salesChannelId}, salesId: ${_this.salesId}, salesName: ${_this.salesName}, activityItemId: ${_this.activityItemId}, activityItemLabel: ${_this.activityItemLabel})';
   }
 }
 
@@ -141,7 +152,9 @@ abstract mixin class $TransactionDetailCopyWith<$Res> {
       String? customerDiscountFormula,
       String salesChannelId,
       String salesId,
-      String? salesName});
+      String? salesName,
+      String activityItemId,
+      String? activityItemLabel});
 }
 
 /// @nodoc
@@ -168,6 +181,8 @@ class _$TransactionDetailCopyWithImpl<$Res>
     Object? salesChannelId = null,
     Object? salesId = null,
     Object? salesName = freezed,
+    Object? activityItemId = null,
+    Object? activityItemLabel = freezed,
   }) {
     return _then(TransactionDetail(
       customerId: null == customerId
@@ -213,6 +228,14 @@ class _$TransactionDetailCopyWithImpl<$Res>
       salesName: freezed == salesName
           ? _self.salesName
           : salesName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      activityItemId: null == activityItemId
+          ? _self.activityItemId
+          : activityItemId // ignore: cast_nullable_to_non_nullable
+              as String,
+      activityItemLabel: freezed == activityItemLabel
+          ? _self.activityItemLabel
+          : activityItemLabel // ignore: cast_nullable_to_non_nullable
               as String?,
     ));
   }
@@ -322,7 +345,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             String? customerDiscountFormula,
             String salesChannelId,
             String salesId,
-            String? salesName)?
+            String? salesName,
+            String activityItemId,
+            String? activityItemLabel)?
         $default, {
     required TResult orElse(),
   }) {
@@ -340,7 +365,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             _that.customerDiscountFormula,
             _that.salesChannelId,
             _that.salesId,
-            _that.salesName);
+            _that.salesName,
+            _that.activityItemId,
+            _that.activityItemLabel);
       case _:
         return orElse();
     }
@@ -372,7 +399,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             String? customerDiscountFormula,
             String salesChannelId,
             String salesId,
-            String? salesName)
+            String? salesName,
+            String activityItemId,
+            String? activityItemLabel)
         $default,
   ) {
     final _that = this;
@@ -389,7 +418,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             _that.customerDiscountFormula,
             _that.salesChannelId,
             _that.salesId,
-            _that.salesName);
+            _that.salesName,
+            _that.activityItemId,
+            _that.activityItemLabel);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -420,7 +451,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             String? customerDiscountFormula,
             String salesChannelId,
             String salesId,
-            String? salesName)?
+            String? salesName,
+            String activityItemId,
+            String? activityItemLabel)?
         $default,
   ) {
     final _that = this;
@@ -437,7 +470,9 @@ extension TransactionDetailPatterns on TransactionDetail {
             _that.customerDiscountFormula,
             _that.salesChannelId,
             _that.salesId,
-            _that.salesName);
+            _that.salesName,
+            _that.activityItemId,
+            _that.activityItemLabel);
       case _:
         return null;
     }
@@ -458,7 +493,9 @@ class _TransactionDetail extends TransactionDetail {
       this.customerDiscountFormula,
       this.salesChannelId = '',
       this.salesId = '',
-      this.salesName})
+      this.salesName,
+      this.activityItemId = '',
+      this.activityItemLabel})
       : super._();
 
   /// The picked customer, or `''` for none. The source's `customerId: ''`.
@@ -520,6 +557,14 @@ class _TransactionDetail extends TransactionDetail {
   @override
   final String? salesName;
 
+  /// The activity item the sale is paid for; `''` is none. [activityItemLabel] is the text the
+  /// cart shows for it, null when only the id is known.
+  @override
+  @JsonKey()
+  final String activityItemId;
+  @override
+  final String? activityItemLabel;
+
   /// Create a copy of TransactionDetail
   /// with the given fields replaced by the non-null parameter values.
   @override
@@ -557,7 +602,11 @@ class _TransactionDetail extends TransactionDetail {
                 other.salesChannelId == salesChannelId) &&
             (identical(other.salesId, salesId) || other.salesId == salesId) &&
             (identical(other.salesName, salesName) ||
-                other.salesName == salesName));
+                other.salesName == salesName) &&
+            (identical(other.activityItemId, activityItemId) ||
+                other.activityItemId == activityItemId) &&
+            (identical(other.activityItemLabel, activityItemLabel) ||
+                other.activityItemLabel == activityItemLabel));
   }
 
   @override
@@ -574,12 +623,14 @@ class _TransactionDetail extends TransactionDetail {
         customerDiscountFormula,
         salesChannelId,
         salesId,
-        salesName);
+        salesName,
+        activityItemId,
+        activityItemLabel);
   }
 
   @override
   String toString() {
-    return 'TransactionDetail(customerId: $customerId, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, salesChannelId: $salesChannelId, salesId: $salesId, salesName: $salesName)';
+    return 'TransactionDetail(customerId: $customerId, customerName: $customerName, customerMemo: $customerMemo, tableNumber: $tableNumber, queueNumber: $queueNumber, customerPriceCategoryId: $customerPriceCategoryId, customerDiscountCategoryId: $customerDiscountCategoryId, customerDiscountFormula: $customerDiscountFormula, salesChannelId: $salesChannelId, salesId: $salesId, salesName: $salesName, activityItemId: $activityItemId, activityItemLabel: $activityItemLabel)';
   }
 }
 
@@ -602,7 +653,9 @@ abstract mixin class _$TransactionDetailCopyWith<$Res>
       String? customerDiscountFormula,
       String salesChannelId,
       String salesId,
-      String? salesName});
+      String? salesName,
+      String activityItemId,
+      String? activityItemLabel});
 }
 
 /// @nodoc
@@ -629,6 +682,8 @@ class __$TransactionDetailCopyWithImpl<$Res>
     Object? salesChannelId = null,
     Object? salesId = null,
     Object? salesName = freezed,
+    Object? activityItemId = null,
+    Object? activityItemLabel = freezed,
   }) {
     return _then(_TransactionDetail(
       customerId: null == customerId
@@ -675,6 +730,442 @@ class __$TransactionDetailCopyWithImpl<$Res>
           ? _self.salesName
           : salesName // ignore: cast_nullable_to_non_nullable
               as String?,
+      activityItemId: null == activityItemId
+          ? _self.activityItemId
+          : activityItemId // ignore: cast_nullable_to_non_nullable
+              as String,
+      activityItemLabel: freezed == activityItemLabel
+          ? _self.activityItemLabel
+          : activityItemLabel // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ));
+  }
+}
+
+/// @nodoc
+mixin _$ActivityItemForSale {
+  String get itemId;
+
+  /// Type, date and time in one line, already in the cashier's language.
+  String get label;
+  ({
+    String id,
+    String name,
+  })? get customer;
+  ({
+    String id,
+    String? name,
+  })? get sales;
+
+  /// Create a copy of ActivityItemForSale
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $ActivityItemForSaleCopyWith<ActivityItemForSale> get copyWith =>
+      _$ActivityItemForSaleCopyWithImpl<ActivityItemForSale>(
+          this as ActivityItemForSale, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as ActivityItemForSale;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is ActivityItemForSale &&
+            (identical(other.itemId, _this.itemId) ||
+                other.itemId == _this.itemId) &&
+            (identical(other.label, _this.label) ||
+                other.label == _this.label) &&
+            (identical(other.customer, _this.customer) ||
+                other.customer == _this.customer) &&
+            (identical(other.sales, _this.sales) ||
+                other.sales == _this.sales));
+  }
+
+  @override
+  int get hashCode {
+    final _this = this as ActivityItemForSale;
+    return Object.hash(
+        runtimeType, _this.itemId, _this.label, _this.customer, _this.sales);
+  }
+
+  @override
+  String toString() {
+    final _this = this as ActivityItemForSale;
+    return 'ActivityItemForSale(itemId: ${_this.itemId}, label: ${_this.label}, customer: ${_this.customer}, sales: ${_this.sales})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $ActivityItemForSaleCopyWith<$Res> {
+  factory $ActivityItemForSaleCopyWith(
+          ActivityItemForSale value, $Res Function(ActivityItemForSale) _then) =
+      _$ActivityItemForSaleCopyWithImpl;
+  @useResult
+  $Res call(
+      {String itemId,
+      String label,
+      ({
+        String id,
+        String name,
+      })? customer,
+      ({
+        String id,
+        String? name,
+      })? sales});
+}
+
+/// @nodoc
+class _$ActivityItemForSaleCopyWithImpl<$Res>
+    implements $ActivityItemForSaleCopyWith<$Res> {
+  _$ActivityItemForSaleCopyWithImpl(this._self, this._then);
+
+  final ActivityItemForSale _self;
+  final $Res Function(ActivityItemForSale) _then;
+
+  /// Create a copy of ActivityItemForSale
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? itemId = null,
+    Object? label = null,
+    Object? customer = freezed,
+    Object? sales = freezed,
+  }) {
+    return _then(ActivityItemForSale(
+      itemId: null == itemId
+          ? _self.itemId
+          : itemId // ignore: cast_nullable_to_non_nullable
+              as String,
+      label: null == label
+          ? _self.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      customer: freezed == customer
+          ? _self.customer
+          : customer // ignore: cast_nullable_to_non_nullable
+              as ({
+              String id,
+              String name,
+            })?,
+      sales: freezed == sales
+          ? _self.sales
+          : sales // ignore: cast_nullable_to_non_nullable
+              as ({
+              String id,
+              String? name,
+            })?,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [ActivityItemForSale].
+extension ActivityItemForSalePatterns on ActivityItemForSale {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_ActivityItemForSale value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _ActivityItemForSale() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_ActivityItemForSale value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _ActivityItemForSale():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_ActivityItemForSale value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _ActivityItemForSale() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            String itemId,
+            String label,
+            ({
+              String id,
+              String name,
+            })? customer,
+            ({
+              String id,
+              String? name,
+            })? sales)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _ActivityItemForSale() when $default != null:
+        return $default(_that.itemId, _that.label, _that.customer, _that.sales);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            String itemId,
+            String label,
+            ({
+              String id,
+              String name,
+            })? customer,
+            ({
+              String id,
+              String? name,
+            })? sales)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _ActivityItemForSale():
+        return $default(_that.itemId, _that.label, _that.customer, _that.sales);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            String itemId,
+            String label,
+            ({
+              String id,
+              String name,
+            })? customer,
+            ({
+              String id,
+              String? name,
+            })? sales)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _ActivityItemForSale() when $default != null:
+        return $default(_that.itemId, _that.label, _that.customer, _that.sales);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+
+class _ActivityItemForSale implements ActivityItemForSale {
+  const _ActivityItemForSale(
+      {required this.itemId, required this.label, this.customer, this.sales});
+
+  @override
+  final String itemId;
+
+  /// Type, date and time in one line, already in the cashier's language.
+  @override
+  final String label;
+  @override
+  final ({
+    String id,
+    String name,
+  })? customer;
+  @override
+  final ({
+    String id,
+    String? name,
+  })? sales;
+
+  /// Create a copy of ActivityItemForSale
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$ActivityItemForSaleCopyWith<_ActivityItemForSale> get copyWith =>
+      __$ActivityItemForSaleCopyWithImpl<_ActivityItemForSale>(
+          this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _ActivityItemForSale &&
+            (identical(other.itemId, itemId) || other.itemId == itemId) &&
+            (identical(other.label, label) || other.label == label) &&
+            (identical(other.customer, customer) ||
+                other.customer == customer) &&
+            (identical(other.sales, sales) || other.sales == sales));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, itemId, label, customer, sales);
+  }
+
+  @override
+  String toString() {
+    return 'ActivityItemForSale(itemId: $itemId, label: $label, customer: $customer, sales: $sales)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$ActivityItemForSaleCopyWith<$Res>
+    implements $ActivityItemForSaleCopyWith<$Res> {
+  factory _$ActivityItemForSaleCopyWith(_ActivityItemForSale value,
+          $Res Function(_ActivityItemForSale) _then) =
+      __$ActivityItemForSaleCopyWithImpl;
+  @override
+  @useResult
+  $Res call(
+      {String itemId,
+      String label,
+      ({
+        String id,
+        String name,
+      })? customer,
+      ({
+        String id,
+        String? name,
+      })? sales});
+}
+
+/// @nodoc
+class __$ActivityItemForSaleCopyWithImpl<$Res>
+    implements _$ActivityItemForSaleCopyWith<$Res> {
+  __$ActivityItemForSaleCopyWithImpl(this._self, this._then);
+
+  final _ActivityItemForSale _self;
+  final $Res Function(_ActivityItemForSale) _then;
+
+  /// Create a copy of ActivityItemForSale
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? itemId = null,
+    Object? label = null,
+    Object? customer = freezed,
+    Object? sales = freezed,
+  }) {
+    return _then(_ActivityItemForSale(
+      itemId: null == itemId
+          ? _self.itemId
+          : itemId // ignore: cast_nullable_to_non_nullable
+              as String,
+      label: null == label
+          ? _self.label
+          : label // ignore: cast_nullable_to_non_nullable
+              as String,
+      customer: freezed == customer
+          ? _self.customer
+          : customer // ignore: cast_nullable_to_non_nullable
+              as ({
+              String id,
+              String name,
+            })?,
+      sales: freezed == sales
+          ? _self.sales
+          : sales // ignore: cast_nullable_to_non_nullable
+              as ({
+              String id,
+              String? name,
+            })?,
     ));
   }
 }

@@ -167,6 +167,17 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   bool _disposed = false;
   final _creating = QuickCreateRunner<Contact>();
 
+  /// The codes of the customers the picker listed: a row carries none of its own.
+  final _codes = <String, String>{};
+
+  String? codeOf(String customerId) => _codes[customerId];
+
+  void _keepCode(Contact contact) {
+    if (contact.code case final code? when code.isNotEmpty) {
+      _codes[contact.id] = code;
+    }
+  }
+
   /// Whether the picker offers "Add customer".
   bool get canCreateContact => _canCreateContact;
 
@@ -238,8 +249,8 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// it again.
   bool _defaultUnread = false;
 
-  /// The customer of a resumed basket that could not be read for want of a connection. The sale
-  /// prices from what the basket carried until [retryUnreadContacts] reads it.
+  /// The customer of a resumed basket or a picked activity item that could not be read for want of
+  /// a connection. The sale prices from what the basket carried until [retryUnreadContacts] reads it.
   String? _unreadCustomerId;
 
   Future<void>? _retrying;
@@ -423,6 +434,46 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
+  /// Puts an activity item picked from the list on the sale ([TransactionDetail.withActivityItem]).
+  /// [salesOn] is whether Komisi Sales is on at this till.
+  ///
+  /// Its customer is on the sale at once and priced once the contact is read, unless they were on
+  /// the sale already: their pricing is then known.
+  Future<void> pickActivityItem(
+    ActivityItemForSale item, {
+    required bool salesOn,
+  }) async {
+    final before = _detail;
+    _detail = before.withActivityItem(item, salesOn: salesOn);
+    final customerId = item.customer?.id;
+    if (customerId != null && customerId == before.customerId) {
+      _detail = _detail
+          .withCustomerOf(before)
+          .copyWith(customerName: item.customer?.name);
+      notifyListeners();
+      return;
+    }
+    notifyListeners();
+    if (customerId != null) await _readAttached(customerId);
+  }
+
+  /// Takes the activity item off the sale; the customer and salesperson it brought stay.
+  void removeActivityItem() {
+    _detail = _detail.withoutActivityItem();
+    notifyListeners();
+  }
+
+  /// The activity item alone, as a merged basket carries it. A null or empty id clears both, as
+  /// [setSales] does.
+  void setActivityItem(String? id, String? label) {
+    final item = activityFromHeld(id, label);
+    _detail = _detail.copyWith(
+      activityItemId: item.id,
+      activityItemLabel: item.label,
+    );
+    notifyListeners();
+  }
+
   /// Puts back what a held basket carried, and names the customer.
   ///
   /// The customer is attached at once with the name the basket was held with, so it shows offline
@@ -441,11 +492,16 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
     _unreadCustomerId = null;
     notifyListeners();
     if (held.customerId.isEmpty) return;
-    final read = await _readContact(held.customerId);
+    await _readAttached(held.customerId);
+  }
+
+  /// Reads customer [id], just attached to the sale, for their live name and pricing. One that got
+  /// no answer is left to [retryUnreadContacts].
+  Future<void> _readAttached(String id) async {
+    _unreadCustomerId = null;
+    final read = await _readContact(id);
     // Only while it is still the customer on the sale: the read below is for this sale's row.
-    if (read.retry && _detail.customerId == held.customerId) {
-      _unreadCustomerId = held.customerId;
-    }
+    if (read.retry && _detail.customerId == id) _unreadCustomerId = id;
     final contact = read.contact;
     if (contact != null) _applyContact(contact);
   }
@@ -464,14 +520,17 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
 
   /// Adds a customer from the till, without leaving it, and offers it at the top of the list.
   ///
-  /// Name, phone and email only: the three things a cashier can ask across the counter, and all
-  /// `POST /pos/customers` takes. Terms, accounts and addresses stay on the contact page. A name
+  /// Name, phone, email, and the [attributes] the company made required
+  /// (`customerAttributesPayload`; empty sends no key). [attributeFields] are the server paths the
+  /// form shows a message under (`customerAttributePaths`). Terms, accounts and addresses stay on the contact page. A name
   /// of nothing but spaces is refused here, before it leaves; one create goes out at a time
   /// ([QuickCreateRunner]).
   Future<QuickCreateOutcome<Contact>> create({
     required String name,
     required String phone,
     required String email,
+    Map<String, Object?> attributes = const {},
+    Iterable<String> attributeFields = const [],
   }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return const QuickCreateInvalid();
@@ -483,11 +542,13 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
           name: trimmed,
           phone: orAbsent(phone),
           email: orAbsent(email),
+          attributes: attributes.isEmpty ? null : attributes,
         ),
       ),
-      fields: const ['name', 'phone', 'email'],
+      fields: ['name', 'phone', 'email', ...attributeFields],
     );
     if (outcome case QuickCreateOk(:final created)) {
+      _keepCode(created);
       _offer(TransactionDetail.fromContact(created));
     }
     return outcome;
@@ -576,6 +637,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   }
 
   void _showContacts(List<Contact> contacts) {
+    contacts.forEach(_keepCode);
     _state = Ready([
       for (final contact in contacts) TransactionDetail.fromContact(contact),
     ]);

@@ -26,6 +26,7 @@ import 'package:pn_ui/src/widgets/ledger_row.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/till/activity_picker_sheet.dart';
 import 'package:pos/printer/print_receipt.dart';
 import 'package:pos/printer/receipt.dart';
 import 'package:pos/sale/invoice_item.dart';
@@ -232,6 +233,16 @@ class _SaleBody extends StatelessWidget {
           LedgerRow(label: l10n.posTableNumber, value: table),
         if (queue != null && queue.isNotEmpty)
           LedgerRow(label: l10n.posQueueNumber, value: queue),
+        if (sale.activityItem case final visit?)
+          LedgerRow(
+            label: l10n.visit,
+            value: [
+              visit.typeName,
+              formatDateOnly(visit.activityDate),
+              visitTimeText(visit.time),
+              visit.staffName,
+            ].nonNulls.where((part) => part.isNotEmpty).join(' · '),
+          ),
         const SizedBox(height: 16),
         if (lines.isEmpty)
           Text(l10n.saleDetailNoItems, style: theme.bodyLarge)

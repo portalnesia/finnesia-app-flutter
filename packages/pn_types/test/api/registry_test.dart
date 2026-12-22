@@ -11,6 +11,7 @@ import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoint.dart';
 import 'package:pn_types/src/api/endpoints/auth.dart';
 import 'package:pn_types/src/api/endpoints/features.dart';
+import 'package:pn_types/src/api/endpoints/forms.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/endpoints/notification.dart';
 import 'package:pn_types/src/api/endpoints/push_token.dart';
@@ -21,6 +22,7 @@ import 'package:pn_types/src/api/endpoints/tenant.dart';
 import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
+import 'package:pn_types/src/forms.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_shift.dart';
@@ -50,6 +52,22 @@ Row read(String key, String path, ReadEndpoint<Object?> e) => (
 );
 
 Row paged(String key, String path, PagedEndpoint<Object?> e) => (
+  key: key,
+  method: HttpMethod.get,
+  path: path,
+  actualMethod: e.method,
+  actualPath: e.path,
+);
+
+Row pagedP(String key, String path, PagedEndpointP<ById, Object?> e) => (
+  key: key,
+  method: HttpMethod.get,
+  path: path.replaceAll(':id', id),
+  actualMethod: e.method,
+  actualPath: e.buildPath((id: id)),
+);
+
+Row withMeta(String key, String path, MetaEndpoint<Object?> e) => (
   key: key,
   method: HttpMethod.get,
   path: path,
@@ -157,6 +175,16 @@ void main() {
       '/api/v1/pos/customers',
       PosApi.customersCreate,
     ),
+    read(
+      'pos.customerAttributes',
+      '/api/v1/pos/customers/attributes',
+      PosApi.customerAttributes,
+    ),
+    withMeta(
+      'pos.activityItems',
+      '/api/v1/pos/activity-items',
+      PosApi.activityItems,
+    ),
     write(
       'pos.sales.checkout',
       HttpMethod.post,
@@ -234,6 +262,11 @@ void main() {
       PosApi.priceAdjustments,
     ),
     paged('products.list', '/api/v1/products', ProductsApi.list),
+    pagedP(
+      'forms.catalogs.items.list',
+      '/api/v1/forms/catalogs/:id/items',
+      FormsApi.catalogItems,
+    ),
     readP('tenant.outlets.get', '/api/v1/outlets/:id', TenantApi.outletsGet),
     read(
       'team.permissions.my',
@@ -273,8 +306,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 40 endpoints the POS uses', () {
-      expect(rows, hasLength(40));
+    test('has the 43 endpoints the POS uses', () {
+      expect(rows, hasLength(43));
     });
 
     test(
@@ -452,6 +485,72 @@ void main() {
       expect(
         t.transport.requests.single.path,
         '/api/v1/pos/sales?shift_id=s1&page_size=50',
+      );
+    });
+
+    test('the activity items come back with the add-on state and the count '
+        'of the whole day', () async {
+      final t = makeClient(
+        '{"data":{"enabled":true,"items":[{"id":"ai_1","type_name":"Janji Temu",'
+        '"activity_date":"2026-12-21","time":"09:00","status":"planned",'
+        '"customer":{"id":"c1","code":"P-001","name":"Budi"},'
+        '"sales":{"id":"s1","name":"Dr. Dewi"},"staff_name":"Dr. Dewi",'
+        '"sale_count":0}]},"meta":{"page_size":25,"next_cursor":"cur_2","unpaid_count":7}}',
+      );
+
+      final page = await PosApi.activityItems(
+        t.client,
+        cursor: 'cur_1',
+        query: {'outlet_id': 'o1', 'date': '2026-12-21', 'q': 'budi'},
+      );
+
+      expect(page.enabled, isTrue);
+      expect(page.unpaidCount, 7);
+      expect(page.nextCursor, 'cur_2');
+      expect(page.items.single.customer?.code, 'P-001');
+      expect(
+        t.transport.requests.single.path,
+        '/api/v1/pos/activity-items?outlet_id=o1&date=2026-12-21&q=budi&next_cursor=cur_1',
+      );
+    });
+
+    // The add-on off is an answer, not a refusal: the till hides its button.
+    test(
+      'activity items with the add-on off read as disabled and empty',
+      () async {
+        for (final body in [
+          '{"data":{"enabled":false,"items":null}}',
+          '{"data":{"enabled":false,"items":[]},"meta":{"page_size":25,"unpaid_count":0}}',
+          '{"data":{"enabled":false,"items":[]},"meta":{"next_cursor":""}}',
+        ]) {
+          final page = await PosApi.activityItems(makeClient(body).client);
+          expect(page.enabled, isFalse);
+          expect(page.items, isEmpty);
+          expect(page.unpaidCount, 0);
+          expect(page.nextCursor, isNull);
+        }
+      },
+    );
+
+    test('the customer attributes come back as a definition, or null', () async {
+      final t = makeClient(
+        '{"data":{"template_id":"t1","template_version_id":"v1","name":"Pasien",'
+        '"fields":[{"key":"blood","label":"Golongan Darah","type":"select",'
+        '"required":true,"help":"","width":"half",'
+        '"options":[{"value":"a","label":"A"}],'
+        '"config":{"min":null,"max":null,"decimals":null,"unit":"",'
+        '"allow_other":true,"catalog_id":"","multiple":false,"columns":null}}],'
+        '"fields_off":{"dx":"feat_clinic"}}}',
+      );
+
+      final def = await PosApi.customerAttributes(t.client);
+
+      expect(def?.fields.single.type, FormFieldType.select);
+      expect(def?.fields.single.config.allowOther, isTrue);
+      expect(def?.fieldsOff, {'dx': 'feat_clinic'});
+      expect(
+        await PosApi.customerAttributes(makeClient('{"data":null}').client),
+        isNull,
       );
     });
 

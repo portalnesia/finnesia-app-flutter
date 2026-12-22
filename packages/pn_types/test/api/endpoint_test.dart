@@ -38,6 +38,32 @@ List<String> parseNames(Object? data) => [
 ];
 
 void main() {
+  group('PagedEndpointP', () {
+    final names = PagedEndpointP<({String id}), String>(
+      (p) => '/api/v1/things/${p.id}/names',
+      parseNames,
+    );
+
+    test('builds the path, and passes the cursor and the query', () async {
+      final t = makeClient('{"data":["a"],"meta":{"next_cursor":"cur_3"}}');
+
+      final page = await names(
+        t.client,
+        (id: 't1'),
+        cursor: 'cur_2',
+        query: {'q': 'x'},
+      );
+
+      expect(names.method, HttpMethod.get);
+      expect(page.items, ['a']);
+      expect(page.nextCursor, 'cur_3');
+      expect(
+        t.transport.requests.single.path,
+        '/api/v1/things/t1/names?q=x&next_cursor=cur_2',
+      );
+    });
+  });
+
   group('PagedEndpoint', () {
     const names = PagedEndpoint<String>('/api/v1/things', parseNames);
 

@@ -716,4 +716,38 @@ void main() {
       ]);
     });
   });
+
+  // Oracle: pos-hold.ts `HeldOrder.activityItemId` / `activityItemLabel`.
+  group('held activity item', () {
+    test('a held basket keeps its item, held again and rewritten', () async {
+      final held = await holdOrder(
+        store,
+        draft().copyWith(activityItemId: 'ai_1', activityItemLabel: 'Janji'),
+      );
+      expect(held.activityItemId, 'ai_1');
+      expect(held.activityItemLabel, 'Janji');
+
+      final updated = await updateHeldOrder(
+        store,
+        held.id,
+        draft().copyWith(activityItemId: 'ai_2', activityItemLabel: 'Home'),
+      );
+      expect(updated!.activityItemId, 'ai_2');
+      expect(updated.activityItemLabel, 'Home');
+
+      await replaceHeldOrders(store, put: [updated], drop: const []);
+      final stored = (await listHeldOrders(store, 'out_1')).single;
+      expect(stored.activityItemId, 'ai_2');
+    });
+
+    test('taking the item off and holding again leaves none', () async {
+      final held = await holdOrder(
+        store,
+        draft().copyWith(activityItemId: 'ai_1', activityItemLabel: 'Janji'),
+      );
+      final updated = await updateHeldOrder(store, held.id, draft());
+      expect(updated!.activityItemId, isNull);
+      expect(updated.activityItemLabel, isNull);
+    });
+  });
 }

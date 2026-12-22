@@ -20,6 +20,7 @@ _SerialWarningEntry _$SerialWarningEntryFromJson(Map<String, dynamic> json) =>
       warnings: (json['warnings'] as List<dynamic>)
           .map((e) => POSSerialWarning.fromJson(e as Map<String, dynamic>))
           .toList(),
+      activityLinkWarning: json['activity_link_warning'] as String?,
     );
 
 Map<String, dynamic> _$SerialWarningEntryToJson(_SerialWarningEntry instance) =>
@@ -31,4 +32,5 @@ Map<String, dynamic> _$SerialWarningEntryToJson(_SerialWarningEntry instance) =>
       'paid_at': instance.paidAt,
       'item_names': instance.itemNames,
       'warnings': instance.warnings.map((e) => e.toJson()).toList(),
+      'activity_link_warning': instance.activityLinkWarning,
     };

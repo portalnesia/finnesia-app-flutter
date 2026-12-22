@@ -13,6 +13,7 @@ import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/features.dart';
 import 'package:pn_types/src/api/transport.dart';
+import 'package:pn_types/src/company_feature.dart';
 import 'package:pos/till/till_copy.dart';
 
 /// The sales commission add-on, read when the till opens and again with the till's refresh
@@ -32,9 +33,12 @@ import 'package:pos/till/till_copy.dart';
 /// A server older than the add-on sends no record of it and drops the `sales_id` of a
 /// checkout, so reading that as "on" would lose every pick without a word.
 class SalesCommissionFeature extends ChangeNotifier {
-  SalesCommissionFeature({required this.api, required this.copy});
+  SalesCommissionFeature({required this.api, required this.copy, this._load});
 
   final ApiClient api;
+
+  /// Reads the company's add-ons, when the caller shares that read with another.
+  final Future<List<CompanyFeature>> Function()? _load;
 
   /// The till copy the status is kept in, and read back from when the server does not
   /// answer. Null: nothing is kept, so a failed read answers off.
@@ -61,7 +65,7 @@ class SalesCommissionFeature extends ChangeNotifier {
     if (!_answered) unawaited(_showKept());
     final bool on;
     try {
-      final features = await FeaturesApi.company.call(api);
+      final features = await (_load ?? () => FeaturesApi.company.call(api))();
       on =
           findCompanyFeature(features, salesCommissionFeature) != null &&
           isFeatureActive(features, salesCommissionFeature, now: now);

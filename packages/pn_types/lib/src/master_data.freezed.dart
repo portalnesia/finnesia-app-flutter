@@ -16,12 +16,15 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Contact {
 
- String get id; String get name;/// A type this build does not know reads as `null`, like `ProductType`.
+ String get id; String get name;/// The customer's number at the company; null on a contact without one.
+ String? get code;/// A type this build does not know reads as `null`, like `ProductType`.
 @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ContactType? get type;@JsonKey(name: 'company_name') String? get companyName; String? get email; String? get phone;/// Harga & Diskon Pelanggan: the customer's price and discount categories; null is Umum.
 @JsonKey(name: 'price_category_id') String? get priceCategoryId;@JsonKey(name: 'discount_category_id') String? get discountCategoryId;/// The customer's starting discount, as a canonical formula such as "10+5".
 @JsonKey(name: 'default_discount_formula') String? get defaultDiscountFormula;/// Whether the contact may still be picked. Absent reads true: a cached or older
 /// record without the flag must not hide a person the server still offers.
-@JsonKey(name: 'is_active') bool get isActive;
+@JsonKey(name: 'is_active') bool get isActive;/// `YYYY-MM-DD`.
+@JsonKey(name: 'birth_date') String? get birthDate;/// The wire value (`male`, `female`); the till only shows it.
+ String? get gender;@JsonKey(name: 'identity_number') String? get identityNumber;
 /// Create a copy of Contact
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -35,20 +38,20 @@ $ContactCopyWith<Contact> get copyWith => _$ContactCopyWithImpl<Contact>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as Contact;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Contact&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.companyName, _this.companyName) || other.companyName == _this.companyName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.priceCategoryId, _this.priceCategoryId) || other.priceCategoryId == _this.priceCategoryId)&&(identical(other.discountCategoryId, _this.discountCategoryId) || other.discountCategoryId == _this.discountCategoryId)&&(identical(other.defaultDiscountFormula, _this.defaultDiscountFormula) || other.defaultDiscountFormula == _this.defaultDiscountFormula)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Contact&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.companyName, _this.companyName) || other.companyName == _this.companyName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.phone, _this.phone) || other.phone == _this.phone)&&(identical(other.priceCategoryId, _this.priceCategoryId) || other.priceCategoryId == _this.priceCategoryId)&&(identical(other.discountCategoryId, _this.discountCategoryId) || other.discountCategoryId == _this.discountCategoryId)&&(identical(other.defaultDiscountFormula, _this.defaultDiscountFormula) || other.defaultDiscountFormula == _this.defaultDiscountFormula)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.birthDate, _this.birthDate) || other.birthDate == _this.birthDate)&&(identical(other.gender, _this.gender) || other.gender == _this.gender)&&(identical(other.identityNumber, _this.identityNumber) || other.identityNumber == _this.identityNumber));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Contact;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.type,_this.companyName,_this.email,_this.phone,_this.priceCategoryId,_this.discountCategoryId,_this.defaultDiscountFormula,_this.isActive);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.code,_this.type,_this.companyName,_this.email,_this.phone,_this.priceCategoryId,_this.discountCategoryId,_this.defaultDiscountFormula,_this.isActive,_this.birthDate,_this.gender,_this.identityNumber);
 }
 
 @override
 String toString() {
   final _this = this as Contact;
-  return 'Contact(id: ${_this.id}, name: ${_this.name}, type: ${_this.type}, companyName: ${_this.companyName}, email: ${_this.email}, phone: ${_this.phone}, priceCategoryId: ${_this.priceCategoryId}, discountCategoryId: ${_this.discountCategoryId}, defaultDiscountFormula: ${_this.defaultDiscountFormula}, isActive: ${_this.isActive})';
+  return 'Contact(id: ${_this.id}, name: ${_this.name}, code: ${_this.code}, type: ${_this.type}, companyName: ${_this.companyName}, email: ${_this.email}, phone: ${_this.phone}, priceCategoryId: ${_this.priceCategoryId}, discountCategoryId: ${_this.discountCategoryId}, defaultDiscountFormula: ${_this.defaultDiscountFormula}, isActive: ${_this.isActive}, birthDate: ${_this.birthDate}, gender: ${_this.gender}, identityNumber: ${_this.identityNumber})';
 }
 
 
@@ -59,7 +62,7 @@ abstract mixin class $ContactCopyWith<$Res>  {
   factory $ContactCopyWith(Contact value, $Res Function(Contact) _then) = _$ContactCopyWithImpl;
 @useResult
 $Res call({
- String id, String name,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ContactType? type,@JsonKey(name: 'company_name') String? companyName, String? email, String? phone,@JsonKey(name: 'price_category_id') String? priceCategoryId,@JsonKey(name: 'discount_category_id') String? discountCategoryId,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula,@JsonKey(name: 'is_active') bool isActive
+ String id, String name, String? code,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ContactType? type,@JsonKey(name: 'company_name') String? companyName, String? email, String? phone,@JsonKey(name: 'price_category_id') String? priceCategoryId,@JsonKey(name: 'discount_category_id') String? discountCategoryId,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'birth_date') String? birthDate, String? gender,@JsonKey(name: 'identity_number') String? identityNumber
 });
 
 
@@ -76,11 +79,12 @@ class _$ContactCopyWithImpl<$Res>
 
 /// Create a copy of Contact
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? type = freezed,Object? companyName = freezed,Object? email = freezed,Object? phone = freezed,Object? priceCategoryId = freezed,Object? discountCategoryId = freezed,Object? defaultDiscountFormula = freezed,Object? isActive = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? code = freezed,Object? type = freezed,Object? companyName = freezed,Object? email = freezed,Object? phone = freezed,Object? priceCategoryId = freezed,Object? discountCategoryId = freezed,Object? defaultDiscountFormula = freezed,Object? isActive = null,Object? birthDate = freezed,Object? gender = freezed,Object? identityNumber = freezed,}) {
   return _then(Contact(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as String,code: freezed == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String?,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as ContactType?,companyName: freezed == companyName ? _self.companyName : companyName // ignore: cast_nullable_to_non_nullable
 as String?,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String?,phone: freezed == phone ? _self.phone : phone // ignore: cast_nullable_to_non_nullable
@@ -88,7 +92,10 @@ as String?,priceCategoryId: freezed == priceCategoryId ? _self.priceCategoryId :
 as String?,discountCategoryId: freezed == discountCategoryId ? _self.discountCategoryId : discountCategoryId // ignore: cast_nullable_to_non_nullable
 as String?,defaultDiscountFormula: freezed == defaultDiscountFormula ? _self.defaultDiscountFormula : defaultDiscountFormula // ignore: cast_nullable_to_non_nullable
 as String?,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,birthDate: freezed == birthDate ? _self.birthDate : birthDate // ignore: cast_nullable_to_non_nullable
+as String?,gender: freezed == gender ? _self.gender : gender // ignore: cast_nullable_to_non_nullable
+as String?,identityNumber: freezed == identityNumber ? _self.identityNumber : identityNumber // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -173,10 +180,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ContactType? type, @JsonKey(name: 'company_name')  String? companyName,  String? email,  String? phone, @JsonKey(name: 'price_category_id')  String? priceCategoryId, @JsonKey(name: 'discount_category_id')  String? discountCategoryId, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula, @JsonKey(name: 'is_active')  bool isActive)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String? code, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ContactType? type, @JsonKey(name: 'company_name')  String? companyName,  String? email,  String? phone, @JsonKey(name: 'price_category_id')  String? priceCategoryId, @JsonKey(name: 'discount_category_id')  String? discountCategoryId, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'birth_date')  String? birthDate,  String? gender, @JsonKey(name: 'identity_number')  String? identityNumber)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Contact() when $default != null:
-return $default(_that.id,_that.name,_that.type,_that.companyName,_that.email,_that.phone,_that.priceCategoryId,_that.discountCategoryId,_that.defaultDiscountFormula,_that.isActive);case _:
+return $default(_that.id,_that.name,_that.code,_that.type,_that.companyName,_that.email,_that.phone,_that.priceCategoryId,_that.discountCategoryId,_that.defaultDiscountFormula,_that.isActive,_that.birthDate,_that.gender,_that.identityNumber);case _:
   return orElse();
 
 }
@@ -194,10 +201,10 @@ return $default(_that.id,_that.name,_that.type,_that.companyName,_that.email,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ContactType? type, @JsonKey(name: 'company_name')  String? companyName,  String? email,  String? phone, @JsonKey(name: 'price_category_id')  String? priceCategoryId, @JsonKey(name: 'discount_category_id')  String? discountCategoryId, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula, @JsonKey(name: 'is_active')  bool isActive)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String? code, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ContactType? type, @JsonKey(name: 'company_name')  String? companyName,  String? email,  String? phone, @JsonKey(name: 'price_category_id')  String? priceCategoryId, @JsonKey(name: 'discount_category_id')  String? discountCategoryId, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'birth_date')  String? birthDate,  String? gender, @JsonKey(name: 'identity_number')  String? identityNumber)  $default,) {final _that = this;
 switch (_that) {
 case _Contact():
-return $default(_that.id,_that.name,_that.type,_that.companyName,_that.email,_that.phone,_that.priceCategoryId,_that.discountCategoryId,_that.defaultDiscountFormula,_that.isActive);case _:
+return $default(_that.id,_that.name,_that.code,_that.type,_that.companyName,_that.email,_that.phone,_that.priceCategoryId,_that.discountCategoryId,_that.defaultDiscountFormula,_that.isActive,_that.birthDate,_that.gender,_that.identityNumber);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -214,10 +221,10 @@ return $default(_that.id,_that.name,_that.type,_that.companyName,_that.email,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ContactType? type, @JsonKey(name: 'company_name')  String? companyName,  String? email,  String? phone, @JsonKey(name: 'price_category_id')  String? priceCategoryId, @JsonKey(name: 'discount_category_id')  String? discountCategoryId, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula, @JsonKey(name: 'is_active')  bool isActive)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String? code, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  ContactType? type, @JsonKey(name: 'company_name')  String? companyName,  String? email,  String? phone, @JsonKey(name: 'price_category_id')  String? priceCategoryId, @JsonKey(name: 'discount_category_id')  String? discountCategoryId, @JsonKey(name: 'default_discount_formula')  String? defaultDiscountFormula, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'birth_date')  String? birthDate,  String? gender, @JsonKey(name: 'identity_number')  String? identityNumber)?  $default,) {final _that = this;
 switch (_that) {
 case _Contact() when $default != null:
-return $default(_that.id,_that.name,_that.type,_that.companyName,_that.email,_that.phone,_that.priceCategoryId,_that.discountCategoryId,_that.defaultDiscountFormula,_that.isActive);case _:
+return $default(_that.id,_that.name,_that.code,_that.type,_that.companyName,_that.email,_that.phone,_that.priceCategoryId,_that.discountCategoryId,_that.defaultDiscountFormula,_that.isActive,_that.birthDate,_that.gender,_that.identityNumber);case _:
   return null;
 
 }
@@ -229,11 +236,13 @@ return $default(_that.id,_that.name,_that.type,_that.companyName,_that.email,_th
 @JsonSerializable()
 
 class _Contact implements Contact {
-  const _Contact({required this.id, required this.name, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.type, @JsonKey(name: 'company_name') this.companyName, this.email, this.phone, @JsonKey(name: 'price_category_id') this.priceCategoryId, @JsonKey(name: 'discount_category_id') this.discountCategoryId, @JsonKey(name: 'default_discount_formula') this.defaultDiscountFormula, @JsonKey(name: 'is_active') this.isActive = true});
+  const _Contact({required this.id, required this.name, this.code, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.type, @JsonKey(name: 'company_name') this.companyName, this.email, this.phone, @JsonKey(name: 'price_category_id') this.priceCategoryId, @JsonKey(name: 'discount_category_id') this.discountCategoryId, @JsonKey(name: 'default_discount_formula') this.defaultDiscountFormula, @JsonKey(name: 'is_active') this.isActive = true, @JsonKey(name: 'birth_date') this.birthDate, this.gender, @JsonKey(name: 'identity_number') this.identityNumber});
   factory _Contact.fromJson(Map<String, dynamic> json) => _$ContactFromJson(json);
 
 @override final  String id;
 @override final  String name;
+/// The customer's number at the company; null on a contact without one.
+@override final  String? code;
 /// A type this build does not know reads as `null`, like `ProductType`.
 @override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  ContactType? type;
 @override@JsonKey(name: 'company_name') final  String? companyName;
@@ -247,6 +256,11 @@ class _Contact implements Contact {
 /// Whether the contact may still be picked. Absent reads true: a cached or older
 /// record without the flag must not hide a person the server still offers.
 @override@JsonKey(name: 'is_active') final  bool isActive;
+/// `YYYY-MM-DD`.
+@override@JsonKey(name: 'birth_date') final  String? birthDate;
+/// The wire value (`male`, `female`); the till only shows it.
+@override final  String? gender;
+@override@JsonKey(name: 'identity_number') final  String? identityNumber;
 
 /// Create a copy of Contact
 /// with the given fields replaced by the non-null parameter values.
@@ -261,18 +275,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Contact&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.type, type) || other.type == type)&&(identical(other.companyName, companyName) || other.companyName == companyName)&&(identical(other.email, email) || other.email == email)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.priceCategoryId, priceCategoryId) || other.priceCategoryId == priceCategoryId)&&(identical(other.discountCategoryId, discountCategoryId) || other.discountCategoryId == discountCategoryId)&&(identical(other.defaultDiscountFormula, defaultDiscountFormula) || other.defaultDiscountFormula == defaultDiscountFormula)&&(identical(other.isActive, isActive) || other.isActive == isActive));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Contact&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.code, code) || other.code == code)&&(identical(other.type, type) || other.type == type)&&(identical(other.companyName, companyName) || other.companyName == companyName)&&(identical(other.email, email) || other.email == email)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.priceCategoryId, priceCategoryId) || other.priceCategoryId == priceCategoryId)&&(identical(other.discountCategoryId, discountCategoryId) || other.discountCategoryId == discountCategoryId)&&(identical(other.defaultDiscountFormula, defaultDiscountFormula) || other.defaultDiscountFormula == defaultDiscountFormula)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.birthDate, birthDate) || other.birthDate == birthDate)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.identityNumber, identityNumber) || other.identityNumber == identityNumber));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,type,companyName,email,phone,priceCategoryId,discountCategoryId,defaultDiscountFormula,isActive);
+    return Object.hash(runtimeType,id,name,code,type,companyName,email,phone,priceCategoryId,discountCategoryId,defaultDiscountFormula,isActive,birthDate,gender,identityNumber);
 }
 
 @override
 String toString() {
-    return 'Contact(id: $id, name: $name, type: $type, companyName: $companyName, email: $email, phone: $phone, priceCategoryId: $priceCategoryId, discountCategoryId: $discountCategoryId, defaultDiscountFormula: $defaultDiscountFormula, isActive: $isActive)';
+    return 'Contact(id: $id, name: $name, code: $code, type: $type, companyName: $companyName, email: $email, phone: $phone, priceCategoryId: $priceCategoryId, discountCategoryId: $discountCategoryId, defaultDiscountFormula: $defaultDiscountFormula, isActive: $isActive, birthDate: $birthDate, gender: $gender, identityNumber: $identityNumber)';
 }
 
 
@@ -283,7 +297,7 @@ abstract mixin class _$ContactCopyWith<$Res> implements $ContactCopyWith<$Res> {
   factory _$ContactCopyWith(_Contact value, $Res Function(_Contact) _then) = __$ContactCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ContactType? type,@JsonKey(name: 'company_name') String? companyName, String? email, String? phone,@JsonKey(name: 'price_category_id') String? priceCategoryId,@JsonKey(name: 'discount_category_id') String? discountCategoryId,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula,@JsonKey(name: 'is_active') bool isActive
+ String id, String name, String? code,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ContactType? type,@JsonKey(name: 'company_name') String? companyName, String? email, String? phone,@JsonKey(name: 'price_category_id') String? priceCategoryId,@JsonKey(name: 'discount_category_id') String? discountCategoryId,@JsonKey(name: 'default_discount_formula') String? defaultDiscountFormula,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'birth_date') String? birthDate, String? gender,@JsonKey(name: 'identity_number') String? identityNumber
 });
 
 
@@ -300,11 +314,12 @@ class __$ContactCopyWithImpl<$Res>
 
 /// Create a copy of Contact
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? type = freezed,Object? companyName = freezed,Object? email = freezed,Object? phone = freezed,Object? priceCategoryId = freezed,Object? discountCategoryId = freezed,Object? defaultDiscountFormula = freezed,Object? isActive = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? code = freezed,Object? type = freezed,Object? companyName = freezed,Object? email = freezed,Object? phone = freezed,Object? priceCategoryId = freezed,Object? discountCategoryId = freezed,Object? defaultDiscountFormula = freezed,Object? isActive = null,Object? birthDate = freezed,Object? gender = freezed,Object? identityNumber = freezed,}) {
   return _then(_Contact(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as String,code: freezed == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String?,type: freezed == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as ContactType?,companyName: freezed == companyName ? _self.companyName : companyName // ignore: cast_nullable_to_non_nullable
 as String?,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String?,phone: freezed == phone ? _self.phone : phone // ignore: cast_nullable_to_non_nullable
@@ -312,7 +327,10 @@ as String?,priceCategoryId: freezed == priceCategoryId ? _self.priceCategoryId :
 as String?,discountCategoryId: freezed == discountCategoryId ? _self.discountCategoryId : discountCategoryId // ignore: cast_nullable_to_non_nullable
 as String?,defaultDiscountFormula: freezed == defaultDiscountFormula ? _self.defaultDiscountFormula : defaultDiscountFormula // ignore: cast_nullable_to_non_nullable
 as String?,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,birthDate: freezed == birthDate ? _self.birthDate : birthDate // ignore: cast_nullable_to_non_nullable
+as String?,gender: freezed == gender ? _self.gender : gender // ignore: cast_nullable_to_non_nullable
+as String?,identityNumber: freezed == identityNumber ? _self.identityNumber : identityNumber // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

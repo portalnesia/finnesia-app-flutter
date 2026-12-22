@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import '../../forms.dart';
 import '../../master_data.dart';
 import '../../pos.dart';
 import '../../pos_promotion.dart';
@@ -13,17 +14,33 @@ import '../../product.dart';
 import '../../pos_shift.dart';
 import '../endpoint.dart';
 import '../http_method.dart';
+import '../page.dart';
 import '../parsers.dart';
+import '../response.dart';
 
 String _nextQueueNumber(Object? data) =>
     (data as Map<String, dynamic>)['next_queue_number'] as String;
+
+ActivityItemPage _activityItems(Object? data, PaginationMeta meta) {
+  final json = data as Map<String, dynamic>;
+  final items = json['items'];
+  return ActivityItemPage(
+    enabled: json['enabled'] as bool,
+    // A Go nil slice marshals to `null`.
+    items: items == null
+        ? const []
+        : parseList(POSActivityItem.fromJson)(items),
+    nextCursor: meta.nextCursor,
+    unpaidCount: meta.unpaidCount ?? 0,
+  );
+}
 
 /// The marker a device that understands sales channels sends to both offline syncs
 /// ([PosApi.promotions], [PosApi.priceAdjustments]). Without it the server answers as it does for
 /// an older device: no channel list, only the rows and promotions of every channel (or Langsung).
 const posSalesChannelsQuery = <String, Object?>{'sales_channels': '1'};
 
-/// `finnesia-monorepo/packages/shared/src/api/all-endpoints/pos.ts` — only the 17
+/// `finnesia-monorepo/packages/shared/src/api/all-endpoints/pos.ts` — only the
 /// endpoints the POS uses; device, void and settings-update are the web app's.
 ///
 /// Every entry carries its own request and response types, so a payload of the wrong shape
@@ -136,6 +153,21 @@ abstract final class PosApi {
     '/api/v1/pos/customers',
     parseObject(Contact.fromJson),
     (dto) => dto.toJson(),
+  );
+
+  // The contact attributes the customer form asks. Null while there is no active template or the
+  // Forms add-on is off: the form then asks what it always did.
+  static final customerAttributes = ReadEndpoint<ContactAttributesDefinition?>(
+    '/api/v1/pos/customers/attributes',
+    parseOrNull(ContactAttributesDefinition.fromJson),
+  );
+
+  // The activity items of one day a sale can be paid for, by time, the ones without a time last.
+  // Query: `outlet_id` and `date` (the device's `YYYY-MM-DD`), both required, and `q`. Not behind the add-on gate, so an off add-on answers
+  // `enabled: false` instead of refusing.
+  static final activityItems = MetaEndpoint<ActivityItemPage>(
+    '/api/v1/pos/activity-items',
+    _activityItems,
   );
 
   // What the till keeps to price offline, per outlet (`?outlet_id=`): the promotions that may

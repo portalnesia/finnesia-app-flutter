@@ -220,6 +220,25 @@ void main() {
       expect(await store.readAll('co_1'), [entry('ref_1')]);
     });
 
+    test(
+      'keeps why a sale lost its activity link, with or without numbers',
+      () async {
+        final db = await memoryDb();
+        final store = SqliteSerialWarningStore(() async => db);
+        final linkOnly = entry('r1').copyWith(
+          warnings: const [],
+          activityLinkWarning: 'activity_item_closed',
+        );
+        final both = entry('r2')
+            .copyWith(activityLinkWarning: 'activity_item_closed');
+
+        await store.put(linkOnly);
+        await store.put(both);
+
+        expect(await store.readAll('co_1'), [linkOnly, both]);
+      },
+    );
+
     test('an entry without a sale id comes back without one', () async {
       final db = await memoryDb();
       final store = SqliteSerialWarningStore(() async => db);

@@ -100,6 +100,12 @@ void main() {
       expect(filterCachedContacts(const [budi, sari], 'toko.id'), [sari]);
     });
 
+    test('finds a contact by code, ignoring case', () {
+      const rina = Contact(id: 'c3', name: 'Rina', code: 'PLG-0007');
+      expect(
+          filterCachedContacts(const [budi, sari, rina], 'plg-0007'), [rina]);
+    });
+
     test('an empty search keeps everyone', () {
       expect(filterCachedContacts(const [budi, sari], ' '), [budi, sari]);
     });
@@ -229,6 +235,16 @@ void main() {
             .isEmpty,
         isFalse,
       );
+    });
+
+    test('the activity schedule status is kept like the others', () {
+      final part = TillCachePart(value: true, savedAt: at);
+      final next = const TillCache().withParts(
+        TillCache(activitySchedule: part),
+      );
+      expect(next.activitySchedule, part);
+      expect(next.isEmpty, isFalse);
+      expect(next.withParts(const TillCache()).activitySchedule, part);
     });
 
     test('filterCachedContacts is reused for salespeople offline', () {

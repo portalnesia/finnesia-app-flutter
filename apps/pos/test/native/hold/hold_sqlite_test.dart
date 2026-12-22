@@ -603,6 +603,56 @@ void main() {
     });
   });
 
+  group('activity item', () {
+    test(
+      'comes back with its basket, and without a label when it had none',
+      () async {
+        final s = await store();
+        final linked = order('o1')
+            .copyWith(activityItemId: 'ai_1', activityItemLabel: 'Janji Temu');
+
+        await s.writeAll([
+          linked,
+          order('o2').copyWith(activityItemId: 'ai_2'),
+          order('o3'),
+        ]);
+
+        final back = await s.readAll();
+        expect(back.first, linked);
+        expect(back[1].activityItemId, 'ai_2');
+        expect(back[1].activityItemLabel, isNull);
+        expect(back.last.activityItemId, isNull);
+      },
+    );
+
+    test('a basket held before activity items reads without one', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      const line =
+          '[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}]';
+      for (final (id, lines) in [
+        ('old', '{"lines":$line,"sales_id":"s_1"}'),
+        ('older', line),
+      ]) {
+        await sqlite.insert('held_orders', {
+          'id': id,
+          'label': id,
+          'outlet_id': 'out_1',
+          'header_discount': 0,
+          'held_at': '2026-09-21T03:00:00.000Z',
+          'lines': lines,
+        });
+      }
+
+      final back = await s.readAll();
+
+      expect(back.map((o) => o.id), ['old', 'older']);
+      expect(back.map((o) => o.activityItemId), [null, null]);
+      expect(back.map((o) => o.activityItemLabel), [null, null]);
+      expect(back.first.salesId, 's_1');
+    });
+  });
+
   // Komisi Sales (K1, §C.1): header and line salespeople live in the lines JSON, no migration.
   // Absent keys read as none, so a basket held before salespeople stays readable.
   group('salespeople', () {

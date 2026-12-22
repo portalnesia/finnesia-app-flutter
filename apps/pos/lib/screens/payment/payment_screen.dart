@@ -316,6 +316,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       salesChannelId: widget.salesChannelId,
       salesId: widget.salesId ?? widget.detail.salesId,
       salesCommission: widget.salesCommission,
+      activityItemId: widget.detail.activityItemId,
     );
     widget.onSent?.call(payload);
 
@@ -350,6 +351,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             salesChannelId: widget.salesChannelId,
             salesId: widget.salesId ?? widget.detail.salesId,
             salesCommission: widget.salesCommission,
+            activityItemId: widget.detail.activityItemId,
           ),
         ),
         payload: payload,

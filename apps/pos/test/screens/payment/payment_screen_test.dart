@@ -936,6 +936,32 @@ void main() {
     });
   });
 
+  group('activity item', () {
+    testWidgets('goes online and into the queued copy', (tester) async {
+      late POSCheckoutDTO sent;
+      late PendingSale queued;
+      await tester.pumpWidget(
+        paymentScreen(
+          detail: TransactionDetail.empty.copyWith(
+            activityItemId: 'act_1',
+            activityItemLabel: 'Servis',
+          ),
+          onSent: (p) => sent = p,
+          submit: (payload, {required entry}) async {
+            queued = entry('REF-1');
+            return CheckoutQueued(queued);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      expect(sent.toJson()['activity_item_id'], 'act_1');
+      expect(toCheckoutPayload(queued).toJson()['activity_item_id'], 'act_1');
+    });
+  });
+
   group('promotions', () {
     testWidgets('sends the transaction promotions and the override log, and takes the bill '
         'discount after the promotions', (tester) async {

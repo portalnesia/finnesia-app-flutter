@@ -4627,6 +4627,228 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Sales: {name}'**
   String lineSalesName(String name);
+
+  /// No description provided for @queueActivityNotLinked.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan offline sudah masuk, tetapi tidak tertaut ke kunjungannya. Tautkan lewat web.'**
+  String get queueActivityNotLinked;
+
+  /// No description provided for @queueActivityNotLinkedCancelled.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan sudah tercatat tanpa tautan: kunjungannya sudah dibatalkan. Periksa kunjungan itu lewat web.'**
+  String get queueActivityNotLinkedCancelled;
+
+  /// No description provided for @queueActivityNotLinkedNotConfirmed.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan sudah tercatat tanpa tautan: reservasinya belum dikonfirmasi. Konfirmasi lalu tautkan lewat web.'**
+  String get queueActivityNotLinkedNotConfirmed;
+
+  /// No description provided for @queueActivityNotLinkedNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan sudah tercatat tanpa tautan: kunjungannya tidak ditemukan. Periksa lewat web.'**
+  String get queueActivityNotLinkedNotFound;
+
+  /// No description provided for @queueActivityNotLinkedRefused.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan sudah tercatat tanpa tautan: kunjungan itu tidak bisa ditautkan. Periksa lewat web.'**
+  String get queueActivityNotLinkedRefused;
+
+  /// No description provided for @visit.
+  ///
+  /// In id, this message translates to:
+  /// **'Kunjungan'**
+  String get visit;
+
+  /// No description provided for @visitCount.
+  ///
+  /// In id, this message translates to:
+  /// **'Kunjungan ({count})'**
+  String visitCount(int count);
+
+  /// No description provided for @visitsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kunjungan hari ini'**
+  String get visitsTitle;
+
+  /// No description provided for @visitSearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari nama atau kode pelanggan, atau petugas'**
+  String get visitSearch;
+
+  /// No description provided for @visitNoCustomer.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanpa pelanggan'**
+  String get visitNoCustomer;
+
+  /// No description provided for @visitNoTime.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanpa jam'**
+  String get visitNoTime;
+
+  /// No description provided for @visitBilled.
+  ///
+  /// In id, this message translates to:
+  /// **'Sudah ada nota'**
+  String get visitBilled;
+
+  /// No description provided for @visitsEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada kunjungan hari ini.'**
+  String get visitsEmpty;
+
+  /// No description provided for @visitsNoMatch.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada kunjungan yang cocok dengan pencarian.'**
+  String get visitsNoMatch;
+
+  /// No description provided for @visitsLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Daftar kunjungan belum bisa dimuat. Periksa koneksi, lalu coba lagi.'**
+  String get visitsLoadFailed;
+
+  /// No description provided for @visitChoose.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih kunjungan'**
+  String get visitChoose;
+
+  /// No description provided for @visitChosen.
+  ///
+  /// In id, this message translates to:
+  /// **'Kunjungan dipilih'**
+  String get visitChosen;
+
+  /// No description provided for @visitRemove.
+  ///
+  /// In id, this message translates to:
+  /// **'Lepas kunjungan dari nota ini'**
+  String get visitRemove;
+
+  /// No description provided for @visitBilledTo.
+  ///
+  /// In id, this message translates to:
+  /// **'Ditagihkan ke kunjungan: {label}'**
+  String visitBilledTo(String label);
+
+  /// No description provided for @visitStatusPlanned.
+  ///
+  /// In id, this message translates to:
+  /// **'Rencana'**
+  String get visitStatusPlanned;
+
+  /// No description provided for @visitStatusRunning.
+  ///
+  /// In id, this message translates to:
+  /// **'Berjalan'**
+  String get visitStatusRunning;
+
+  /// No description provided for @visitStatusDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesai'**
+  String get visitStatusDone;
+
+  /// No description provided for @visitStatusNoShow.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak datang'**
+  String get visitStatusNoShow;
+
+  /// No description provided for @attributesTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Atribut Tambahan'**
+  String get attributesTitle;
+
+  /// No description provided for @attributeRequiredLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'{label} (wajib)'**
+  String attributeRequiredLabel(String label);
+
+  /// No description provided for @attributeRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Isian ini wajib diisi.'**
+  String get attributeRequired;
+
+  /// No description provided for @attributeSelectPlaceholder.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih salah satu'**
+  String get attributeSelectPlaceholder;
+
+  /// No description provided for @attributeOtherOption.
+  ///
+  /// In id, this message translates to:
+  /// **'Lainnya'**
+  String get attributeOtherOption;
+
+  /// No description provided for @attributeOtherPlaceholder.
+  ///
+  /// In id, this message translates to:
+  /// **'Tulis jawaban lain'**
+  String get attributeOtherPlaceholder;
+
+  /// No description provided for @attributeAddRow.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah baris'**
+  String get attributeAddRow;
+
+  /// No description provided for @attributeRemoveRow.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus baris'**
+  String get attributeRemoveRow;
+
+  /// No description provided for @attributeCatalogPlaceholder.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari lalu pilih'**
+  String get attributeCatalogPlaceholder;
+
+  /// No description provided for @attributeCatalogSearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari kode atau nama'**
+  String get attributeCatalogSearch;
+
+  /// No description provided for @attributeCatalogEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada yang cocok.'**
+  String get attributeCatalogEmpty;
+
+  /// No description provided for @attributeCatalogFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Daftar belum bisa dimuat. Periksa koneksi, lalu coba lagi.'**
+  String get attributeCatalogFailed;
+
+  /// No description provided for @attributeFileOnWeb.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.'**
+  String get attributeFileOnWeb;
+
+  /// No description provided for @commonClear.
+  ///
+  /// In id, this message translates to:
+  /// **'Kosongkan'**
+  String get commonClear;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

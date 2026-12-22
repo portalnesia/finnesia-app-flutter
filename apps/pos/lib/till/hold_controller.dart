@@ -229,6 +229,7 @@ class HoldController extends ChangeNotifier {
     final bill = cart.billDiscount;
     final percent = bill.percent ?? 0;
     final held = heldSales(d);
+    final activity = heldActivityItem(d);
     return HeldOrderDraft(
       label: label,
       outletId: outletId,
@@ -247,6 +248,8 @@ class HoldController extends ChangeNotifier {
       salesChannelId: heldSalesChannel(d),
       salesId: held.salesId,
       salesName: held.salesName,
+      activityItemId: activity.id,
+      activityItemLabel: activity.label,
       headerDiscount: percent > 0 ? 0 : bill.amount ?? 0,
       headerDiscountPercent: percent > 0 ? percent : null,
       lines: lines ?? cart.inputLines.toList(),
@@ -309,6 +312,8 @@ class HoldController extends ChangeNotifier {
     salesChannelId: draft.salesChannelId,
     salesId: draft.salesId,
     salesName: draft.salesName,
+    activityItemId: draft.activityItemId,
+    activityItemLabel: draft.activityItemLabel,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -402,6 +407,10 @@ class HoldController extends ChangeNotifier {
 
     cart.setLines(lines, promotionHeader: promotionHeader);
     final header = merged.header;
+    final activity = activityFromHeld(
+      header.activityItemId,
+      header.activityItemLabel,
+    );
     if ((header.customerId ?? '') != detail.detail.customerId) {
       // Not awaited: the name is for the row, and the basket is usable without it.
       unawaited(
@@ -420,6 +429,8 @@ class HoldController extends ChangeNotifier {
             // The kept basket's salesperson ([mergeHeldHeader]): the till's own.
             salesId: header.salesId ?? '',
             salesName: header.salesName,
+            activityItemId: activity.id,
+            activityItemLabel: activity.label,
           ),
         ),
       );
@@ -429,7 +440,8 @@ class HoldController extends ChangeNotifier {
         ..setTableNumber(header.tableNumber ?? '')
         ..setQueueNumber(header.queueNumber ?? '')
         ..setSalesChannel(header.salesChannelId ?? '')
-        ..setSales(header.salesId, header.salesName);
+        ..setSales(header.salesId, header.salesName)
+        ..setActivityItem(activity.id, activity.label);
     }
     _resumed = saved;
     await refresh();
@@ -509,7 +521,8 @@ class HoldController extends ChangeNotifier {
     final named = newLabel.trim();
     final newHeld = heldSales(detail.detail);
     // A basket that exists keeps its own channel, and the moved lines are priced on it once it is
-    // on the till; a new one carries on on the till's.
+    // on the till; a new one carries on on the till's. Neither takes the till's activity item: it
+    // stays with the sale on the till, since one item would otherwise be on two baskets.
     final target = existing != null
         ? existing.copyWith(lines: moved, promotionHeader: headers.target)
         : _entry(
@@ -631,23 +644,31 @@ class HoldController extends ChangeNotifier {
 /// The sale detail [order] was held with, as resuming it puts it back: with the pricing it was
 /// held with, since offline the customer cannot be read again and the basket must not fall back
 /// to Umum prices. Its bill, printed without resuming it, is priced from the same.
-TransactionDetail heldTransactionDetail(HeldOrder order) => TransactionDetail(
-  customerId: order.customerId ?? '',
-  customerPriceCategoryId: order.customerPriceCategoryId ?? '',
-  customerDiscountCategoryId: order.customerDiscountCategoryId ?? '',
-  customerDiscountFormula: order.customerDiscountFormula,
-  customerName: order.customerName,
-  customerMemo: order.customerMemo ?? '',
-  tableNumber: order.tableNumber ?? '',
-  queueNumber: order.queueNumber ?? '',
-  // A basket held before channels has none: it reads as the outlet's default.
-  salesChannelId: order.salesChannelId ?? '',
-  // Held before salespeople, or without one: none.
-  salesId: order.salesId ?? '',
-  salesName: order.salesId != null && order.salesId!.isNotEmpty
-      ? order.salesName
-      : null,
-);
+TransactionDetail heldTransactionDetail(HeldOrder order) {
+  final activity = activityFromHeld(
+    order.activityItemId,
+    order.activityItemLabel,
+  );
+  return TransactionDetail(
+    customerId: order.customerId ?? '',
+    customerPriceCategoryId: order.customerPriceCategoryId ?? '',
+    customerDiscountCategoryId: order.customerDiscountCategoryId ?? '',
+    customerDiscountFormula: order.customerDiscountFormula,
+    customerName: order.customerName,
+    customerMemo: order.customerMemo ?? '',
+    tableNumber: order.tableNumber ?? '',
+    queueNumber: order.queueNumber ?? '',
+    // A basket held before channels has none: it reads as the outlet's default.
+    salesChannelId: order.salesChannelId ?? '',
+    // Held before salespeople, or without one: none.
+    salesId: order.salesId ?? '',
+    salesName: order.salesId != null && order.salesId!.isNotEmpty
+        ? order.salesName
+        : null,
+    activityItemId: activity.id,
+    activityItemLabel: activity.label,
+  );
+}
 
 String? _orNull(String text) {
   final trimmed = text.trim();

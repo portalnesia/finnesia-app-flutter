@@ -34,6 +34,7 @@ import 'package:pos/screens/till/line_note_dialog.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/sales_picker_sheet.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
+import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -134,6 +135,7 @@ class CartPane extends StatelessWidget {
     this.payBlockedReason,
     this.salesOn,
     this.salesPicker,
+    this.visits,
   });
 
   final CartController cart;
@@ -147,6 +149,10 @@ class CartPane extends StatelessWidget {
   /// Where a line's salesperson is searched. Null: the note dialog's sales field
   /// cannot be opened.
   final SalesPickerController? salesPicker;
+
+  /// Today's visits, for the detail sheet. The marker of a visit already on the sale is drawn
+  /// with or without it.
+  final ActivityItemsController? visits;
 
   /// Serial and production numbers (add-on on): a numbered line shows its numbers and opens the
   /// number dialog through [CartSerialSupport.onOpen]; an IMEI line's quantity follows its IMEIs.
@@ -226,6 +232,11 @@ class CartPane extends StatelessWidget {
                 ],
               ),
             ),
+            if (detail.detail.activityItemId.isNotEmpty)
+              _VisitMarker(
+                label: detail.detail.activityItemLabel,
+                onRemove: detail.removeActivityItem,
+              ),
             TransactionDetailRow(
               detail: detail.detail,
               // The note is folded into the customer's parentheses for the company's nominated
@@ -241,6 +252,7 @@ class CartPane extends StatelessWidget {
                 permissions: permissions,
                 salesOn: salesOn,
                 salesPicker: salesPicker,
+                visits: visits,
               ),
             ),
             Expanded(
@@ -558,6 +570,40 @@ class _Empty extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Which visit the sale is paid for, with a way to take it off: the customer it brought stays.
+class _VisitMarker extends StatelessWidget {
+  const _VisitMarker({required this.label, required this.onRemove});
+
+  final String? label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final label = this.label;
+    return Padding(
+      key: const Key('cart-visit'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label == null ? l10n.visitChosen : l10n.visitBilledTo(label),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          IconButton(
+            key: const Key('cart-visit-remove'),
+            onPressed: onRemove,
+            tooltip: l10n.visitRemove,
+            icon: const Icon(Icons.close),
+          ),
+        ],
       ),
     );
   }
