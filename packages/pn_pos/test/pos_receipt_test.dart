@@ -157,6 +157,32 @@ void main() {
       ]);
     });
 
+    test('counts every unit of a discount per unit', () {
+      final line = posReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            quantity: 3,
+            price: 10000,
+            manualDiscountFormula: '@500+@100',
+            initialDiscountFormula: '@500',
+            initialDiscountSource: POSInitialDiscountSource.adjustment,
+            initialDiscountLabel: 'Grosir',
+            lineTotal: 28200,
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.adjustment,
+          label: 'Grosir',
+          text: '@Rp 500',
+          amount: 1500,
+        ),
+        ReceiptDiscountRow.manual(amount: 300),
+      ]);
+    });
+
     test('names the cashier step last, with its percent when it is one', () {
       final line = posReceiptLines(
         invoiceItems: [

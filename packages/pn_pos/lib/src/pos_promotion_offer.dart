@@ -161,7 +161,7 @@ bool _canEverLand(POSPromotionRule r) {
   } else if (!r.isManual) {
     return false;
   }
-  return switch (parseDiscountFormula(r.formula)) {
+  return switch (parsePromotionFormula(r.formula)) {
     DiscountFormulaParsed(:final formula) => formula.steps.isNotEmpty,
     DiscountFormulaRejected() => false,
   };

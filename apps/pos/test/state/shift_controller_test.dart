@@ -242,6 +242,8 @@ void main() {
       expect(jsonDecode(open.body!), {
         'outlet_id': 'out_1',
         'opening_cash': 150000,
+        // Without it the server refuses the shift where a discount per unit is used.
+        'supports_unit_discount': true,
       });
     });
 

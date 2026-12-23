@@ -12,8 +12,9 @@
 ///
 /// A formula is a chain of steps joined by "+", where "+" means "then", not "add": "2+3+5" takes
 /// 2%, then 3% of what is left, then 5% of that. A step is a percent (a bare number in (0, 100])
-/// or a rupiah cut off the line total ("#" followed by a number above 0). Steps apply left to
-/// right with no rounding, and a rupiah step never takes the line below zero.
+/// or a rupiah cut off the line total ("#" followed by a number above 0) or off every unit ("@"
+/// followed by a number above 0). Steps apply left to right with no rounding, and a rupiah step
+/// never takes the line below zero.
 ///
 /// This module only reads the canonical form that the server, the database and the API carry:
 /// no thousands separator, "." as the decimal point, at most four decimals.
@@ -42,24 +43,38 @@ enum DiscountFormulaErrorCode {
 const discountFormulaMaxLength = 100;
 const discountFormulaMaxSteps = 10;
 
-/// One step: a percent when [isNominal] is false, rupiah otherwise.
+/// One step: rupiah off the line total ("#500") when [isNominal], rupiah off every unit ("@500")
+/// when [isPerUnit], a percent otherwise. The two flags are never both set.
 final class DiscountStep {
-  const DiscountStep({required this.amount, required this.isNominal});
+  const DiscountStep({
+    required this.amount,
+    required this.isNominal,
+    this.isPerUnit = false,
+  });
 
   final double amount;
   final bool isNominal;
+  final bool isPerUnit;
+
+  /// What the step starts with in a formula: "#", "@" or nothing for a percent.
+  String get prefix => isNominal
+      ? '#'
+      : isPerUnit
+          ? '@'
+          : '';
 
   @override
   bool operator ==(Object other) =>
       other is DiscountStep &&
       other.amount == amount &&
-      other.isNominal == isNominal;
+      other.isNominal == isNominal &&
+      other.isPerUnit == isPerUnit;
 
   @override
-  int get hashCode => Object.hash(amount, isNominal);
+  int get hashCode => Object.hash(amount, isNominal, isPerUnit);
 
   @override
-  String toString() => '${isNominal ? '#' : ''}$amount';
+  String toString() => '$prefix$amount';
 }
 
 final class DiscountFormula {
@@ -105,10 +120,18 @@ DiscountFormulaParseResult parseDiscountFormula(String text) {
   final steps = <DiscountStep>[];
   for (final raw in compact.split('+')) {
     final isNominal = raw.startsWith('#');
-    final body = isNominal ? raw.substring(1) : raw;
-    final refused = _refuseStep(body, isNominal);
+    final isPerUnit = raw.startsWith('@');
+    final isRupiah = isNominal || isPerUnit;
+    final body = isRupiah ? raw.substring(1) : raw;
+    final refused = _refuseStep(body, isRupiah);
     if (refused != null) return DiscountFormulaRejected(refused);
-    steps.add(DiscountStep(amount: double.parse(body), isNominal: isNominal));
+    steps.add(
+      DiscountStep(
+        amount: double.parse(body),
+        isNominal: isNominal,
+        isPerUnit: isPerUnit,
+      ),
+    );
   }
   if (steps.length > discountFormulaMaxSteps) {
     return const DiscountFormulaRejected(DiscountFormulaErrorCode.tooManySteps);
@@ -116,14 +139,14 @@ DiscountFormulaParseResult parseDiscountFormula(String text) {
   return DiscountFormulaParsed(DiscountFormula(steps));
 }
 
-DiscountFormulaErrorCode? _refuseStep(String body, bool isNominal) {
+DiscountFormulaErrorCode? _refuseStep(String body, bool isRupiah) {
   if (body.isEmpty) return DiscountFormulaErrorCode.emptyStep;
   if (!_stepBody.hasMatch(body)) return DiscountFormulaErrorCode.invalidStep;
   if (!_canonicalNumber.hasMatch(body)) {
     return DiscountFormulaErrorCode.invalidNumber;
   }
   final amount = double.parse(body);
-  if (isNominal) {
+  if (isRupiah) {
     return amount > 0 ? null : DiscountFormulaErrorCode.amountOutOfRange;
   }
   return amount > 0 && amount <= 100
@@ -131,16 +154,33 @@ DiscountFormulaErrorCode? _refuseStep(String body, bool isNominal) {
       : DiscountFormulaErrorCode.percentOutOfRange;
 }
 
-/// Applies the steps to the line's gross (quantity x price). No rounding.
+/// [parseDiscountFormula] for a promotion, which already takes "#" per unit it covers and so has
+/// no step off every unit: "@500" is refused there, as the server refuses it.
+DiscountFormulaParseResult parsePromotionFormula(String text) {
+  final parsed = parseDiscountFormula(text);
+  if (parsed is DiscountFormulaParsed &&
+      parsed.formula.steps.any((s) => s.isPerUnit)) {
+    return const DiscountFormulaRejected(DiscountFormulaErrorCode.invalidStep);
+  }
+  return parsed;
+}
+
+/// Applies the steps to the line's gross (quantity x price). No rounding. [units] is what a "@"
+/// step counts: the quantity in the product's own unit.
 ({double net, double discount}) applyDiscountFormula(
   DiscountFormula formula,
   num gross,
+  num units,
 ) {
   var net = gross.toDouble();
   for (final step in formula.steps) {
-    net = step.isNominal
-        ? max(0, net - step.amount)
-        : net * (1 - step.amount / 100);
+    if (step.isNominal) {
+      net = max(0, net - step.amount);
+    } else if (step.isPerUnit) {
+      net = max(0, net - step.amount * units);
+    } else {
+      net = net * (1 - step.amount / 100);
+    }
   }
   return (net: net, discount: gross - net);
 }
@@ -159,8 +199,11 @@ String legacyDiscountFormula(num percent, num amount) {
 ///
 /// Without a formula this is the old rule, unchanged: a percent above zero wins, otherwise the
 /// amount as entered (not capped; callers clamp the net at zero).
+///
+/// [units] is what a "@" step counts: the quantity in the product's own unit.
 double lineDiscount({
   required num gross,
+  required num units,
   String? discountFormula,
   num? discountPercent,
   num? discountAmount,
@@ -170,6 +213,7 @@ double lineDiscount({
       DiscountFormulaParsed(:final formula) => applyDiscountFormula(
           formula,
           gross,
+          units,
         ).discount,
       DiscountFormulaRejected() => 0,
     };
@@ -225,7 +269,7 @@ String formatDiscountNumber(double value) {
 /// The canonical text exactly as the server prints it. [canonicalDiscountFormula] rounds to four
 /// decimals instead, which reads the same for every value below 1e21 that a formula can hold.
 String serverCanonicalDiscountFormula(DiscountFormula formula) => formula.steps
-    .map((s) => '${s.isNominal ? '#' : ''}${formatDiscountNumber(s.amount)}')
+    .map((s) => '${s.prefix}${formatDiscountNumber(s.amount)}')
     .join('+');
 
 /// Validates a formula and returns its canonical text; "" when it is empty or blank. Throws a
@@ -261,14 +305,15 @@ String composeDiscountFormula(List<String> promoFormulas, String manual) =>
 
 /// What each promotion of a line takes off, in order, starting from gross (quantity x price): the
 /// second promotion works on what the first left. Nothing is rounded, the same as the line
-/// formula itself; a formula that cannot be read takes nothing off.
+/// formula itself; a formula that cannot be read, or that takes an amount off every unit, takes
+/// nothing off.
 List<double> linePromotionAmounts(num gross, List<String> promoFormulas) {
   var running = gross.toDouble();
   return [
     for (final text in promoFormulas)
-      switch (parseDiscountFormula(text)) {
+      switch (parsePromotionFormula(text)) {
         DiscountFormulaParsed(:final formula) => () {
-            final applied = applyDiscountFormula(formula, running);
+            final applied = applyDiscountFormula(formula, running, 0);
             running = applied.net;
             return applied.discount;
           }(),
@@ -284,10 +329,10 @@ List<double> transactionPromotionAmounts(num basis, List<String> formulas) {
   var running = basis.toDouble();
   return [
     for (final text in formulas)
-      switch (parseDiscountFormula(text)) {
+      switch (parsePromotionFormula(text)) {
         DiscountFormulaParsed(:final formula) => () {
             final amount = roundMoney2(
-              applyDiscountFormula(formula, running).discount,
+              applyDiscountFormula(formula, running, 0).discount,
             );
             running -= amount;
             return amount;
@@ -306,5 +351,5 @@ String _canonicalNumberText(double value) =>
 
 /// Writes the canonical text: "2.5+#1500". No steps gives "".
 String canonicalDiscountFormula(DiscountFormula formula) => formula.steps
-    .map((s) => '${s.isNominal ? '#' : ''}${_canonicalNumberText(s.amount)}')
+    .map((s) => '${s.prefix}${_canonicalNumberText(s.amount)}')
     .join('+');

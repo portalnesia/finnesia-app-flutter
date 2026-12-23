@@ -65,10 +65,13 @@ void main() {
     test('has cases', () => expect(cases, isNotEmpty));
     for (final raw in cases) {
       final c = raw! as Map<String, Object?>;
-      test('"${c['formula']}" on ${c['gross']} leaves ${c['net']}', () {
+      final units = c['units'] as num? ?? 0;
+      test('"${c['formula']}" on ${c['gross']} for $units leaves ${c['net']}',
+          () {
         final result = applyDiscountFormula(
           mustParse(c['formula']! as String),
           c['gross']! as num,
+          units,
         );
         expect(result.net, closeTo(c['net']! as num, discountTolerance));
         expect(
@@ -101,12 +104,12 @@ void main() {
 
   group('applyDiscountFormula', () {
     test('never takes a rupiah step below zero', () {
-      final r = applyDiscountFormula(mustParse('#500+#500'), 700);
+      final r = applyDiscountFormula(mustParse('#500+#500'), 700, 0);
       expect((r.net, r.discount), (0, 700));
     });
 
     test('takes nothing off when the formula has no steps', () {
-      final r = applyDiscountFormula(DiscountFormula.empty, 1000);
+      final r = applyDiscountFormula(DiscountFormula.empty, 1000, 1);
       expect((r.net, r.discount), (1000, 0));
     });
   });
@@ -131,6 +134,7 @@ void main() {
       expect(
         lineDiscount(
           gross: 30000,
+          units: 3,
           discountFormula: '2+#500+5',
           discountPercent: 50,
           discountAmount: 9,
@@ -145,6 +149,7 @@ void main() {
         expect(
           lineDiscount(
             gross: 1000,
+            units: 1,
             discountFormula: '',
             discountPercent: 10,
             discountAmount: 500,
@@ -152,16 +157,18 @@ void main() {
           100,
         );
         expect(
-          lineDiscount(gross: 1000, discountPercent: 0, discountAmount: 500),
+          lineDiscount(
+              gross: 1000, units: 1, discountPercent: 0, discountAmount: 500),
           500,
         );
-        expect(lineDiscount(gross: 1000), 0);
+        expect(lineDiscount(gross: 1000, units: 1), 0);
       },
     );
 
     test('treats a blank formula as empty', () {
       expect(
-        lineDiscount(gross: 1000, discountFormula: '  ', discountAmount: 300),
+        lineDiscount(
+            gross: 1000, units: 1, discountFormula: '  ', discountAmount: 300),
         300,
       );
     });
@@ -170,13 +177,14 @@ void main() {
       // Callers validate before saving; a bad formula reaching the arithmetic must not fall
       // back to the old fields, which the formula was meant to replace.
       expect(
-        lineDiscount(gross: 1000, discountFormula: '2*3', discountPercent: 10),
+        lineDiscount(
+            gross: 1000, units: 1, discountFormula: '2*3', discountPercent: 10),
         0,
       );
     });
 
     test('keeps an old amount larger than the line as is, like the server', () {
-      expect(lineDiscount(gross: 1000, discountAmount: 1500), 1500);
+      expect(lineDiscount(gross: 1000, units: 1, discountAmount: 1500), 1500);
     });
   });
 
@@ -397,6 +405,21 @@ void main() {
         DiscountStep(amount: 2.5, isNominal: false),
         DiscountStep(amount: 1500, isNominal: true),
       ]);
+      expect(mustParse('@500').steps, const [
+        DiscountStep(amount: 500, isNominal: false, isPerUnit: true),
+      ]);
+    });
+
+    test('refuses a step off every unit in a promotion', () {
+      expect(
+        parsePromotionFormula('10+@500'),
+        isA<DiscountFormulaRejected>().having(
+          (r) => r.code,
+          'code',
+          DiscountFormulaErrorCode.invalidStep,
+        ),
+      );
+      expect(parsePromotionFormula('10+#500'), isA<DiscountFormulaParsed>());
     });
 
     test('treats an empty or blank formula as no discount', () {

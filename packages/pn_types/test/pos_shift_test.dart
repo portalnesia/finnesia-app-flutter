@@ -169,11 +169,15 @@ void main() {
 
   group('OpenShiftDTO and CloseShiftDTO', () {
     test(
-      'open writes only the outlet and the float when nothing else is set',
+      'open writes the outlet, the float and that it reads a discount per unit',
       () {
         const dto = OpenShiftDTO(outletId: 'o1', openingCash: 100000);
 
-        expect(dto.toJson(), {'outlet_id': 'o1', 'opening_cash': 100000});
+        expect(dto.toJson(), {
+          'outlet_id': 'o1',
+          'opening_cash': 100000,
+          'supports_unit_discount': true,
+        });
       },
     );
 

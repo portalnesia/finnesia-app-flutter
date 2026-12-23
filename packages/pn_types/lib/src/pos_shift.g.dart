@@ -179,6 +179,7 @@ _OpenShiftDTO _$OpenShiftDTOFromJson(Map<String, dynamic> json) =>
       openingCash: json['opening_cash'] as num,
       warehouseId: json['warehouse_id'] as String?,
       notes: json['notes'] as String?,
+      supportsUnitDiscount: json['supports_unit_discount'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$OpenShiftDTOToJson(_OpenShiftDTO instance) =>
@@ -187,6 +188,7 @@ Map<String, dynamic> _$OpenShiftDTOToJson(_OpenShiftDTO instance) =>
       'opening_cash': instance.openingCash,
       'warehouse_id': ?instance.warehouseId,
       'notes': ?instance.notes,
+      'supports_unit_discount': instance.supportsUnitDiscount,
     };
 
 _CloseShiftDTO _$CloseShiftDTOFromJson(Map<String, dynamic> json) =>
