@@ -8,8 +8,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
-import 'package:pn_pos/src/pos_product_stock.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_variant.dart';
+import 'package:pn_types/src/file_ref.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/palette.dart';
@@ -293,7 +294,9 @@ class _Grid extends StatelessWidget {
             builder: (context, ctx, _) => _draw(
               products,
               stock,
-              ctx == null ? const {} : productUnitPrices(products, ctx),
+              ctx == null
+                  ? const {}
+                  : productUnitPrices(sellableRows(products), ctx),
             ),
           );
   }
@@ -308,6 +311,20 @@ class _Grid extends StatelessWidget {
     ProductViewMode.grid => _grid(products, stock, prices),
     ProductViewMode.list => _list(products, stock, prices),
   };
+
+  /// What the tile of [product] shows, a card of variants or one product alike: the price a line of
+  /// one would take ([prices], else the selling price), and the selling price it is compared with.
+  static ({VariantCard card, num basePrice}) _tile(
+    Product product,
+    Map<String, num>? stock,
+    Map<String, num> prices,
+  ) {
+    num sellPrice(Product p) => p.sellPrice ?? 0;
+    return (
+      card: variantCard(product, (p) => prices[p.id] ?? sellPrice(p), stock),
+      basePrice: variantCard(product, sellPrice).price,
+    );
+  }
 
   /// Near the end of either drawing, ask for the next page. The controller ignores it when
   /// there is none, or one is already on its way.
@@ -338,14 +355,15 @@ class _Grid extends StatelessWidget {
           crossAxisSpacing: 8,
         ),
         itemCount: products.length,
-        itemBuilder: (context, i) => ProductCard(
-          product: products[i],
-          stockKnown: stock != null,
-          stock: stock?[products[i].id],
-          onPick: onPick,
-          serverBase: serverBase,
-          price: prices[products[i].id],
-        ),
+        itemBuilder: (context, i) {
+          final (:card, :basePrice) = _tile(products[i], stock, prices);
+          return ProductCard(
+            card: card,
+            basePrice: basePrice,
+            onPick: () => onPick(products[i]),
+            serverBase: serverBase,
+          );
+        },
       ),
     );
   }
@@ -359,56 +377,52 @@ class _Grid extends StatelessWidget {
       ListView.builder(
         padding: const EdgeInsets.all(12),
         itemCount: products.length,
-        itemBuilder: (context, i) => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: ProductRow(
-            product: products[i],
-            stockKnown: stock != null,
-            stock: stock?[products[i].id],
-            onPick: onPick,
-            serverBase: serverBase,
-            price: prices[products[i].id],
-          ),
-        ),
+        itemBuilder: (context, i) {
+          final (:card, :basePrice) = _tile(products[i], stock, prices);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: ProductRow(
+              card: card,
+              basePrice: basePrice,
+              onPick: () => onPick(products[i]),
+              serverBase: serverBase,
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-/// One product: its name, its price, and what is left of it when it is counted.
+/// One product, or one group of variants: its name, its price, and what is left of it when it is
+/// counted.
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
-    required this.product,
-    required this.stockKnown,
-    required this.stock,
+    required this.card,
+    required this.basePrice,
     required this.onPick,
     this.serverBase,
-    this.price,
   });
 
-  final Product product;
+  /// What is shown. Its price is what one of it costs the cart's customer on the cart's channel;
+  /// its quantity is null when there is nothing to say of the stock.
+  final VariantCard card;
 
-  /// What one of it costs the cart's customer on the cart's channel. Absent, the selling price.
-  final num? price;
+  /// The selling price, struck through when it is not the price shown.
+  final num basePrice;
 
   /// The paired server the photo's signed path is resolved against ([FileRef.renderableUrlOn]).
   final String? serverBase;
 
-  /// Whether the stock was read at all. Without it there is no badge, not a badge saying zero.
-  final bool stockKnown;
-
-  /// The quantity on hand. Null with [stockKnown] means the product has no entry, which for
-  /// counted goods is zero.
-  final num? stock;
-  final ValueChanged<Product> onPick;
+  final VoidCallback onPick;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
-    final badge = _stockBadge(product, stockKnown, stock, l10n);
+    final badge = _stockBadge(card.quantity, l10n);
 
     return Material(
       color: pn.surface,
@@ -420,7 +434,7 @@ class ProductCard extends StatelessWidget {
         customBorder: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(PnRadius.surface),
         ),
-        onTap: () => onPick(product),
+        onTap: onPick,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Column(
@@ -435,7 +449,7 @@ class ProductCard extends StatelessWidget {
                 flex: 100,
                 child: AspectRatio(
                   aspectRatio: 1,
-                  child: _productPhoto(product, serverBase, pn),
+                  child: _productPhoto(card.image, serverBase, pn),
                 ),
               ),
               // Small on purpose: every pixel of gap here is a pixel the name and the price do
@@ -446,7 +460,7 @@ class ProductCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      product.name,
+                      card.name,
                       // Two lines and no more: the name must not push the price off the tile.
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -473,8 +487,8 @@ class ProductCard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: _productPrice(
-                  product: product,
-                  price: price,
+                  card: card,
+                  basePrice: basePrice,
                   l10n: l10n,
                   theme: theme,
                   pn: pn,
@@ -492,34 +506,47 @@ class ProductCard extends StatelessWidget {
 /// two differ, as the web grid does. Both in the one row the price already had: the tile keeps
 /// its 240, and the struck price is small and muted so the price charged is what is read. Shared
 /// by the card and the row, so the two drawings cannot disagree about what a product costs.
+///
+/// Variants that do not all cost the same say "mulai" before the lowest price.
 Widget _productPrice({
-  required Product product,
-  required num? price,
+  required VariantCard card,
+  required num basePrice,
   required L10n l10n,
   required TextTheme theme,
   required PnPalette pn,
 }) {
-  final sellPrice = product.sellPrice ?? 0;
-  final shown = price ?? sellPrice;
-  final charged = MoneyText(formatCurrency(shown), style: theme.titleMedium);
-  if (shown == sellPrice) return charged;
+  final charged = MoneyText(
+    formatCurrency(card.price),
+    style: theme.titleMedium,
+  );
+  if (card.price == basePrice && !card.priceVaries) return charged;
   return Row(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.baseline,
     textBaseline: TextBaseline.alphabetic,
     children: [
-      Semantics(
-        label: l10n.tillGridBasePrice,
-        child: Text(
-          formatCurrency(sellPrice),
-          maxLines: 1,
-          style: theme.bodySmall!.copyWith(
-            color: pn.inkMuted,
-            decoration: TextDecoration.lineThrough,
+      if (card.price != basePrice) ...[
+        Semantics(
+          label: l10n.tillGridBasePrice,
+          child: Text(
+            formatCurrency(basePrice),
+            maxLines: 1,
+            style: theme.bodySmall!.copyWith(
+              color: pn.inkMuted,
+              decoration: TextDecoration.lineThrough,
+            ),
           ),
         ),
-      ),
-      const SizedBox(width: 6),
+        const SizedBox(width: 6),
+      ],
+      if (card.priceVaries) ...[
+        Text(
+          l10n.tillGridPriceFrom,
+          maxLines: 1,
+          style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+        ),
+        const SizedBox(width: 4),
+      ],
       charged,
     ],
   );
@@ -530,14 +557,14 @@ Widget _productPrice({
 /// Most products in a small shop have no photo at all, and a catalogue where four tiles in
 /// five are an empty square is worse than one that says "no picture" once, the same way
 /// everywhere. The web app draws a `Package` icon here (`pos-product-grid.tsx:185-196`).
-Widget _productPhoto(Product product, String? serverBase, PnPalette pn) {
+Widget _productPhoto(FileRef? image, String? serverBase, PnPalette pn) {
   final fallback = ColoredBox(
     color: pn.surfaceMuted,
     child: Center(
       child: Icon(Icons.inventory_2_outlined, size: 32, color: pn.inkMuted),
     ),
   );
-  final url = product.image?.renderableUrlOn(serverBase);
+  final url = image?.renderableUrlOn(serverBase);
 
   // `cover`, not `contain`: a product photo of any ratio fills the square and loses its edges,
   // rather than the goods shrinking to a stamp in the middle of an empty tile.
@@ -554,23 +581,15 @@ Widget _productPhoto(Product product, String? serverBase, PnPalette pn) {
 
 /// What the stock badge says, when there is one. Only counted goods have one: INVENTORY
 /// always does, and a BUNDLE only once the API has computed a quantity for it. A service
-/// shows nothing at all, and so does every product while the stock has not been read.
-({num quantity, String label, bool out})? _stockBadge(
-  Product product,
-  bool stockKnown,
-  num? stock,
-  L10n l10n,
-) {
-  final type = product.type;
-  if (type == null || !stockKnown) return null;
-  final quantity = resolveProductStockBadge(type, stock).quantity;
-  if (quantity == null) return null;
-  return (
-    quantity: quantity,
-    label: quantity <= 0 ? l10n.tillOutOfStock : '$quantity',
-    out: quantity <= 0,
-  );
-}
+/// shows nothing at all, and so does every product while the stock has not been read
+/// ([variantCard]).
+({String label, bool out})? _stockBadge(num? quantity, L10n l10n) =>
+    quantity == null
+    ? null
+    : (
+        label: quantity <= 0 ? l10n.tillOutOfStock : '$quantity',
+        out: quantity <= 0,
+      );
 
 /// One product as a row: a small photo, the name, what is left of it, and its price. The list
 /// twin of [ProductCard], with the same parameters and the same behaviour: the whole row is
@@ -578,36 +597,30 @@ Widget _productPhoto(Product product, String? serverBase, PnPalette pn) {
 class ProductRow extends StatelessWidget {
   const ProductRow({
     super.key,
-    required this.product,
-    required this.stockKnown,
-    required this.stock,
+    required this.card,
+    required this.basePrice,
     required this.onPick,
     this.serverBase,
-    this.price,
   });
 
-  final Product product;
+  /// What is shown. Its price is what one of it costs the cart's customer on the cart's channel;
+  /// its quantity is null when there is nothing to say of the stock.
+  final VariantCard card;
 
-  /// What one of it costs the cart's customer on the cart's channel. Absent, the selling price.
-  final num? price;
+  /// The selling price, struck through when it is not the price shown.
+  final num basePrice;
 
   /// The paired server the photo's signed path is resolved against ([FileRef.renderableUrlOn]).
   final String? serverBase;
 
-  /// Whether the stock was read at all. Without it there is no badge, not a badge saying zero.
-  final bool stockKnown;
-
-  /// The quantity on hand. Null with [stockKnown] means the product has no entry, which for
-  /// counted goods is zero.
-  final num? stock;
-  final ValueChanged<Product> onPick;
+  final VoidCallback onPick;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
-    final badge = _stockBadge(product, stockKnown, stock, l10n);
+    final badge = _stockBadge(card.quantity, l10n);
 
     return Material(
       color: pn.surface,
@@ -619,7 +632,7 @@ class ProductRow extends StatelessWidget {
         customBorder: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(PnRadius.surface),
         ),
-        onTap: () => onPick(product),
+        onTap: onPick,
         // At least the thumbnail and its padding, and taller when large text needs it.
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
@@ -632,7 +645,7 @@ class ProductRow extends StatelessWidget {
                     dimension: 48,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(PnRadius.control),
-                      child: _productPhoto(product, serverBase, pn),
+                      child: _productPhoto(card.image, serverBase, pn),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -642,7 +655,7 @@ class ProductRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          product.name,
+                          card.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.titleSmall,
@@ -670,8 +683,8 @@ class ProductRow extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: _productPrice(
-                        product: product,
-                        price: price,
+                        card: card,
+                        basePrice: basePrice,
                         l10n: l10n,
                         theme: theme,
                         pn: pn,

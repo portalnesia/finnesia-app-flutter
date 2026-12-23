@@ -76,6 +76,22 @@ void main() {
     },
   );
 
+  test('counts menus, not the add-ons sold with them', () async {
+    final analytics = FakeAnalytics();
+    await logTenantSaleCompleted(
+      analytics,
+      sale: sale,
+      payload: payload.copyWith(
+        items: [
+          ...payload.items,
+          payload.items.single.copyWith(productId: 'p2', parentLineNo: 1),
+        ],
+      ),
+      offline: false,
+    );
+    expect(analytics.logged.single.$2?['item_count'], 1);
+  });
+
   test(
     'uses a stable sale id when an older response omits the invoice id',
     () async {

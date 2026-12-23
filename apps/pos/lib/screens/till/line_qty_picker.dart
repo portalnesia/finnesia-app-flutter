@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/js_compat.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
@@ -15,6 +16,7 @@ import 'package:pn_types/src/pos_serial.dart' show SerialTracking;
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/till/menu_options.dart' show menuChoiceText;
 
 /// One cart line with a stepper for how many of its units are picked, and "All".
 ///
@@ -34,12 +36,17 @@ class LineQtyPicker extends StatelessWidget {
     required this.qty,
     required this.onChanged,
     required this.keyPrefix,
+    this.addons = const [],
     this.pickedSerials = const [],
     this.onSerialToggle,
     this.serialPickLabel,
   });
 
   final CartLine line;
+
+  /// What the menu was ordered with: it goes where its menu goes, so it is shown, per menu, and
+  /// has no stepper of its own.
+  final List<CartLine> addons;
   final num qty;
   final ValueChanged<num> onChanged;
   final String keyPrefix;
@@ -72,10 +79,27 @@ class LineQtyPicker extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.bodySmall!.copyWith(color: pn.inkMuted),
               ),
+            // The price the line is sold at, a customer's or a channel's included.
             Text(
-              formatCurrency(line.product.sellPrice ?? 0),
+              formatCurrency(linePrice(line)),
               style: theme.bodySmall!.copyWith(color: pn.inkMuted),
             ),
+            for (final text in [
+              for (final c in line.menuChoices ?? const <CartMenuChoice>[])
+                '- ${menuChoiceText(c.name, c.quantity)}',
+              for (final a in addons)
+                [
+                  '+ ${jsNumber(a.addon!.perUnit)}x ${a.product.name}',
+                  if (linePrice(a) > 0) formatCurrency(linePrice(a)),
+                ].join(', '),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Text(
+                  text,
+                  style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+                ),
+              ),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [

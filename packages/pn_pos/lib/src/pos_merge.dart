@@ -7,6 +7,7 @@
 
 import 'package:pn_types/src/pos_promotion.dart';
 
+import 'pos_addon.dart';
 import 'pos_bundle_serial.dart';
 import 'pos_cart.dart';
 import 'pos_hold.dart';
@@ -37,6 +38,33 @@ bool _discountPartsFold(CartLine a, CartLine b) {
   return fa == fb && !fa.contains('#');
 }
 
+bool _sameDiscounts(CartLine a, CartLine b) =>
+    _discountPartsFold(a, b) &&
+    !_hasFlatDiscount(a) &&
+    !_hasFlatDiscount(b) &&
+    (a.discountPercent ?? 0) == (b.discountPercent ?? 0);
+
+// Add-ons in the order two menus with the same picks agree on, whatever order they were picked in.
+// `List.sort` is not stable while the source's `Array.sort` is, so equal keys keep their order by
+// index.
+List<CartLine> _byAddonKey(List<CartLine> addons) {
+  if (addons.length < 2) return addons;
+  final keyed = [
+    for (final (i, l) in addons.indexed) (index: i, key: addonKey(l), line: l),
+  ]..sort((a, b) {
+      final byKey = a.key.compareTo(b.key);
+      return byKey != 0 ? byKey : a.index - b.index;
+    });
+  return [for (final e in keyed) e.line];
+}
+
+bool _addonsFold(List<CartLine> a, List<CartLine> b) {
+  final others = _byAddonKey(b);
+  return _byAddonKey(a)
+      .indexed
+      .every((entry) => _sameDiscounts(entry.$2, others[entry.$1]));
+}
+
 /// Whether [b] can be added into [a] as one more of the same row (`plan/gabung-nota` K4).
 ///
 /// Same product **and** unit, no note on either, no flat discount on either, the same percent
@@ -50,16 +78,26 @@ bool _discountPartsFold(CartLine a, CartLine b) {
 /// promoted line folds by its parts, not by its formula: the promotions come from the quantity
 /// and are worked out again once the lines are joined. The starting discount has to be the same
 /// and changed (or not) by the cashier alike, and a rupiah step in it is for the whole line.
-bool canFoldLines(CartLine a, CartLine b) =>
-    _discountPartsFold(a, b) &&
+///
+/// [addonsA] and [addonsB] are the add-ons of each, left out for lines that have none: two menus
+/// join only with the same picks, and only when every add-on of one could join its counterpart
+/// too. An add-on never joins on its own; it goes where its menu goes.
+bool canFoldLines(
+  CartLine a,
+  CartLine b, {
+  List<CartLine> addonsA = const [],
+  List<CartLine> addonsB = const [],
+}) =>
+    !isAddonLine(a) &&
+    !isAddonLine(b) &&
     a.product.id == b.product.id &&
     a.product.unitId == b.product.unitId &&
     a.note == null &&
     b.note == null &&
-    !_hasFlatDiscount(a) &&
-    !_hasFlatDiscount(b) &&
     (a.salesId ?? '') == (b.salesId ?? '') &&
-    (a.discountPercent ?? 0) == (b.discountPercent ?? 0);
+    _sameDiscounts(a, b) &&
+    menuConfigKey(a, addonsA) == menuConfigKey(b, addonsB) &&
+    _addonsFold(addonsA, addonsB);
 
 /// Adds [incoming] to [target]: rows that fold ([canFoldLines]) have their quantities added into
 /// the row already there; any other line is appended with a fresh id.
@@ -71,24 +109,64 @@ List<CartLine> mergeLines(List<CartLine> target, List<CartLine> incoming) =>
     mergeLinesTracked(target, incoming).lines;
 
 /// [mergeLines], also saying which line each incoming line ended up in (incoming id → merged id).
+///
+/// A menu brings its add-ons: onto the add-ons of the menu it joins, or right behind it.
 ({List<CartLine> lines, Map<String, String> idMap}) mergeLinesTracked(
   List<CartLine> target,
   List<CartLine> incoming,
 ) {
   final merged = [...target];
   final idMap = <String, String>{};
+  final hostAddons = addonsByMenu(merged);
+  final incomingAddons = addonsByMenu(incoming);
+  // Units the add-ons already in [merged] gain, applied once at the end. An add-on's quantity
+  // decides nothing above, so nothing reads the older figure meanwhile.
+  final gained = <String, num>{};
   for (final line in incoming) {
-    final at = merged.indexWhere((m) => canFoldLines(m, line));
+    // Handled with its menu.
+    if (idMap.containsKey(line.addon?.parentId)) continue;
+    final addons = incomingAddons[line.id] ?? const <CartLine>[];
+    final at = merged.indexWhere(
+      (m) => canFoldLines(
+        m,
+        line,
+        addonsA: hostAddons[m.id] ?? const [],
+        addonsB: addons,
+      ),
+    );
     if (at == -1) {
       final id = newLineId();
       merged.add(line.copyWith(id: id));
       idMap[line.id] = id;
+      final moved = [
+        for (final l in addons)
+          l.copyWith(
+            id: idMap[l.id] = newLineId(),
+            addon: l.addon?.copyWith(parentId: id),
+          ),
+      ];
+      merged.addAll(moved);
+      if (moved.isNotEmpty) hostAddons[id] = moved;
     } else {
-      merged[at] = _fold(merged[at], line);
-      idMap[line.id] = merged[at].id;
+      final host = merged[at] = _fold(merged[at], line);
+      idMap[line.id] = host.id;
+      final hosts = _byAddonKey(hostAddons[host.id] ?? const []);
+      for (final (i, l) in _byAddonKey(addons).indexed) {
+        final id = idMap[l.id] = hosts[i].id;
+        gained[id] = (gained[id] ?? 0) + l.qty;
+      }
     }
   }
-  return (lines: merged, idMap: idMap);
+  return (
+    lines: [
+      for (final l in merged)
+        if (gained[l.id] case final units?)
+          l.copyWith(qty: l.qty + units)
+        else
+          l,
+    ],
+    idMap: idMap,
+  );
 }
 
 // [line] added into [host]. The numbers go with their units: an IMEI on both sides is refused

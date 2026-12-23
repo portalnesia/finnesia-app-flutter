@@ -204,6 +204,44 @@ String money(num v) => formatCurrency(v);
 
 void main() {
   group('what the sheet shows', () {
+    testWidgets('puts what a menu was ordered with under it', (tester) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              items: [
+                {
+                  ...line('i1', name: 'Pizza', price: 50000),
+                  'menu_choices': [
+                    {'group': 'Permintaan', 'name': 'Tidak pedas'},
+                  ],
+                },
+                {
+                  ...line('i2', name: 'Telur', quantity: 2, price: 5000),
+                  'parent_item_id': 'i1',
+                },
+                {
+                  ...line('i3', name: 'Es Teh', price: 0),
+                  'parent_item_id': 'i1',
+                },
+              ],
+              subtotal: 60000,
+              total: 60000,
+            ),
+          ),
+        );
+
+      await openSheet(tester, http);
+
+      expect(find.textContaining('- Tidak pedas'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('+ Telur')).dx,
+        greaterThan(tester.getTopLeft(find.text('Pizza')).dx),
+      );
+      expect(find.text(l10n.menuOptionsFree), findsOneWidget);
+    });
+
     testWidgets('reads the one sale, once', (tester) async {
       final http = RoutedHttp()..respond(salePath, ok(sale()));
 

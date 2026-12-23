@@ -25,6 +25,7 @@ import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 
 import 'js_compat.dart';
+import 'pos_addon.dart';
 import 'pos_cart.dart';
 
 part 'pos_serial.freezed.dart';
@@ -221,10 +222,12 @@ AddSerialResult _placeSerial(
   final qty = tracking == SerialTracking.unique || grow
       ? max(target.qty, filled + serial.quantity)
       : target.qty;
-  return AddSerialResult.ok([
-    for (final l in lines)
-      l.id == target.id ? l.copyWith(qty: qty, serials: serials) : l,
-  ]);
+  return AddSerialResult.ok(
+    followMenus([
+      for (final l in lines)
+        l.id == target.id ? l.copyWith(qty: qty, serials: serials) : l,
+    ]),
+  );
 }
 
 /// Gives a number to a line from the number dialog. UNIQUE: refused when the IMEI is on any line
@@ -249,15 +252,24 @@ AddSerialResult addSerialToLine(
 
 /// A scanned number for a product: it lands on the product's line without a note (a noted line is
 /// a specific order, as in `addToCart`), or starts one. It fills a unit that has no number yet
-/// before it adds a unit, so a tapped phone followed by its IMEI scan stays one phone.
+/// before it adds a unit, so a tapped phone followed by its IMEI scan stays one phone. Never an
+/// add-on, nor a menu with picks: the scanned unit was not ordered with them.
 AddSerialResult addSerialToCart(
   List<CartLine> lines,
   Product product,
   CartSerial serial, {
   List<TakenSerial> taken = const [],
 }) {
+  final withAddons = addonsByMenu(lines);
   final host = lines
-      .where((l) => l.product.id == product.id && (l.note ?? '').isEmpty)
+      .where(
+        (l) =>
+            l.product.id == product.id &&
+            !isAddonLine(l) &&
+            (l.menuChoices ?? const []).isEmpty &&
+            !withAddons.containsKey(l.id) &&
+            (l.note ?? '').isEmpty,
+      )
       .firstOrNull;
   if (host != null) {
     return _placeSerial(lines, host, serial, taken, grow: true);
@@ -297,7 +309,7 @@ List<CartLine> removeSerialFromLine(
     }
     out.add(l.copyWith(serials: kept));
   }
-  return out;
+  return followMenus(out);
 }
 
 /// Dates compare as `YYYY-MM-DD` text; a timestamp is cut to its date (JavaScript `slice(0, 10)`).
@@ -604,7 +616,8 @@ SerialPayGateResult serialPayGate(
   final missing = <SerialGateLine>[];
   final exceeds = <SerialGateLine>[];
   for (final l in lines) {
-    if (productTracking(l.product) == null) continue;
+    // An add-on is sold without a number: no dialog could ask the cashier for one.
+    if (productTracking(l.product) == null || isAddonLine(l)) continue;
     final filled = serialsFilled(l.serials);
     final row = SerialGateLine(
       lineId: l.id,

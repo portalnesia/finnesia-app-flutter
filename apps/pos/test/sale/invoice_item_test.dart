@@ -9,10 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
-import 'package:pos/sale/invoice_item.dart';
 
 ReceiptLine receiptLine(SalesInvoiceItem item) => posReceiptLines(
-  invoiceItems: [toInvoiceItem(item)],
+  invoiceItems: invoiceItemsOf([item]),
   fallbackName: 'Barang',
 ).single;
 

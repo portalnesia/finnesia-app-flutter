@@ -11,6 +11,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_serial.dart';
 
 import 'discount_formula.dart' show lineDiscount;
+import 'pos_addon.dart';
 import 'pos_bundle_serial.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
@@ -66,18 +67,35 @@ class SplitPlan {
 }
 
 /// Whole units only, never above what the line holds. Lines the selection does not mention
-/// count as 0, and ids that are not in [lines] are dropped.
+/// count as 0, and ids that are not in [lines] are dropped. An add-on is not picked: it goes with
+/// its menu, so it is not in the result.
 SplitSelection normalizeSelection(
   List<CartLine> lines,
   SplitSelection selection,
 ) {
   final out = <String, num>{};
-  for (final line in lines) {
+  for (final line in menuLines(lines)) {
     final raw = selection[line.id];
     final q = raw != null && raw.isFinite ? raw.floor() : 0;
     out[line.id] = min(line.qty, max(0, q));
   }
   return out;
+}
+
+// The units of every line that move with the menus picked. An add-on moves with its menu: all of it
+// when the menu moves whole, so no unit is left behind without one, else its share per menu.
+SplitSelection _movedUnits(List<CartLine> lines, SplitSelection chosen) {
+  final menuQty = {for (final l in menuLines(lines)) l.id: l.qty};
+  return {
+    for (final l in lines)
+      l.id: switch (l.addon) {
+        null => chosen[l.id] ?? 0,
+        final addon => switch (chosen[addon.parentId] ?? 0) {
+            final menus when menus == menuQty[addon.parentId] => l.qty,
+            final menus => min(l.qty, addon.perUnit * menus),
+          },
+      },
+  };
 }
 
 /// The lines picked by [selection] and what stays, with a flat line discount divided between
@@ -90,12 +108,15 @@ SplitSelection normalizeSelection(
 ///
 /// A line moved in part divides its numbers too: each side carries only its own ([picks] says
 /// which, see [SerialPicks]).
+///
+/// The add-ons of a menu are cut as the menu is, so each side keeps them right behind it. Their ids
+/// stay too, like the menu's.
 ({List<CartLine> picked, List<CartLine> remaining}) splitLines(
   List<CartLine> lines,
   SplitSelection selection, [
   SerialPicks picks = const {},
 ]) {
-  final chosen = normalizeSelection(lines, selection);
+  final chosen = _movedUnits(lines, normalizeSelection(lines, selection));
   final picked = <CartLine>[];
   final remaining = <CartLine>[];
   final divided = _splitSerialsOf(lines, chosen, picks);
@@ -211,7 +232,7 @@ SerialPick _defaultPick(CartLine line, num move) {
       line.copyWith(discountFormula: null, discountPercent: null),
       q,
       lineDiscount(
-        gross: line.qty * (line.product.sellPrice ?? 0),
+        gross: line.qty * linePrice(line),
         units: line.qty,
         discountFormula: formula,
       ),
@@ -266,13 +287,11 @@ SplitPlan planSplit(
   final divided = splitLines(lines, selection, picks);
   final partLines = divided.picked;
   final remainingLines = divided.remaining;
-  final picked = normalizeSelection(lines, selection);
-  num selectedQty = 0;
-  num totalQty = 0;
-  for (final line in lines) {
-    selectedQty += picked[line.id] ?? 0;
-    totalQty += line.qty;
-  }
+  // Items as the cashier counts them: add-ons are not picked and not counted.
+  final selectedQty = normalizeSelection(lines, selection)
+      .values
+      .fold<num>(0, (sum, q) => sum + q);
+  final totalQty = cartItemCount(lines);
 
   final partBase = _sumBase(partLines, preferences);
   final cartBase = _sumBase(lines, preferences);

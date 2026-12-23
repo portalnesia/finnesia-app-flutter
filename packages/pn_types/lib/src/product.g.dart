@@ -116,6 +116,16 @@ _Product _$ProductFromJson(Map<String, dynamic> json) => _Product(
   bundleComponents: (json['bundle_components'] as List<dynamic>?)
       ?.map((e) => BundleRecipeRow.fromJson(e as Map<String, dynamic>))
       .toList(),
+  variantGroupId: json['variant_group_id'] as String?,
+  variantValues: (json['variant_values'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  variantGroup: json['variant_group'] == null
+      ? null
+      : VariantGroupRef.fromJson(json['variant_group'] as Map<String, dynamic>),
+  variants: (json['variants'] as List<dynamic>?)
+      ?.map((e) => Product.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
@@ -139,4 +149,8 @@ Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
   'serial_tracking': _$SerialTrackingEnumMap[instance.serialTracking],
   'serial_use_expiry': instance.serialUseExpiry,
   'bundle_components': instance.bundleComponents,
+  'variant_group_id': ?instance.variantGroupId,
+  'variant_values': ?instance.variantValues,
+  'variant_group': ?instance.variantGroup,
+  'variants': ?instance.variants,
 };

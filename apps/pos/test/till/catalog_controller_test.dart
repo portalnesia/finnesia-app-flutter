@@ -60,6 +60,31 @@ Map<String, Object?> productJson(
   'is_active': active,
 };
 
+/// The row of a variant group, as the server answers it for the grid.
+Map<String, Object?> variantRow({bool? smallActive}) {
+  final small = {
+    ...productJson('v_s', active: smallActive),
+    'name': 'Kopi Small',
+  };
+  return {
+    ...small,
+    'variant_group': {
+      'id': 'vg',
+      'name': 'Es Susu Gula Aren',
+      'options': [
+        {
+          'name': 'Ukuran',
+          'values': ['Small', 'Large'],
+        },
+      ],
+    },
+    'variants': [
+      small,
+      {...productJson('v_l'), 'name': 'Kopi Large'},
+    ],
+  };
+}
+
 /// What opening the catalogue reads, in the order it reads it.
 void opening(
   FakeApiTransport transport, {
@@ -131,9 +156,27 @@ void main() {
 
       final query = uriOf(productRequests(transport).single).queryParameters;
       expect(query['sellable'], 'true');
+      expect(query['is_active'], 'true');
       expect(query['page_size'], '50');
+      // One row per variant group, put together before the page is cut.
+      expect(query['collapse_variants'], 'true');
       expect(query.containsKey('q'), isFalse);
       expect(query.containsKey('category_id'), isFalse);
+    });
+
+    test('a card stays while one of its variants is sold', () async {
+      final (:catalog, :transport, analytics: _) = rig();
+      opening(
+        transport,
+        products: [
+          variantRow(smallActive: false),
+          productJson('b', active: false),
+        ],
+      );
+
+      await catalog.load();
+
+      expect(catalog.sellable.map((p) => p.id), ['v_s']);
     });
 
     test('shows only the categories a till shows', () async {
@@ -445,7 +488,10 @@ void main() {
       final asked = uriOf(transport.requests.single).queryParameters;
       expect(asked['q'], 'ABC-1');
       expect(asked['sellable'], 'true');
+      expect(asked['is_active'], 'true');
       expect(asked['page_size'], '5');
+      // A code names one variant: a card would answer with another product of its group.
+      expect(asked.containsKey('collapse_variants'), isFalse);
     });
 
     test(
@@ -626,7 +672,12 @@ void main() {
         ];
         expect(asked, hasLength(2));
         expect(asked.first['page_size'], '50');
-        expect(asked.last, {'sellable': 'true', 'page_size': '500'});
+        expect(asked.last, {
+          'sellable': 'true',
+          'is_active': 'true',
+          'collapse_variants': 'true',
+          'page_size': '500',
+        });
       },
     );
 
@@ -842,6 +893,24 @@ void main() {
       catalog.setSearch('teh');
       await settle();
       expect(catalog.sellable.map((p) => p.id), ['b']);
+    });
+
+    test('a card of variants is found offline by a variant and by its '
+        'group', () async {
+      final (:catalog, :transport, :cache) = cachedRig();
+      await keep(cache, products: [variantRow(), productJson('z')]);
+      for (var i = 0; i < 3; i++) {
+        transport.fail(TransportException('offline'));
+      }
+      await catalog.load();
+      expect(catalog.sellable.map((p) => p.id), ['v_s', 'z']);
+
+      for (final typed in ['large', 'susu gula']) {
+        transport.fail(TransportException('offline'));
+        catalog.setSearch(typed);
+        await settle();
+        expect(catalog.sellable.single.variants, hasLength(2), reason: typed);
+      }
     });
 
     test('the answer that comes back clears the "from when"', () async {

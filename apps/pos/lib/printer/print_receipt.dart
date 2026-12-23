@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_receipt.dart' show invoiceItemsOf;
 import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
@@ -28,7 +29,6 @@ import 'package:pos/printer/receipt.dart';
 import 'package:pos/printer/receipt_logo.dart';
 import 'package:pos/printer/windows_print_format.dart';
 import 'package:pos/printer/windows_receipt_pdf.dart';
-import 'package:pos/sale/invoice_item.dart';
 
 /// Prints the customer receipt of [sale] to the selected printer.
 ///
@@ -254,7 +254,7 @@ Future<void> printPendingReceipt(
     tenderedAmount: entry.receipt.tenderedAmount,
     changeAmount: entry.receipt.changeAmount,
     status: '',
-    invoiceItems: entry.receipt.items.map(toInvoiceItem).toList(),
+    invoiceItems: invoiceItemsOf(entry.receipt.items),
     taxItems: entry.receipt.items.map(taxPresentationItemOf).toList(),
     payments: [
       for (final payment in entry.payload.payments)

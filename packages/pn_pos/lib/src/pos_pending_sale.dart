@@ -87,7 +87,7 @@ PendingShiftScope? pendingShiftScope(
 /// `plan/offline-queue/README.md` §4.2.
 ///
 /// The goods are [SalesInvoiceItem] — the wire type `pn_types` already owns, and the one
-/// `apps/pos/lib/sale/invoice_item.dart` already maps into what the formatter reads. So the
+/// `invoiceItemsOf` already maps into what the formatter reads. So the
 /// printed bytes for a queued sale come from the same code path as for a recorded one, rather
 /// than from a second receipt builder that would drift from it.
 @freezed

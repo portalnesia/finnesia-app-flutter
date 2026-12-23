@@ -31,7 +31,8 @@ Future<void> logTenantSaleCompleted(
             : invoiceId,
         'value': sale.grandTotal,
         'currency': 'IDR',
-        'item_count': payload.items.length,
+        // An add-on is part of its menu, as in the cart's own count.
+        'item_count': payload.items.where((i) => i.parentLineNo == null).length,
         // Codes, as sent: a method the company added is its id, the same as on the web.
         'payment_methods': payload.payments.map((p) => p.method).join(','),
         // Firebase's native SDK only accepts String/num, unlike web GA4.

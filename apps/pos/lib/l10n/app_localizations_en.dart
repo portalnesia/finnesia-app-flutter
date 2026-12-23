@@ -2587,6 +2587,9 @@ class L10nEn extends L10n {
   String get tillRefreshPartSettings => 'till settings';
 
   @override
+  String get tillRefreshPartMenuOptions => 'add-on options';
+
+  @override
   String get tillRefreshPartSerials => 'serial numbers';
 
   @override
@@ -2641,6 +2644,9 @@ class L10nEn extends L10n {
 
   @override
   String get tillGridBasePrice => 'Selling price';
+
+  @override
+  String get tillGridPriceFrom => 'from';
 
   @override
   String get tillProductViewGrid => 'Grid view';
@@ -2712,5 +2718,98 @@ class L10nEn extends L10n {
   @override
   String lineSalesName(String name) {
     return 'Salesperson: $name';
+  }
+
+  @override
+  String ticketForMenu(String menu) {
+    return 'for $menu';
+  }
+
+  @override
+  String menuOptionsEdit(String name) {
+    return 'Change options for $name';
+  }
+
+  @override
+  String get menuOptionsEditShort => 'Change options';
+
+  @override
+  String menuOptionsEditAll(String count, String name) {
+    return 'Applies to all $count $name on this line.';
+  }
+
+  @override
+  String menuOptionsPickExact(int count) {
+    return 'Required, pick $count';
+  }
+
+  @override
+  String menuOptionsPickAtLeast(int min) {
+    return 'Required, at least $min';
+  }
+
+  @override
+  String menuOptionsPickRange(int min, int max) {
+    return 'Required, pick $min to $max';
+  }
+
+  @override
+  String menuOptionsPickUpTo(int max) {
+    return 'Optional, max. $max';
+  }
+
+  @override
+  String get menuOptionsPickAny => 'Optional';
+
+  @override
+  String menuOptionsPicked(int count) {
+    return '$count picked';
+  }
+
+  @override
+  String get menuOptionsNone => 'None';
+
+  @override
+  String get menuOptionsFree => 'Free';
+
+  @override
+  String get menuOptionsQty => 'Menu quantity';
+
+  @override
+  String menuOptionsNeedMore(int count, String group) {
+    return 'Pick $count more in $group.';
+  }
+
+  @override
+  String menuOptionsTooMany(int count, String group) {
+    return 'Remove $count in $group.';
+  }
+
+  @override
+  String menuOptionsAdd(String total) {
+    return 'Add $total';
+  }
+
+  @override
+  String menuOptionsSave(String total) {
+    return 'Save $total';
+  }
+
+  @override
+  String menuOptionsGone(String names) {
+    return 'No longer offered: $names. These leave the order once you save.';
+  }
+
+  @override
+  String menuVariantPick(String kind) {
+    return 'Pick $kind.';
+  }
+
+  @override
+  String get menuVariantAdd => 'Add';
+
+  @override
+  String addonDiscountEdit(String label, String name) {
+    return '$label for $name';
   }
 }

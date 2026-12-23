@@ -237,6 +237,25 @@ void main() {
       ];
       expect(identical(refreshHeldSerials(held, recipes!), held), isTrue);
     });
+
+    test('never turns an add-on into a line that asks for numbers', () {
+      const addon = CartAddon(
+        parentId: 'menu',
+        groupId: 'g',
+        optionId: 'o',
+        perUnit: 1,
+      );
+      final held = [
+        line('kabel').copyWith(id: 'menu'),
+        line('phone').copyWith(addon: addon),
+        line('paket', type: ProductType.bundle).copyWith(addon: addon),
+      ];
+      expect(identical(refreshHeldSerials(held, recipes!), held), isTrue);
+      expect(
+        identical(attachBundleComponents(held, 'paket', comps), held),
+        isTrue,
+      );
+    });
   });
 
   group('attachBundleComponents', () {

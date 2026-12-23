@@ -18,12 +18,14 @@ library;
 
 import 'dart:math' show max, min;
 
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 
 import 'discount_formula.dart';
 import 'permissions.dart';
+import 'pos_addon.dart';
 import 'pos_bundle_serial.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
@@ -433,6 +435,7 @@ CartPromotionResult applyCartPromotions(
               manualFormula:
                   stripped.contains(l.id) ? '' : lineManualFormula(l),
               taxRate: ctx.taxEnabled ? (l.product.tax?.rate ?? 0) : 0,
+              isAddon: isAddonLine(l),
             ),
         ],
         engineRules,
@@ -835,6 +838,61 @@ POSCheckoutItemDTO posCheckoutItem(
   );
 }
 
+/// Every checkout line of a cart, in the cart's order: [posCheckoutItem], then what ties a menu and
+/// its add-ons together. An add-on names its menu by its place in this list (1-based) and the
+/// kitchen ticket it goes to; a menu carries its text choices. A line with neither is
+/// [posCheckoutItem]'s, key for key.
+///
+/// The line numbers of the sale (`parent_line_no`, [posCheckoutHeader]'s override log, the server's
+/// serial warnings) all count this list, so all of them take the same [lines], add-ons included.
+List<POSCheckoutItemDTO> posCheckoutItems(
+  List<CartLine> lines, {
+  required bool taxEnabled,
+  bool serials = true,
+  bool salesCommission = false,
+}) {
+  final lineNo = {for (final (i, l) in lines.indexed) l.id: i + 1};
+  return [
+    for (final line in lines)
+      _withMenuParts(
+        posCheckoutItem(
+          line,
+          taxEnabled: taxEnabled,
+          serials: serials,
+          salesCommission: salesCommission,
+        ),
+        line,
+        lineNo[line.addon?.parentId],
+      ),
+  ];
+}
+
+// An add-on without its menu in the sale goes as a line of its own: the server refuses a
+// parent_line_no that names nothing.
+POSCheckoutItemDTO _withMenuParts(
+  POSCheckoutItemDTO item,
+  CartLine line,
+  int? parentLineNo,
+) {
+  final choices = line.menuChoices ?? const <CartMenuChoice>[];
+  if (parentLineNo == null && choices.isEmpty) return item;
+  return item.copyWith(
+    parentLineNo: parentLineNo,
+    addonTicketMode: parentLineNo == null ? null : line.addon?.ticketMode,
+    menuChoices: choices.isEmpty
+        ? null
+        : [
+            for (final c in choices)
+              MenuChoice(
+                group: c.group,
+                name: c.name,
+                quantity: c.quantity,
+                optionId: c.optionId.isEmpty ? null : c.optionId,
+              ),
+          ],
+  );
+}
+
 /// The sale-level promotion fields: the transaction promotions and the override log, each line
 /// named by its place in the posted lines. Empty parts are null, so a sale without promotions
 /// posts exactly as before. An override made on a line that is not in the sale (removed since, or
@@ -1133,13 +1191,10 @@ PromotionSplitPlan repricedSplit(
   final part = evaluate(split.picked);
   final rest = evaluate(split.remaining);
   final whole = evaluate(lines);
-  final chosen = normalizeSelection(lines, selection);
-  num selectedQty = 0;
-  num totalQty = 0;
-  for (final l in lines) {
-    selectedQty += chosen[l.id] ?? 0;
-    totalQty += l.qty;
-  }
+  final selectedQty = normalizeSelection(lines, selection)
+      .values
+      .fold<num>(0, (sum, q) => sum + q);
+  final totalQty = cartItemCount(lines);
 
   CartSummary summary(CartPromotionResult r, BillDiscount bill) =>
       summarizeCart(r.lines, r.transactionPromotions, bill, preferences);

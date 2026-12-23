@@ -7,6 +7,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_addon.dart';
+import 'package:pos/screens/till/line_qty_picker.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_serial.dart';
@@ -16,6 +18,7 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/move_lines_sheet.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/menu_options.dart' show picks, pizza;
 
 // Written new, from `plan/gabung-nota/README.md` §3.2. The sheet only gathers a request (which
 // units, to which basket); the move itself and its figures are `hold_controller_test.dart`'s.
@@ -90,6 +93,28 @@ void main() {
   });
 
   group('what the sheet lists', () {
+    testWidgets('a menu as one row, with its add-ons per menu', (tester) async {
+      final lines = addMenuToCart(
+        const [],
+        pizza,
+        picks(eggs: 2, freeTea: true, mild: true),
+        2,
+      );
+      await show(tester, lines);
+
+      expect(find.byType(LineQtyPicker), findsOneWidget);
+      expect(find.text('- Tidak pedas'), findsOneWidget);
+      expect(find.text('+ 1x Es Teh'), findsOneWidget);
+      expect(find.text('+ 2x Telur, Rp 5.000'), findsOneWidget);
+
+      await tester.tap(key('move-plus-${lines.first.id}'));
+      await tester.pump();
+      expect(find.text(l10n.tillMoveLinesAllHint), findsNothing);
+      await tester.tap(key('move-plus-${lines.first.id}'));
+      await tester.pump();
+      expect(find.text(l10n.tillMoveLinesAllHint), findsOneWidget);
+    });
+
     testWidgets('every line, and every basket it can move into', (
       tester,
     ) async {

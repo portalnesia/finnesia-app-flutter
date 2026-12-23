@@ -28,7 +28,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_receipt.dart';
 import 'package:pos/printer/receipt.dart';
-import 'package:pos/sale/invoice_item.dart';
+import 'package:pos/till/menu_options.dart' show menuChoiceText;
 import 'package:pos/screens/common/category_ticket_buttons.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/serial_warnings.dart';
@@ -187,8 +187,9 @@ class _SaleBody extends StatelessWidget {
     final table = sale.tableNumber;
     final queue = sale.queueNumber;
     final notes = sale.notes;
+    final items = invoiceItemsOf(sale.invoice?.items ?? const []);
     final lines = posReceiptLines(
-      invoiceItems: sale.invoice?.items.map(toInvoiceItem).toList(),
+      invoiceItems: items,
       fallbackName: l10n.saleDetailUnknownProduct,
     );
     // The words the printed receipt uses, so the sheet and the paper name a discount the same.
@@ -237,11 +238,14 @@ class _SaleBody extends StatelessWidget {
           Text(l10n.saleDetailNoItems, style: theme.bodyLarge)
         else
           for (final line in lines)
-            LedgerRow(
-              label: line.name,
-              detail: _lineDetail(l10n, labels, line),
-              value: formatCurrency(line.total),
-            ),
+            if (line.isAddon)
+              _addonRow(l10n, labels, line)
+            else
+              LedgerRow(
+                label: line.name,
+                detail: _lineDetail(l10n, labels, line),
+                value: formatCurrency(line.total),
+              ),
         const SizedBox(height: 16),
         LedgerRow(
           label: l10n.tillSubtotal,
@@ -311,7 +315,7 @@ class _SaleBody extends StatelessWidget {
                   ),
                 ),
           lines: receiptLinesWithCategory(
-            invoiceItems: sale.invoice?.items.map(toInvoiceItem).toList(),
+            invoiceItems: items,
             fallbackName: l10n.saleDetailUnknownProduct,
             uncategorizedLabel: l10n.posUncategorized,
           ),
@@ -369,6 +373,22 @@ class _SaleBody extends StatelessWidget {
   }
 }
 
+/// An add-on, set in under the menu above it. A free one has no amounts to tell, so its quantity
+/// goes before its name, as on the receipt.
+Widget _addonRow(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
+  final free = line.price == 0;
+  return Padding(
+    padding: const EdgeInsets.only(left: 16),
+    child: LedgerRow(
+      label: free
+          ? '+ ${jsNumber(line.quantity)}x ${line.name}'
+          : '+ ${line.name}',
+      detail: free ? null : _lineDetail(l10n, labels, line),
+      value: free ? l10n.menuOptionsFree : formatCurrency(line.total),
+    ),
+  );
+}
+
 /// `quantity x price`, and the discount the customer got on the line when there is one: each
 /// promotion, the starting discount and the cashier's step on a line that carries them, or the
 /// single discount (in words when it was tiered) on an old-style line. Never the formula (T29).
@@ -377,6 +397,7 @@ String _lineDetail(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
   final note = line.note;
   final rows = [
     note == null ? base : '$base\n${l10n.posNote}: $note',
+    for (final c in line.choices) '- ${menuChoiceText(c.name, c.quantity)}',
     for (final row in line.discountRows ?? const <ReceiptDiscountRow>[])
       if (row.amount > 0)
         '${receiptDiscountRowLabel(row, labels)} -${formatCurrency(row.amount)}',

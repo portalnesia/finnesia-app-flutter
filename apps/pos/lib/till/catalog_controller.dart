@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pn_pos/src/pos_variant.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
@@ -26,6 +27,16 @@ import 'package:pos/till/till_copy.dart';
 /// One page of the grid. The server does the searching and the paging, so a shop with more
 /// products than fit on a screen still shows all of them.
 const _pageSize = 50;
+
+/// What both the grid and its copy list. Raw materials and packaging exist as products but are never
+/// rung up; a variant group is one row, put together by the server before the page is cut, so its
+/// variants cannot end up on two pages. A server from before variants ignores that key and answers
+/// every product on a row of its own.
+const _soldRows = {
+  'sellable': 'true',
+  'is_active': 'true',
+  'collapse_variants': 'true',
+};
 
 /// How many products the copy kept for an offline till holds: one request of its own, apart from
 /// the grid's page, and the most the server's product list accepts (a bigger `page_size` is
@@ -119,8 +130,7 @@ class CatalogController extends ChangeNotifier {
       query: {
         if (search.isNotEmpty) 'q': search,
         'category_id': ?categoryId,
-        // Raw materials and packaging exist as products but are never rung up.
-        'sellable': 'true',
+        ..._soldRows,
         'page_size': _pageSize,
       },
     );
@@ -167,7 +177,7 @@ class CatalogController extends ChangeNotifier {
     try {
       page = await ProductsApi.list(
         client,
-        query: {'sellable': 'true', 'page_size': _copySize},
+        query: {..._soldRows, 'page_size': _copySize},
       );
     } on Object catch (error) {
       // See above: the copy from before stays. A bug stays loud.
@@ -251,10 +261,12 @@ class CatalogController extends ChangeNotifier {
   /// The category the grid is limited to, or null for all of them.
   String? get categoryId => _categoryId;
 
-  /// The products the cashier may ring up: the server lists deactivated ones too, and the till
-  /// must not sell them (`product-grid.tsx`).
+  /// The rows the cashier may pick from. A deactivated product must not be sold from the till
+  /// (`pos-product-grid.tsx`); a card of variants goes by its variants, not by the one that stands
+  /// for it. To look a product up by its id, read them through [sellableRows].
   List<Product> get sellable => switch (products.state) {
-    Ready(:final data) => data.items.where((p) => p.isActive != false).toList(),
+    Ready(:final data) =>
+      data.items.where((p) => isVariantCard(p) || p.isActive != false).toList(),
     _ => const [],
   };
 
@@ -334,7 +346,8 @@ class CatalogController extends ChangeNotifier {
   /// It asks the server rather than reading the grid, which is one page: a shop with a bigger
   /// catalogue would get "not found" for a product sitting on the shelf. The server search is a
   /// `LIKE`, so it also answers with near misses, and only an exact code may ring up: a scanner
-  /// sends the whole code and nothing else, and a partial match would sell the wrong thing.
+  /// sends the whole code and nothing else, and a partial match would sell the wrong thing. It asks
+  /// for the products themselves, not one row per variant group: the code names the variant.
   ///
   /// A failure is thrown, for the screen to word. It is not an empty answer, which would tell a
   /// cashier the product does not exist.
@@ -343,7 +356,12 @@ class CatalogController extends ChangeNotifier {
     if (wanted.isEmpty) return null;
     final page = await ProductsApi.list(
       client,
-      query: {'q': wanted, 'sellable': 'true', 'page_size': 5},
+      query: {
+        'q': wanted,
+        'sellable': 'true',
+        'is_active': 'true',
+        'page_size': 5,
+      },
     );
     return findProductByCode(
       page.items.where((p) => p.isActive != false).toList(),

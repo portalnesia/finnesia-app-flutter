@@ -9,6 +9,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'addon.dart';
 import 'category.dart';
 import 'file_ref.dart';
 import 'pos_serial.dart';
@@ -209,6 +210,25 @@ abstract class Product with _$Product {
     /// The recipe of a BUNDLE, flattened to its leaves. Only `GET /products/:id` sends it, and
     /// only for bundles; the list endpoint never does. Null when absent.
     @JsonKey(name: 'bundle_components') List<BundleRecipeRow>? bundleComponents,
+
+    /// The variant group this product is a variant of, and its value for each kind of the group in
+    /// the order of the group's options. Null on any other product.
+    ///
+    /// These four are left out of the JSON when null, so a held basket and the offline copy of a
+    /// shop without variants are written as they were before variants.
+    @JsonKey(name: 'variant_group_id', includeIfNull: false)
+    String? variantGroupId,
+    @JsonKey(name: 'variant_values', includeIfNull: false)
+    List<String>? variantValues,
+
+    /// The group itself: on the detail read, and on a row of the list that stands for the group
+    /// (`collapse_variants`).
+    @JsonKey(name: 'variant_group', includeIfNull: false)
+    VariantGroupRef? variantGroup,
+
+    /// Only on such a row: every variant of the group on offer, itself included, in order.
+    /// `pos_variant.dart` in `pn_pos` reads them.
+    @JsonKey(includeIfNull: false) List<Product>? variants,
   }) = _Product;
 
   factory Product.fromJson(Map<String, dynamic> json) =>

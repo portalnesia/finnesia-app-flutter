@@ -1,0 +1,289 @@
+{
+  "comment": "Shared cases for menu variants at the till (packages/shared/src/pos/pos-variant.ts). The TypeScript test (pos-variant.test.ts) reads this file; the POS Flutter copy must read the same cases, so the two tills cannot drift. Add a case here before changing either implementation. `products` holds products by key: `values` is variant_values, `active` false is an inactive product, `image` the url of its picture; type defaults to INVENTORY, the id of a product is its key. `rows` holds rows of the product list by key: `product` is the product of the row, `group` (a key of `groups`) its variant_group and `variants` its variants; a key left out is absent on the row. rows_read: variantsOf, isVariantCard and sellableRows of the one row, products by key. card: variantCard, with `prices` over the products' own price and `stock` as the till's stock answer (left out: no answer yet). picks: one panel, `initial` is initialPicks, then every step is pickValue on the picks before it; after each step the picks, missingKinds and variantFor. values: per kind, for the given picks, the values shown (kindValues), and which of them are available (valueAvailable: some variant has the value and every other pick), open (valueOpen: some variant has the value and every pick of an EARLIER kind; the others are disabled) and what variantsWith answers.",
+  "products": {
+    "teh": { "name": "Es Teh", "price": 6000, "values": null },
+    "off": { "name": "Es Teh Lama", "price": 6000, "values": null, "active": false },
+    "kopi-s": { "name": "Kopi Susu Small", "price": 18000, "values": ["Small"] },
+    "kopi-m": { "name": "Kopi Susu Medium", "price": 22000, "values": ["Medium"], "image": "https://cdn.test/kopi-m.png" },
+    "kopi-l": { "name": "Kopi Susu Large", "price": 25000, "values": ["Large"], "image": "https://cdn.test/kopi-l.png" },
+    "kopi-xl": { "name": "Kopi Susu Extra Large", "price": 9000, "values": ["Extra Large"], "active": false },
+    "jasa-a": { "name": "Cuci Reguler", "price": 18000, "values": ["Reguler"], "type": "NON_INVENTORY" },
+    "paket-b": { "name": "Paket Berdua", "price": 18000, "values": ["Berdua"], "type": "BUNDLE" },
+    "latte-sh": { "name": "Latte Small Hot", "price": 20000, "values": ["Small", "Hot"] },
+    "latte-lh": { "name": "Latte Large Hot", "price": 26000, "values": ["Large", "Hot"] },
+    "latte-li": { "name": "Latte Large Ice", "price": 28000, "values": ["Large", "Ice"] },
+    "x-sh": { "name": "Teh Tarik Small Hot", "price": 10000, "values": ["Small", "Hot"] },
+    "x-li": { "name": "Teh Tarik Large Ice", "price": 12000, "values": ["Large", "Ice"] },
+    "one-l": { "name": "Matcha Large Oat", "price": 30000, "values": ["Large", "Oat"] },
+    "one-s": { "name": "Matcha Small Oat", "price": 24000, "values": ["Small", "Oat"] },
+    "t-abx": { "name": "Tiga A B X", "price": 1000, "values": ["A", "B", "X"] },
+    "t-aby": { "name": "Tiga A B Y", "price": 1000, "values": ["A", "B", "Y"] },
+    "t-acx": { "name": "Tiga A C X", "price": 1000, "values": ["A", "C", "X"] },
+    "t-acz": { "name": "Tiga A C Z", "price": 1000, "values": ["A", "C", "Z"] },
+    "t-dbz": { "name": "Tiga D B Z", "price": 1000, "values": ["D", "B", "Z"] }
+  },
+  "groups": {
+    "kopi": { "name": "Kopi Susu", "image": null, "options": [{ "name": "Ukuran", "values": ["Small", "Medium", "Large", "Extra Large"] }] },
+    "kopi-foto": { "name": "Kopi Susu", "image": "https://cdn.test/kopi.png", "options": [{ "name": "Ukuran", "values": ["Small", "Medium", "Large", "Extra Large"] }] },
+    "campur": { "name": "Campuran", "image": null, "options": [{ "name": "Jenis", "values": ["Reguler", "Berdua", "Small"] }] },
+    "latte": { "name": "Latte", "image": null, "options": [{ "name": "Ukuran", "values": ["Small", "Large"] }, { "name": "Suhu", "values": ["Hot", "Ice"] }] },
+    "tarik": { "name": "Teh Tarik", "image": null, "options": [{ "name": "Ukuran", "values": ["Small", "Large"] }, { "name": "Suhu", "values": ["Hot", "Ice"] }] },
+    "matcha": { "name": "Matcha", "image": null, "options": [{ "name": "Ukuran", "values": ["Small", "Large"] }, { "name": "Susu", "values": ["Fresh", "Oat"] }] },
+    "tiga": { "name": "Tiga", "image": null, "options": [{ "name": "Satu", "values": ["A", "D"] }, { "name": "Dua", "values": ["B", "C"] }, { "name": "Tiga", "values": ["X", "Y", "Z"] }] }
+  },
+  "rows": {
+    "teh": { "product": "teh" },
+    "off": { "product": "off" },
+    "kopi": { "product": "kopi-s", "group": "kopi", "variants": ["kopi-s", "kopi-m", "kopi-l", "kopi-xl"] },
+    "kopi-foto": { "product": "kopi-s", "group": "kopi-foto", "variants": ["kopi-s", "kopi-m", "kopi-l"] },
+    "kopi-wakil-nonaktif": { "product": "kopi-xl", "group": "kopi", "variants": ["kopi-xl", "kopi-l"] },
+    "kopi-semua-nonaktif": { "product": "kopi-xl", "group": "kopi", "variants": ["kopi-xl"] },
+    "kopi-detail": { "product": "kopi-s", "group": "kopi" },
+    "kopi-tanpa-grup": { "product": "kopi-s", "variants": ["kopi-s", "kopi-m"] },
+    "satu": { "product": "kopi-l", "group": "kopi", "variants": ["kopi-l"] },
+    "campur": { "product": "jasa-a", "group": "campur", "variants": ["kopi-s", "jasa-a"] },
+    "campur-paket": { "product": "paket-b", "group": "campur", "variants": ["kopi-s", "paket-b"] },
+    "latte": { "product": "latte-sh", "group": "latte", "variants": ["latte-sh", "latte-lh", "latte-li"] }
+  },
+  "rows_read": [
+    { "name": "an ordinary product", "row": "teh", "variants": [], "card": false, "sellable": ["teh"] },
+    { "name": "an inactive ordinary product stays as it is", "row": "off", "variants": [], "card": false, "sellable": ["off"] },
+    { "name": "a card stands for its active variants, in the order the server lists them", "row": "kopi", "variants": ["kopi-s", "kopi-m", "kopi-l"], "card": true, "sellable": ["kopi-s", "kopi-m", "kopi-l"] },
+    { "name": "an inactive product of the row does not hide the variants still sold", "row": "kopi-wakil-nonaktif", "variants": ["kopi-l"], "card": true, "sellable": ["kopi-l"] },
+    { "name": "no active variant left: the row is its own product", "row": "kopi-semua-nonaktif", "variants": [], "card": false, "sellable": ["kopi-xl"] },
+    { "name": "a variant read on its own (detail, scan) is an ordinary product", "row": "kopi-detail", "variants": [], "card": false, "sellable": ["kopi-s"] },
+    { "name": "variants without a group are not read", "row": "kopi-tanpa-grup", "variants": [], "card": false, "sellable": ["kopi-s"] },
+    { "name": "a group with one variant is still a card", "row": "satu", "variants": ["kopi-l"], "card": true, "sellable": ["kopi-l"] }
+  ],
+  "sellable_rows": {
+    "rows": ["teh", "kopi", "off", "latte", "kopi-detail"],
+    "expected": ["teh", "kopi-s", "kopi-m", "kopi-l", "off", "latte-sh", "latte-lh", "latte-li", "kopi-s"]
+  },
+  "card": [
+    {
+      "name": "the lowest price of the active variants, the group's name, the first picture there is, the stock together",
+      "row": "kopi",
+      "stock": { "kopi-s": 0, "kopi-m": 4, "kopi-l": 3, "kopi-xl": 50 },
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi-m.png", "price": 18000, "price_varies": true, "quantity": 7 }
+    },
+    {
+      "name": "the group's own picture first",
+      "row": "kopi-foto",
+      "stock": { "kopi-s": 1, "kopi-m": 1, "kopi-l": 1 },
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi.png", "price": 18000, "price_varies": true, "quantity": 3 }
+    },
+    {
+      "name": "prices come from the resolver, and the lowest may be another variant",
+      "row": "kopi",
+      "prices": { "kopi-s": 21000, "kopi-l": 17500 },
+      "stock": { "kopi-s": 1, "kopi-m": 1, "kopi-l": 1 },
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi-m.png", "price": 17500, "price_varies": true, "quantity": 3 }
+    },
+    {
+      "name": "one price for every variant",
+      "row": "kopi",
+      "prices": { "kopi-s": 20000, "kopi-m": 20000, "kopi-l": 20000 },
+      "stock": { "kopi-s": 1 },
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi-m.png", "price": 20000, "price_varies": false, "quantity": 1 }
+    },
+    {
+      "name": "a variant sold below zero takes nothing off the others",
+      "row": "kopi",
+      "stock": { "kopi-s": -5, "kopi-m": 2, "kopi-l": 0 },
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi-m.png", "price": 18000, "price_varies": true, "quantity": 2 }
+    },
+    {
+      "name": "sold out only when every variant is; a goods variant the answer leaves out has none",
+      "row": "kopi",
+      "stock": { "kopi-s": 0, "kopi-m": -1 },
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi-m.png", "price": 18000, "price_varies": true, "quantity": 0 }
+    },
+    {
+      "name": "a service among the variants never runs out, so the card has no count",
+      "row": "campur",
+      "stock": { "kopi-s": 0 },
+      "expected": { "name": "Campuran", "image": null, "price": 18000, "price_varies": false, "quantity": null }
+    },
+    {
+      "name": "a bundle the server has no count for is not tracked either",
+      "row": "campur-paket",
+      "stock": { "kopi-s": 3 },
+      "expected": { "name": "Campuran", "image": null, "price": 18000, "price_varies": false, "quantity": null }
+    },
+    {
+      "name": "a bundle with a count adds to the others",
+      "row": "campur-paket",
+      "stock": { "kopi-s": 3, "paket-b": 2 },
+      "expected": { "name": "Campuran", "image": null, "price": 18000, "price_varies": false, "quantity": 5 }
+    },
+    {
+      "name": "no stock answer yet: nothing is called sold out",
+      "row": "kopi",
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi-m.png", "price": 18000, "price_varies": true, "quantity": null }
+    },
+    {
+      "name": "one variant: the group's name at that price",
+      "row": "satu",
+      "stock": { "kopi-l": 2 },
+      "expected": { "name": "Kopi Susu", "image": "https://cdn.test/kopi-l.png", "price": 25000, "price_varies": false, "quantity": 2 }
+    }
+  ],
+  "picks": [
+    {
+      "name": "one kind",
+      "group": "kopi",
+      "variants": ["kopi-s", "kopi-m", "kopi-l"],
+      "initial": { "picks": [null], "missing": ["Ukuran"], "variant": null },
+      "steps": [
+        { "kind": 0, "value": "Large", "picks": ["Large"], "missing": [], "variant": "kopi-l" },
+        { "kind": 0, "value": "Small", "picks": ["Small"], "missing": [], "variant": "kopi-s" }
+      ]
+    },
+    {
+      "name": "two kinds: no variant before both are picked; a pick that is still sold stays",
+      "group": "latte",
+      "variants": ["latte-sh", "latte-lh", "latte-li"],
+      "initial": { "picks": [null, null], "missing": ["Ukuran", "Suhu"], "variant": null },
+      "steps": [
+        { "kind": 1, "value": "Hot", "picks": [null, "Hot"], "missing": ["Ukuran"], "variant": null },
+        { "kind": 0, "value": "Small", "picks": ["Small", "Hot"], "missing": [], "variant": "latte-sh" },
+        { "kind": 0, "value": "Large", "picks": ["Large", "Hot"], "missing": [], "variant": "latte-lh" },
+        { "kind": 1, "value": "Ice", "picks": ["Large", "Ice"], "missing": [], "variant": "latte-li" },
+        { "kind": 0, "value": "Small", "picks": ["Small", null], "missing": ["Suhu"], "variant": null }
+      ]
+    },
+    {
+      "name": "two combinations with nothing in common: the other one can still be reached",
+      "group": "tarik",
+      "variants": ["x-sh", "x-li"],
+      "initial": { "picks": [null, null], "missing": ["Ukuran", "Suhu"], "variant": null },
+      "steps": [
+        { "kind": 0, "value": "Large", "picks": ["Large", null], "missing": ["Suhu"], "variant": null },
+        { "kind": 1, "value": "Ice", "picks": ["Large", "Ice"], "missing": [], "variant": "x-li" },
+        { "kind": 0, "value": "Small", "picks": ["Small", null], "missing": ["Suhu"], "variant": null },
+        { "kind": 1, "value": "Hot", "picks": ["Small", "Hot"], "missing": [], "variant": "x-sh" }
+      ]
+    },
+    {
+      "name": "a kind with one value on offer is picked from the start",
+      "group": "matcha",
+      "variants": ["one-s", "one-l"],
+      "initial": { "picks": [null, "Oat"], "missing": ["Ukuran"], "variant": null },
+      "steps": [{ "kind": 0, "value": "Large", "picks": ["Large", "Oat"], "missing": [], "variant": "one-l" }]
+    },
+    {
+      "name": "one variant is complete from the start",
+      "group": "matcha",
+      "variants": ["one-l"],
+      "initial": { "picks": ["Large", "Oat"], "missing": [], "variant": "one-l" },
+      "steps": []
+    },
+    {
+      "name": "three kinds: the picks that stay are sold together, the earlier kind kept first",
+      "group": "tiga",
+      "variants": ["t-abx", "t-aby", "t-acx", "t-acz", "t-dbz"],
+      "initial": { "picks": [null, null, null], "missing": ["Satu", "Dua", "Tiga"], "variant": null },
+      "steps": [
+        { "kind": 0, "value": "A", "picks": ["A", null, null], "missing": ["Dua", "Tiga"], "variant": null },
+        { "kind": 1, "value": "C", "picks": ["A", "C", null], "missing": ["Tiga"], "variant": null },
+        { "kind": 2, "value": "Z", "picks": ["A", "C", "Z"], "missing": [], "variant": "t-acz" },
+        { "kind": 1, "value": "B", "picks": ["A", "B", null], "missing": ["Tiga"], "variant": null },
+        { "kind": 2, "value": "Y", "picks": ["A", "B", "Y"], "missing": [], "variant": "t-aby" },
+        { "kind": 0, "value": "D", "picks": ["D", "B", null], "missing": ["Tiga"], "variant": null }
+      ]
+    },
+    {
+      "name": "a value no variant has changes nothing",
+      "group": "latte",
+      "variants": ["latte-sh", "latte-lh", "latte-li"],
+      "initial": { "picks": [null, null], "missing": ["Ukuran", "Suhu"], "variant": null },
+      "steps": [
+        { "kind": 0, "value": "Large", "picks": ["Large", null], "missing": ["Suhu"], "variant": null },
+        { "kind": 1, "value": "Blended", "picks": ["Large", null], "missing": ["Suhu"], "variant": null }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "name": "a value no active variant has is not shown",
+      "group": "kopi",
+      "variants": ["kopi-s", "kopi-l"],
+      "picks": [null],
+      "expected": [
+        [
+          { "value": "Small", "available": true, "open": true, "with": ["kopi-s"] },
+          { "value": "Large", "available": true, "open": true, "with": ["kopi-l"] }
+        ]
+      ]
+    },
+    {
+      "name": "nothing picked: everything is open",
+      "group": "latte",
+      "variants": ["latte-sh", "latte-lh", "latte-li"],
+      "picks": [null, null],
+      "expected": [
+        [
+          { "value": "Small", "available": true, "open": true, "with": ["latte-sh"] },
+          { "value": "Large", "available": true, "open": true, "with": ["latte-lh", "latte-li"] }
+        ],
+        [
+          { "value": "Hot", "available": true, "open": true, "with": ["latte-sh", "latte-lh"] },
+          { "value": "Ice", "available": true, "open": true, "with": ["latte-li"] }
+        ]
+      ]
+    },
+    {
+      "name": "an earlier pick closes what it is not sold with",
+      "group": "latte",
+      "variants": ["latte-sh", "latte-lh", "latte-li"],
+      "picks": ["Small", null],
+      "expected": [
+        [
+          { "value": "Small", "available": true, "open": true, "with": ["latte-sh"] },
+          { "value": "Large", "available": true, "open": true, "with": ["latte-lh", "latte-li"] }
+        ],
+        [
+          { "value": "Hot", "available": true, "open": true, "with": ["latte-sh"] },
+          { "value": "Ice", "available": false, "open": false, "with": [] }
+        ]
+      ]
+    },
+    {
+      "name": "a later pick closes nothing before it, or the till would be stuck on this combination",
+      "group": "tarik",
+      "variants": ["x-sh", "x-li"],
+      "picks": ["Large", "Ice"],
+      "expected": [
+        [
+          { "value": "Small", "available": false, "open": true, "with": [] },
+          { "value": "Large", "available": true, "open": true, "with": ["x-li"] }
+        ],
+        [
+          { "value": "Hot", "available": false, "open": false, "with": [] },
+          { "value": "Ice", "available": true, "open": true, "with": ["x-li"] }
+        ]
+      ]
+    },
+    {
+      "name": "three kinds: only the kinds before it count",
+      "group": "tiga",
+      "variants": ["t-abx", "t-aby", "t-acx", "t-acz", "t-dbz"],
+      "picks": ["A", "C", "X"],
+      "expected": [
+        [
+          { "value": "A", "available": true, "open": true, "with": ["t-acx"] },
+          { "value": "D", "available": false, "open": true, "with": [] }
+        ],
+        [
+          { "value": "B", "available": true, "open": true, "with": ["t-abx"] },
+          { "value": "C", "available": true, "open": true, "with": ["t-acx"] }
+        ],
+        [
+          { "value": "X", "available": true, "open": true, "with": ["t-acx"] },
+          { "value": "Y", "available": false, "open": false, "with": [] },
+          { "value": "Z", "available": true, "open": true, "with": ["t-acz"] }
+        ]
+      ]
+    }
+  ]
+}

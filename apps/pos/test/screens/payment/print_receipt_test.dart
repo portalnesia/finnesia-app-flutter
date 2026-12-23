@@ -235,6 +235,44 @@ Future<void> settleAsyncPrint(
 }
 
 void main() {
+  testWidgets('a menu prints with what it was ordered with under it, from the '
+      'server and from the queue', (tester) async {
+    final recorded = sale();
+    final menu = recorded.invoice!.items.single;
+    final completed = recorded.copyWith(
+      invoice: recorded.invoice!.copyWith(
+        items: [
+          menu,
+          menu.copyWith(
+            id: 'i2',
+            price: 5000,
+            lineSubtotal: 10000,
+            lineTotal: 10000,
+            product: const SalesInvoiceItemProduct(id: 'p2', name: 'Gula Aren'),
+            parentItemId: 'i1',
+          ),
+        ],
+      ),
+    );
+    final queued = pendingSale();
+
+    final online = await pumpDone(tester, completed: completed);
+    await tester.tap(printButton);
+    await tester.pumpAndSettle();
+    expect(paper(online.rig), contains('+ Gula Aren'));
+
+    await tester.pumpWidget(const SizedBox());
+    final offline = await pumpDone(
+      tester,
+      pending: queued.copyWith(
+        receipt: queued.receipt.copyWith(items: completed.invoice!.items),
+      ),
+    );
+    await tester.tap(printButton);
+    await tester.pumpAndSettle();
+    expect(paper(offline.rig), contains('+ Gula Aren'));
+  });
+
   const office = (
     id: 'windows-printer://office',
     name: 'Office Laser',
