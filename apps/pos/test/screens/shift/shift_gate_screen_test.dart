@@ -288,6 +288,7 @@ void main() {
       expect(jsonDecode(sent.body!), {
         'outlet_id': 'out_1',
         'opening_cash': 500,
+        'supports_unit_discount': true,
       });
       // The cashier just opened it, so there is no "continue this shift?" to answer.
       expect(find.text('the till'), findsOneWidget);

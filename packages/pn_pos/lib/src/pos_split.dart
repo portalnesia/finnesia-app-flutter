@@ -196,7 +196,8 @@ SerialPick _defaultPick(CartLine line, num move) {
     );
   }
   final formula = line.discountFormula;
-  // A formula without a rupiah step follows the units like a percent. With one, the whole-line
+  // A formula without a step off the line total follows the units: a percent does, and so does an
+  // amount off every unit. With one, the whole-line
   // discount it comes to is shared like a flat discount and the formula is dropped on both
   // sides.
   if (formula != null && formula.isNotEmpty) {
@@ -211,6 +212,7 @@ SerialPick _defaultPick(CartLine line, num move) {
       q,
       lineDiscount(
         gross: line.qty * (line.product.sellPrice ?? 0),
+        units: line.qty,
         discountFormula: formula,
       ),
     );

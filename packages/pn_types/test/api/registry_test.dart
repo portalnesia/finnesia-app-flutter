@@ -477,6 +477,7 @@ void main() {
       expect(jsonDecode(t.transport.requests.single.body!), {
         'outlet_id': 'o1',
         'opening_cash': 100000,
+        'supports_unit_discount': true,
       });
     });
 

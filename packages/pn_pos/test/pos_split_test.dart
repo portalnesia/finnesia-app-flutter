@@ -414,6 +414,25 @@ void main() {
       expect(r.remaining.single.discountFormula, '10+5');
     });
 
+    test('keeps an amount off every unit on both sides', () {
+      final r = splitLines(
+        [line('a', 10000, 4, discountFormula: '10+@500')],
+        {'a': 1},
+      );
+      expect(r.picked.single.discountFormula, '10+@500');
+      expect(r.remaining.single.discountFormula, '10+@500');
+    });
+
+    // Beside a step off the line total it is worked out over the units: 1.500 + 600, shared.
+    test('counts the units when "@" sits beside "#"', () {
+      final r = splitLines(
+        [line('a', 10000, 3, discountFormula: '@500+#600')],
+        {'a': 1},
+      );
+      expect(r.picked.single.discountAmount, 700);
+      expect(r.remaining.single.discountAmount, 1400);
+    });
+
     // 3 x 10000 = 30000, "2+#500" takes 600 then 500 = 1100, shared like a flat discount.
     test(
         'shares the computed discount of a rupiah-step formula like a flat discount',

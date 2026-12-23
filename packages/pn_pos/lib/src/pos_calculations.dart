@@ -89,6 +89,7 @@ num calcLineTotal(CartMathLine line) => calcLineAmounts(line).lineTotal;
   final num lineDiscount = formula != null && formula.trim().isNotEmpty
       ? discount_formula.lineDiscount(
           gross: gross,
+          units: line.quantity,
           discountFormula: formula,
         )
       : percent != null && percent > 0

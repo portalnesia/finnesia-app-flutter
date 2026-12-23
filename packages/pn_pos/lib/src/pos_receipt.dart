@@ -297,7 +297,7 @@ List<ReceiptDiscountRow>? _discountRows(InvoiceItem item) {
   }
   final initial = _parsedOrNull(initialText);
   if (initial != null && initial.steps.isNotEmpty) {
-    final off = applyDiscountFormula(initial, running).discount;
+    final off = applyDiscountFormula(initial, running, item.quantity).discount;
     rows.add(
       ReceiptDiscountRow.initial(
         source: item.initialDiscountSource,
@@ -327,8 +327,12 @@ ReceiptDiscountRow? _cashierRow(
   final steps = manual?.steps.skip(initial?.steps.length ?? 0).toList() ??
       const <DiscountStep>[];
   if (steps.isEmpty) return null;
-  final off = applyDiscountFormula(DiscountFormula(steps), running).discount;
-  final single = steps.length == 1 && !steps.first.isNominal;
+  final off = applyDiscountFormula(
+    DiscountFormula(steps),
+    running,
+    item.quantity,
+  ).discount;
+  final single = steps.length == 1 && steps.first.prefix.isEmpty;
   return ReceiptDiscountRow.manual(
     percent: single ? formatDiscountPercent(steps.first.amount) : null,
     amount: off,
