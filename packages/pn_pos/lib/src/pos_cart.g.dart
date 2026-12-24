@@ -93,3 +93,48 @@ Map<String, dynamic> _$AppliedTransactionPromoToJson(
       'discount_amount': instance.discountAmount,
       'allow_other_discounts': instance.allowOtherDiscounts,
     };
+
+_CartAddon _$CartAddonFromJson(Map<String, dynamic> json) => _CartAddon(
+      parentId: json['parent_id'] as String,
+      groupId: json['group_id'] as String,
+      optionId: json['option_id'] as String,
+      perUnit: (json['per_unit'] as num).toInt(),
+      fixedPrice: json['fixed_price'] as num?,
+      ticketMode: $enumDecodeNullable(
+              _$AddonTicketModeEnumMap, json['ticket_mode'],
+              unknownValue: AddonTicketMode.menu) ??
+          AddonTicketMode.menu,
+    );
+
+Map<String, dynamic> _$CartAddonToJson(_CartAddon instance) =>
+    <String, dynamic>{
+      'parent_id': instance.parentId,
+      'group_id': instance.groupId,
+      'option_id': instance.optionId,
+      'per_unit': instance.perUnit,
+      'fixed_price': instance.fixedPrice,
+      'ticket_mode': _$AddonTicketModeEnumMap[instance.ticketMode]!,
+    };
+
+const _$AddonTicketModeEnumMap = {
+  AddonTicketMode.menu: 'MENU',
+  AddonTicketMode.ownCategory: 'OWN_CATEGORY',
+};
+
+_CartMenuChoice _$CartMenuChoiceFromJson(Map<String, dynamic> json) =>
+    _CartMenuChoice(
+      groupId: json['group_id'] as String,
+      group: json['group'] as String,
+      optionId: json['option_id'] as String? ?? '',
+      name: json['name'] as String,
+      quantity: json['quantity'] as num,
+    );
+
+Map<String, dynamic> _$CartMenuChoiceToJson(_CartMenuChoice instance) =>
+    <String, dynamic>{
+      'group_id': instance.groupId,
+      'group': instance.group,
+      'option_id': instance.optionId,
+      'name': instance.name,
+      'quantity': instance.quantity,
+    };

@@ -18,6 +18,9 @@ const deviceUnregisteredKey = 'pos_device_unregistered';
 /// The key for "this outlet has no room for another tablet".
 const deviceLimitReachedKey = 'pos_device_limit_reached';
 
+/// The key for "this server has no such address".
+const endpointNotFoundKey = 'endpoint_not_found';
+
 /// Whether a failed response says the server no longer knows this tablet: it was deleted from
 /// the dashboard, or its device token does not resolve.
 ///
@@ -51,6 +54,18 @@ bool isDeviceUnregisteredError({
 /// Without `key`, this is simply not reported as a limit.
 bool isDeviceLimitReachedError(ApiErrorTypes? error) =>
     error?.key == deviceLimitReachedKey;
+
+/// Whether a failed response says the server has no such address: it is older than this app, and
+/// the feature behind the address arrives with its next update.
+///
+/// The server words it with [endpointNotFoundKey] (404, or 405 when the address exists for another
+/// method). A 404 that names a missing record carries another key and is not this.
+bool isEndpointMissingError({
+  required int status,
+  required ApiErrorTypes? error,
+}) =>
+    (status == 404 || status == 405) &&
+    (error?.key == null || error?.key == endpointNotFoundKey);
 
 /// The number of tablets an outlet allows, from the params the server sent with a
 /// [deviceLimitReachedKey] error.
@@ -184,6 +199,11 @@ class ApiError implements Exception {
   /// See [isDeviceLimitReachedError] for why there is no fallback.
   static bool isDeviceLimitReached(Object? err) =>
       err is ApiError && isDeviceLimitReachedError(err.errorData);
+
+  /// True when the server is older than the feature asked for. See [isEndpointMissingError].
+  static bool isEndpointMissing(Object? err) =>
+      err is ApiError &&
+      isEndpointMissingError(status: err.status, error: err.errorData);
 
   // Status and message only. [data] is the raw response body and can hold customer
   // names and amounts; this string ends up in logs and crash reports.

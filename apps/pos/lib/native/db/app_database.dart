@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
+import 'package:pos/native/menu_options/menu_options_cache_sqlite.dart';
 import 'package:pos/native/payment_method/payment_method_cache_sqlite.dart';
 import 'package:pos/native/pricing/pricing_cache_sqlite.dart';
 import 'package:pos/native/queue/pending_sale_sqlite.dart';
@@ -85,9 +86,10 @@ Future<String> _fileInSupportDirectory(
 /// version 3 adds the serial number cache and the dropped-number notes (`plan/nomor-seri`);
 /// version 4 adds the till's last loaded payment methods; version 5 adds the copy of the till's
 /// first screen (categories, products, stock, customers, settings); version 6 adds the shift
-/// gate's last answer per cashier, for a till that opens without a connection; version 7 adds why
-/// a queued sale was taken without its activity item.
-const _version = 7;
+/// gate's last answer per cashier, for a till that opens without a connection; version 7 adds the
+/// add-on groups the till last loaded (`plan/addon-varian-menu`); version 8 adds why a queued sale
+/// was taken without its activity item.
+const _version = 8;
 
 Future<void> _create(Database db) async {
   await SqliteHoldOrderStore.createTable(db);
@@ -97,6 +99,7 @@ Future<void> _create(Database db) async {
   await SqlitePaymentMethodCacheStore.createTable(db);
   await SqliteTillCacheStore.createTable(db);
   await SqliteTillCacheStore.createShiftTable(db);
+  await SqliteMenuOptionsCacheStore.createTable(db);
   await SqliteSerialWarningStore.addActivityLinkColumn(db);
 }
 
@@ -108,7 +111,8 @@ Future<void> _upgrade(Database db, int from, int to) async {
   if (from < 4) await SqlitePaymentMethodCacheStore.createTable(db);
   if (from < 5) await SqliteTillCacheStore.createTable(db);
   if (from < 6) await SqliteTillCacheStore.createShiftTable(db);
-  if (from < 7) await SqliteSerialWarningStore.addActivityLinkColumn(db);
+  if (from < 7) await SqliteMenuOptionsCacheStore.createTable(db);
+  if (from < 8) await SqliteSerialWarningStore.addActivityLinkColumn(db);
 }
 
 /// Version 3's tables, one place for [_create] and [_upgrade] so they cannot drift apart.

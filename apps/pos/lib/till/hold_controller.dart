@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/datetime.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_bundle_recipe.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
@@ -575,7 +576,7 @@ class HoldController extends ChangeNotifier {
     await _analytics.logEvent('tenant_basket_lines_moved');
     return (
       outcome: MoveOutcome.moved,
-      pieces: divided.picked.fold<num>(0, (sum, l) => sum + l.qty),
+      pieces: cartItemCount(divided.picked),
       targetLabel: target.label,
     );
   }

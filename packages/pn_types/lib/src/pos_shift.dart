@@ -184,6 +184,10 @@ abstract class CashMovementDTO with _$CashMovementDTO {
 /// Ported from `OpenShiftDTO` in `pos.ts`. The tablet never sends a warehouse (pairing locked
 /// the outlet, and the server resolves the warehouse from it), but the field is part of the
 /// contract and costs nothing to carry.
+///
+/// `supports_unit_discount` tells the server this build reads a discount per unit ("@500"). Where
+/// the company uses one, a till that does not say so may not open a shift. The app version cannot
+/// say it: an update sent over the air keeps the version of the installed build.
 @freezed
 abstract class OpenShiftDTO with _$OpenShiftDTO {
   @JsonSerializable(includeIfNull: false)
@@ -192,6 +196,9 @@ abstract class OpenShiftDTO with _$OpenShiftDTO {
     @JsonKey(name: 'opening_cash') required num openingCash,
     @JsonKey(name: 'warehouse_id') String? warehouseId,
     String? notes,
+    @JsonKey(name: 'supports_unit_discount')
+    @Default(true)
+    bool supportsUnitDiscount,
   }) = _OpenShiftDTO;
 
   factory OpenShiftDTO.fromJson(Map<String, dynamic> json) =>

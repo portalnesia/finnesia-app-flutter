@@ -9,6 +9,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'addon.dart';
 import 'category.dart';
 import 'pos_promotion.dart';
 import 'pos_serial.dart';
@@ -209,6 +210,27 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
     /// without numbers and a receipt queued by an older build read and write exactly as before.
     @JsonKey(name: 'serial_numbers', includeIfNull: false)
     List<POSSerialAssignment>? serialNumbers,
+
+    // The add-on fields: null, and left out of the JSON, on a line of an older server or a
+    // receipt queued by an older build.
+
+    /// The menu line this add-on was sold with; null on every other line.
+    @JsonKey(name: 'parent_item_id', includeIfNull: false) String? parentItemId,
+
+    /// The 1-based place of the line on the invoice; 0 on lines older than the field.
+    @JsonKey(name: 'line_order', includeIfNull: false) int? lineOrder,
+
+    /// Which kitchen ticket an add-on line prints on; null on every other line.
+    @JsonKey(
+      name: 'addon_ticket_mode',
+      includeIfNull: false,
+      unknownEnumValue: AddonTicketMode.menu,
+    )
+    AddonTicketMode? addonTicketMode,
+
+    /// The text choices of a menu sold at the till.
+    @JsonKey(name: 'menu_choices', includeIfNull: false)
+    List<MenuChoice>? menuChoices,
   }) = _SalesInvoiceItem;
 
   factory SalesInvoiceItem.fromJson(Map<String, dynamic> json) =>
@@ -428,16 +450,24 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
     @JsonKey(name: 'excludes_header_discount') bool? excludesHeaderDiscount,
 
     /// This line's own salesperson (Komisi Sales). Absent: the line follows the bill's
-    /// `sales_id`. Before [serialNumbers]: that key must stay the last field so a line
-    /// without numbers keeps the payload it had.
+    /// `sales_id`. Before [serialNumbers], so a line without numbers keeps the payload it had.
     @JsonKey(name: 'sales_id') String? salesId,
 
     /// The numbers sold on the line. Null: the key is not written (a product without numbers,
     /// or the add-on off). `[]`: written, so the server knows the till knows numbers and the
-    /// line has none. Keep it the last field: the payload of a line without numbers must stay
-    /// what it was.
+    /// line has none. Only the add-on fields come after it: the payload of a line without numbers
+    /// must stay what it was.
     @JsonKey(name: 'serial_numbers')
     List<POSSerialAssignmentInput>? serialNumbers,
+
+    /// The 1-based place in `items` of the menu this add-on belongs to. Only on an add-on, and
+    /// so is [addonTicketMode], the kitchen ticket it prints on.
+    @JsonKey(name: 'parent_line_no') int? parentLineNo,
+    @JsonKey(name: 'addon_ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+    AddonTicketMode? addonTicketMode,
+
+    /// The text choices of a menu, at most 30.
+    @JsonKey(name: 'menu_choices') List<MenuChoice>? menuChoices,
   }) = _POSCheckoutItemDTO;
 
   factory POSCheckoutItemDTO.fromJson(Map<String, dynamic> json) =>

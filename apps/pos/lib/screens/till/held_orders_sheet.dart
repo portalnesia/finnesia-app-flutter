@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart' show formatDiscountPercent;
@@ -211,7 +212,7 @@ class _HeldRow extends StatelessWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
-    final pieces = order.lines.fold<num>(0, (sum, l) => sum + l.qty);
+    final pieces = cartItemCount(order.lines);
 
     return DecoratedBox(
       decoration: BoxDecoration(

@@ -240,6 +240,7 @@ void main() {
     ),
     read('pos.stock', '/api/v1/pos/stock', PosApi.stock),
     read('pos.promotions', '/api/v1/pos/promotions', PosApi.promotions),
+    read('pos.menuOptions.get', '/api/v1/pos/menu-options', PosApi.menuOptions),
     read(
       'pos.serialNumbers',
       '/api/v1/pos/serial-numbers',
@@ -306,8 +307,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 43 endpoints the POS uses', () {
-      expect(rows, hasLength(43));
+    test('has the 44 endpoints the POS uses', () {
+      expect(rows, hasLength(44));
     });
 
     test(
@@ -576,6 +577,7 @@ void main() {
       expect(jsonDecode(t.transport.requests.single.body!), {
         'outlet_id': 'o1',
         'opening_cash': 100000,
+        'supports_unit_discount': true,
       });
     });
 

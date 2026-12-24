@@ -31,6 +31,7 @@ import 'package:pn_types/src/native/public_http_port.dart';
 import 'package:pn_types/src/native/store_fake.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/bootstrap.dart';
+import 'package:pos/native/menu_options/menu_options_cache.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
 import 'package:pos/session/session_holder.dart';
@@ -97,6 +98,10 @@ class Rig {
   /// and shows only what the server answers.
   TillCacheStore? tillCacheStore;
 
+  /// The add-on groups of the menus. Null, as most tests want: the till then runs no sync of
+  /// them, and every menu goes in with one tap.
+  MenuOptionsCacheStore? menuOptionsCacheStore;
+
   // The same objects the app is given, so a test can pick a language the way a cashier does.
   late final EnumPreference<AppLanguage> language = languagePreference(
     preferences,
@@ -158,6 +163,7 @@ class Rig {
     serialCacheStore: serialCacheStore,
     serialWarningStore: serialWarningStore,
     tillCacheStore: tillCacheStore,
+    menuOptionsCacheStore: menuOptionsCacheStore,
     language: language,
     theme: theme,
     productView: productView,

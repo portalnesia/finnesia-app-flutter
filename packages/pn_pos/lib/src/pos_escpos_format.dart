@@ -37,6 +37,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 
@@ -121,7 +122,7 @@ typedef ReceiptSale = ({
   /// parse that has no fallback. [POSSaleStatus.tryParse] is the door for callers that
   /// need to branch on it.
   String status,
-  List<InvoiceItem>? invoiceItems,
+  InvoiceItems? invoiceItems,
 
   /// The tax side of the same lines ([taxPresentationItemOf] of `sale.invoice?.items`): which
   /// part of [taxAmount] is already inside the printed prices. Null for a sale whose invoice
@@ -231,12 +232,17 @@ String receiptDiscountRowLabel(
 
 /// A name and an amount on one row; a name too long for it is wrapped above the amount instead
 /// of cut, so the customer still reads which discount it was.
-List<Uint8List> _labelledAmount(String label, String amount, int columns) {
-  if (label.length + 1 + amount.length <= columns) {
-    return [cmdLineColumns(label, amount, columns)];
+List<Uint8List> _labelledAmount(
+  String label,
+  String amount,
+  int columns, [
+  String indent = '',
+]) {
+  if (indent.length + label.length + 1 + amount.length <= columns) {
+    return [cmdLineColumns('$indent$label', amount, columns)];
   }
   return [
-    ...cmdTextWrapped(label, columns),
+    ...cmdTextWrapped(label, columns, indent),
     cmdLineColumns('', amount, columns)
   ];
 }
@@ -248,19 +254,89 @@ List<Uint8List> _lineDiscountRows(
   ReceiptLine line,
   ReceiptEscPosLabels labels,
   int columns,
+  String indent,
 ) {
   final amount = '-${formatCurrency(line.discount)}';
   final detail = line.discountDetail;
   final label =
       detail == null ? labels.discount : labels.discountDetail(detail);
-  if (label.length + 1 + amount.length <= columns) {
-    return [cmdLineColumns(label, amount, columns)];
+  if (indent.length + label.length + 1 + amount.length <= columns) {
+    return [cmdLineColumns('$indent$label', amount, columns)];
   }
   return [
-    cmdLineColumns(labels.discount, amount, columns),
-    ...cmdTextWrapped(label, columns, '  '),
+    cmdLineColumns('$indent${labels.discount}', amount, columns),
+    ...cmdTextWrapped(label, columns, '$indent  '),
   ];
 }
+
+/// Quantity and price of a line with every discount on it. An add-on prints the same rows, under
+/// its menu by [indent].
+///
+/// Quantity x price, not the line total: the discounts under it would otherwise come off a
+/// figure they were already taken from, and its tax would show again in the totals.
+List<Uint8List> _lineAmountRows(
+  ReceiptLine line,
+  ReceiptEscPosLabels labels,
+  int columns, [
+  String indent = '',
+]) =>
+    [
+      cmdLineColumns(
+        '$indent${jsNumber(line.quantity)} x ${formatCurrency(line.price)}',
+        formatCurrency(line.gross),
+        columns,
+      ),
+      for (final row in line.discountRows ?? const <ReceiptDiscountRow>[])
+        if (row.amount > 0)
+          ..._labelledAmount(
+            receiptDiscountRowLabel(row, labels),
+            '-${formatCurrency(row.amount)}',
+            columns,
+            indent,
+          ),
+      // `> 0`, not `>= 0`: a zero discount row is noise on every full-price line.
+      if (line.discount > 0)
+        ..._lineDiscountRows(line, labels, columns, indent),
+    ];
+
+// Under a menu: "  - " a text choice, "  + " an add-on, and the rest of either lined up under its
+// name.
+const _choicePrefix = '  - ';
+const _addonPrefix = '  + ';
+const _underAddon = '    ';
+
+/// The text choices of a menu, on a slip and on a kitchen ticket alike. The quantity is per menu
+/// and only told when it is more than one.
+List<Uint8List> _choiceRows(List<MenuChoice> choices, int columns) => [
+      for (final c in choices)
+        ...cmdTextWrapped(
+          c.quantity > 1 ? '${jsNumber(c.quantity)}x ${c.name}' : c.name,
+          columns,
+          _choicePrefix,
+          _underAddon,
+        ),
+    ];
+
+/// An add-on without an amount beside it: on a kitchen ticket, and a free one on a slip.
+List<Uint8List> _countedAddonRows(String name, num quantity, int columns) =>
+    cmdTextWrapped(
+      '${jsNumber(quantity)}x $name',
+      columns,
+      _addonPrefix,
+      _underAddon,
+    );
+
+List<Uint8List> _addonRows(
+  ReceiptLine line,
+  ReceiptEscPosLabels labels,
+  int columns,
+) =>
+    line.price == 0
+        ? _countedAddonRows(line.name, line.quantity, columns)
+        : [
+            ...cmdTextWrapped(line.name, columns, _addonPrefix, _underAddon),
+            ..._lineAmountRows(line, labels, columns, _underAddon),
+          ];
 
 /// The centred, bold title of a customer slip, and the outlet under it when the caller has its
 /// name. Shared by the receipt and the bill so the two open the same way.
@@ -287,6 +363,10 @@ List<Uint8List> _saleLineRows(
   if (lines.isEmpty) return [cmdText(labels.noItems)];
   final ops = <Uint8List>[];
   for (final line in lines) {
+    if (line.isAddon) {
+      ops.addAll(_addonRows(line, labels, columns));
+      continue;
+    }
     ops.add(cmdText(line.name));
     final note = line.note;
     if (note != null) {
@@ -301,21 +381,8 @@ List<Uint8List> _saleLineRows(
         ops.add(cmdText(row));
       }
     }
-    // Quantity x price, not the line total: the discounts under it would otherwise come off a
-    // figure they were already taken from, and its tax would show again in the totals.
-    ops.add(cmdLineColumns(
-        '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}',
-        formatCurrency(line.gross),
-        columns));
-    for (final row in line.discountRows ?? const <ReceiptDiscountRow>[]) {
-      if (row.amount <= 0) continue;
-      ops.addAll(_labelledAmount(receiptDiscountRowLabel(row, labels),
-          '-${formatCurrency(row.amount)}', columns));
-    }
-    // `> 0`, not `>= 0`: a zero discount row is noise on every full-price line.
-    if (line.discount > 0) {
-      ops.addAll(_lineDiscountRows(line, labels, columns));
-    }
+    ops.addAll(_lineAmountRows(line, labels, columns));
+    ops.addAll(_choiceRows(line.choices, columns));
   }
   return ops;
 }
@@ -530,7 +597,7 @@ typedef BillSale = ({
   num? discountPercent,
   num taxAmount,
   num grandTotal,
-  List<InvoiceItem>? invoiceItems,
+  InvoiceItems? invoiceItems,
   List<TaxPresentationItem>? taxItems,
   num? promotionDiscountAmount,
   List<SalesInvoicePromotion>? promotions,
@@ -626,11 +693,16 @@ class CategoryTicketEscPosLabels {
     required this.queueNumber,
     required this.note,
     this.finnesiaBranding = '',
+    this.forMenu,
   });
 
   final String noItems;
   final String tableNumber;
   final String queueNumber;
+
+  /// Under an add-on printed on its own category's ticket: "untuk Margherita Pizza". Without it
+  /// the menu's name is printed as it is, so the ticket never leaves out whose add-on it is.
+  final String Function(String menu)? forMenu;
 
   /// Prefix of a line note, printed as "  Catatan: ..." under the item.
   final String note;
@@ -656,7 +728,7 @@ class CategoryTicketEscPosLabels {
 /// source's behaviour. `.claude/rules/native-ports.md` §5.
 Uint8List formatCategoryTicketEscPos(
   String categoryName,
-  List<PrintableLine> lines,
+  TicketLines lines,
   String? outletName,
   String? saleNumber,
   CategoryTicketEscPosLabels labels, [
@@ -703,6 +775,19 @@ Uint8List formatCategoryTicketEscPos(
       final note = line.note;
       if (note != null) {
         ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
+      }
+      final extras = lines.extrasOf(line);
+      ops.addAll(_choiceRows(extras.choices, columns));
+      for (final c in extras.children) {
+        ops.addAll(_countedAddonRows(c.name, c.quantity, columns));
+      }
+      final menu = extras.forMenu;
+      if (menu != null) {
+        ops.addAll(cmdTextWrapped(
+          labels.forMenu?.call(menu) ?? menu,
+          columns,
+          '  ',
+        ));
       }
     }
   }

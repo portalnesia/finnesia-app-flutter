@@ -32,7 +32,10 @@ import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/device/device_reset.dart';
+import 'package:pos/native/menu_options/menu_options_cache_fake.dart';
 import 'package:pos/session/session_holder.dart';
+
+import '../support/menu_options.dart';
 
 // New module, no oracle: `DELETE /pos/devices/me` did not exist when the app was ported. The
 // behaviour is fixed by `plan/pos-device-registry/01-kontrak-aplikasi-android.md` §3.4.
@@ -71,6 +74,7 @@ class Rig {
   final serialCache = FakeSerialCacheStore();
   final serialWarnings = FakeSerialWarningStore();
   final tillCache = FakeTillCacheStore();
+  final menuOptionsCache = FakeMenuOptionsCacheStore();
   final analytics = FakeAnalytics();
 
   DeviceResetDeps get deps => (
@@ -83,6 +87,7 @@ class Rig {
     serialCache: serialCache,
     serialWarnings: serialWarnings,
     tillCache: tillCache,
+    menuOptionsCache: menuOptionsCache,
     analytics: analytics,
   );
 
@@ -252,6 +257,16 @@ void main() {
         expect(rig.serialWarnings.clears, 1);
       },
     );
+
+    test('the add-on groups of its menus go with them', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.menuOptionsCache.write('comp_1', 'out_1', menuOptions);
+
+      await resetDevice(rig.deps);
+
+      expect(await rig.menuOptionsCache.read('comp_1', 'out_1'), isNull);
+    });
 
     test('and they go from a tablet that was never paired', () async {
       final rig = Rig();

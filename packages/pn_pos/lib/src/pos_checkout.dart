@@ -108,16 +108,14 @@ POSCheckoutDTO buildCheckoutPayload({
     salesChannelId: orAbsent(salesChannelId),
     salesId: salesCommission ? orAbsent(salesId) : null,
     activityItemId: orAbsent(activityItemId),
-    items: [
-      // A plain line goes exactly as before; a priced or promoted one by its parts.
-      for (final line in lines)
-        posCheckoutItem(
-          line,
-          taxEnabled: preferences?.taxEnabled == true,
-          serials: serials,
-          salesCommission: salesCommission,
-        ),
-    ],
+    // A plain line goes exactly as before; a priced or promoted one by its parts, an add-on with
+    // the line of its menu.
+    items: posCheckoutItems(
+      lines,
+      taxEnabled: preferences?.taxEnabled == true,
+      serials: serials,
+      salesCommission: salesCommission,
+    ),
     payments: payments,
     promotions: header.promotions,
     discountOverrides: header.discountOverrides,

@@ -28,6 +28,7 @@ PromoLine lineOf(Object raw) {
     baseRatio: l['base_ratio'] as num? ?? 0,
     manualFormula: l['manual_formula'] as String? ?? '',
     taxRate: l['tax_rate'] as num? ?? 0,
+    isAddon: l['is_addon'] as bool? ?? false,
   );
 }
 
@@ -88,7 +89,7 @@ void main() {
 
   group('fixture: promotions.evaluate', () {
     final cases = promotions['evaluate']! as List<Object?>;
-    test('has the cases', () => expect(cases.length, greaterThanOrEqualTo(27)));
+    test('has the cases', () => expect(cases.length, greaterThanOrEqualTo(47)));
     for (final raw in cases) {
       final c = raw! as Map<String, Object?>;
       test(c['name'], () {

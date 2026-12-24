@@ -7,6 +7,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_addon.dart';
+import 'package:pos/screens/till/line_qty_picker.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_split.dart';
@@ -16,6 +18,7 @@ import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pos/screens/till/split_bill_sheet.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/menu_options.dart' show picks, pizza;
 
 // The sheet where the cashier picks the menus one customer pays. The web counterpart is
 // `pos-split-bill-dialog.test.tsx`; the rules that decide the figures are `pos_split_test.dart`'s
@@ -70,6 +73,26 @@ Future<void> show(
 
 void main() {
   group('what the sheet lists', () {
+    testWidgets('a menu as one row, with its add-ons per menu', (tester) async {
+      final lines = addMenuToCart(
+        const [],
+        pizza,
+        picks(eggs: 2, freeTea: true, mild: true),
+        2,
+      );
+      await show(tester, lines);
+
+      expect(find.byType(LineQtyPicker), findsOneWidget);
+      expect(find.text('- Tidak pedas'), findsOneWidget);
+      expect(find.text('+ 1x Es Teh'), findsOneWidget);
+      expect(find.text('+ 2x Telur, Rp 5.000'), findsOneWidget);
+
+      await tester.tap(key('split-plus-${lines.first.id}'));
+      await tester.pump();
+      // The pizza, its free tea and its two eggs.
+      expect(textOf(tester, 'split-total'), 'Rp 60.000');
+    });
+
     testWidgets('every line with its name, its note and its unit price', (
       tester,
     ) async {

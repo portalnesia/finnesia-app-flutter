@@ -52,6 +52,7 @@ Future<void> printCategoryTicket(
       queueNumber: l10n.posQueueNumber,
       note: l10n.posNote,
       finnesiaBranding: receiptBrandingText,
+      forMenu: l10n.ticketForMenu,
     ),
     tableNumber,
     queueNumber,

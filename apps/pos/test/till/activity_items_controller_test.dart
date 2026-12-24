@@ -40,6 +40,15 @@ TransportResponse page({bool enabled = true, int unpaid = 0, String? next}) =>
       {'unpaid_count': unpaid, 'next_cursor': next},
     );
 
+/// What a server from before the list of visits answers to its address.
+TransportResponse noSuchAddress([int status = 404]) => TransportResponse(
+  status: status,
+  headers: _json,
+  body: jsonEncode({
+    'error': {'code': 101, 'key': 'endpoint_not_found', 'message': 'x'},
+  }),
+);
+
 ({ActivityItemsController controller, FakeApiTransport transport}) rig({
   TillCacheStore? store,
 }) {
@@ -191,6 +200,76 @@ void main() {
 
     expect(r.controller.isOn, isTrue);
     expect(r.controller.unpaidCount, 0);
+  });
+
+  group('a server from before the list of visits', () {
+    test('never shows the button, though the company has the add-on', () async {
+      final store = FakeTillCacheStore();
+      final r = rig(store: store);
+      final shown = <bool>[];
+      r.controller.addListener(() => shown.add(r.controller.isOn));
+      r.transport
+        ..respond(features())
+        ..respond(noSuchAddress());
+
+      await r.controller.refresh();
+      await pumpEventQueue();
+
+      expect(r.controller.isOn, isFalse);
+      expect(shown, isNot(contains(true)));
+      // Nor when the till is next opened offline.
+      final kept = await store.read('comp_1', 'out_1');
+      expect(kept.activitySchedule?.value, isFalse);
+    });
+
+    test('shows the button at the next refresh once it is updated', () async {
+      final store = FakeTillCacheStore();
+      final r = rig(store: store);
+      r.transport
+        ..respond(features())
+        ..respond(noSuchAddress())
+        ..respond(features())
+        ..respond(page(unpaid: 2));
+
+      await r.controller.refresh();
+      await r.controller.refresh();
+      await pumpEventQueue();
+
+      expect(r.controller.isOn, isTrue);
+      expect(r.controller.unpaidCount, 2);
+      final kept = await store.read('comp_1', 'out_1');
+      expect(kept.activitySchedule?.value, isTrue);
+    });
+
+    test('takes away a button that was kept from before', () async {
+      final r = rig(store: await keeping(true));
+      r.transport
+        ..respond(features())
+        ..respond(noSuchAddress());
+
+      await r.controller.refresh();
+
+      expect(r.controller.isOn, isFalse);
+    });
+  });
+
+  test('a refusal about a record is not a missing address', () async {
+    final r = rig();
+    r.transport
+      ..respond(features())
+      ..respond(
+        TransportResponse(
+          status: 404,
+          headers: _json,
+          body: jsonEncode({
+            'error': {'key': 'outlet_not_found', 'message': 'x'},
+          }),
+        ),
+      );
+
+    await r.controller.refresh();
+
+    expect(r.controller.isOn, isTrue);
   });
 
   test('counting again after a sale does not read the add-on again', () async {

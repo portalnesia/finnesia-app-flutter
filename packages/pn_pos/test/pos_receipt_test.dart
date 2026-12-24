@@ -9,12 +9,15 @@ import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
+
+import 'pizza_cart.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-receipt.test.ts`.
 // Inputs and expectations are copied unchanged; only the syntax changed
@@ -67,6 +70,17 @@ InvoiceItem invoiceItem({
       serials: serials,
     );
 
+/// The receipt rows of a sale without add-ons.
+List<ReceiptLine> plainReceiptLines({
+  required List<InvoiceItem>? invoiceItems,
+  required String fallbackName,
+}) =>
+    posReceiptLines(
+      invoiceItems:
+          invoiceItems == null ? null : InvoiceItems.plain(invoiceItems),
+      fallbackName: fallbackName,
+    );
+
 SalesInvoicePromotion trail({
   int sequence = 1,
   String name = 'Promo Kopi',
@@ -87,7 +101,7 @@ void main() {
   // Port of `describe('posReceiptLines - promotions and starting discount')`.
   group('posReceiptLines - promotions and starting discount', () {
     test('names every promotion, in its order, with what it took off', () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             discountFormula: '10+5',
@@ -110,7 +124,7 @@ void main() {
     test(
         'names the starting discount after the promotions, from what they left',
         () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             quantity: 2,
@@ -137,7 +151,7 @@ void main() {
     });
 
     test('a starting discount alone, in rupiah, is told in words', () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             discountFormula: '#1000',
@@ -157,8 +171,34 @@ void main() {
       ]);
     });
 
+    test('counts every unit of a discount per unit', () {
+      final line = plainReceiptLines(
+        invoiceItems: [
+          invoiceItem(
+            quantity: 3,
+            price: 10000,
+            manualDiscountFormula: '@500+@100',
+            initialDiscountFormula: '@500',
+            initialDiscountSource: POSInitialDiscountSource.adjustment,
+            initialDiscountLabel: 'Grosir',
+            lineTotal: 28200,
+          ),
+        ],
+        fallbackName: 'Barang',
+      ).single;
+      expect(line.discountRows, const [
+        ReceiptDiscountRow.initial(
+          source: POSInitialDiscountSource.adjustment,
+          label: 'Grosir',
+          text: '@Rp 500',
+          amount: 1500,
+        ),
+        ReceiptDiscountRow.manual(amount: 300),
+      ]);
+    });
+
     test('names the cashier step last, with its percent when it is one', () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             quantity: 2,
@@ -188,7 +228,7 @@ void main() {
     });
 
     test('shows a flat cashier step without a percent', () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             manualDiscountFormula: '#1000+#500',
@@ -211,7 +251,7 @@ void main() {
     });
 
     test('leaves an exclusive line with its promotion only', () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(promotions: [trail(discountAmount: 1000)]),
         ],
@@ -227,7 +267,7 @@ void main() {
     test(
         'finds the cashier step in the line formula when no manual part is stored',
         () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             discountFormula: '5+10',
@@ -254,7 +294,7 @@ void main() {
     test(
         'does not read the line formula as the cashier step on a promoted line',
         () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
               discountFormula: '10', promotions: [trail(discountAmount: 1000)]),
@@ -265,7 +305,7 @@ void main() {
     });
 
     test('an old-style line has no rows', () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [invoiceItem(discountPercent: 10)],
         fallbackName: 'Barang',
       ).single;
@@ -287,7 +327,7 @@ void main() {
         );
 
     test('carries the discount as words in the company number format', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [withFormula('2.5+#1500')],
         fallbackName: 'Barang',
       );
@@ -301,7 +341,7 @@ void main() {
         invoiceItem(discountPercent: 10),
       ]) {
         expect(
-          posReceiptLines(invoiceItems: [item], fallbackName: 'Barang')
+          plainReceiptLines(invoiceItems: [item], fallbackName: 'Barang')
               .single
               .discountDetail,
           isNull,
@@ -312,7 +352,7 @@ void main() {
     // The server stores the rupiah the formula came to in discount_amount and zero in the
     // percent.
     test('reports the stored amount as the line discount', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [
           withFormula('2+#500', discountPercent: 0, discountAmount: 1100),
         ],
@@ -325,7 +365,7 @@ void main() {
   group('posReceiptLines', () {
     test('reads the lines off the invoice, where the server actually puts them',
         () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [
           invoiceItem(productName: 'Kopi Susu'),
         ],
@@ -338,7 +378,7 @@ void main() {
     test('never shows an id to the customer when the product is gone', () {
       // The item still carries its product_id; the point is that nothing in the name
       // derivation reaches for it.
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [invoiceItem()],
         fallbackName: 'Barang',
       );
@@ -347,7 +387,7 @@ void main() {
     });
 
     test('prefers a typed description over the fallback', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [invoiceItem(description: 'Titipan warung')],
         fallbackName: 'Barang',
       );
@@ -357,7 +397,7 @@ void main() {
     test(
         'reports the discount the customer actually got, however it was entered',
         () {
-      final byAmount = posReceiptLines(
+      final byAmount = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             quantity: 2,
@@ -370,7 +410,7 @@ void main() {
       );
       expect(byAmount[0].discount, equals(3000));
 
-      final byPercent = posReceiptLines(
+      final byPercent = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             quantity: 2,
@@ -385,7 +425,7 @@ void main() {
     });
 
     test('percentage wins over amount when both discounts are set', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [
           invoiceItem(
             discountPercent: 10,
@@ -402,7 +442,7 @@ void main() {
     // The right of a receipt line is quantity x printed price, before the discounts under it;
     // [ReceiptLine.total] stays the server's line total, which the sale history reads.
     test('prints quantity x price at the right, the line total kept apart', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [
           // (a) 2 x 25.000, a 25.000 promotion, 11% added on top.
           invoiceItem(
@@ -439,7 +479,7 @@ void main() {
     });
 
     test('does not treat inclusive tax carved from the line as a discount', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [
           invoiceItem(lineSubtotal: 10000 / 1.11, lineTotal: 10000),
         ],
@@ -452,7 +492,7 @@ void main() {
     test(
         'never reports a negative discount when tax pushes the line above its base',
         () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [
           invoiceItem(quantity: 1, price: 10000, lineSubtotal: 11000),
         ],
@@ -464,9 +504,9 @@ void main() {
     // A sale fetched from the list endpoint carries no invoice relation; the receipt must
     // render empty rather than throw on the way to the printer.
     test('survives a sale with no invoice loaded', () {
-      expect(
-          posReceiptLines(invoiceItems: null, fallbackName: 'Barang'), isEmpty);
-      expect(posReceiptLines(invoiceItems: const [], fallbackName: 'Barang'),
+      expect(plainReceiptLines(invoiceItems: null, fallbackName: 'Barang'),
+          isEmpty);
+      expect(plainReceiptLines(invoiceItems: const [], fallbackName: 'Barang'),
           isEmpty);
     });
 
@@ -480,7 +520,7 @@ void main() {
     // was cleared in the catalogue, or a description field submitted empty by a form.
     test('treats an empty name as absent, the way JavaScript does', () {
       expect(
-        posReceiptLines(
+        plainReceiptLines(
           invoiceItems: [invoiceItem(productName: '')],
           fallbackName: 'Barang',
         )[0]
@@ -488,7 +528,7 @@ void main() {
         equals('Barang'),
       );
       expect(
-        posReceiptLines(
+        plainReceiptLines(
           invoiceItems: [invoiceItem(description: '')],
           fallbackName: 'Barang',
         )[0]
@@ -498,7 +538,7 @@ void main() {
       // A description still wins over the fallback when it has content, and the product
       // name still wins over the description — the chain's order is unchanged.
       expect(
-        posReceiptLines(
+        plainReceiptLines(
           invoiceItems: [
             invoiceItem(productName: 'Kopi', description: 'Titipan'),
           ],
@@ -508,7 +548,7 @@ void main() {
         equals('Kopi'),
       );
       expect(
-        posReceiptLines(
+        plainReceiptLines(
           invoiceItems: [invoiceItem(description: '   ')],
           fallbackName: 'Barang',
         )[0]
@@ -520,7 +560,7 @@ void main() {
 
   group('posReceiptLines notes', () {
     test('carries the line note', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [invoiceItem(note: 'tidak pedas')],
         fallbackName: 'Barang',
       );
@@ -528,7 +568,7 @@ void main() {
     });
 
     test('leaves the note out for a null or blank note', () {
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [invoiceItem(), invoiceItem(id: 'itm_2', note: '  ')],
         fallbackName: 'Barang',
       );
@@ -570,7 +610,7 @@ void main() {
   group('cartReceiptItem', () {
     const kopi =
         Product(id: 'prd_1', name: 'Kopi', unitId: 'unt_1', sellPrice: 10000);
-    List<ReceiptLine> told(CartLine line) => posReceiptLines(
+    List<ReceiptLine> told(CartLine line) => plainReceiptLines(
           invoiceItems: [invoiceItemOf(cartReceiptItem(line))],
           fallbackName: 'Barang',
         );
@@ -654,7 +694,7 @@ void main() {
           unitPrice: 9000,
         ),
       );
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [invoiceItemOf(item)],
         fallbackName: 'Barang',
       ).single;
@@ -758,7 +798,7 @@ void main() {
         ),
       ];
       List<ReceiptLine> told(List<POSSerialAssignment>? serials) =>
-          posReceiptLines(
+          plainReceiptLines(
             invoiceItems: [
               invoiceItemOf(SalesInvoiceItem(
                 id: 'itm_1',
@@ -832,7 +872,7 @@ void main() {
           serials: [CartSerial(number: 'IMEI-1', serialNumberId: 's1')],
         ),
       );
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [invoiceItemOf(item)],
         fallbackName: 'Barang',
       ).single;
@@ -933,7 +973,7 @@ void main() {
             product: SalesInvoiceItemProduct(id: productId, name: productId),
             serialNumbers: serials,
           );
-      final lines = posReceiptLines(
+      final lines = plainReceiptLines(
         invoiceItems: [
           item('b', 'paket', [
             number('IMEI-1', 'phone', 'HP A15'),
@@ -955,7 +995,7 @@ void main() {
     });
 
     test('a cart bundle prints its components on the receipt rows', () {
-      final line = posReceiptLines(
+      final line = plainReceiptLines(
         invoiceItems: [invoiceItemOf(cartReceiptItem(bundleLine))],
         fallbackName: '',
       ).single;
@@ -976,6 +1016,93 @@ void main() {
         '  SN: IMEI-1',
         '  No. Produksi: LOT-9 x1 (ED 31-01-2027)',
       ]);
+    });
+  });
+
+  group('invoiceItemsOf', () {
+    List<(String, bool, int)> rows(InvoiceItems items) => [
+          for (final l
+              in posReceiptLines(invoiceItems: items, fallbackName: 'Barang'))
+            (l.id, l.isAddon, l.choices.length),
+        ];
+    final sale = pizzas.map(cartReceiptItem).toList();
+    const inOrder = [
+      ('a', false, 2),
+      ('a1', true, 0),
+      ('b', false, 0),
+      ('b1', true, 0),
+      ('c', false, 0),
+      ('c1', true, 0),
+      ('d', false, 0),
+    ];
+
+    test('ties every add-on to its menu', () {
+      final items = invoiceItemsOf(sale);
+      expect(rows(items), inOrder);
+      expect(items.menuOf(items[1]), items[0]);
+      expect(items.addonsOf(items[0]), [items[1]]);
+      expect(items.ticketModeOf(items[3]), AddonTicketMode.ownCategory);
+    });
+
+    test('puts an add-on behind its menu wherever the sale lists it', () {
+      expect(
+        rows(invoiceItemsOf([sale[1], sale[3], sale[0], sale[2]])),
+        [
+          ('a', false, 2),
+          ('a1', true, 0),
+          ('b', false, 0),
+          ('b1', true, 0),
+        ],
+      );
+    });
+
+    test('reads the order of the sale from line_order', () {
+      final numbered = [
+        for (final (i, item) in sale.indexed) item.copyWith(lineOrder: i + 1),
+      ];
+      expect(rows(invoiceItemsOf(numbered.reversed)), inOrder);
+    });
+
+    test('a sale without line_order keeps the order it came in', () {
+      final many = [
+        for (var i = 0; i < 60; i++) sale[6].copyWith(id: 'l$i'),
+      ];
+      expect(
+        invoiceItemsOf(many).map((i) => i.id),
+        [for (var i = 0; i < 60; i++) 'l$i'],
+      );
+    });
+
+    test('a menu that is gone, or is itself an add-on, holds no add-ons', () {
+      expect(rows(invoiceItemsOf([sale[1]])), [('a1', false, 0)]);
+      expect(
+        rows(invoiceItemsOf([
+          sale[0],
+          sale[1],
+          sale[3].copyWith(parentItemId: 'a1'),
+          sale[5].copyWith(parentItemId: 'c1'),
+        ])),
+        [('a', false, 2), ('a1', true, 0), ('b1', false, 0), ('c1', false, 0)],
+      );
+    });
+
+    test('a plain list has no add-ons, and every line is still there', () {
+      expect(
+        rows(InvoiceItems.plain(sale.map(invoiceItemOf).toList())),
+        [for (final l in pizzas) (l.id, false, 0)],
+      );
+    });
+
+    test('a line without add-ons is stored with none of their keys', () {
+      final json = cartReceiptItem(pizzas[6]).toJson();
+      for (final key in [
+        'parent_item_id',
+        'line_order',
+        'addon_ticket_mode',
+        'menu_choices',
+      ]) {
+        expect(json, isNot(contains(key)));
+      }
     });
   });
 

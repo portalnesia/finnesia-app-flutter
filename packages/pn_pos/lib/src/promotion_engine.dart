@@ -59,8 +59,12 @@ final class PromoTargetSet {
   final Set<String> exBrands;
 
   // Exclusions always win; ALL takes every other item; SELECTED needs the item in every kind
-  // that has targets, and at least one kind filled.
+  // that has targets, and at least one kind filled. An add-on is reached only by its own product
+  // in a SELECTED set: "every item" and a category or brand mean what is ordered, not its toppings.
   bool matches(PromoLine l) {
+    if (l.isAddon && (scope == _scopeAll || !products.contains(l.productId))) {
+      return false;
+    }
     if (exProducts.contains(l.productId) ||
         exCategories.contains(l.categoryId) ||
         exBrands.contains(l.brandId)) {
@@ -162,6 +166,7 @@ final class PromoLine {
     this.baseRatio = 1,
     this.manualFormula = '',
     this.taxRate = 0,
+    this.isAddon = false,
   });
 
   final String key;
@@ -175,6 +180,10 @@ final class PromoLine {
   /// The discount the user typed on the line, canonical, or "".
   final String manualFormula;
   final num taxRate;
+
+  /// An add-on of a menu. Only a promotion that names its product reaches it, as condition or as
+  /// result; amounts count it like any line.
+  final bool isAddon;
 }
 
 /// One promotion landed on a line or on the whole transaction.
@@ -297,7 +306,8 @@ String? _tryCompose(List<String> promoFormulas, String manual) {
   }
 }
 
-DiscountFormula _mustParse(String text) => switch (parseDiscountFormula(text)) {
+DiscountFormula _mustParse(String text) =>
+    switch (parsePromotionFormula(text)) {
       DiscountFormulaParsed(:final formula) => formula,
       DiscountFormulaRejected() => DiscountFormula.empty,
     };
@@ -368,7 +378,7 @@ List<PromoRule> _orderPromoRules(List<PromoRule> rules) {
   final out = <PromoRule>[];
   for (final r in rules) {
     if (_isManualCondition(r.conditionType) && !r.isManual) continue;
-    final parsed = parseDiscountFormula(r.formula);
+    final parsed = parsePromotionFormula(r.formula);
     if (parsed is! DiscountFormulaParsed || parsed.formula.steps.isEmpty) {
       continue;
     }
@@ -427,7 +437,7 @@ final class _PromoEval {
     if (composed != null) {
       final parsed = parseDiscountFormula(composed);
       if (parsed is DiscountFormulaParsed) {
-        net = applyDiscountFormula(parsed.formula, gross).net;
+        net = applyDiscountFormula(parsed.formula, gross, st.line.quantity).net;
       }
     }
     if (!taxInclusive && st.line.taxRate > 0) net *= 1 + st.line.taxRate / 100;
@@ -608,7 +618,7 @@ final class _PromoEval {
     if (st.formulas.isNotEmpty) {
       final before = parseDiscountFormula(st.formulas.join('+'));
       if (before is DiscountFormulaParsed) {
-        running = applyDiscountFormula(before.formula, running).net;
+        running = applyDiscountFormula(before.formula, running, 0).net;
       }
     }
     if (units >= st.baseUnits - _epsilon) {
@@ -624,7 +634,7 @@ final class _PromoEval {
     // the promotions before it, becomes one fixed step.
     final share = running * units / st.baseUnits;
     final off = roundMoney2(
-      applyDiscountFormula(_scaleNominalSteps(f, units), share).discount,
+      applyDiscountFormula(_scaleNominalSteps(f, units), share, 0).discount,
     );
     if (off <= 0) return null;
     return '#${formatDiscountNumber(off)}';

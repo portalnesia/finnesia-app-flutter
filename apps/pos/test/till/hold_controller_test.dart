@@ -24,6 +24,9 @@ import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
+
+import '../support/menu_options.dart';
+
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/hold_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -120,6 +123,44 @@ HeldOrder heldOrder(
 );
 
 void main() {
+  test('add-ons move, merge and are counted with their menu', () async {
+    final r = rig();
+    final menu = r.cart.addMenu(
+      pizza,
+      picks(eggs: 2, freeTea: true, mild: true),
+      qty: 3,
+    );
+
+    final moved = await r.hold.moveLines({menu: 1}, newLabel: 'Meja 2');
+
+    expect(moved.outcome, MoveOutcome.moved);
+    expect(moved.pieces, 1);
+    expect(cartRows(r.cart.lines), [
+      '2x Margherita Pizza (Tidak pedas)',
+      '+ 2x Es Teh',
+      '+ 4x Telur',
+    ]);
+    final target = (await r.store.readAll()).singleWhere(
+      (o) => o.label == 'Meja 2',
+    );
+    expect(cartRows(target.lines), [
+      '1x Margherita Pizza (Tidak pedas)',
+      '+ 1x Es Teh',
+      '+ 2x Telur',
+    ]);
+    expect(addonsInPlace(target.lines), isTrue);
+
+    expect(await r.hold.merge(target), MergeOutcome.merged);
+
+    expect(cartRows(r.cart.lines), [
+      '3x Margherita Pizza (Tidak pedas)',
+      '+ 3x Es Teh',
+      '+ 6x Telur',
+    ]);
+    expect(addonsInPlace(r.cart.lines), isTrue);
+    expect(r.cart.itemCount, 3);
+  });
+
   setUpAll(() async {
     // The label a basket gets when the cashier names none is the time, in the tablet's zone.
     await initializePosDateTime();

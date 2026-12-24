@@ -158,7 +158,7 @@ ReceiptSale _sale({
     tenderedAmount: 100000,
     changeAmount: 16250,
     status: status,
-    invoiceItems: items.map(invoiceItemOf).toList(),
+    invoiceItems: invoiceItemsOf(items),
     taxItems: items.map(taxPresentationItemOf).toList(),
     payments: payments,
     promotionDiscountAmount: 5000,

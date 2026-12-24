@@ -88,8 +88,8 @@ TypedDiscountFormulaResult _parseWith(String text, _Separators seps) {
 
   final steps = <String>[];
   for (final raw in compact.split('+')) {
-    final isNominal = raw.startsWith('#');
-    final body = isNominal ? raw.substring(1) : raw;
+    final prefix = _prefixOf(raw);
+    final body = raw.substring(prefix.length);
     if (body.isEmpty) {
       return const TypedDiscountFormulaRejected(
         DiscountFormulaErrorCode.emptyStep,
@@ -108,9 +108,9 @@ TypedDiscountFormulaResult _parseWith(String text, _Separators seps) {
         DiscountFormulaErrorCode.invalidNumber,
       );
     }
-    final range = _refuseRange(double.parse(number), isNominal);
+    final range = _refuseRange(double.parse(number), prefix.isNotEmpty);
     if (range != null) return TypedDiscountFormulaRejected(range);
-    steps.add('${isNominal ? '#' : ''}$number');
+    steps.add('$prefix$number');
   }
   if (steps.length > discountFormulaMaxSteps) {
     return const TypedDiscountFormulaRejected(
@@ -120,8 +120,12 @@ TypedDiscountFormulaResult _parseWith(String text, _Separators seps) {
   return TypedDiscountFormulaParsed(steps.join('+'));
 }
 
-DiscountFormulaErrorCode? _refuseRange(double amount, bool isNominal) {
-  if (isNominal) {
+// "#" for a step off the line total, "@" for one off every unit, nothing for a percent.
+String _prefixOf(String step) =>
+    step.startsWith('#') || step.startsWith('@') ? step[0] : '';
+
+DiscountFormulaErrorCode? _refuseRange(double amount, bool isRupiah) {
+  if (isRupiah) {
     return amount > 0 ? null : DiscountFormulaErrorCode.amountOutOfRange;
   }
   return amount > 0 && amount <= 100
@@ -144,9 +148,9 @@ final _thousands = RegExp(r'\B(?=(\d{3})+(?!\d))');
 String _groupThousands(String digits, String group) =>
     digits.replaceAllMapped(_thousands, (_) => group);
 
-/// Each canonical step as (isNominal, number in the locale's format), or null when [canonical]
+/// Each canonical step as (prefix, number in the locale's format), or null when [canonical]
 /// is not a valid canonical formula.
-List<(bool, String)>? _localSteps(String canonical, String locale) {
+List<(String, String)>? _localSteps(String canonical, String locale) {
   final parsed = _parseWith(canonical, _canonical);
   if (parsed is! TypedDiscountFormulaParsed) return null;
   if (parsed.canonical.isEmpty) return const [];
@@ -154,10 +158,10 @@ List<(bool, String)>? _localSteps(String canonical, String locale) {
   return [
     for (final step in parsed.canonical.split('+'))
       () {
-        final isNominal = step.startsWith('#');
-        final parts = (isNominal ? step.substring(1) : step).split('.');
+        final prefix = _prefixOf(step);
+        final parts = step.substring(prefix.length).split('.');
         final fraction = parts.length > 1 ? '${seps.decimal}${parts[1]}' : '';
-        return (isNominal, _groupThousands(parts[0], seps.group) + fraction);
+        return (prefix, _groupThousands(parts[0], seps.group) + fraction);
       }(),
   ];
 }
@@ -166,15 +170,13 @@ List<(bool, String)>? _localSteps(String canonical, String locale) {
 /// Text that is not a valid canonical formula is returned unchanged, so a bad stored value is
 /// still shown rather than hidden.
 String formatDiscountFormula(String canonical, String locale) =>
-    _localSteps(canonical, locale)
-        ?.map((s) => '${s.$1 ? '#' : ''}${s.$2}')
-        .join('+') ??
+    _localSteps(canonical, locale)?.map((s) => '${s.$1}${s.$2}').join('+') ??
     canonical;
 
 /// Writes a canonical formula as plain words for a customer: steps joined by " + ", a percent
-/// step as "2,5%" and a rupiah step with the caller's currency prefix ("Rp 1.500"), numbers in
-/// the locale's format. The "#" syntax never reaches the customer. Text that is not a valid
-/// canonical formula is returned unchanged.
+/// step as "2,5%", a rupiah step with the caller's currency prefix ("Rp 1.500") and one off every
+/// unit with "@" before it ("@Rp 500"), numbers in the locale's format. The "#" syntax never
+/// reaches the customer. Text that is not a valid canonical formula is returned unchanged.
 String formatDiscountFormulaReadable(
   String canonical,
   String locale,
@@ -183,5 +185,13 @@ String formatDiscountFormulaReadable(
     _localSteps(
       canonical,
       locale,
-    )?.map((s) => s.$1 ? '$currencyPrefix${s.$2}' : '${s.$2}%').join(' + ') ??
+    )
+        ?.map(
+          (s) => switch (s.$1) {
+            '' => '${s.$2}%',
+            '@' => '@$currencyPrefix${s.$2}',
+            _ => '$currencyPrefix${s.$2}',
+          },
+        )
+        .join(' + ') ??
     canonical;

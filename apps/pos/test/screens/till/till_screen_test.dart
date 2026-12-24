@@ -4856,6 +4856,36 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    testWidgets('a server without the list of visits sells as it always did', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(
+        tester,
+        http,
+        TransportResponse(
+          status: 404,
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({
+            'error': {'key': 'endpoint_not_found', 'message': 'x'},
+          }),
+        ),
+      );
+      http.respond(checkoutPath, sale());
+
+      expect(button, findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      await tapProduct(tester, 'Kopi');
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final body = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
+      expect(body, isNot(contains('activity_item_id')));
+      expect(body, isNot(contains('from_queue')));
+    });
+
     testWidgets('a picked visit goes with the sale, and the count is read '
         'again after it', (tester) async {
       final http = RoutedHttp();

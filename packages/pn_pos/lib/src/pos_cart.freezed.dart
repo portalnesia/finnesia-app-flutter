@@ -2097,6 +2097,897 @@ class __$AppliedTransactionPromoCopyWithImpl<$Res>
 }
 
 /// @nodoc
+mixin _$CartAddon {
+  /// The line id of its menu.
+  @JsonKey(name: 'parent_id')
+  String get parentId;
+  @JsonKey(name: 'group_id')
+  String get groupId;
+  @JsonKey(name: 'option_id')
+  String get optionId;
+
+  /// How many of it one menu gets.
+  @JsonKey(name: 'per_unit')
+  int get perUnit;
+
+  /// The option's special price, 0 included. Null: the add-on sells at its product's price.
+  @JsonKey(name: 'fixed_price')
+  num? get fixedPrice;
+
+  /// The kitchen ticket it prints on: its menu's, or its own category's.
+  @JsonKey(name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+  AddonTicketMode get ticketMode;
+
+  /// Create a copy of CartAddon
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $CartAddonCopyWith<CartAddon> get copyWith =>
+      _$CartAddonCopyWithImpl<CartAddon>(this as CartAddon, _$identity);
+
+  /// Serializes this CartAddon to a JSON map.
+  Map<String, dynamic> toJson();
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as CartAddon;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is CartAddon &&
+            (identical(other.parentId, _this.parentId) ||
+                other.parentId == _this.parentId) &&
+            (identical(other.groupId, _this.groupId) ||
+                other.groupId == _this.groupId) &&
+            (identical(other.optionId, _this.optionId) ||
+                other.optionId == _this.optionId) &&
+            (identical(other.perUnit, _this.perUnit) ||
+                other.perUnit == _this.perUnit) &&
+            (identical(other.fixedPrice, _this.fixedPrice) ||
+                other.fixedPrice == _this.fixedPrice) &&
+            (identical(other.ticketMode, _this.ticketMode) ||
+                other.ticketMode == _this.ticketMode));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    final _this = this as CartAddon;
+    return Object.hash(runtimeType, _this.parentId, _this.groupId,
+        _this.optionId, _this.perUnit, _this.fixedPrice, _this.ticketMode);
+  }
+
+  @override
+  String toString() {
+    final _this = this as CartAddon;
+    return 'CartAddon(parentId: ${_this.parentId}, groupId: ${_this.groupId}, optionId: ${_this.optionId}, perUnit: ${_this.perUnit}, fixedPrice: ${_this.fixedPrice}, ticketMode: ${_this.ticketMode})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $CartAddonCopyWith<$Res> {
+  factory $CartAddonCopyWith(CartAddon value, $Res Function(CartAddon) _then) =
+      _$CartAddonCopyWithImpl;
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'parent_id') String parentId,
+      @JsonKey(name: 'group_id') String groupId,
+      @JsonKey(name: 'option_id') String optionId,
+      @JsonKey(name: 'per_unit') int perUnit,
+      @JsonKey(name: 'fixed_price') num? fixedPrice,
+      @JsonKey(name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+      AddonTicketMode ticketMode});
+}
+
+/// @nodoc
+class _$CartAddonCopyWithImpl<$Res> implements $CartAddonCopyWith<$Res> {
+  _$CartAddonCopyWithImpl(this._self, this._then);
+
+  final CartAddon _self;
+  final $Res Function(CartAddon) _then;
+
+  /// Create a copy of CartAddon
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? parentId = null,
+    Object? groupId = null,
+    Object? optionId = null,
+    Object? perUnit = null,
+    Object? fixedPrice = freezed,
+    Object? ticketMode = null,
+  }) {
+    return _then(CartAddon(
+      parentId: null == parentId
+          ? _self.parentId
+          : parentId // ignore: cast_nullable_to_non_nullable
+              as String,
+      groupId: null == groupId
+          ? _self.groupId
+          : groupId // ignore: cast_nullable_to_non_nullable
+              as String,
+      optionId: null == optionId
+          ? _self.optionId
+          : optionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      perUnit: null == perUnit
+          ? _self.perUnit
+          : perUnit // ignore: cast_nullable_to_non_nullable
+              as int,
+      fixedPrice: freezed == fixedPrice
+          ? _self.fixedPrice
+          : fixedPrice // ignore: cast_nullable_to_non_nullable
+              as num?,
+      ticketMode: null == ticketMode
+          ? _self.ticketMode
+          : ticketMode // ignore: cast_nullable_to_non_nullable
+              as AddonTicketMode,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [CartAddon].
+extension CartAddonPatterns on CartAddon {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_CartAddon value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartAddon() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_CartAddon value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartAddon():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_CartAddon value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartAddon() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'parent_id') String parentId,
+            @JsonKey(name: 'group_id') String groupId,
+            @JsonKey(name: 'option_id') String optionId,
+            @JsonKey(name: 'per_unit') int perUnit,
+            @JsonKey(name: 'fixed_price') num? fixedPrice,
+            @JsonKey(
+                name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+            AddonTicketMode ticketMode)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartAddon() when $default != null:
+        return $default(_that.parentId, _that.groupId, _that.optionId,
+            _that.perUnit, _that.fixedPrice, _that.ticketMode);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'parent_id') String parentId,
+            @JsonKey(name: 'group_id') String groupId,
+            @JsonKey(name: 'option_id') String optionId,
+            @JsonKey(name: 'per_unit') int perUnit,
+            @JsonKey(name: 'fixed_price') num? fixedPrice,
+            @JsonKey(
+                name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+            AddonTicketMode ticketMode)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartAddon():
+        return $default(_that.parentId, _that.groupId, _that.optionId,
+            _that.perUnit, _that.fixedPrice, _that.ticketMode);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            @JsonKey(name: 'parent_id') String parentId,
+            @JsonKey(name: 'group_id') String groupId,
+            @JsonKey(name: 'option_id') String optionId,
+            @JsonKey(name: 'per_unit') int perUnit,
+            @JsonKey(name: 'fixed_price') num? fixedPrice,
+            @JsonKey(
+                name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+            AddonTicketMode ticketMode)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartAddon() when $default != null:
+        return $default(_that.parentId, _that.groupId, _that.optionId,
+            _that.perUnit, _that.fixedPrice, _that.ticketMode);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _CartAddon implements CartAddon {
+  const _CartAddon(
+      {@JsonKey(name: 'parent_id') required this.parentId,
+      @JsonKey(name: 'group_id') required this.groupId,
+      @JsonKey(name: 'option_id') required this.optionId,
+      @JsonKey(name: 'per_unit') required this.perUnit,
+      @JsonKey(name: 'fixed_price') this.fixedPrice,
+      @JsonKey(name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+      this.ticketMode = AddonTicketMode.menu});
+  factory _CartAddon.fromJson(Map<String, dynamic> json) =>
+      _$CartAddonFromJson(json);
+
+  /// The line id of its menu.
+  @override
+  @JsonKey(name: 'parent_id')
+  final String parentId;
+  @override
+  @JsonKey(name: 'group_id')
+  final String groupId;
+  @override
+  @JsonKey(name: 'option_id')
+  final String optionId;
+
+  /// How many of it one menu gets.
+  @override
+  @JsonKey(name: 'per_unit')
+  final int perUnit;
+
+  /// The option's special price, 0 included. Null: the add-on sells at its product's price.
+  @override
+  @JsonKey(name: 'fixed_price')
+  final num? fixedPrice;
+
+  /// The kitchen ticket it prints on: its menu's, or its own category's.
+  @override
+  @JsonKey(name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+  final AddonTicketMode ticketMode;
+
+  /// Create a copy of CartAddon
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$CartAddonCopyWith<_CartAddon> get copyWith =>
+      __$CartAddonCopyWithImpl<_CartAddon>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$CartAddonToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _CartAddon &&
+            (identical(other.parentId, parentId) ||
+                other.parentId == parentId) &&
+            (identical(other.groupId, groupId) || other.groupId == groupId) &&
+            (identical(other.optionId, optionId) ||
+                other.optionId == optionId) &&
+            (identical(other.perUnit, perUnit) || other.perUnit == perUnit) &&
+            (identical(other.fixedPrice, fixedPrice) ||
+                other.fixedPrice == fixedPrice) &&
+            (identical(other.ticketMode, ticketMode) ||
+                other.ticketMode == ticketMode));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, parentId, groupId, optionId, perUnit,
+        fixedPrice, ticketMode);
+  }
+
+  @override
+  String toString() {
+    return 'CartAddon(parentId: $parentId, groupId: $groupId, optionId: $optionId, perUnit: $perUnit, fixedPrice: $fixedPrice, ticketMode: $ticketMode)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$CartAddonCopyWith<$Res>
+    implements $CartAddonCopyWith<$Res> {
+  factory _$CartAddonCopyWith(
+          _CartAddon value, $Res Function(_CartAddon) _then) =
+      __$CartAddonCopyWithImpl;
+  @override
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'parent_id') String parentId,
+      @JsonKey(name: 'group_id') String groupId,
+      @JsonKey(name: 'option_id') String optionId,
+      @JsonKey(name: 'per_unit') int perUnit,
+      @JsonKey(name: 'fixed_price') num? fixedPrice,
+      @JsonKey(name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+      AddonTicketMode ticketMode});
+}
+
+/// @nodoc
+class __$CartAddonCopyWithImpl<$Res> implements _$CartAddonCopyWith<$Res> {
+  __$CartAddonCopyWithImpl(this._self, this._then);
+
+  final _CartAddon _self;
+  final $Res Function(_CartAddon) _then;
+
+  /// Create a copy of CartAddon
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? parentId = null,
+    Object? groupId = null,
+    Object? optionId = null,
+    Object? perUnit = null,
+    Object? fixedPrice = freezed,
+    Object? ticketMode = null,
+  }) {
+    return _then(_CartAddon(
+      parentId: null == parentId
+          ? _self.parentId
+          : parentId // ignore: cast_nullable_to_non_nullable
+              as String,
+      groupId: null == groupId
+          ? _self.groupId
+          : groupId // ignore: cast_nullable_to_non_nullable
+              as String,
+      optionId: null == optionId
+          ? _self.optionId
+          : optionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      perUnit: null == perUnit
+          ? _self.perUnit
+          : perUnit // ignore: cast_nullable_to_non_nullable
+              as int,
+      fixedPrice: freezed == fixedPrice
+          ? _self.fixedPrice
+          : fixedPrice // ignore: cast_nullable_to_non_nullable
+              as num?,
+      ticketMode: null == ticketMode
+          ? _self.ticketMode
+          : ticketMode // ignore: cast_nullable_to_non_nullable
+              as AddonTicketMode,
+    ));
+  }
+}
+
+/// @nodoc
+mixin _$CartMenuChoice {
+  @JsonKey(name: 'group_id')
+  String get groupId;
+  String get group;
+
+  /// Empty on a basket stored without it.
+  @JsonKey(name: 'option_id', defaultValue: '')
+  String get optionId;
+  String get name;
+
+  /// Per menu.
+  num get quantity;
+
+  /// Create a copy of CartMenuChoice
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $CartMenuChoiceCopyWith<CartMenuChoice> get copyWith =>
+      _$CartMenuChoiceCopyWithImpl<CartMenuChoice>(
+          this as CartMenuChoice, _$identity);
+
+  /// Serializes this CartMenuChoice to a JSON map.
+  Map<String, dynamic> toJson();
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as CartMenuChoice;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is CartMenuChoice &&
+            (identical(other.groupId, _this.groupId) ||
+                other.groupId == _this.groupId) &&
+            (identical(other.group, _this.group) ||
+                other.group == _this.group) &&
+            (identical(other.optionId, _this.optionId) ||
+                other.optionId == _this.optionId) &&
+            (identical(other.name, _this.name) || other.name == _this.name) &&
+            (identical(other.quantity, _this.quantity) ||
+                other.quantity == _this.quantity));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    final _this = this as CartMenuChoice;
+    return Object.hash(runtimeType, _this.groupId, _this.group, _this.optionId,
+        _this.name, _this.quantity);
+  }
+
+  @override
+  String toString() {
+    final _this = this as CartMenuChoice;
+    return 'CartMenuChoice(groupId: ${_this.groupId}, group: ${_this.group}, optionId: ${_this.optionId}, name: ${_this.name}, quantity: ${_this.quantity})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $CartMenuChoiceCopyWith<$Res> {
+  factory $CartMenuChoiceCopyWith(
+          CartMenuChoice value, $Res Function(CartMenuChoice) _then) =
+      _$CartMenuChoiceCopyWithImpl;
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'group_id') String groupId,
+      String group,
+      @JsonKey(name: 'option_id', defaultValue: '') String optionId,
+      String name,
+      num quantity});
+}
+
+/// @nodoc
+class _$CartMenuChoiceCopyWithImpl<$Res>
+    implements $CartMenuChoiceCopyWith<$Res> {
+  _$CartMenuChoiceCopyWithImpl(this._self, this._then);
+
+  final CartMenuChoice _self;
+  final $Res Function(CartMenuChoice) _then;
+
+  /// Create a copy of CartMenuChoice
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? groupId = null,
+    Object? group = null,
+    Object? optionId = null,
+    Object? name = null,
+    Object? quantity = null,
+  }) {
+    return _then(CartMenuChoice(
+      groupId: null == groupId
+          ? _self.groupId
+          : groupId // ignore: cast_nullable_to_non_nullable
+              as String,
+      group: null == group
+          ? _self.group
+          : group // ignore: cast_nullable_to_non_nullable
+              as String,
+      optionId: null == optionId
+          ? _self.optionId
+          : optionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      quantity: null == quantity
+          ? _self.quantity
+          : quantity // ignore: cast_nullable_to_non_nullable
+              as num,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [CartMenuChoice].
+extension CartMenuChoicePatterns on CartMenuChoice {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_CartMenuChoice value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartMenuChoice() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_CartMenuChoice value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartMenuChoice():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_CartMenuChoice value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartMenuChoice() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'group_id') String groupId,
+            String group,
+            @JsonKey(name: 'option_id', defaultValue: '') String optionId,
+            String name,
+            num quantity)?
+        $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartMenuChoice() when $default != null:
+        return $default(_that.groupId, _that.group, _that.optionId, _that.name,
+            _that.quantity);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(
+            @JsonKey(name: 'group_id') String groupId,
+            String group,
+            @JsonKey(name: 'option_id', defaultValue: '') String optionId,
+            String name,
+            num quantity)
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartMenuChoice():
+        return $default(_that.groupId, _that.group, _that.optionId, _that.name,
+            _that.quantity);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(
+            @JsonKey(name: 'group_id') String groupId,
+            String group,
+            @JsonKey(name: 'option_id', defaultValue: '') String optionId,
+            String name,
+            num quantity)?
+        $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartMenuChoice() when $default != null:
+        return $default(_that.groupId, _that.group, _that.optionId, _that.name,
+            _that.quantity);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _CartMenuChoice implements CartMenuChoice {
+  const _CartMenuChoice(
+      {@JsonKey(name: 'group_id') required this.groupId,
+      required this.group,
+      @JsonKey(name: 'option_id', defaultValue: '') required this.optionId,
+      required this.name,
+      required this.quantity});
+  factory _CartMenuChoice.fromJson(Map<String, dynamic> json) =>
+      _$CartMenuChoiceFromJson(json);
+
+  @override
+  @JsonKey(name: 'group_id')
+  final String groupId;
+  @override
+  final String group;
+
+  /// Empty on a basket stored without it.
+  @override
+  @JsonKey(name: 'option_id', defaultValue: '')
+  final String optionId;
+  @override
+  final String name;
+
+  /// Per menu.
+  @override
+  final num quantity;
+
+  /// Create a copy of CartMenuChoice
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$CartMenuChoiceCopyWith<_CartMenuChoice> get copyWith =>
+      __$CartMenuChoiceCopyWithImpl<_CartMenuChoice>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$CartMenuChoiceToJson(
+      this,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _CartMenuChoice &&
+            (identical(other.groupId, groupId) || other.groupId == groupId) &&
+            (identical(other.group, group) || other.group == group) &&
+            (identical(other.optionId, optionId) ||
+                other.optionId == optionId) &&
+            (identical(other.name, name) || other.name == name) &&
+            (identical(other.quantity, quantity) ||
+                other.quantity == quantity));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, groupId, group, optionId, name, quantity);
+  }
+
+  @override
+  String toString() {
+    return 'CartMenuChoice(groupId: $groupId, group: $group, optionId: $optionId, name: $name, quantity: $quantity)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$CartMenuChoiceCopyWith<$Res>
+    implements $CartMenuChoiceCopyWith<$Res> {
+  factory _$CartMenuChoiceCopyWith(
+          _CartMenuChoice value, $Res Function(_CartMenuChoice) _then) =
+      __$CartMenuChoiceCopyWithImpl;
+  @override
+  @useResult
+  $Res call(
+      {@JsonKey(name: 'group_id') String groupId,
+      String group,
+      @JsonKey(name: 'option_id', defaultValue: '') String optionId,
+      String name,
+      num quantity});
+}
+
+/// @nodoc
+class __$CartMenuChoiceCopyWithImpl<$Res>
+    implements _$CartMenuChoiceCopyWith<$Res> {
+  __$CartMenuChoiceCopyWithImpl(this._self, this._then);
+
+  final _CartMenuChoice _self;
+  final $Res Function(_CartMenuChoice) _then;
+
+  /// Create a copy of CartMenuChoice
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? groupId = null,
+    Object? group = null,
+    Object? optionId = null,
+    Object? name = null,
+    Object? quantity = null,
+  }) {
+    return _then(_CartMenuChoice(
+      groupId: null == groupId
+          ? _self.groupId
+          : groupId // ignore: cast_nullable_to_non_nullable
+              as String,
+      group: null == group
+          ? _self.group
+          : group // ignore: cast_nullable_to_non_nullable
+              as String,
+      optionId: null == optionId
+          ? _self.optionId
+          : optionId // ignore: cast_nullable_to_non_nullable
+              as String,
+      name: null == name
+          ? _self.name
+          : name // ignore: cast_nullable_to_non_nullable
+              as String,
+      quantity: null == quantity
+          ? _self.quantity
+          : quantity // ignore: cast_nullable_to_non_nullable
+              as num,
+    ));
+  }
+}
+
+/// @nodoc
 mixin _$CartLine {
   String get id;
   Product get product;
@@ -2146,6 +3037,13 @@ mixin _$CartLine {
   /// The numbers of a bundle's components, per component product id.
   Map<String, List<CartSerial>>? get componentSerials;
 
+  /// Set on an add-on: the menu it belongs to. Null on every other line, and on a line stored
+  /// before add-ons existed.
+  CartAddon? get addon;
+
+  /// The text choices of a menu. Null when none was picked.
+  List<CartMenuChoice>? get menuChoices;
+
   /// Create a copy of CartLine
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2194,38 +3092,45 @@ mixin _$CartLine {
             const DeepCollectionEquality()
                 .equals(other.bundleComponents, _this.bundleComponents) &&
             const DeepCollectionEquality()
-                .equals(other.componentSerials, _this.componentSerials));
+                .equals(other.componentSerials, _this.componentSerials) &&
+            (identical(other.addon, _this.addon) ||
+                other.addon == _this.addon) &&
+            const DeepCollectionEquality()
+                .equals(other.menuChoices, _this.menuChoices));
   }
 
   @override
   int get hashCode {
     final _this = this as CartLine;
-    return Object.hash(
-        runtimeType,
-        _this.id,
-        _this.product,
-        _this.qty,
-        _this.discountFormula,
-        _this.discountPercent,
-        _this.discountAmount,
-        _this.unitPrice,
-        _this.priceSource,
-        _this.initialDiscount,
-        _this.initialDiscountOverridden,
-        const DeepCollectionEquality().hash(_this.promotions),
-        _this.excludesHeaderDiscount,
-        _this.note,
-        _this.salesId,
-        _this.salesName,
-        const DeepCollectionEquality().hash(_this.serials),
-        const DeepCollectionEquality().hash(_this.bundleComponents),
-        const DeepCollectionEquality().hash(_this.componentSerials));
+    return Object.hashAll([
+      runtimeType,
+      _this.id,
+      _this.product,
+      _this.qty,
+      _this.discountFormula,
+      _this.discountPercent,
+      _this.discountAmount,
+      _this.unitPrice,
+      _this.priceSource,
+      _this.initialDiscount,
+      _this.initialDiscountOverridden,
+      const DeepCollectionEquality().hash(_this.promotions),
+      _this.excludesHeaderDiscount,
+      _this.note,
+      _this.salesId,
+      _this.salesName,
+      const DeepCollectionEquality().hash(_this.serials),
+      const DeepCollectionEquality().hash(_this.bundleComponents),
+      const DeepCollectionEquality().hash(_this.componentSerials),
+      _this.addon,
+      const DeepCollectionEquality().hash(_this.menuChoices)
+    ]);
   }
 
   @override
   String toString() {
     final _this = this as CartLine;
-    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note}, salesId: ${_this.salesId}, salesName: ${_this.salesName}, serials: ${_this.serials}, bundleComponents: ${_this.bundleComponents}, componentSerials: ${_this.componentSerials})';
+    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note}, salesId: ${_this.salesId}, salesName: ${_this.salesName}, serials: ${_this.serials}, bundleComponents: ${_this.bundleComponents}, componentSerials: ${_this.componentSerials}, addon: ${_this.addon}, menuChoices: ${_this.menuChoices})';
   }
 }
 
@@ -2252,10 +3157,13 @@ abstract mixin class $CartLineCopyWith<$Res> {
       String? salesName,
       List<CartSerial>? serials,
       List<BundleSerialComponent>? bundleComponents,
-      Map<String, List<CartSerial>>? componentSerials});
+      Map<String, List<CartSerial>>? componentSerials,
+      CartAddon? addon,
+      List<CartMenuChoice>? menuChoices});
 
   $ProductCopyWith<$Res> get product;
   $LineInitialDiscountCopyWith<$Res>? get initialDiscount;
+  $CartAddonCopyWith<$Res>? get addon;
 }
 
 /// @nodoc
@@ -2288,6 +3196,8 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
     Object? serials = freezed,
     Object? bundleComponents = freezed,
     Object? componentSerials = freezed,
+    Object? addon = freezed,
+    Object? menuChoices = freezed,
   }) {
     return _then(CartLine(
       id: null == id
@@ -2362,6 +3272,14 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
           ? _self.componentSerials
           : componentSerials // ignore: cast_nullable_to_non_nullable
               as Map<String, List<CartSerial>>?,
+      addon: freezed == addon
+          ? _self.addon
+          : addon // ignore: cast_nullable_to_non_nullable
+              as CartAddon?,
+      menuChoices: freezed == menuChoices
+          ? _self.menuChoices
+          : menuChoices // ignore: cast_nullable_to_non_nullable
+              as List<CartMenuChoice>?,
     ));
   }
 
@@ -2386,6 +3304,20 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
 
     return $LineInitialDiscountCopyWith<$Res>(_self.initialDiscount!, (value) {
       return _then(_self.copyWith(initialDiscount: value));
+    });
+  }
+
+  /// Create a copy of CartLine
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $CartAddonCopyWith<$Res>? get addon {
+    if (_self.addon == null) {
+      return null;
+    }
+
+    return $CartAddonCopyWith<$Res>(_self.addon!, (value) {
+      return _then(_self.copyWith(addon: value));
     });
   }
 }
@@ -2501,7 +3433,9 @@ extension CartLinePatterns on CartLine {
             String? salesName,
             List<CartSerial>? serials,
             List<BundleSerialComponent>? bundleComponents,
-            Map<String, List<CartSerial>>? componentSerials)?
+            Map<String, List<CartSerial>>? componentSerials,
+            CartAddon? addon,
+            List<CartMenuChoice>? menuChoices)?
         $default, {
     required TResult orElse(),
   }) {
@@ -2526,7 +3460,9 @@ extension CartLinePatterns on CartLine {
             _that.salesName,
             _that.serials,
             _that.bundleComponents,
-            _that.componentSerials);
+            _that.componentSerials,
+            _that.addon,
+            _that.menuChoices);
       case _:
         return orElse();
     }
@@ -2565,7 +3501,9 @@ extension CartLinePatterns on CartLine {
             String? salesName,
             List<CartSerial>? serials,
             List<BundleSerialComponent>? bundleComponents,
-            Map<String, List<CartSerial>>? componentSerials)
+            Map<String, List<CartSerial>>? componentSerials,
+            CartAddon? addon,
+            List<CartMenuChoice>? menuChoices)
         $default,
   ) {
     final _that = this;
@@ -2589,7 +3527,9 @@ extension CartLinePatterns on CartLine {
             _that.salesName,
             _that.serials,
             _that.bundleComponents,
-            _that.componentSerials);
+            _that.componentSerials,
+            _that.addon,
+            _that.menuChoices);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -2627,7 +3567,9 @@ extension CartLinePatterns on CartLine {
             String? salesName,
             List<CartSerial>? serials,
             List<BundleSerialComponent>? bundleComponents,
-            Map<String, List<CartSerial>>? componentSerials)?
+            Map<String, List<CartSerial>>? componentSerials,
+            CartAddon? addon,
+            List<CartMenuChoice>? menuChoices)?
         $default,
   ) {
     final _that = this;
@@ -2651,7 +3593,9 @@ extension CartLinePatterns on CartLine {
             _that.salesName,
             _that.serials,
             _that.bundleComponents,
-            _that.componentSerials);
+            _that.componentSerials,
+            _that.addon,
+            _that.menuChoices);
       case _:
         return null;
     }
@@ -2679,11 +3623,14 @@ class _CartLine implements CartLine {
       this.salesName,
       List<CartSerial>? serials,
       List<BundleSerialComponent>? bundleComponents,
-      Map<String, List<CartSerial>>? componentSerials})
+      Map<String, List<CartSerial>>? componentSerials,
+      this.addon,
+      List<CartMenuChoice>? menuChoices})
       : _promotions = promotions,
         _serials = serials,
         _bundleComponents = bundleComponents,
-        _componentSerials = componentSerials;
+        _componentSerials = componentSerials,
+        _menuChoices = menuChoices;
 
   @override
   final String id;
@@ -2789,6 +3736,24 @@ class _CartLine implements CartLine {
     return EqualUnmodifiableMapView(value);
   }
 
+  /// Set on an add-on: the menu it belongs to. Null on every other line, and on a line stored
+  /// before add-ons existed.
+  @override
+  final CartAddon? addon;
+
+  /// The text choices of a menu. Null when none was picked.
+  final List<CartMenuChoice>? _menuChoices;
+
+  /// The text choices of a menu. Null when none was picked.
+  @override
+  List<CartMenuChoice>? get menuChoices {
+    final value = _menuChoices;
+    if (value == null) return null;
+    if (_menuChoices is EqualUnmodifiableListView) return _menuChoices;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
   /// Create a copy of CartLine
   /// with the given fields replaced by the non-null parameter values.
   @override
@@ -2832,36 +3797,42 @@ class _CartLine implements CartLine {
             const DeepCollectionEquality()
                 .equals(other.bundleComponents, _bundleComponents) &&
             const DeepCollectionEquality()
-                .equals(other.componentSerials, _componentSerials));
+                .equals(other.componentSerials, _componentSerials) &&
+            (identical(other.addon, addon) || other.addon == addon) &&
+            const DeepCollectionEquality()
+                .equals(other.menuChoices, _menuChoices));
   }
 
   @override
   int get hashCode {
-    return Object.hash(
-        runtimeType,
-        id,
-        product,
-        qty,
-        discountFormula,
-        discountPercent,
-        discountAmount,
-        unitPrice,
-        priceSource,
-        initialDiscount,
-        initialDiscountOverridden,
-        const DeepCollectionEquality().hash(_promotions),
-        excludesHeaderDiscount,
-        note,
-        salesId,
-        salesName,
-        const DeepCollectionEquality().hash(_serials),
-        const DeepCollectionEquality().hash(_bundleComponents),
-        const DeepCollectionEquality().hash(_componentSerials));
+    return Object.hashAll([
+      runtimeType,
+      id,
+      product,
+      qty,
+      discountFormula,
+      discountPercent,
+      discountAmount,
+      unitPrice,
+      priceSource,
+      initialDiscount,
+      initialDiscountOverridden,
+      const DeepCollectionEquality().hash(_promotions),
+      excludesHeaderDiscount,
+      note,
+      salesId,
+      salesName,
+      const DeepCollectionEquality().hash(_serials),
+      const DeepCollectionEquality().hash(_bundleComponents),
+      const DeepCollectionEquality().hash(_componentSerials),
+      addon,
+      const DeepCollectionEquality().hash(_menuChoices)
+    ]);
   }
 
   @override
   String toString() {
-    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note, salesId: $salesId, salesName: $salesName, serials: $serials, bundleComponents: $bundleComponents, componentSerials: $componentSerials)';
+    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note, salesId: $salesId, salesName: $salesName, serials: $serials, bundleComponents: $bundleComponents, componentSerials: $componentSerials, addon: $addon, menuChoices: $menuChoices)';
   }
 }
 
@@ -2890,12 +3861,16 @@ abstract mixin class _$CartLineCopyWith<$Res>
       String? salesName,
       List<CartSerial>? serials,
       List<BundleSerialComponent>? bundleComponents,
-      Map<String, List<CartSerial>>? componentSerials});
+      Map<String, List<CartSerial>>? componentSerials,
+      CartAddon? addon,
+      List<CartMenuChoice>? menuChoices});
 
   @override
   $ProductCopyWith<$Res> get product;
   @override
   $LineInitialDiscountCopyWith<$Res>? get initialDiscount;
+  @override
+  $CartAddonCopyWith<$Res>? get addon;
 }
 
 /// @nodoc
@@ -2928,6 +3903,8 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
     Object? serials = freezed,
     Object? bundleComponents = freezed,
     Object? componentSerials = freezed,
+    Object? addon = freezed,
+    Object? menuChoices = freezed,
   }) {
     return _then(_CartLine(
       id: null == id
@@ -3002,6 +3979,14 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
           ? _self._componentSerials
           : componentSerials // ignore: cast_nullable_to_non_nullable
               as Map<String, List<CartSerial>>?,
+      addon: freezed == addon
+          ? _self.addon
+          : addon // ignore: cast_nullable_to_non_nullable
+              as CartAddon?,
+      menuChoices: freezed == menuChoices
+          ? _self._menuChoices
+          : menuChoices // ignore: cast_nullable_to_non_nullable
+              as List<CartMenuChoice>?,
     ));
   }
 
@@ -3026,6 +4011,20 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
 
     return $LineInitialDiscountCopyWith<$Res>(_self.initialDiscount!, (value) {
       return _then(_self.copyWith(initialDiscount: value));
+    });
+  }
+
+  /// Create a copy of CartLine
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $CartAddonCopyWith<$Res>? get addon {
+    if (_self.addon == null) {
+      return null;
+    }
+
+    return $CartAddonCopyWith<$Res>(_self.addon!, (value) {
+      return _then(_self.copyWith(addon: value));
     });
   }
 }

@@ -8,6 +8,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
@@ -36,6 +37,7 @@ import 'package:pos/screens/till/sales_picker_sheet.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
 import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
+import 'package:pos/till/menu_options.dart' show menuChoiceText;
 import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
@@ -132,6 +134,7 @@ class CartPane extends StatelessWidget {
     this.onPrintBill,
     this.permissions = PromotionPermissions.none,
     this.serial,
+    this.menuOptions,
     this.payBlockedReason,
     this.salesOn,
     this.salesPicker,
@@ -158,6 +161,9 @@ class CartPane extends StatelessWidget {
   /// number dialog through [CartSerialSupport.onOpen]; an IMEI line's quantity follows its IMEIs.
   /// Null, the add-on is off: the lines show no numbers and the stepper is free.
   final CartSerialSupport? serial;
+
+  /// "Ubah pilihan" on the menus it applies to. Null, no line offers it: nothing was synced.
+  final CartMenuOptions? menuOptions;
 
   /// Why Pay is closed (numbers missing or too many on a line). Shown above the action row, and
   /// Pay is drawn disabled while it is set. The till works it out (`serialPayGate`); the pane only
@@ -206,6 +212,9 @@ class CartPane extends StatelessWidget {
       ]),
       builder: (context, _) {
         final lines = cart.lines;
+        // One tile per menu; its add-ons are drawn inside it.
+        final menus = menuLines(lines);
+        final addons = addonsByMenu(lines);
         final salesBill = salesOn?.value ?? false
             ? billSalesOf(detail.detail)
             : null;
@@ -260,10 +269,12 @@ class CartPane extends StatelessWidget {
                   ? _Empty()
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: lines.length,
+                      itemCount: menus.length,
                       itemBuilder: (context, i) => CartLineTile(
-                        key: ValueKey(lines[i].id),
-                        line: lines[i],
+                        key: ValueKey(menus[i].id),
+                        line: menus[i],
+                        addons: addons[menus[i].id] ?? const [],
+                        menuOptions: menuOptions,
                         cart: cart,
                         permissions: permissions,
                         serial: serial,
@@ -632,6 +643,8 @@ class CartLineTile extends StatelessWidget {
     super.key,
     required this.line,
     required this.cart,
+    this.addons = const [],
+    this.menuOptions,
     this.permissions = PromotionPermissions.none,
     this.serial,
     this.salesOn,
@@ -641,6 +654,10 @@ class CartLineTile extends StatelessWidget {
 
   final CartLine line;
   final CartController cart;
+
+  /// What the menu was ordered with, in cart order.
+  final List<CartLine> addons;
+  final CartMenuOptions? menuOptions;
   final PromotionPermissions permissions;
   final CartSerialSupport? serial;
 
@@ -660,14 +677,10 @@ class CartLineTile extends StatelessWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
-    final primary = Theme.of(context).colorScheme.primary;
     final name = line.product.name;
     // The unit price the line is sold at: an adjustment's when one applies.
     final price = linePrice(line);
     final muted = theme.bodySmall!.copyWith(color: pn.inkMuted);
-    final rows = lineDiscountRows(line);
-    final discount = rows != null ? null : _plainDiscount(line);
-    final exclusive = exclusivePromotion(line);
     // Before tax, as the web's `lineTotal`: the tax is its own row below.
     final total = calcLineTotal(toCartMathLine(line));
     // An IMEI is a unit: the quantity follows the IMEIs, and minus only takes off a unit that has
@@ -708,33 +721,24 @@ class CartLineTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: muted,
               ),
-            if (discount != null)
-              Text(
-                l10n.tillLineDiscountValue(discount),
-                style: theme.bodySmall!.copyWith(color: primary),
-              ),
-            // Each promotion by name, the starting discount by where it came from, then the
-            // cashier's own step: what the receipt will print, never the formula.
-            for (final row in rows ?? const <ReceiptDiscountRow>[])
-              if (row.amount > 0)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        receiptDiscountRowLabel(row, receiptLabels(l10n)),
-                        style: theme.bodySmall!.copyWith(color: primary),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    MoneyText(
-                      '-${formatCurrency(row.amount)}',
-                      style: theme.bodySmall!.copyWith(color: primary),
-                    ),
-                  ],
+            ..._discountTexts(context, line),
+            // What the menu was ordered with. Its quantity and its removal are the menu's, so an
+            // add-on only has its discount here.
+            for (final choice in line.menuChoices ?? const <CartMenuChoice>[])
+              Padding(
+                padding: const EdgeInsets.only(left: 12, top: 2),
+                child: Text(
+                  '- ${menuChoiceText(choice.name, choice.quantity)}',
+                  style: muted,
                 ),
-            if (exclusive != null)
-              Text(l10n.tillPromoExclusiveLocked(exclusive.name), style: muted),
+              ),
+            for (final addon in addons)
+              _AddonRow(line: addon, cart: cart, permissions: permissions),
+            if (menuOptions case final options? when options.canEdit(line))
+              _MenuOptionsButton(
+                line: line,
+                onOpen: () => options.onEdit(line.id),
+              ),
             // The numbers of the line, one tap from the number dialog: the whole row is the
             // target, as tall as the buttons below it.
             for (final row in numberRows)
@@ -795,20 +799,166 @@ class CartLineTile extends StatelessWidget {
       ),
     );
   }
+}
 
-  // The discount of a line without pricing parts, as it has always been shown.
-  static String? _plainDiscount(CartLine line) {
-    final formula = line.discountFormula;
-    if (formula != null && formula.isNotEmpty) {
-      return readableDiscountFormula(formula);
-    }
-    final percent = line.discountPercent;
-    final amount = line.discountAmount;
-    if (amount != null && amount > 0) return formatCurrency(amount);
-    if (percent != null && percent > 0) {
-      return '${formatDiscountPercent(percent)}%';
-    }
-    return null;
+// The discount of a line without pricing parts, as it has always been shown.
+String? _plainDiscount(CartLine line) {
+  final formula = line.discountFormula;
+  if (formula != null && formula.isNotEmpty) {
+    return readableDiscountFormula(formula);
+  }
+  final percent = line.discountPercent;
+  final amount = line.discountAmount;
+  if (amount != null && amount > 0) return formatCurrency(amount);
+  if (percent != null && percent > 0) {
+    return '${formatDiscountPercent(percent)}%';
+  }
+  return null;
+}
+
+/// What is taken off [line], under its name: each promotion, the starting discount by where it came
+/// from, then the cashier's own step (what the receipt will print, never the formula), and the
+/// promotion that keeps the others off. The same for a menu and for an add-on under it.
+List<Widget> _discountTexts(BuildContext context, CartLine line) {
+  final l10n = L10n.of(context);
+  final theme = Theme.of(context).textTheme;
+  final style = theme.bodySmall!.copyWith(
+    color: Theme.of(context).colorScheme.primary,
+  );
+  final rows = lineDiscountRows(line);
+  final discount = rows != null ? null : _plainDiscount(line);
+  final exclusive = exclusivePromotion(line);
+  return [
+    if (discount != null)
+      Text(l10n.tillLineDiscountValue(discount), style: style),
+    for (final row in rows ?? const <ReceiptDiscountRow>[])
+      if (row.amount > 0)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                receiptDiscountRowLabel(row, receiptLabels(l10n)),
+                style: style,
+              ),
+            ),
+            const SizedBox(width: 8),
+            MoneyText('-${formatCurrency(row.amount)}', style: style),
+          ],
+        ),
+    if (exclusive != null)
+      Text(
+        l10n.tillPromoExclusiveLocked(exclusive.name),
+        style: theme.bodySmall!.copyWith(color: context.pn.inkMuted),
+      ),
+  ];
+}
+
+/// What the pane needs to offer "Ubah pilihan"; absent while no add-on list was synced.
+class CartMenuOptions {
+  const CartMenuOptions({required this.canEdit, required this.onEdit});
+
+  final bool Function(CartLine line) canEdit;
+  final void Function(String lineId) onEdit;
+}
+
+/// One add-on under its menu: how many, its name, what it comes to, and its own discount.
+class _AddonRow extends StatelessWidget {
+  const _AddonRow({
+    required this.line,
+    required this.cart,
+    required this.permissions,
+  });
+
+  final CartLine line;
+  final CartController cart;
+  final PromotionPermissions permissions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final free = linePrice(line) == 0;
+    return Padding(
+      key: Key('cart-addon-${line.id}'),
+      padding: const EdgeInsets.only(left: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: PnTouch.min),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '+ ${line.qty}x ${line.product.name}',
+                    style: theme.bodyMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                MoneyText(
+                  free
+                      ? l10n.menuOptionsFree
+                      : formatCurrency(calcLineTotal(toCartMathLine(line))),
+                  style: theme.bodyMedium,
+                ),
+                // Nothing to take off a free one; the empty slot keeps the amounts in line.
+                if (free)
+                  const SizedBox(width: PnTouch.min)
+                else
+                  _DiscountButton(
+                    line: line,
+                    cart: cart,
+                    permissions: permissions,
+                  ),
+              ],
+            ),
+          ),
+          ..._discountTexts(context, line),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Ubah pilihan", as a full-width target like the row of numbers under it.
+class _MenuOptionsButton extends StatelessWidget {
+  const _MenuOptionsButton({required this.line, required this.onOpen});
+
+  final CartLine line;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Semantics(
+      button: true,
+      label: l10n.menuOptionsEdit(line.product.name),
+      excludeSemantics: true,
+      child: InkWell(
+        key: Key('menu-options-open-${line.id}'),
+        onTap: onOpen,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: PnTouch.min),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.menuOptionsEditShort,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 16, color: context.pn.inkMuted),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -941,7 +1091,7 @@ class _SerialRowButton extends StatelessWidget {
 List<ReceiptDiscountRow>? lineDiscountRows(CartLine line) {
   if (!hasPricingParts(line)) return null;
   return posReceiptLines(
-    invoiceItems: [invoiceItemOf(cartReceiptItem(line))],
+    invoiceItems: invoiceItemsOf([cartReceiptItem(line)]),
     fallbackName: '',
   ).first.discountRows;
 }
@@ -1018,14 +1168,21 @@ class _DiscountButton extends StatelessWidget {
     final l10n = L10n.of(context);
     final mark = lineDiscountMark(cart.promotionOffers, line);
     final exclusive = exclusivePromotion(line);
+    final state = switch ((mark.inUse, mark.offer)) {
+      (true, true) => l10n.tillLineDiscountInUsePromoAvailable,
+      (true, false) => l10n.tillLineDiscountInUse,
+      (false, true) => l10n.tillLineDiscountPromoAvailable,
+      (false, false) => null,
+    };
+    final name = line.product.name;
     final tooltip = exclusive != null
         ? l10n.tillPromoExclusiveLocked(exclusive.name)
-        : switch ((mark.inUse, mark.offer)) {
-            (true, true) => l10n.tillLineDiscountInUsePromoAvailable,
-            (true, false) => l10n.tillLineDiscountInUse,
-            (false, true) => l10n.tillLineDiscountPromoAvailable,
-            (false, false) => l10n.tillLineDiscountFor(line.product.name),
-          };
+        : state == null
+        ? l10n.tillLineDiscountFor(name)
+        // An add-on's button names it, or two of them under one menu read alike.
+        : isAddonLine(line)
+        ? l10n.addonDiscountEdit(state, name)
+        : state;
     final locked = exclusive != null && !permissions.canOverridePromotion;
     return CartMark(
       shown: mark.shown,

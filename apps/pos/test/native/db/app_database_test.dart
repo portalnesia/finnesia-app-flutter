@@ -22,7 +22,10 @@ import 'package:pos/native/serial/serial_cache_sqlite.dart';
 import 'package:pos/native/serial/serial_warning_sqlite.dart';
 import 'package:pos/native/till_cache/till_cache_sqlite.dart';
 import 'package:pn_pos/src/pos_till_cache.dart';
+import 'package:pos/native/menu_options/menu_options_cache_sqlite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../support/menu_options.dart';
 
 // Where the database file goes, and that what is written to it is still there when it is opened
 // again, which SQLite in memory cannot show.
@@ -164,7 +167,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 7);
+      expect(await after.getVersion(), 8);
       expect(
         await _tableNames(after),
         containsAll(['serial_cache', 'pos_serial_warnings']),
@@ -185,7 +188,7 @@ void main() {
 
         final after = await reopen();
 
-        expect(await after.getVersion(), 7);
+        expect(await after.getVersion(), 8);
         expect(await after.query('held_orders'), hasLength(1));
         expect(
           await _tableNames(after),
@@ -265,7 +268,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 7);
+      expect(await after.getVersion(), 8);
       expect(await _tableNames(after), contains('payment_method_cache'));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -293,7 +296,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 7);
+      expect(await after.getVersion(), 8);
       expect(await _tableNames(after), contains('payment_method_cache'));
     });
 
@@ -368,7 +371,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 7);
+      expect(await after.getVersion(), 8);
       expect(await _tableNames(after), contains('till_cache'));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -413,7 +416,7 @@ void main() {
 
         final after = await reopen();
 
-        expect(await after.getVersion(), 7);
+        expect(await after.getVersion(), 8);
         expect(await after.query('held_orders'), hasLength(1));
         expect(
           await _tableNames(after),
@@ -497,7 +500,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 7);
+      expect(await after.getVersion(), 8);
       expect(await _tableNames(after), contains('shift_gate_cache'));
       final sale = (await after.query('pending_sales')).single;
       expect(sale['shift_id'], 's_1');
@@ -529,7 +532,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 7);
+      expect(await after.getVersion(), 8);
       expect(await after.query('held_orders'), hasLength(1));
       expect(
         await _tableNames(after),
@@ -552,7 +555,7 @@ void main() {
     );
   });
 
-  group('the upgrade to version 7 (activity link warnings)', () {
+  group('the upgrade to version 7 (the add-on groups)', () {
     Future<Database> reopen() async {
       final after = await openAppDatabase(
         factory: databaseFactoryFfi,
@@ -562,8 +565,8 @@ void main() {
       return after;
     }
 
-    test('a version 6 file keeps its baskets, queue and warnings, and takes an '
-        'activity link warning', () async {
+    test('a version 6 file keeps its baskets and its queue as they were, and '
+        'gains the cache', () async {
       final before = await databaseFactoryFfi.openDatabase(
         '${support.path}/finnesia_pos.db',
         options: OpenDatabaseOptions(
@@ -573,7 +576,91 @@ void main() {
             await SqlitePendingSaleStore.createTable(db);
             await SqlitePricingCacheStore.createTable(db);
             await SqliteSerialCacheStore.createTable(db);
-            // As version 6 shipped it, spelled out so this stays the old shape.
+            await SqliteSerialWarningStore.createTable(db);
+            await SqlitePaymentMethodCacheStore.createTable(db);
+            await SqliteTillCacheStore.createTable(db);
+            await SqliteTillCacheStore.createShiftTable(db);
+          },
+        ),
+      );
+      // As version 6 wrote them: no line knows an add-on.
+      await before.insert('held_orders', {
+        'id': 'h1',
+        'label': 'Meja 1',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-12-20T03:00:00.000Z',
+        'lines': '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi","unit_id":"u1"},"qty":2,"note":"panas"}]}',
+      });
+      const payload =
+          '{"outlet_id":"out_1","transaction_date":"2026-12-20","items":'
+          '[{"product_id":"p1","unit_id":"u1","quantity":1,"price":15000}],'
+          '"payments":[{"method":"CASH","amount":15000}]}';
+      await before.insert('pending_sales', {
+        'client_ref': 'ref_1',
+        'company_id': 'co_1',
+        'outlet_id': 'out_1',
+        'cashier_id': 'u_1',
+        'status': 'pending',
+        'paid_at': '2026-12-20T03:00:00.000Z',
+        'created_at': '2026-12-20T03:00:00.000Z',
+        'payload': payload,
+        'receipt': '{}',
+      });
+      await before.close();
+
+      final after = await reopen();
+
+      expect(await after.getVersion(), 8);
+      final basket = (await SqliteHoldOrderStore(
+        () async => after,
+      ).readAll()).single;
+      expect(basket.lines.single.qty, 2);
+      expect(basket.lines.single.note, 'panas');
+      expect(basket.lines.single.addon, isNull);
+      expect((await after.query('pending_sales')).single['payload'], payload);
+      final cache = SqliteMenuOptionsCacheStore(() async => after);
+      await cache.write('co_1', 'out_1', menuOptions);
+      expect(await cache.read('co_1', 'out_1'), menuOptions);
+    });
+
+    test(
+      'opening an upgraded file again does not fail or empty the cache',
+      () async {
+        final first = await reopen();
+        await SqliteMenuOptionsCacheStore(() async => first)
+            .write('co_1', 'out_1', menuOptions);
+        await first.close();
+
+        final again = await reopen();
+
+        expect(await again.query('menu_options_cache'), hasLength(1));
+      },
+    );
+  });
+
+  group('the upgrade to version 8 (activity link warnings)', () {
+    Future<Database> reopen() async {
+      final after = await openAppDatabase(
+        factory: databaseFactoryFfi,
+        supportDirectory: () async => support,
+      );
+      addTearDown(after.close);
+      return after;
+    }
+
+    test('a version 7 file keeps its baskets, queue, warnings and add-on groups, '
+        'and takes an activity link warning', () async {
+      final before = await databaseFactoryFfi.openDatabase(
+        '${support.path}/finnesia_pos.db',
+        options: OpenDatabaseOptions(
+          version: 7,
+          onCreate: (db, _) async {
+            await SqliteHoldOrderStore.createTable(db);
+            await SqlitePendingSaleStore.createTable(db);
+            await SqlitePricingCacheStore.createTable(db);
+            await SqliteSerialCacheStore.createTable(db);
+            // As version 7 shipped it, spelled out so this stays the old shape.
             await db.execute('''
               CREATE TABLE pos_serial_warnings (
                 position INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -590,6 +677,7 @@ void main() {
             await SqlitePaymentMethodCacheStore.createTable(db);
             await SqliteTillCacheStore.createTable(db);
             await SqliteTillCacheStore.createShiftTable(db);
+            await SqliteMenuOptionsCacheStore.createTable(db);
           },
         ),
       );
@@ -620,15 +708,22 @@ void main() {
         'item_names': '["Ponsel"]',
         'warnings': '[{"line_no":1,"product_id":"p1","number":"N1","code":"serial_not_available"}]',
       });
+      await SqliteMenuOptionsCacheStore(() async => before)
+          .write('co_1', 'out_1', menuOptions);
       await before.close();
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 7);
+      expect(await after.getVersion(), 8);
       expect(await after.query('held_orders'), hasLength(1));
       expect(
         (await after.query('pending_sales')).single['payload'],
         '{"payments":[]}',
+      );
+      expect(
+        await SqliteMenuOptionsCacheStore(() async => after)
+            .read('co_1', 'out_1'),
+        menuOptions,
       );
       final store = SqliteSerialWarningStore(() async => after);
       final old = (await store.readAll('co_1')).single;
@@ -642,6 +737,28 @@ void main() {
       await store.put(linkOnly);
       expect(await store.readAll('co_1'), [old, linkOnly]);
     });
+
+    test(
+      'a file an older app opened in between can be upgraded again',
+      () async {
+        final first = await reopen();
+        await SqliteMenuOptionsCacheStore(() async => first)
+            .write('co_1', 'out_1', menuOptions);
+        await first.close();
+        // The release before this one: no downgrade step, so only the version goes back.
+        final older = await databaseFactoryFfi.openDatabase(
+          '${support.path}/finnesia_pos.db',
+          options: OpenDatabaseOptions(version: 7),
+        );
+        expect(await older.getVersion(), 7);
+        await older.close();
+
+        final again = await reopen();
+
+        expect(await again.getVersion(), 8);
+        expect(await again.query('menu_options_cache'), hasLength(1));
+      },
+    );
 
     test(
       'a new file and one upgraded from version 1 have the same column',
@@ -687,6 +804,7 @@ void main() {
           'pos_serial_warnings',
           'payment_method_cache',
           'till_cache',
+          'menu_options_cache',
         ]),
       );
     });
@@ -891,7 +1009,7 @@ void main() {
         );
         addTearDown(after.close);
 
-        expect(await after.getVersion(), 7);
+        expect(await after.getVersion(), 8);
         expect(await _tableNames(after), isNot(contains('pending_sales')));
         expect(await _tableNames(after), contains('pricing_cache'));
         expect(await _tableNames(after), contains('serial_cache'));

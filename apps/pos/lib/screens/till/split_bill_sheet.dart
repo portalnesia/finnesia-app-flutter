@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/pos.dart';
@@ -122,10 +123,12 @@ class _SplitBillSheetState extends State<SplitBillSheet> {
                   style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
                 ),
               ),
-              for (final line in widget.lines)
+              // Menus are picked; what they were ordered with goes along.
+              for (final line in menuLines(widget.lines))
                 LineQtyPicker(
                   keyPrefix: 'split',
                   line: line,
+                  addons: addonsOf(widget.lines, line.id),
                   qty: _selection[line.id] ?? 0,
                   onChanged: (qty) => _set(line, qty),
                   pickedSerials: _picked.picks[line.id] ?? const [],

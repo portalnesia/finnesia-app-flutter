@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/permission_viewer.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_bill.dart';
 import 'package:pn_pos/src/pos_bundle_recipe.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
@@ -24,6 +25,8 @@ import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_cache.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_pos/src/pos_variant.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
@@ -57,6 +60,7 @@ import 'package:pos/screens/till/activity_picker_sheet.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/held_orders_sheet.dart';
 import 'package:pos/screens/till/hold_dialogs.dart';
+import 'package:pos/screens/till/menu_options_sheet.dart';
 import 'package:pos/screens/till/move_lines_sheet.dart';
 import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
@@ -70,6 +74,8 @@ import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/cart_parking.dart';
 import 'package:pos/till/catalog_controller.dart';
 import 'package:pos/till/hold_controller.dart';
+import 'package:pos/till/menu_options.dart';
+import 'package:pos/till/menu_options_sync.dart';
 import 'package:pos/till/pricing_sync.dart';
 import 'package:pos/till/quick_create_access.dart';
 import 'package:pos/till/sales_commission_feature.dart';
@@ -80,7 +86,7 @@ import 'package:pos/till/till_copy.dart';
 import 'package:pos/till/till_refresh.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 import 'package:pos/session/profile.dart';
-import 'package:pos/state/loadable.dart' show isServerOrNetworkFailure;
+import 'package:pos/state/loadable.dart' show Ready, isServerOrNetworkFailure;
 import 'package:intl/intl.dart' show DateFormat;
 
 /// S5: where the cashier sells. Signed-in cashiers land here, with no home screen in between
@@ -126,6 +132,7 @@ class _TillScreenState extends State<TillScreen> {
   HoldController? _hold;
   QuickCreateAccess? _access;
   PricingSync? _pricingSync;
+  MenuOptionsSync? _menuSync;
   SerialSync? _serialSync;
   QueueSync? _queueSync;
   TillCopy? _copy;
@@ -219,6 +226,7 @@ class _TillScreenState extends State<TillScreen> {
     );
     _cart = cart;
     _startPricing(services, cart, outletId);
+    _startMenuOptions(services, outletId);
     _startSerials(services, outletId);
     // The payment buttons, read when the prices are: the stored list at once, then the server's.
     // Not awaited, and never throws for a failed read: the payment screen offers the stored list,
@@ -390,6 +398,15 @@ class _TillScreenState extends State<TillScreen> {
             return sync.lastFailure;
           }),
         ),
+        (
+          l10n.tillRefreshPartMenuOptions,
+          _readPart(() async {
+            final sync = _menuSync;
+            if (sync == null) return null;
+            await sync.sync();
+            return sync.lastFailure;
+          }),
+        ),
         (l10n.tillRefreshPartSettings, settings),
         (
           l10n.tillRefreshPartCustomers,
@@ -479,6 +496,24 @@ class _TillScreenState extends State<TillScreen> {
     _refreshSerials();
     unawaited(_visits?.refreshCount());
     unawaited(_catalog?.refreshStock());
+  }
+
+  /// Keeps the add-on groups current, and the products that offer them. Nothing runs when the app
+  /// was booted without a store: every product is then rung up with one tap, as it is while
+  /// nothing was synced.
+  void _startMenuOptions(AppServices services, String outletId) {
+    final store = services.menuOptionsCacheStore;
+    if (store == null) return;
+    final client = services.client;
+    final sync = MenuOptionsSync(
+      store: store,
+      companyId: services.session.current?.companyId ?? '',
+      outletId: outletId,
+      fetch: () => PosApi.menuOptions(client, query: {'outlet_id': outletId}),
+    );
+    _menuSync = sync;
+    // Not awaited: the stored list, then the answer, reach the till when they arrive.
+    sync.start();
   }
 
   /// Keeps the serial and production numbers on hand current and the cart filling and checking
@@ -616,6 +651,7 @@ class _TillScreenState extends State<TillScreen> {
     _copy?.close();
     _pricingSync?.dispose();
     _queueSync?.salesSent.removeListener(_onSalesSent);
+    _menuSync?.dispose();
     _serialSync?.dispose();
     _detail?.removeListener(_applyDetail);
     HardwareKeyboard.instance.removeHandler(_onKey);
@@ -838,10 +874,111 @@ class _TillScreenState extends State<TillScreen> {
     _report(L10n.of(context).quickProductAdded(created.name));
   }
 
+  /// Every way a product is rung up comes through here (a tap, a scan, the search field, a product
+  /// just added), so a menu with add-on groups always asks for them first.
+  ///
+  /// The row of a variant group is no product to sell: the panel picks one of its variants, unless
+  /// there is only one.
+  void _add(Product picked) {
+    final variants = variantsOf(picked);
+    final product = variants.length == 1 ? variants.single : picked;
+    if (variants.length <= 1 && _menuGroupsOf(product.id).isEmpty) {
+      return _ringUp(product);
+    }
+    unawaited(_pickMenu(product));
+  }
+
+  List<AddonGroup> _menuGroupsOf(String productId) =>
+      menuOptionGroups(_menuSync?.options, productId);
+
+  /// Opens the options panel on [product]. [edit] is the menu in the cart it changes.
+  ///
+  /// The scanner is off while it is open: this screen is not the one in front ([_onKey]).
+  Future<MenuOptionsOrder?> _openMenuOptions(
+    Product product, {
+    MenuOptionsEdit? edit,
+  }) {
+    final stock = _catalog!.stock.state;
+    return showMenuOptionsSheet(
+      context,
+      product: product,
+      groupsOf: _menuGroupsOf,
+      products: _menuSync?.options?.products ?? const [],
+      stock: stock is Ready<Map<String, num>> ? stock.data : null,
+      pricing: _cart!.gridPricing,
+      edit: edit,
+    );
+  }
+
+  /// Asks what the menu [picked] is ordered with and rings it up, then asks for its numbers the
+  /// way a tap does, on the very line it landed on. [serial] is the number that was scanned to
+  /// ring it up.
+  Future<void> _pickMenu(Product picked, {CartSerial? serial}) async {
+    final order = await _openMenuOptions(picked);
+    if (order == null || !mounted) return;
+    final product = order.product;
+    final cart = _cart!;
+    final sync = _serialSync;
+    final on = sync != null && sync.enabled;
+    final known = on && product.type == ProductType.bundle
+        ? readBundleComponents(sync.recipes, product.id)
+        : null;
+    final lineId = cart.addMenu(
+      product,
+      order.selection,
+      qty: order.qty,
+      note: order.note,
+      serial: serial,
+      bundleComponents: known,
+    );
+    HapticFeedback.lightImpact();
+    if (!on) return;
+    if (productTracking(product) == SerialTracking.unique) {
+      final line = cart.inputLines.where((l) => l.id == lineId).firstOrNull;
+      if (line != null && serialsFilled(line.serials) < line.qty) {
+        unawaited(_openSerial(lineId));
+      }
+    } else if (product.type == ProductType.bundle) {
+      if (known == null) {
+        unawaited(_ringBundle(product, lineId: lineId));
+      } else if (known.isNotEmpty) {
+        _openBundleComponent(product.id, lineId: lineId);
+      }
+    }
+  }
+
+  /// "Ubah pilihan" on the menu [lineId] of the cart.
+  Future<void> _changeMenu(String lineId) async {
+    final cart = _cart!;
+    final line = cart.lines.where((l) => l.id == lineId).firstOrNull;
+    if (line == null) return;
+    final current = currentPicks(
+      _menuGroupsOf(line.product.id),
+      cart.lines,
+      lineId,
+    );
+    final order = await _openMenuOptions(
+      line.product,
+      edit: (picks: current.picks, gone: current.gone, qty: line.qty),
+    );
+    if (order == null || !mounted) return;
+    cart.changeMenu(lineId, order.selection);
+  }
+
+  /// Without a synced list nothing can be said about what a menu offers, so nothing is changed.
+  CartMenuOptions? get _menuOptions {
+    final options = _menuSync?.options;
+    if (options == null) return null;
+    return CartMenuOptions(
+      canEdit: (line) => canEditMenuOptions(options, _cart!.lines, line),
+      onEdit: _changeMenu,
+    );
+  }
+
   /// Rings [product] up. With the serial add-on on, a phone opens its IMEI dialog (it is sold by
   /// its IMEI), and a bundle opens the first of its numbered components still short of numbers
   /// (`pos-cart-page.tsx` `addProduct`). A production-number line fills itself in the cart.
-  void _add(Product product) {
+  void _ringUp(Product product) {
     final sync = _serialSync;
     final on = sync != null && sync.enabled;
     final known = on && product.type == ProductType.bundle
@@ -852,7 +989,12 @@ class _TillScreenState extends State<TillScreen> {
     if (!on) return;
     if (productTracking(product) == SerialTracking.unique) {
       final line = serialView(_cart!.inputLines.toList())
-          .where((l) => l.product.id == product.id && (l.note ?? '').isEmpty)
+          .where(
+            (l) =>
+                l.product.id == product.id &&
+                !isAddonLine(l) &&
+                (l.note ?? '').isEmpty,
+          )
           .firstOrNull;
       if (line != null) unawaited(_openSerial(line.id));
     } else if (product.type == ProductType.bundle) {
@@ -865,8 +1007,9 @@ class _TillScreenState extends State<TillScreen> {
   }
 
   /// A bundle rung up before the serial sync knew its recipe: read from the bundle itself, online
-  /// only (`loadBundleComponents`). Offline the line stays and the cashier is told.
-  Future<void> _ringBundle(Product product) async {
+  /// only (`loadBundleComponents`). Offline the line stays and the cashier is told. [lineId] is the
+  /// line it landed on, when the caller knows it.
+  Future<void> _ringBundle(Product product, {String? lineId}) async {
     final sync = _serialSync!;
     final client = AppScope.of(context).client;
     final components = await loadBundleComponents(
@@ -880,17 +1023,23 @@ class _TillScreenState extends State<TillScreen> {
       return;
     }
     _cart!.attachComponents(product.id, components);
-    if (components.isNotEmpty) _openBundleComponent(product.id);
+    if (components.isNotEmpty) {
+      _openBundleComponent(product.id, lineId: lineId);
+    }
   }
 
-  /// Opens the first numbered component of the bundle [productId] that still needs numbers.
-  void _openBundleComponent(String productId) {
+  /// Opens the first numbered component of the bundle [productId] that still needs numbers: of the
+  /// line [lineId] when it is known, else of the product's line without a note.
+  void _openBundleComponent(String productId, {String? lineId}) {
     final bundle = _cart!.inputLines
         .where(
           (l) =>
-              l.product.id == productId &&
               numberedBundle(l) &&
-              (l.note ?? '').isEmpty,
+              (lineId != null
+                  ? l.id == lineId
+                  : l.product.id == productId &&
+                        !isAddonLine(l) &&
+                        (l.note ?? '').isEmpty),
         )
         .firstOrNull;
     if (bundle == null) return;
@@ -1224,11 +1373,16 @@ class _TillScreenState extends State<TillScreen> {
       }
     }
     if (found.isEmpty || !mounted) return found.isNotEmpty;
-    final lines = _cart!.inputLines.toList();
+    final cart = _cart!;
+    final lines = cart.inputLines.toList();
     // The same number on two products: the one already in the cart is the one being sold.
     final hit =
         found
-            .where((n) => lines.any((l) => l.product.id == n.productId))
+            .where(
+              (n) => lines.any(
+                (l) => l.product.id == n.productId && !isAddonLine(l),
+              ),
+            )
             .firstOrNull ??
         found.first;
     var product = _knownProduct(hit.productId);
@@ -1257,13 +1411,24 @@ class _TillScreenState extends State<TillScreen> {
     );
     // An IMEI inside a bundle on this cart counts as taken too.
     final inBundles = takenSerials(
-      serialView(_cart!.inputLines.where(numberedBundle).toList()),
+      serialView(cart.inputLines.where(numberedBundle).toList()),
     );
-    final result = _cart!.addSerial(
-      product,
-      serial,
-      taken: [..._hold!.takenSerials, ...inBundles],
-    );
+    final taken = [..._hold!.takenSerials, ...inBundles];
+    if (_menuGroupsOf(product.id).isNotEmpty) {
+      // A number that rings up one more menu asks for its options too; one for a unit already in
+      // the cart only fills that unit in, and a refused one is told below.
+      final tried = addSerialToCart(
+        cart.inputLines.toList(),
+        product,
+        serial,
+        taken: taken,
+      );
+      if (tried is AddSerialOk && cartItemCount(tried.lines) > cart.itemCount) {
+        unawaited(_pickMenu(product, serial: serial));
+        return true;
+      }
+    }
+    final result = cart.addSerial(product, serial, taken: taken);
     switch (result) {
       case AddSerialOk():
         HapticFeedback.lightImpact();
@@ -1284,10 +1449,12 @@ class _TillScreenState extends State<TillScreen> {
   /// its product up without a request, and offline at all.
   Product? _knownProduct(String productId) =>
       _cart!.inputLines
-          .where((l) => l.product.id == productId)
+          .where((l) => l.product.id == productId && !isAddonLine(l))
           .firstOrNull
           ?.product ??
-      _catalog!.sellable.where((p) => p.id == productId).firstOrNull;
+      sellableRows(_catalog!.sellable)
+          .where((p) => p.id == productId)
+          .firstOrNull;
 
   Duration _now() => widget.clock?.call() ?? _stopwatch.elapsed;
 
@@ -1394,8 +1561,8 @@ class _TillScreenState extends State<TillScreen> {
               _CartColumn(
                 width: context.windowClass == WindowClass.wide ? 440 : 380,
                 child: ListenableBuilder(
-                  // The numbers and the gate follow the cart and the serial sync.
-                  listenable: Listenable.merge([cart, _serialSync]),
+                  // The numbers, the gate and "Ubah pilihan" follow the cart and the syncs.
+                  listenable: Listenable.merge([cart, _serialSync, _menuSync]),
                   builder: (context, _) => CartPane(
                     cart: cart,
                     detail: detail,
@@ -1406,6 +1573,7 @@ class _TillScreenState extends State<TillScreen> {
                     onMove: _moveLines,
                     onPrintBill: _printBill,
                     serial: _serialSupport,
+                    menuOptions: _menuOptions,
                     salesOn: _salesFeature?.isOn,
                     salesPicker: _salesPicker,
                     visits: _visits,
@@ -1429,8 +1597,9 @@ class _TillScreenState extends State<TillScreen> {
                 onSplit: _split,
                 onMove: _moveLines,
                 onPrintBill: _printBill,
-                serialChanges: _serialSync,
+                syncChanges: Listenable.merge([_serialSync, _menuSync]),
                 serial: () => _serialSupport,
+                menuOptions: () => _menuOptions,
                 salesOn: _salesFeature?.isOn,
                 salesPicker: _salesPicker,
                 visits: _visits,
@@ -1811,19 +1980,22 @@ class _SummaryBar extends StatelessWidget {
     required this.onMove,
     required this.onPrintBill,
     required this.access,
-    required this.serialChanges,
+    required this.syncChanges,
     required this.serial,
+    required this.menuOptions,
     required this.payBlockedReason,
     this.salesOn,
     this.salesPicker,
     this.visits,
   });
 
-  /// The serial sync, when there is one: the sheet's rows of numbers and the Pay gate follow it.
-  final Listenable? serialChanges;
+  /// The syncs the sheet follows while it is open: the rows of numbers and the Pay gate the serial
+  /// one, "Ubah pilihan" the add-on one.
+  final Listenable syncChanges;
 
   /// Read live inside the sheet, like [access]: the add-on and the gate change while it is open.
   final CartSerialSupport? Function() serial;
+  final CartMenuOptions? Function() menuOptions;
   final String? Function() payBlockedReason;
 
   /// The sales commission add-on and its picker, for the cart sheet this bar opens.
@@ -1859,7 +2031,7 @@ class _SummaryBar extends StatelessWidget {
             context,
             heightFactor: 0.85,
             builder: (sheetContext) => ListenableBuilder(
-              listenable: Listenable.merge([cart, serialChanges]),
+              listenable: Listenable.merge([cart, syncChanges]),
               builder: (sheetContext, _) => CartPane(
                 cart: cart,
                 detail: detail,
@@ -1868,6 +2040,7 @@ class _SummaryBar extends StatelessWidget {
                 onSplit: onSplit,
                 onPrintBill: onPrintBill,
                 serial: serial(),
+                menuOptions: menuOptions(),
                 salesOn: salesOn,
                 salesPicker: salesPicker,
                 visits: visits,

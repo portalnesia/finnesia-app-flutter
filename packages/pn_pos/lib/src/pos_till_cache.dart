@@ -23,6 +23,8 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/product.dart';
 
+import 'pos_variant.dart';
+
 part 'pos_till_cache.freezed.dart';
 
 /// One kept part, and when it was read from the server.
@@ -40,7 +42,8 @@ abstract class TillCache with _$TillCache {
   const factory TillCache({
     TillCachePart<List<Category>>? categories,
 
-    /// Up to 500 sellable products, read apart from the grid: no search, no category.
+    /// Up to 500 rows of what is sold, read apart from the grid: no search, no category. A variant
+    /// group is one row (`pos_variant.dart`); a copy from before variants has none.
     TillCachePart<List<Product>>? products,
     TillCachePart<Map<String, num>>? stock,
 
@@ -174,6 +177,9 @@ bool canSellFromKeptShift(
 /// the name, the sku or the barcode (ignoring case), and [categoryId] as the product's category
 /// or that category's parent (the strip offers top-level categories).
 ///
+/// A card of variants is kept when one of its variants matches both, as on the server: its group's
+/// name counts for each of them, so typing the name on the card finds it.
+///
 /// The copy holds up to 500 sellable products (one read of its own, apart from the grid), so
 /// offline this finds the whole catalogue of nearly every shop, though not of the largest.
 List<Product> filterCachedProducts(
@@ -184,9 +190,16 @@ List<Product> filterCachedProducts(
   final wanted = query.trim().toLowerCase();
   return [
     for (final product in products)
-      if (_inCategory(product, categoryId) && _matches(product, wanted))
-        product,
+      if (_isWanted(product, wanted, categoryId)) product,
   ];
+}
+
+bool _isWanted(Product row, String wanted, String? categoryId) {
+  final byGroup =
+      isVariantCard(row) && _contains(row.variantGroup?.name, wanted);
+  return sellableRows([row]).any(
+    (p) => _inCategory(p, categoryId) && (byGroup || _matches(p, wanted)),
+  );
 }
 
 bool _inCategory(Product product, String? categoryId) {

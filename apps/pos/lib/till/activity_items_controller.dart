@@ -25,6 +25,9 @@ const activityScheduleFeature = 'feat_activity_schedule';
 /// The button is offered while the company has the add-on, unless the server answers that it is
 /// off. A read that fails keeps what was shown, or what [copy] kept from an earlier day when
 /// nothing was read yet, so an offline till keeps its button and the picker says why it is empty.
+///
+/// The add-on is older than this list, so a server can have the one without the other. Such a
+/// server shows no button, and each refresh asks again: it appears once the server is updated.
 class ActivityItemsController extends ChangeNotifier {
   ActivityItemsController({
     required this.api,
@@ -49,11 +52,14 @@ class ActivityItemsController extends ChangeNotifier {
   /// The server has answered once, so what was kept before it has nothing left to say.
   bool _answered = false;
   bool _serverOff = false;
+
+  /// The server is from before the list of visits.
+  bool _missing = false;
   int _unpaidCount = 0;
   int _reads = 0;
   bool _disposed = false;
 
-  bool get isOn => _addOn && !_serverOff && outletId.isNotEmpty;
+  bool get isOn => _addOn && !_serverOff && !_missing && outletId.isNotEmpty;
   int get unpaidCount => isOn ? _unpaidCount : 0;
 
   String get _today {
@@ -63,24 +69,28 @@ class ActivityItemsController extends ChangeNotifier {
   }
 
   /// Reads the add-on, then the unpaid count. Never fails for a read without an answer.
+  ///
+  /// The button waits for both, so it does not flash up on a server that has no list of visits.
   Future<void> refresh() async {
     if (!_answered) unawaited(_showKept());
     try {
       final features = await loadFeatures();
       if (_disposed) return;
-      final at = now();
       _answered = true;
-      _addOn =
+      final on =
           findCompanyFeature(features, activityScheduleFeature) != null &&
-          isFeatureActive(features, activityScheduleFeature, now: at);
-      if (copy case final copy?) unawaited(copy.keep(activitySchedule: _addOn));
+          isFeatureActive(features, activityScheduleFeature, now: now());
+      if (on) await _count();
+      if (_disposed) return;
+      _addOn = on;
+      if (copy case final copy?) {
+        unawaited(copy.keep(activitySchedule: on && !_missing));
+      }
       notifyListeners();
     } on Object catch (error) {
       if (error is! TransportException && error is! ApiError) rethrow;
       if (!_answered) await _showKept();
-      return;
     }
-    await refreshCount();
   }
 
   Future<void> _showKept() async {
@@ -93,7 +103,12 @@ class ActivityItemsController extends ChangeNotifier {
   /// Reads the unpaid count again, for a sale that may have paid a visit. One row is enough: the
   /// count comes with the page.
   Future<void> refreshCount() async {
-    if (_disposed || !_addOn || outletId.isEmpty) return;
+    if (_disposed || !_addOn || _missing) return;
+    await _count();
+  }
+
+  Future<void> _count() async {
+    if (outletId.isEmpty) return;
     try {
       await _read({'page_size': 1});
     } on Object catch (error) {
@@ -112,13 +127,23 @@ class ActivityItemsController extends ChangeNotifier {
     String? cursor,
   }) async {
     final read = ++_reads;
-    final page = await PosApi.activityItems(
-      api,
-      cursor: cursor,
-      query: {'outlet_id': outletId, 'date': _today, ...query},
-    );
+    final ActivityItemPage page;
+    try {
+      page = await PosApi.activityItems(
+        api,
+        cursor: cursor,
+        query: {'outlet_id': outletId, 'date': _today, ...query},
+      );
+    } on ApiError catch (error) {
+      if (!_disposed && read == _reads && ApiError.isEndpointMissing(error)) {
+        _missing = true;
+        notifyListeners();
+      }
+      rethrow;
+    }
     // An older read that arrives late must not undo a newer count.
     if (!_disposed && read == _reads) {
+      _missing = false;
       _serverOff = !page.enabled;
       _unpaidCount = page.unpaidCount;
       notifyListeners();

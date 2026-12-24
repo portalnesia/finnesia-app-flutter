@@ -8,10 +8,12 @@
 import 'dart:math' show max, min;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 
+import 'pos_addon.dart';
 import 'pos_bundle_serial.dart';
 import 'pos_serial.dart';
 import 'price_resolver.dart';
@@ -109,6 +111,55 @@ abstract class AppliedTransactionPromo with _$AppliedTransactionPromo {
       _$AppliedTransactionPromoFromJson(json);
 }
 
+/// What makes a line an add-on of a menu; the rules it lives by are in `pos_addon.dart`.
+///
+/// JSON because a held basket keeps it. A ticket mode this build does not know reads as the menu's
+/// ticket, so a basket a newer build held still opens.
+@freezed
+abstract class CartAddon with _$CartAddon {
+  const factory CartAddon({
+    /// The line id of its menu.
+    @JsonKey(name: 'parent_id') required String parentId,
+    @JsonKey(name: 'group_id') required String groupId,
+    @JsonKey(name: 'option_id') required String optionId,
+
+    /// How many of it one menu gets.
+    @JsonKey(name: 'per_unit') required int perUnit,
+
+    /// The option's special price, 0 included. Null: the add-on sells at its product's price.
+    @JsonKey(name: 'fixed_price') num? fixedPrice,
+
+    /// The kitchen ticket it prints on: its menu's, or its own category's.
+    @JsonKey(name: 'ticket_mode', unknownEnumValue: AddonTicketMode.menu)
+    @Default(AddonTicketMode.menu)
+    AddonTicketMode ticketMode,
+  }) = _CartAddon;
+
+  factory CartAddon.fromJson(Map<String, dynamic> json) =>
+      _$CartAddonFromJson(json);
+}
+
+/// A choice of a menu with no price and no stock ("Tidak pedas"), named as it was when picked.
+///
+/// JSON because a held basket keeps it.
+@freezed
+abstract class CartMenuChoice with _$CartMenuChoice {
+  const factory CartMenuChoice({
+    @JsonKey(name: 'group_id') required String groupId,
+    required String group,
+
+    /// Empty on a basket stored without it.
+    @JsonKey(name: 'option_id', defaultValue: '') required String optionId,
+    required String name,
+
+    /// Per menu.
+    required num quantity,
+  }) = _CartMenuChoice;
+
+  factory CartMenuChoice.fromJson(Map<String, dynamic> json) =>
+      _$CartMenuChoiceFromJson(json);
+}
+
 /// One row of the cart the cashier is building.
 ///
 /// Ported from `CartLine` in `finnesia-monorepo/packages/shared/src/pos/pos-cart.ts`.
@@ -172,6 +223,13 @@ abstract class CartLine with _$CartLine {
 
     /// The numbers of a bundle's components, per component product id.
     Map<String, List<CartSerial>>? componentSerials,
+
+    /// Set on an add-on: the menu it belongs to. Null on every other line, and on a line stored
+    /// before add-ons existed.
+    CartAddon? addon,
+
+    /// The text choices of a menu. Null when none was picked.
+    List<CartMenuChoice>? menuChoices,
   }) = _CartLine;
 }
 
@@ -187,18 +245,25 @@ String? normalizeNote(String? value) {
   return trimmed.isEmpty ? null : trimmed;
 }
 
-/// Sets or clears a row's note.
+/// Sets or clears a row's note. An add-on takes none: the note is the menu's.
 List<CartLine> setLineNote(List<CartLine> lines, String lineId, String? note) {
   final next = normalizeNote(note);
   return [
     for (final line in lines)
-      if (line.id == lineId) line.copyWith(note: next) else line,
+      if (line.id == lineId && !isAddonLine(line))
+        line.copyWith(note: next)
+      else
+        line,
   ];
 }
 
+// The line a change to the whole menu is asked for: an add-on answers to its menu's id only.
+String _menuId(CartLine line) => line.addon?.parentId ?? line.id;
+
 /// Sets a row's own salesperson, or clears it when [id] is null or `''`, so the line
 /// follows the bill's salesperson again. An empty name behind a real id clears the name
-/// too: a stale name must never sit next to a different salesperson's id.
+/// too: a stale name must never sit next to a different salesperson's id. The add-ons of a menu
+/// are booked to the same person, and have none of their own.
 ///
 /// Ported from `setLineSales` in `pos-cart.ts` @ 7b014eb6, where `''` is falsy.
 List<CartLine> setLineSales(
@@ -210,7 +275,7 @@ List<CartLine> setLineSales(
   final hasId = id != null && id.isNotEmpty;
   return [
     for (final line in lines)
-      if (line.id == lineId)
+      if (_menuId(line) == lineId)
         line.copyWith(
           salesId: hasId ? id : null,
           salesName: hasId && name != null && name.isNotEmpty ? name : null,
@@ -242,11 +307,16 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
   // A tap only ever lands on a line that carries no note. A noted line is a specific
   // order ("tidak pedas"); folding a plain tap into it would hand the kitchen the wrong
   // dish. The same goes for a line with its own salesperson: a plain tap belongs to the
-  // bill's, so it opens a line instead. `''` counts as no salesperson (JS falsy).
+  // bill's, so it opens a line instead. `''` counts as no salesperson (JS falsy). An add-on
+  // belongs to its menu, and a menu with add-ons or text choices is not the plain one tapped.
+  final withAddons = addonsByMenu(lines);
   final existing = lines
       .where(
         (l) =>
             l.product.id == product.id &&
+            !isAddonLine(l) &&
+            (l.menuChoices ?? const []).isEmpty &&
+            !withAddons.containsKey(l.id) &&
             l.note == null &&
             (l.salesId == null || l.salesId!.isEmpty),
       )
@@ -277,12 +347,17 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
 /// that goes down gives up units from its last lot first, and never ends with more lot units than
 /// units. A bundle's components follow the bundles: fewer bundles keep only the numbers that
 /// still fit.
+///
+/// The add-ons of a menu follow it; an add-on has no quantity of its own to set.
 List<CartLine> setLineQty(List<CartLine> lines, String lineId, num qty) {
   final safe = qty.isFinite ? max(1, qty.floor()) : 1;
-  return [
+  return followMenus([
     for (final line in lines)
-      if (line.id == lineId) _withQty(line, safe) else line,
-  ];
+      if (line.id == lineId && !isAddonLine(line))
+        _withQty(line, safe)
+      else
+        line,
+  ]);
 }
 
 CartLine _withQty(CartLine line, num qty) {
@@ -342,7 +417,7 @@ List<CartLine> setLineSerials(
     }
     out.add(l.copyWith(qty: qty, serials: [...serials]));
   }
-  return out;
+  return followMenus(out);
 }
 
 /// Whether a line went through pricing or promotions. Such a line is handled by its parts (the
@@ -355,11 +430,15 @@ bool hasPricingParts(CartLine line) =>
     line.promotions != null ||
     line.excludesHeaderDiscount != null;
 
-/// The price a line is sold at: the one the synced adjustments resolved, else the product's own.
-num linePrice(CartLine line) => line.unitPrice ?? line.product.sellPrice ?? 0;
+/// The price a line is sold at: an add-on's special price (0 included), else the one the synced
+/// adjustments resolved, else the product's own.
+num linePrice(CartLine line) =>
+    line.addon?.fixedPrice ?? line.unitPrice ?? line.product.sellPrice ?? 0;
 
+/// Takes a row out, with its add-ons. An add-on does not go on its own: it is changed with its
+/// menu's picks (`replaceMenuSelection`).
 List<CartLine> removeLine(List<CartLine> lines, String lineId) =>
-    lines.where((l) => l.id != lineId).toList();
+    lines.where((l) => _menuId(l) != lineId).toList();
 
 /// Finds a product by an exact sku or barcode match.
 ///

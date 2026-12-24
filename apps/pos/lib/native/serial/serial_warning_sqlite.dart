@@ -37,10 +37,18 @@ class SqliteSerialWarningStore implements SerialWarningStore {
     )
   ''');
 
-  /// Called by `openAppDatabase` after [createTable] on create, and on the upgrade to version 7.
+  /// Called by `openAppDatabase` after [createTable] on create, and on the upgrade to version 8.
   /// Null on a sale that kept its activity link or never had one.
-  static Future<void> addActivityLinkColumn(DatabaseExecutor db) =>
-      db.execute('ALTER TABLE $_table ADD COLUMN activity_link_warning TEXT');
+  ///
+  /// Nothing when the column is there: an older app opened in between lowers the version of the file
+  /// and leaves the column, and a failed upgrade would lock the held orders and the queue away.
+  static Future<void> addActivityLinkColumn(DatabaseExecutor db) async {
+    final columns = await db.rawQuery('PRAGMA table_info($_table)');
+    if (columns.any((c) => c['name'] == 'activity_link_warning')) return;
+    await db.execute(
+      'ALTER TABLE $_table ADD COLUMN activity_link_warning TEXT',
+    );
+  }
 
   /// A row that cannot be read is left out and the rest returned; an unreadable database reads as
   /// empty (the port's contract).

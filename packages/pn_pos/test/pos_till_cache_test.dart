@@ -7,6 +7,7 @@
 
 import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_pos/src/pos_till_cache_fake.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
@@ -87,6 +88,62 @@ void main() {
         ),
         [kopi, teh],
       );
+    });
+
+    // A copy is kept with one row per variant group, and searched the way the server searches it.
+    group('a card of variants', () {
+      const small = Product(
+        id: 'v_s',
+        name: 'Latte Small',
+        sku: 'LT-S',
+        unitId: 'u',
+        categoryId: 'cat_drink',
+      );
+      const large = Product(
+        id: 'v_l',
+        name: 'Latte Large',
+        barcode: '777',
+        unitId: 'u',
+        categoryId: 'cat_promo',
+      );
+      final card = small.copyWith(
+        variantGroup: const VariantGroupRef(id: 'vg', name: 'Es Kopi Gayo'),
+        variants: const [small, large],
+      );
+      final all = [teh, card];
+
+      test('is found by its name and by any of its variants', () {
+        expect(filterCachedProducts(all, query: 'gayo'), [card]);
+        expect(filterCachedProducts(all, query: 'large'), [card]);
+        expect(filterCachedProducts(all, query: 'lt-s'), [card]);
+        expect(filterCachedProducts(all, query: '777'), [card]);
+        expect(filterCachedProducts(all, query: 'sabun'), isEmpty);
+      });
+
+      test('is in the category of any of its variants', () {
+        expect(filterCachedProducts(all, categoryId: 'cat_promo'), [card]);
+        expect(filterCachedProducts(all, categoryId: 'cat_drink'), all);
+        expect(filterCachedProducts(all, categoryId: 'cat_food'), isEmpty);
+      });
+
+      test('needs one variant that has both, unless the name matches', () {
+        List<Product> found(String query) => filterCachedProducts(
+              all,
+              query: query,
+              categoryId: 'cat_promo',
+            );
+        expect(found('large'), [card]);
+        expect(found('small'), isEmpty);
+        expect(found('gayo'), [card]);
+      });
+
+      test('a variant that is not sold does not find it', () {
+        final row = card.copyWith(
+          variants: [small, large.copyWith(isActive: false)],
+        );
+        expect(filterCachedProducts([row], query: 'large'), isEmpty);
+        expect(filterCachedProducts([row], query: 'small'), [row]);
+      });
     });
   });
 

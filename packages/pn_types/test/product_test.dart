@@ -302,6 +302,58 @@ void main() {
       });
     });
 
+    group('variants', () {
+      const row = """
+        {"id":"p_s","name":"Kopi Small","unit_id":"u","variant_group_id":"vg",
+         "variant_values":["Small","Hot"],"variant_sort":1,
+         "variant_group":{"id":"vg","name":"Kopi","image":null,
+           "options":[{"name":"Ukuran","values":["Small","Large"]},
+                      {"name":"Suhu","values":["Hot","Ice"]}]},
+         "variants":[
+           {"id":"p_s","name":"Kopi Small","unit_id":"u","sell_price":18000,
+            "variant_group_id":"vg","variant_values":["Small","Hot"]},
+           {"id":"p_l","name":"Kopi Large","unit_id":"u","sell_price":25000,
+            "variant_group_id":"vg","variant_values":["Large","Ice"]}]}""";
+
+      test('reads a row that stands for its group', () {
+        final p = parse(row);
+
+        expect(p.variantGroupId, 'vg');
+        expect(p.variantValues, ['Small', 'Hot']);
+        expect(p.variantGroup!.name, 'Kopi');
+        expect(p.variantGroup!.image, isNull);
+        expect(p.variantGroup!.options.map((o) => o.name), ['Ukuran', 'Suhu']);
+        expect(p.variantGroup!.options.last.values, ['Hot', 'Ice']);
+        expect(p.variants!.map((v) => v.id), ['p_s', 'p_l']);
+        expect(p.variants!.last.sellPrice, 25000);
+        expect(p.variants!.last.variants, isNull);
+      });
+
+      test('goes through the offline copy as text unchanged', () {
+        final p = parse(row);
+
+        expect(
+          Product.fromJson(jsonDecode(jsonEncode(p)) as Map<String, dynamic>),
+          p,
+        );
+      });
+
+      // Held baskets, the queue and the copy of a shop without variants must read the same in an
+      // older build and byte for byte in this one.
+      test('writes no key of them for an ordinary product', () {
+        const none = '{"id":"p","name":"n","unit_id":"u"}';
+        const nulled =
+            '{"id":"p","name":"n","unit_id":"u","variant_group":null,'
+            '"variants":null,"variant_group_id":null,"variant_values":null}';
+
+        expect(parse(nulled), parse(none));
+        expect(
+          parse(nulled).toJson().keys.where((k) => k.startsWith('variant')),
+          isEmpty,
+        );
+      });
+    });
+
     test('reads a product without those fields as no pricing data', () {
       final p = parse('{"id":"p1","name":"Kopi","unit_id":"u1"}');
       expect(p.categoryId, isNull);

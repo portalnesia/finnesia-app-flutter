@@ -330,6 +330,31 @@ void main() {
     });
   });
 
+  // A server older than the app has no such address; the app then hides the feature.
+  group('isEndpointMissing', () {
+    bool missing(int status, [String? key]) => ApiError.isEndpointMissing(
+      ApiError(
+        'x',
+        status: status,
+        errorData: ApiErrorTypes(key: key),
+      ),
+    );
+
+    test('is true for an unknown address, or one with another method', () {
+      expect(missing(404, 'endpoint_not_found'), isTrue);
+      expect(missing(405, 'endpoint_not_found'), isTrue);
+      // A proxy in front of the server words no key.
+      expect(missing(404), isTrue);
+    });
+
+    test('is false for a missing record and for any other refusal', () {
+      expect(missing(404, 'outlet_not_found'), isFalse);
+      expect(missing(403), isFalse);
+      expect(missing(500), isFalse);
+      expect(ApiError.isEndpointMissing(Exception('x')), isFalse);
+    });
+  });
+
   group('parseRetryAfter', () {
     test('reads delta-seconds from a 429', () {
       expect(parseRetryAfter(status: 429, header: '30'), 30);

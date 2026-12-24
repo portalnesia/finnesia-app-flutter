@@ -12,15 +12,19 @@ import 'package:pn_pos/src/pos_pending_sale_fake.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_sync.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_warning.dart';
 import 'package:pn_pos/src/pos_serial_warning_fake.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_types/src/tenant.dart';
 import 'package:test/test.dart';
+
+import 'pizza_cart.dart';
 
 // The queue entry, the two pure functions that read it, and the store it lives behind.
 //
@@ -147,6 +151,68 @@ PendingSale sale({
     );
 
 void main() {
+  group('a queued sale with add-ons', () {
+    PendingSale stored(PendingSale entry) => PendingSale.fromJson(
+          jsonDecode(jsonEncode(entry.toJson())) as Map<String, dynamic>,
+        );
+    PendingSale queued(List<CartLine> lines) => buildPendingSale(
+          clientRef: 'REF',
+          companyId: 'comp_1',
+          outletId: 'out_1',
+          cashierId: 'user_1',
+          shiftId: null,
+          transactionDate: '2026-12-23',
+          lines: lines,
+          payments: const [POSTenderDTO(method: 'CASH', amount: 264000)],
+          discountAmount: 0,
+          now: DateTime.utc(2026, 12, 23),
+        );
+
+    test('is sent and printed as it was rung up', () {
+      final entry = stored(queued(pizzas));
+      expect(entry, queued(pizzas));
+      final items = toCheckoutPayload(entry).items;
+      expect(
+        items.map((i) => i.parentLineNo),
+        [null, 1, null, 3, null, 5, null],
+      );
+      expect(
+        [items[1].addonTicketMode, items[3].addonTicketMode],
+        [AddonTicketMode.menu, AddonTicketMode.ownCategory],
+      );
+      expect(items[0].menuChoices, const [
+        MenuChoice(
+          group: 'Pedas',
+          name: 'Tidak pedas',
+          quantity: 1,
+          optionId: 'x',
+        ),
+        MenuChoice(group: 'Es', name: 'Es batu', quantity: 2, optionId: 'y'),
+      ]);
+      final printed = posReceiptLines(
+        invoiceItems: invoiceItemsOf(entry.receipt.items),
+        fallbackName: 'Barang',
+      );
+      expect(
+        [for (final l in printed) (l.id, l.isAddon)],
+        [for (final l in pizzas) (l.id, l.addon != null)],
+      );
+    });
+
+    test('without them it is stored with none of their keys', () {
+      final json = jsonEncode(queued([pizzas.last]).toJson());
+      for (final key in [
+        'parent_line_no',
+        'parent_item_id',
+        'line_order',
+        'addon_ticket_mode',
+        'menu_choices',
+      ]) {
+        expect(json, isNot(contains(key)));
+      }
+    });
+  });
+
   test('pending shift scope accepts only per-cashier complete IDs', () {
     expect(pendingShiftScope(OutletShiftMode.perCashier, 's', 'c'),
         const PendingShiftScope(shiftId: 's', cashierId: 'c'));

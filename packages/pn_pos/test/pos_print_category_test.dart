@@ -9,8 +9,11 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_types/src/category.dart';
+import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
+
+import 'pizza_cart.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-print-category.test.ts`.
 // Inputs and expectations are copied unchanged; only the syntax changed
@@ -91,7 +94,7 @@ void main() {
   group('receiptLinesWithCategory', () {
     test('maps a posted sale line to its top-level category', () {
       final lines = receiptLinesWithCategory(
-        invoiceItems: [
+        invoiceItems: InvoiceItems.plain([
           (
             id: 'it1',
             productName: 'Es Teh',
@@ -112,7 +115,7 @@ void main() {
             initialDiscountLabel: null,
             serials: null,
           ),
-        ],
+        ]),
         fallbackName: 'Produk',
         uncategorizedLabel: 'Tanpa Kategori',
       );
@@ -145,7 +148,7 @@ void main() {
 
   group('groupByCategory', () {
     test('groups in first-seen order, not alphabetically', () {
-      final groups = groupByCategory(const [
+      final groups = groupByCategory(TicketLines.plain(const [
         (
           id: 'l1',
           name: 'Es Teh',
@@ -170,7 +173,7 @@ void main() {
           categoryName: 'Minuman',
           note: null,
         ),
-      ]);
+      ]));
       expect(
           groups.map((g) => g.name).toList(), equals(['Minuman', 'Makanan']));
       expect(groups[0].lines, hasLength(2));
@@ -178,7 +181,144 @@ void main() {
     });
 
     test('returns nothing for an empty ticket', () {
-      expect(groupByCategory(const []), isEmpty);
+      expect(groupByCategory(TicketLines.plain(const [])), isEmpty);
+    });
+  });
+
+  // KONTRAK-TAHAP1 K7: the same tickets from the cart, a queued sale and a posted one.
+  group('add-ons on kitchen lines', () {
+    List<Object?> told(TicketLines lines) => [
+          for (final g in groupByCategory(lines))
+            for (final l in g.lines)
+              (
+                g.name,
+                l.name,
+                l.quantity,
+                [
+                  for (final c in g.lines.extrasOf(l).choices)
+                    (c.name, c.quantity),
+                ].toString(),
+                g.lines.extrasOf(l).children.toString(),
+                g.lines.extrasOf(l).forMenu,
+              ),
+        ];
+    TicketLines fromSale(List<SalesInvoiceItem> items) =>
+        receiptLinesWithCategory(
+          invoiceItems: invoiceItemsOf(items),
+          fallbackName: 'Produk',
+          uncategorizedLabel: 'Tanpa Kategori',
+        );
+    final sale = pizzas.map(cartReceiptItem).toList();
+    const pizza = 'Margherita Pizza';
+    const expected = [
+      (
+        'Makanan',
+        pizza,
+        2,
+        '[(Tidak pedas, 1), (Es batu, 2)]',
+        '[(name: Telur, quantity: 2)]',
+        null,
+      ),
+      ('Makanan', pizza, 1, '[]', '[]', null),
+      ('Makanan', pizza, 1, '[]', '[(name: Keju, quantity: 1)]', null),
+      ('Makanan', pizza, 1, '[]', '[]', null),
+      ('Minuman', 'Es Teh', 2, '[]', '[]', pizza),
+    ];
+
+    test('from the cart: under the menu, or once on their own ticket', () {
+      expect(told(cartLinesWithCategory(pizzas, 'Tanpa Kategori')), expected);
+    });
+
+    test('from a sale: the same', () {
+      expect(told(fromSale(sale)), expected);
+    });
+
+    test('from a sale whose lines come in another order: line_order decides',
+        () {
+      final numbered = [
+        for (final (i, item) in sale.indexed) item.copyWith(lineOrder: i + 1),
+      ];
+      expect(told(fromSale(numbered.reversed.toList())), expected);
+    });
+
+    test(
+        'an add-on on its own ticket without a category stays with a menu '
+        'without one', () {
+      CartLine bare(CartLine l) =>
+          l.copyWith(product: l.product.copyWith(category: null));
+      expect(
+        told(cartLinesWithCategory(
+          [bare(pizzas[2]), bare(pizzas[3])],
+          'Tanpa Kategori',
+        )),
+        [
+          (
+            'Tanpa Kategori',
+            pizza,
+            1,
+            '[]',
+            '[(name: Es Teh, quantity: 2)]',
+            null,
+          ),
+        ],
+      );
+    });
+
+    test('a sale that does not say the ticket prints it with the menu', () {
+      final old = [
+        for (final item in sale) item.copyWith(addonTicketMode: null),
+      ];
+      expect(
+          told(fromSale(old)).map((r) =>
+              (r! as (Object?, Object?, Object?, Object?, Object?, Object?))
+                  .$1),
+          everyElement('Makanan'));
+    });
+
+    test('an add-on whose menu is gone is a line like any other', () {
+      const orphans = [
+        ('Makanan', 'Telur', 2, '[]', '[]', null),
+        ('Minuman', 'Es Teh', 2, '[]', '[]', null),
+      ];
+      expect(
+        told(cartLinesWithCategory([pizzas[1], pizzas[3]], '-')),
+        orphans,
+      );
+      expect(told(fromSale([sale[1], sale[3]])), orphans);
+    });
+
+    // A copy made with `map` or `toList` lost which add-on belongs to which menu, so nothing on the
+    // way to the printer may accept one.
+    test('a plain list is not taken for a sale or a ticket', () {
+      expect(
+        groupByCategory,
+        isNot(isA<List<CategoryGroup> Function(List<PrintableLine>)>()),
+      );
+      expect(
+        posReceiptLines,
+        isNot(isA<
+            List<ReceiptLine> Function({
+              required List<InvoiceItem>? invoiceItems,
+              required String fallbackName,
+            })>()),
+      );
+      expect(
+        receiptLinesWithCategory,
+        isNot(isA<
+            TicketLines Function({
+              required List<InvoiceItem>? invoiceItems,
+              required String fallbackName,
+              required String uncategorizedLabel,
+            })>()),
+      );
+    });
+
+    test('lines without add-ons are the plain lines', () {
+      final plain = cartLinesWithCategory([pizzas[6]], '-');
+      expect(
+        plain.extrasOf(plain.single),
+        TicketLines.plain([plain.single]).extrasOf(plain.single),
+      );
     });
   });
 
@@ -218,10 +358,8 @@ void main() {
             serials: null,
           );
       final lines = receiptLinesWithCategory(
-        invoiceItems: [
-          item('i1', nasiGoreng, 'tanpa es'),
-          item('i2', minuman, null)
-        ],
+        invoiceItems: InvoiceItems.plain(
+            [item('i1', nasiGoreng, 'tanpa es'), item('i2', minuman, null)]),
         fallbackName: 'Barang',
         uncategorizedLabel: 'Tanpa Kategori',
       );

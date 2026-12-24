@@ -16,6 +16,7 @@ import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/native/public_http_port.dart';
+import 'package:pos/native/menu_options/menu_options_cache.dart';
 import 'package:pos/session/session_holder.dart';
 
 /// Where the device tells the server to drop it. Public on purpose: the only credential is the
@@ -46,6 +47,9 @@ typedef DeviceResetDeps = ({
 
   /// Null when the app runs without the copy of the till's first screen.
   TillCacheStore? tillCache,
+
+  /// Null when the app runs without the add-on groups cache.
+  MenuOptionsCacheStore? menuOptionsCache,
   AnalyticsPort analytics,
 });
 
@@ -188,4 +192,6 @@ Future<void> _unpair(DeviceResetDeps deps) async {
   await deps.serialWarnings?.clearAll();
   // And the copy of the till: its products, stock, customers and settings.
   await deps.tillCache?.clearAll();
+  // And the add-on groups of its menus.
+  await deps.menuOptionsCache?.clearAll();
 }

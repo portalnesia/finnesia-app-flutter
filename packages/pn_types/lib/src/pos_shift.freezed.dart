@@ -1577,7 +1577,7 @@ as String?,
 /// @nodoc
 mixin _$OpenShiftDTO {
 
-@JsonKey(name: 'outlet_id') String get outletId;@JsonKey(name: 'opening_cash') num get openingCash;@JsonKey(name: 'warehouse_id') String? get warehouseId; String? get notes;
+@JsonKey(name: 'outlet_id') String get outletId;@JsonKey(name: 'opening_cash') num get openingCash;@JsonKey(name: 'warehouse_id') String? get warehouseId; String? get notes;@JsonKey(name: 'supports_unit_discount') bool get supportsUnitDiscount;
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1591,20 +1591,20 @@ $OpenShiftDTOCopyWith<OpenShiftDTO> get copyWith => _$OpenShiftDTOCopyWithImpl<O
 @override
 bool operator ==(Object other) {
   final _this = this as OpenShiftDTO;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpenShiftDTO&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.notes, _this.notes) || other.notes == _this.notes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpenShiftDTO&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.supportsUnitDiscount, _this.supportsUnitDiscount) || other.supportsUnitDiscount == _this.supportsUnitDiscount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as OpenShiftDTO;
-  return Object.hash(runtimeType,_this.outletId,_this.openingCash,_this.warehouseId,_this.notes);
+  return Object.hash(runtimeType,_this.outletId,_this.openingCash,_this.warehouseId,_this.notes,_this.supportsUnitDiscount);
 }
 
 @override
 String toString() {
   final _this = this as OpenShiftDTO;
-  return 'OpenShiftDTO(outletId: ${_this.outletId}, openingCash: ${_this.openingCash}, warehouseId: ${_this.warehouseId}, notes: ${_this.notes})';
+  return 'OpenShiftDTO(outletId: ${_this.outletId}, openingCash: ${_this.openingCash}, warehouseId: ${_this.warehouseId}, notes: ${_this.notes}, supportsUnitDiscount: ${_this.supportsUnitDiscount})';
 }
 
 
@@ -1615,7 +1615,7 @@ abstract mixin class $OpenShiftDTOCopyWith<$Res>  {
   factory $OpenShiftDTOCopyWith(OpenShiftDTO value, $Res Function(OpenShiftDTO) _then) = _$OpenShiftDTOCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes
+@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes,@JsonKey(name: 'supports_unit_discount') bool supportsUnitDiscount
 });
 
 
@@ -1632,13 +1632,14 @@ class _$OpenShiftDTOCopyWithImpl<$Res>
 
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,Object? supportsUnitDiscount = null,}) {
   return _then(OpenShiftDTO(
 outletId: null == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
 as String,openingCash: null == openingCash ? _self.openingCash : openingCash // ignore: cast_nullable_to_non_nullable
 as num,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
 as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,supportsUnitDiscount: null == supportsUnitDiscount ? _self.supportsUnitDiscount : supportsUnitDiscount // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -1723,10 +1724,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OpenShiftDTO() when $default != null:
-return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes);case _:
+return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount);case _:
   return orElse();
 
 }
@@ -1744,10 +1745,10 @@ return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes);
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount)  $default,) {final _that = this;
 switch (_that) {
 case _OpenShiftDTO():
-return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes);case _:
+return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1764,10 +1765,10 @@ return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes);
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount)?  $default,) {final _that = this;
 switch (_that) {
 case _OpenShiftDTO() when $default != null:
-return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes);case _:
+return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount);case _:
   return null;
 
 }
@@ -1779,13 +1780,14 @@ return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes);
 
 @JsonSerializable(includeIfNull: false)
 class _OpenShiftDTO implements OpenShiftDTO {
-  const _OpenShiftDTO({@JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'warehouse_id') this.warehouseId, this.notes});
+  const _OpenShiftDTO({@JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'warehouse_id') this.warehouseId, this.notes, @JsonKey(name: 'supports_unit_discount') this.supportsUnitDiscount = true});
   factory _OpenShiftDTO.fromJson(Map<String, dynamic> json) => _$OpenShiftDTOFromJson(json);
 
 @override@JsonKey(name: 'outlet_id') final  String outletId;
 @override@JsonKey(name: 'opening_cash') final  num openingCash;
 @override@JsonKey(name: 'warehouse_id') final  String? warehouseId;
 @override final  String? notes;
+@override@JsonKey(name: 'supports_unit_discount') final  bool supportsUnitDiscount;
 
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
@@ -1800,18 +1802,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OpenShiftDTO&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.notes, notes) || other.notes == notes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OpenShiftDTO&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.supportsUnitDiscount, supportsUnitDiscount) || other.supportsUnitDiscount == supportsUnitDiscount));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,outletId,openingCash,warehouseId,notes);
+    return Object.hash(runtimeType,outletId,openingCash,warehouseId,notes,supportsUnitDiscount);
 }
 
 @override
 String toString() {
-    return 'OpenShiftDTO(outletId: $outletId, openingCash: $openingCash, warehouseId: $warehouseId, notes: $notes)';
+    return 'OpenShiftDTO(outletId: $outletId, openingCash: $openingCash, warehouseId: $warehouseId, notes: $notes, supportsUnitDiscount: $supportsUnitDiscount)';
 }
 
 
@@ -1822,7 +1824,7 @@ abstract mixin class _$OpenShiftDTOCopyWith<$Res> implements $OpenShiftDTOCopyWi
   factory _$OpenShiftDTOCopyWith(_OpenShiftDTO value, $Res Function(_OpenShiftDTO) _then) = __$OpenShiftDTOCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes
+@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes,@JsonKey(name: 'supports_unit_discount') bool supportsUnitDiscount
 });
 
 
@@ -1839,13 +1841,14 @@ class __$OpenShiftDTOCopyWithImpl<$Res>
 
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,Object? supportsUnitDiscount = null,}) {
   return _then(_OpenShiftDTO(
 outletId: null == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
 as String,openingCash: null == openingCash ? _self.openingCash : openingCash // ignore: cast_nullable_to_non_nullable
 as num,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
 as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,supportsUnitDiscount: null == supportsUnitDiscount ? _self.supportsUnitDiscount : supportsUnitDiscount // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

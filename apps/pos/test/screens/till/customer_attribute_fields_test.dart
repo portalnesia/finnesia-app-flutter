@@ -71,6 +71,7 @@ Future<Opened> openForm(
   Size size = const Size(1280, 800),
   double textScale = 1,
   bool failDefinition = false,
+  int definitionStatus = 200,
 }) async {
   await tester.useSize(size);
   final transport = FakeApiTransport()
@@ -84,6 +85,16 @@ Future<Opened> openForm(
   await controller.open();
   if (failDefinition) {
     transport.fail(TransportException('offline'));
+  } else if (definitionStatus != 200) {
+    transport.respond(
+      TransportResponse(
+        status: definitionStatus,
+        headers: _json,
+        body: jsonEncode({
+          'error': {'key': 'endpoint_not_found', 'message': 'x'},
+        }),
+      ),
+    );
   } else {
     transport.respond(ok(attributes));
   }
@@ -167,6 +178,21 @@ void main() {
 
     expect(posted(r.transport), {'name': 'Sari'});
   });
+
+  // GET on an address the older server only has for POST answers 405.
+  for (final status in const [404, 405]) {
+    testWidgets('a server without the attributes ($status) saves the customer '
+        'as before', (tester) async {
+      final r = await openForm(tester, null, definitionStatus: status);
+      r.transport.respond(ok(saved));
+      expect(find.text(l10n.attributesTitle), findsNothing);
+
+      await save(tester);
+
+      expect(posted(r.transport), isNot(contains('attributes')));
+      expect(r.controller.detail.customerId, 'c9');
+    });
+  }
 
   testWidgets('a definition that cannot be read leaves the server to refuse', (
     tester,

@@ -37,6 +37,7 @@ import 'dart:convert';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
+import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/pos.dart';
@@ -177,7 +178,7 @@ ReceiptSale _sale({
       tenderedAmount: tenderedAmount,
       changeAmount: changeAmount,
       status: status,
-      invoiceItems: invoiceItems ?? [_item()],
+      invoiceItems: InvoiceItems.plain(invoiceItems ?? [_item()]),
       taxItems: taxItems,
       payments: payments,
       promotionDiscountAmount: promotionDiscountAmount,
@@ -680,7 +681,7 @@ void main() async {
   final frozenNow = DateTime.utc(2026, 9, 19, 7, 4);
   out['bytes_category_full'] = formatCategoryTicketEscPos(
     'Makanan',
-    [catLine],
+    TicketLines.plain([catLine]),
     'Outlet Pusat',
     'PS/002',
     _categoryLabels,
@@ -690,7 +691,7 @@ void main() async {
   );
   out['bytes_category_note'] = formatCategoryTicketEscPos(
     'Makanan',
-    [
+    TicketLines.plain([
       (
         id: 'l1',
         name: 'Nasi Goreng',
@@ -699,7 +700,7 @@ void main() async {
         categoryName: 'Makanan',
         note: 'tanpa bawang goreng dan tanpa seledri pedasnya dipisah ya',
       )
-    ],
+    ]),
     null,
     null,
     _categoryLabels,
@@ -709,7 +710,7 @@ void main() async {
   );
   out['bytes_category_minimal'] = formatCategoryTicketEscPos(
     'Makanan',
-    [catLine],
+    TicketLines.plain([catLine]),
     null,
     null,
     _categoryLabels,
@@ -719,7 +720,7 @@ void main() async {
   );
   out['bytes_category_empty_strings'] = formatCategoryTicketEscPos(
     'Makanan',
-    [catLine],
+    TicketLines.plain([catLine]),
     '',
     '',
     _categoryLabels,
@@ -729,7 +730,7 @@ void main() async {
   );
   out['bytes_category_no_lines'] = formatCategoryTicketEscPos(
     'Makanan',
-    const [],
+    TicketLines.plain(const []),
     null,
     null,
     _categoryLabels,
@@ -739,7 +740,7 @@ void main() async {
   );
   out['bytes_category_no_price'] = formatCategoryTicketEscPos(
     'Makanan',
-    [
+    TicketLines.plain([
       (
         id: 'l1',
         name: 'Ayam Bakar',
@@ -748,7 +749,7 @@ void main() async {
         categoryName: 'M',
         note: null,
       )
-    ],
+    ]),
     null,
     null,
     _categoryLabels,
@@ -758,7 +759,7 @@ void main() async {
   );
   out['bytes_category_zero_qty'] = formatCategoryTicketEscPos(
     'Makanan',
-    [
+    TicketLines.plain([
       (
         id: 'l1',
         name: 'Nasi Goreng',
@@ -767,7 +768,7 @@ void main() async {
         categoryName: 'M',
         note: null,
       )
-    ],
+    ]),
     null,
     null,
     _categoryLabels,
@@ -777,7 +778,7 @@ void main() async {
   );
   out['bytes_category_empty_name'] = formatCategoryTicketEscPos(
     'Makanan',
-    [
+    TicketLines.plain([
       (
         id: 'l1',
         name: '',
@@ -786,7 +787,7 @@ void main() async {
         categoryName: 'M',
         note: null
       )
-    ],
+    ]),
     null,
     null,
     _categoryLabels,
@@ -796,7 +797,7 @@ void main() async {
   );
   out['bytes_category_double_qty'] = formatCategoryTicketEscPos(
     'Makanan',
-    [
+    TicketLines.plain([
       (
         id: 'l1',
         name: 'Nasi Goreng',
@@ -805,7 +806,7 @@ void main() async {
         categoryName: 'M',
         note: null,
       )
-    ],
+    ]),
     null,
     null,
     _categoryLabels,

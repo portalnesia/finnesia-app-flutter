@@ -7,6 +7,7 @@
 
 import 'dart:convert';
 
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
@@ -839,6 +840,43 @@ void main() {
       expect(item.toJson().keys.last, 'serial_numbers');
     });
 
+    test('a line without add-ons writes none of the add-on keys', () {
+      final keys = base.copyWith(note: 'x', serialNumbers: const []).toJson();
+
+      expect(keys.keys, [
+        'product_id',
+        'unit_id',
+        'quantity',
+        'price',
+        'note',
+        'serial_numbers',
+      ]);
+    });
+
+    test('the add-on keys follow serial_numbers and read back', () {
+      final item = base.copyWith(
+        serialNumbers: const [],
+        parentLineNo: 2,
+        addonTicketMode: AddonTicketMode.ownCategory,
+        menuChoices: const [MenuChoice(group: 'Es', name: 'Dingin')],
+      );
+      final json =
+          jsonDecode(jsonEncode(item.toJson())) as Map<String, dynamic>;
+
+      expect(json.keys.skip(4), [
+        'serial_numbers',
+        'parent_line_no',
+        'addon_ticket_mode',
+        'menu_choices',
+      ]);
+      expect(json['parent_line_no'], 2);
+      expect(json['addon_ticket_mode'], 'OWN_CATEGORY');
+      expect(json['menu_choices'], [
+        {'group': 'Es', 'name': 'Dingin', 'quantity': 1},
+      ]);
+      expect(POSCheckoutItemDTO.fromJson(json), item);
+    });
+
     test('from_queue is absent unless set, and written when true', () {
       const plain = POSCheckoutDTO(
         outletId: 'o',
@@ -979,6 +1017,79 @@ void main() {
         isA<Map<String, dynamic>>(),
       );
       expect(SalesInvoiceItem.fromJson(json), numbered);
+    });
+  });
+
+  group('add-ons on a sold line', () {
+    const wire = {
+      'id': 'i2',
+      'quantity': 2,
+      'price': 0,
+      'line_subtotal': 0,
+      'line_total': 0,
+    };
+    SalesInvoiceItem read(Map<String, dynamic> more) =>
+        SalesInvoiceItem.fromJson(
+          jsonDecode(jsonEncode({...wire, ...more})) as Map<String, dynamic>,
+        );
+
+    test('an older server or a stored receipt without the fields reads', () {
+      final item = read({});
+
+      expect(item.parentItemId, isNull);
+      expect(item.lineOrder, isNull);
+      expect(item.addonTicketMode, isNull);
+      expect(item.menuChoices, isNull);
+      expect(
+        read({
+          'parent_item_id': null,
+          'line_order': 0,
+          'addon_ticket_mode': null,
+          'menu_choices': null,
+        }),
+        item.copyWith(lineOrder: 0),
+      );
+    });
+
+    test('an add-on and a menu with text choices read and write back', () {
+      final item = read({
+        'parent_item_id': 'i1',
+        'line_order': 2,
+        'addon_ticket_mode': 'OWN_CATEGORY',
+        'menu_choices': [
+          {'group': 'Level', 'name': 'Sedang', 'quantity': 2},
+        ],
+      });
+
+      expect(item.parentItemId, 'i1');
+      expect(item.lineOrder, 2);
+      expect(item.addonTicketMode, AddonTicketMode.ownCategory);
+      expect(item.menuChoices, const [
+        MenuChoice(group: 'Level', name: 'Sedang', quantity: 2),
+      ]);
+      expect(
+        SalesInvoiceItem.fromJson(
+          jsonDecode(jsonEncode(item.toJson())) as Map<String, dynamic>,
+        ),
+        item,
+      );
+    });
+
+    test('a ticket mode this build does not know reads as MENU', () {
+      expect(
+        read({'addon_ticket_mode': 'BAR'}).addonTicketMode,
+        AddonTicketMode.menu,
+      );
+      expect(
+        POSCheckoutItemDTO.fromJson(const {
+          'product_id': 'p',
+          'unit_id': 'u',
+          'quantity': 1,
+          'price': 1,
+          'addon_ticket_mode': 'BAR',
+        }).addonTicketMode,
+        AddonTicketMode.menu,
+      );
     });
   });
 

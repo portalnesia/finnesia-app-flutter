@@ -121,6 +121,11 @@ Map<String, Object?> _toRow(HeldOrder o) => {
           'discount_percent': l.discountPercent,
           'discount_amount': l.discountAmount,
           'note': l.note,
+          // What makes the line an add-on of the menu before it, and a menu's text choices
+          // (`plan/addon-varian-menu`). Absent on a basket held before add-ons, which then reads
+          // as plain lines.
+          'addon': l.addon?.toJson(),
+          'menu_choices': l.menuChoices?.map((c) => c.toJson()).toList(),
           // The line's own salesperson (Komisi Sales), for the reason the note is: only ever
           // read with the lines, and absent (null) on a line stored before salespeople. A
           // column would need a schema step for a value only the basket reads.
@@ -210,6 +215,8 @@ CartLine _readLine(Map<String, Object?> l) {
   final source = l['price_source'] as String?;
   final initial = l['initial_discount'] as Map<String, dynamic>?;
   final promotions = l['promotions'] as List<Object?>?;
+  final addon = l['addon'] as Map<String, dynamic>?;
+  final choices = l['menu_choices'] as List<Object?>?;
   final serials = l['serials'] as List<Object?>?;
   final components = l['bundle_components'] as List<Object?>?;
   final componentSerials = l['component_serials'] as Map<String, Object?>?;
@@ -220,6 +227,13 @@ CartLine _readLine(Map<String, Object?> l) {
     discountPercent: l['discount_percent'] as num?,
     discountAmount: l['discount_amount'] as num?,
     note: l['note'] as String?,
+    addon: addon == null ? null : CartAddon.fromJson(addon),
+    menuChoices: choices == null
+        ? null
+        : [
+            for (final c in choices)
+              CartMenuChoice.fromJson(c! as Map<String, dynamic>),
+          ],
     salesId: l['sales_id'] as String?,
     salesName: l['sales_name'] as String?,
     discountFormula: l['discount_formula'] as String?,

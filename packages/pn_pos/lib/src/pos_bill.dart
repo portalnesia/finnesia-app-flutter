@@ -120,7 +120,7 @@ BillSale cartBillSale({
     discountPercent: figures.discountPercent,
     taxAmount: figures.taxAmount,
     grandTotal: figures.grandTotal,
-    invoiceItems: figures.items.map(invoiceItemOf).toList(),
+    invoiceItems: invoiceItemsOf(figures.items),
     taxItems: figures.items.map(taxPresentationItemOf).toList(),
     promotionDiscountAmount: figures.promotionDiscountAmount,
     promotions: figures.promotions,
