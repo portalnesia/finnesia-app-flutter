@@ -4412,6 +4412,12 @@ abstract class L10n {
   /// **'pengaturan kasir'**
   String get tillRefreshPartSettings;
 
+  /// No description provided for @tillRefreshPartMenuOptions.
+  ///
+  /// In id, this message translates to:
+  /// **'pilihan add-on'**
+  String get tillRefreshPartMenuOptions;
+
   /// No description provided for @tillRefreshPartSerials.
   ///
   /// In id, this message translates to:
@@ -4501,6 +4507,12 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Harga jual'**
   String get tillGridBasePrice;
+
+  /// No description provided for @tillGridPriceFrom.
+  ///
+  /// In id, this message translates to:
+  /// **'mulai'**
+  String get tillGridPriceFrom;
 
   /// No description provided for @tillProductViewGrid.
   ///
@@ -4627,6 +4639,132 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Sales: {name}'**
   String lineSalesName(String name);
+
+  /// No description provided for @ticketForMenu.
+  ///
+  /// In id, this message translates to:
+  /// **'untuk {menu}'**
+  String ticketForMenu(String menu);
+
+  /// No description provided for @menuOptionsEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah pilihan {name}'**
+  String menuOptionsEdit(String name);
+
+  /// No description provided for @menuOptionsEditShort.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah pilihan'**
+  String get menuOptionsEditShort;
+
+  /// No description provided for @menuOptionsEditAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Berlaku untuk {count} {name} di baris ini.'**
+  String menuOptionsEditAll(String count, String name);
+
+  /// No description provided for @menuOptionsPickExact.
+  ///
+  /// In id, this message translates to:
+  /// **'Wajib, pilih {count}'**
+  String menuOptionsPickExact(int count);
+
+  /// No description provided for @menuOptionsPickAtLeast.
+  ///
+  /// In id, this message translates to:
+  /// **'Wajib, minimal {min}'**
+  String menuOptionsPickAtLeast(int min);
+
+  /// No description provided for @menuOptionsPickRange.
+  ///
+  /// In id, this message translates to:
+  /// **'Wajib, pilih {min} sampai {max}'**
+  String menuOptionsPickRange(int min, int max);
+
+  /// No description provided for @menuOptionsPickUpTo.
+  ///
+  /// In id, this message translates to:
+  /// **'Opsional, maks. {max}'**
+  String menuOptionsPickUpTo(int max);
+
+  /// No description provided for @menuOptionsPickAny.
+  ///
+  /// In id, this message translates to:
+  /// **'Opsional'**
+  String get menuOptionsPickAny;
+
+  /// No description provided for @menuOptionsPicked.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} dipilih'**
+  String menuOptionsPicked(int count);
+
+  /// No description provided for @menuOptionsNone.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak memilih'**
+  String get menuOptionsNone;
+
+  /// No description provided for @menuOptionsFree.
+  ///
+  /// In id, this message translates to:
+  /// **'Gratis'**
+  String get menuOptionsFree;
+
+  /// No description provided for @menuOptionsQty.
+  ///
+  /// In id, this message translates to:
+  /// **'Jumlah menu'**
+  String get menuOptionsQty;
+
+  /// No description provided for @menuOptionsNeedMore.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih {count} lagi di {group}.'**
+  String menuOptionsNeedMore(int count, String group);
+
+  /// No description provided for @menuOptionsTooMany.
+  ///
+  /// In id, this message translates to:
+  /// **'Kurangi {count} di {group}.'**
+  String menuOptionsTooMany(int count, String group);
+
+  /// No description provided for @menuOptionsAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah {total}'**
+  String menuOptionsAdd(String total);
+
+  /// No description provided for @menuOptionsSave.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan {total}'**
+  String menuOptionsSave(String total);
+
+  /// No description provided for @menuOptionsGone.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ditawarkan lagi: {names}. Pilihan ini hilang dari pesanan setelah disimpan.'**
+  String menuOptionsGone(String names);
+
+  /// No description provided for @menuVariantPick.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih {kind}.'**
+  String menuVariantPick(String kind);
+
+  /// No description provided for @menuVariantAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah'**
+  String get menuVariantAdd;
+
+  /// No description provided for @addonDiscountEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'{label} untuk {name}'**
+  String addonDiscountEdit(String label, String name);
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

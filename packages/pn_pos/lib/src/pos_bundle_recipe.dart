@@ -17,6 +17,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 
+import 'pos_addon.dart';
 import 'pos_bundle_serial.dart';
 import 'pos_cart.dart';
 import 'pos_serial_cache.dart';
@@ -117,6 +118,9 @@ List<CartLine> refreshHeldSerials(List<CartLine> lines, SerialRecipes recipes) {
 }
 
 CartLine _refreshLine(CartLine l, SerialRecipes recipes) {
+  // An add-on is sold without numbers (`addMenuToCart`): bringing its kind of number back would
+  // put the numbers in the checkout and mark a line no dialog can fill.
+  if (isAddonLine(l)) return l;
   if (l.product.type == ProductType.bundle) {
     final comps =
         recipes.bundles[l.product.id] ?? const <BundleSerialComponent>[];
@@ -139,8 +143,8 @@ CartLine _refreshLine(CartLine l, SerialRecipes recipes) {
   return l.copyWith(product: l.product.copyWith(serialTracking: tracking));
 }
 
-/// The lines of one bundle that have no components yet, given them. The same list (identical) when
-/// none changed.
+/// The lines of one bundle that have no components yet, given them; an add-on takes no numbers, so
+/// it gets none. The same list (identical) when none changed.
 List<CartLine> attachBundleComponents(
   List<CartLine> lines,
   String productId,
@@ -149,7 +153,9 @@ List<CartLine> attachBundleComponents(
   var changed = false;
   final next = <CartLine>[];
   for (final l in lines) {
-    if (l.product.id != productId || l.bundleComponents != null) {
+    if (l.product.id != productId ||
+        l.bundleComponents != null ||
+        isAddonLine(l)) {
       next.add(l);
       continue;
     }

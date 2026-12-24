@@ -16,12 +16,12 @@ import 'package:pn_pos/src/pos_escpos_format.dart'
         defaultTearFeedLines,
         formatBillEscPos,
         formatReceiptEscPos;
-import 'package:pn_pos/src/pos_receipt.dart' show ReceiptSerialLabels;
+import 'package:pn_pos/src/pos_receipt.dart'
+    show ReceiptSerialLabels, invoiceItemsOf;
 import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pos/l10n/app_localizations.dart';
-import 'package:pos/sale/invoice_item.dart';
 import 'package:pos/screens/common/tender_label.dart';
 
 const receiptBrandingText = 'Finnesia.com\nAplikasi Kasir Otomatis';
@@ -77,7 +77,7 @@ ReceiptSale receiptData(POSSale sale, {String? outletName}) => (
   changeAmount: sale.changeAmount,
   // The wire value, so a status this build does not know still prints as itself.
   status: sale.status?.wire ?? '',
-  invoiceItems: sale.invoice?.items.map(toInvoiceItem).toList(),
+  invoiceItems: invoiceItemsOf(sale.invoice?.items ?? const []),
   taxItems: sale.invoice?.items.map(taxPresentationItemOf).toList(),
   payments: [
     for (final p in sale.payments ?? const <POSSalePayment>[])

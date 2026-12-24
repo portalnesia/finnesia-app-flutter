@@ -1,0 +1,1970 @@
+{
+  "comment": "Shared cases for add-ons in the till's cart (packages/shared/src/pos/pos-addon.ts and the cart functions it touches). The TypeScript test (pos-addon.test.ts) reads this file; the POS Flutter copy must read the same cases, so the two tills cannot drift. Add a case here before changing either implementation. A line names its product by key in `products`; `addon` ({ parent, group, option, per_unit, fixed_price?, ticket_mode }) makes it an add-on of the line `parent`, `choices` are the text choices of a menu, and discount_percent, discount_amount, initial_discount, initial_discount_overridden, unit_price, sales_id, sales_name and note are the line's own; a field left out is not set. A pick names a group and an option of `groups` and how many of it one menu gets. Lines a call creates are named new1, new2, ... in the order they stand in the result (and in `parent` and id_map). add: addMenuToCart. edit: one cart function (tap addToCart, qty, remove, sales, note, discount_amount, replace replaceMenuSelection). config: whether two menus share menuConfigKey (the first line of each list is the menu). merge: mergeLinesTracked. split: splitLines, with planSplit's selected_qty and is_all. move_back: the picked lines are split off, then merged back into what stayed, their override log with them; total is the money of all lines before and after. totals: priceCart (`customer_discount` is the customer's default discount, `price_rows` synced price rows; pricing false is the add-on off), applyCartPromotions with `rules`, then summarizeCart with `bill`; expected holds each line's total, its starting discount when it has one, and what is left to pay. checkout: posCheckoutItems and posCheckoutHeader; items compare key for key, in order. panel: effectiveMin and selectionIssues. offers: the status promotionOffers gives each promotion per line, left out where it is not offered. text_choice_tax: addMenuToCart on an empty cart, then posCheckoutItems (key for key) and summarizeCart with tax on. An option with both a product and a name is a text choice with a price: its line takes the tax and the ticket of its menu, and its own product has neither; inclusive_tax is whether prices include the tax, total_tax is to the cent.",
+  "products": {
+    "nasi": { "id": "p-nasi", "name": "Nasi Kecombrang", "price": 45000, "category_id": "c-makanan", "brand_id": "b-dapur", "unit_id": "u-porsi" },
+    "telur": { "id": "p-telur", "name": "Telur", "price": 10000, "category_id": "c-makanan", "brand_id": "b-dapur", "unit_id": "u-pcs" },
+    "keju": { "id": "p-keju", "name": "Extra Keju", "price": 8000, "category_id": "c-makanan", "brand_id": "", "unit_id": "u-pcs" },
+    "esteh": {
+      "id": "p-esteh",
+      "name": "Es Teh",
+      "price": 5000,
+      "category_id": "c-minuman",
+      "brand_id": "",
+      "unit_id": "u-gelas",
+      "tax_id": "t-ppn",
+      "tax_rate": 10
+    },
+    "teks_pedas": { "id": "p-teks-pedas", "name": "Pedas", "price": 2000, "category_id": "", "brand_id": "", "unit_id": "u-porsi" }
+  },
+  "groups": [
+    {
+      "id": "g-tambahan",
+      "name": "Tambahan",
+      "min_select": 0,
+      "max_select": null,
+      "allow_quantity": true,
+      "ticket_mode": "MENU",
+      "options": [{ "id": "o-telur", "product": "telur", "name": null, "price": null }, { "id": "o-keju", "product": "keju", "name": null, "price": 6000 }]
+    },
+    {
+      "id": "g-minum",
+      "name": "Minuman gratis",
+      "min_select": 1,
+      "max_select": 1,
+      "allow_quantity": false,
+      "ticket_mode": "OWN_CATEGORY",
+      "options": [{ "id": "o-esteh", "product": "esteh", "name": null, "price": 0 }]
+    },
+    {
+      "id": "g-pedas",
+      "name": "Level pedas",
+      "min_select": 1,
+      "max_select": 1,
+      "allow_quantity": false,
+      "ticket_mode": "MENU",
+      "options": [
+        { "id": "o-tidak", "product": null, "name": "Tidak pedas", "price": null },
+        { "id": "o-sedang", "product": null, "name": "Sedang", "price": null }
+      ]
+    },
+    {
+      "id": "g-duatiga",
+      "name": "Pilih 2 sampai 3",
+      "min_select": 2,
+      "max_select": 3,
+      "allow_quantity": true,
+      "ticket_mode": "MENU",
+      "options": [{ "id": "o-dt-telur", "product": "telur", "name": null, "price": null }, { "id": "o-dt-keju", "product": "keju", "name": null, "price": null }]
+    },
+    {
+      "id": "g-wajib3",
+      "name": "Wajib 3",
+      "min_select": 3,
+      "max_select": null,
+      "allow_quantity": false,
+      "ticket_mode": "MENU",
+      "options": [{ "id": "o-w-telur", "product": "telur", "name": null, "price": null }, { "id": "o-w-keju", "product": "keju", "name": null, "price": null }]
+    },
+    {
+      "id": "g-rasa",
+      "name": "Rasa",
+      "min_select": 0,
+      "max_select": null,
+      "allow_quantity": false,
+      "ticket_mode": "OWN_CATEGORY",
+      "options": [{ "id": "o-pedas", "product": "teks_pedas", "name": "Pedas", "price": 2000 }, { "id": "o-r-telur", "product": "telur", "name": null, "price": null }]
+    }
+  ],
+  "add": [
+    {
+      "name": "the menu, then its add-ons right behind it, each per menu times the menus",
+      "lines": [],
+      "product": "nasi",
+      "picks": [
+        { "group": "g-tambahan", "option": "o-telur", "quantity": 2 },
+        { "group": "g-tambahan", "option": "o-keju", "quantity": 1 },
+        { "group": "g-pedas", "option": "o-tidak", "quantity": 1 }
+      ],
+      "quantity": 2,
+      "expected": [
+        {
+          "id": "new1",
+          "product": "nasi",
+          "qty": 2,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "new2",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "new3",
+          "product": "keju",
+          "qty": 2,
+          "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        }
+      ]
+    },
+    {
+      "name": "a special price of 0 is kept as a price",
+      "lines": [],
+      "product": "nasi",
+      "picks": [{ "group": "g-minum", "option": "o-esteh", "quantity": 1 }],
+      "quantity": 1,
+      "expected": [
+        { "id": "new1", "product": "nasi", "qty": 1 },
+        {
+          "id": "new2",
+          "product": "esteh",
+          "qty": 1,
+          "addon": { "parent": "new1", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        }
+      ]
+    },
+    {
+      "name": "nothing picked is a plain line, joined like a tap",
+      "lines": [{ "id": "a", "product": "nasi", "qty": 1 }],
+      "product": "nasi",
+      "picks": [],
+      "quantity": 1,
+      "expected": [{ "id": "a", "product": "nasi", "qty": 2 }]
+    },
+    {
+      "name": "the same picks in another order join the menu, add-ons with it",
+      "lines": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "c",
+          "product": "keju",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        }
+      ],
+      "product": "nasi",
+      "picks": [
+        { "group": "g-pedas", "option": "o-tidak", "quantity": 1 },
+        { "group": "g-tambahan", "option": "o-keju", "quantity": 1 },
+        { "group": "g-tambahan", "option": "o-telur", "quantity": 1 }
+      ],
+      "quantity": 2,
+      "expected": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 3,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 3,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "c",
+          "product": "keju",
+          "qty": 3,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        }
+      ]
+    },
+    {
+      "name": "one egg more per menu is another menu",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "product": "nasi",
+      "picks": [{ "group": "g-tambahan", "option": "o-telur", "quantity": 2 }],
+      "quantity": 1,
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        { "id": "new1", "product": "nasi", "qty": 1 },
+        {
+          "id": "new2",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        }
+      ]
+    },
+    {
+      "name": "another text choice is another menu",
+      "lines": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        }
+      ],
+      "product": "nasi",
+      "picks": [{ "group": "g-pedas", "option": "o-sedang", "quantity": 1 }],
+      "quantity": 1,
+      "expected": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "new1",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-sedang", "name": "Sedang", "quantity": 1 }]
+        }
+      ]
+    },
+    {
+      "name": "a note is an order of its own",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "product": "nasi",
+      "picks": [{ "group": "g-tambahan", "option": "o-telur", "quantity": 1 }],
+      "quantity": 1,
+      "note": " setengah matang ",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        { "id": "new1", "product": "nasi", "qty": 1, "note": "setengah matang" },
+        {
+          "id": "new2",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ]
+    },
+    {
+      "name": "a menu with a note or its own salesperson takes nothing in",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 1, "note": "pedas" },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "nasi", "qty": 1, "sales_id": "s1", "sales_name": "Ayu" },
+        {
+          "id": "d",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "c", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "sales_id": "s1",
+          "sales_name": "Ayu"
+        }
+      ],
+      "product": "nasi",
+      "picks": [{ "group": "g-tambahan", "option": "o-telur", "quantity": 1 }],
+      "quantity": 1,
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 1, "note": "pedas" },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "nasi", "qty": 1, "sales_id": "s1", "sales_name": "Ayu" },
+        {
+          "id": "d",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "c", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "sales_id": "s1",
+          "sales_name": "Ayu"
+        },
+        { "id": "new1", "product": "nasi", "qty": 1 },
+        {
+          "id": "new2",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ]
+    },
+    {
+      "name": "the product sold as an add-on is not the menu of the same product",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "product": "telur",
+      "picks": [],
+      "quantity": 1,
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        { "id": "new1", "product": "telur", "qty": 1 }
+      ]
+    }
+  ],
+  "edit": [
+    {
+      "name": "tap: a product that is only an add-on so far opens its own line",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "op": "tap",
+      "product": "telur",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        { "id": "new1", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "tap: lands on the plain line, not on the add-on before it",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "tap",
+      "product": "telur",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 2 }
+      ]
+    },
+    {
+      "name": "tap: a menu with add-ons or a text choice is not a plain one",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "c",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        }
+      ],
+      "op": "tap",
+      "product": "nasi",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "c",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        { "id": "new1", "product": "nasi", "qty": 1 }
+      ]
+    },
+    {
+      "name": "qty: the add-ons follow the menu",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "qty",
+      "line": "a",
+      "value": 5,
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 5 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 10,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "qty: an add-on has none of its own",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "qty",
+      "line": "b",
+      "value": 9,
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "remove: the add-ons go with the menu",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "remove",
+      "line": "a",
+      "expected": [{ "id": "c", "product": "telur", "qty": 1 }]
+    },
+    {
+      "name": "remove: an add-on does not go alone",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "remove",
+      "line": "b",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "sales: the add-ons are booked to the menu's salesperson",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "sales",
+      "line": "a",
+      "value": "s1",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2, "sales_id": "s1", "sales_name": "s1" },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+          "sales_id": "s1",
+          "sales_name": "s1"
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "sales: an add-on has none of its own",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "sales",
+      "line": "b",
+      "value": "s1",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "note: only the menu takes one",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "note",
+      "line": "b",
+      "value": "matang",
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "discount: an add-on takes its own, the menu untouched",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "discount_amount",
+      "line": "b",
+      "value": 1500,
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+          "discount_amount": 1500
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "replace: what stays keeps its id and discount, what goes leaves, what is new follows the menu",
+      "lines": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 2,
+          "sales_id": "s1",
+          "sales_name": "Ayu",
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_percent": 20,
+          "sales_id": "s1",
+          "sales_name": "Ayu"
+        },
+        {
+          "id": "c",
+          "product": "keju",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" },
+          "sales_id": "s1",
+          "sales_name": "Ayu"
+        },
+        { "id": "d", "product": "telur", "qty": 1 }
+      ],
+      "op": "replace",
+      "line": "a",
+      "picks": [
+        { "group": "g-tambahan", "option": "o-telur", "quantity": 2 },
+        { "group": "g-minum", "option": "o-esteh", "quantity": 1 },
+        { "group": "g-pedas", "option": "o-sedang", "quantity": 1 }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 2,
+          "sales_id": "s1",
+          "sales_name": "Ayu",
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-sedang", "name": "Sedang", "quantity": 1 }]
+        },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+          "discount_percent": 20,
+          "sales_id": "s1",
+          "sales_name": "Ayu"
+        },
+        {
+          "id": "new1",
+          "product": "esteh",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" },
+          "sales_id": "s1",
+          "sales_name": "Ayu"
+        },
+        { "id": "d", "product": "telur", "qty": 1 }
+      ]
+    },
+    {
+      "name": "replace: an empty selection leaves a plain menu",
+      "lines": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 2,
+          "discount_amount": 1000,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "op": "replace",
+      "line": "a",
+      "picks": [],
+      "expected": [{ "id": "a", "product": "nasi", "qty": 2, "discount_amount": 1000 }]
+    },
+    {
+      "name": "replace: an add-on cannot be opened",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ],
+      "op": "replace",
+      "line": "b",
+      "picks": [{ "group": "g-tambahan", "option": "o-telur", "quantity": 1 }],
+      "expected": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        { "id": "c", "product": "telur", "qty": 1 }
+      ]
+    }
+  ],
+  "config": [
+    {
+      "name": "the order picked does not matter",
+      "a": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "c",
+          "product": "keju",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        }
+      ],
+      "b": [
+        { "id": "x", "product": "nasi", "qty": 5 },
+        {
+          "id": "y",
+          "product": "keju",
+          "qty": 5,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "z",
+          "product": "telur",
+          "qty": 5,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "same": true
+    },
+    {
+      "name": "how many per menu does",
+      "a": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "b": [
+        { "id": "x", "product": "nasi", "qty": 1 },
+        {
+          "id": "y",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        }
+      ],
+      "same": false
+    },
+    {
+      "name": "another special price does",
+      "a": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "keju",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        }
+      ],
+      "b": [
+        { "id": "x", "product": "nasi", "qty": 1 },
+        {
+          "id": "y",
+          "product": "keju",
+          "qty": 1,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 5000, "ticket_mode": "MENU" }
+        }
+      ],
+      "same": false
+    },
+    {
+      "name": "a special price of 0 is not no special price",
+      "a": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "esteh",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        }
+      ],
+      "b": [
+        { "id": "x", "product": "nasi", "qty": 1 },
+        {
+          "id": "y",
+          "product": "esteh",
+          "qty": 1,
+          "addon": { "parent": "x", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "ticket_mode": "OWN_CATEGORY" }
+        }
+      ],
+      "same": false
+    },
+    {
+      "name": "the kitchen ticket it goes to does",
+      "a": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "b": [
+        { "id": "x", "product": "nasi", "qty": 1 },
+        {
+          "id": "y",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "OWN_CATEGORY" }
+        }
+      ],
+      "same": false
+    },
+    {
+      "name": "a text choice does",
+      "a": [
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        }
+      ],
+      "b": [
+        {
+          "id": "x",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-sedang", "name": "Sedang", "quantity": 1 }]
+        }
+      ],
+      "same": false
+    },
+    {
+      "name": "discounts are not part of it",
+      "a": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_percent": 10
+        }
+      ],
+      "b": [
+        { "id": "x", "product": "nasi", "qty": 1 },
+        {
+          "id": "y",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "same": true
+    }
+  ],
+  "merge": [
+    {
+      "name": "the same menu joins, its add-ons with it",
+      "target": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "c",
+          "product": "keju",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        }
+      ],
+      "incoming": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "k",
+          "product": "keju",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        }
+      ],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 3 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 6,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+          },
+          {
+            "id": "c",
+            "product": "keju",
+            "qty": 3,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+          }
+        ],
+        "id_map": { "a": "a", "k": "c", "t": "b" }
+      }
+    },
+    {
+      "name": "a menu that does not join comes in whole, under new ids",
+      "target": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "incoming": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "keju",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+        }
+      ],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 1 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+          },
+          { "id": "new1", "product": "nasi", "qty": 1 },
+          {
+            "id": "new2",
+            "product": "keju",
+            "qty": 1,
+            "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" }
+          }
+        ],
+        "id_map": { "a": "new1", "b": "new2" }
+      }
+    },
+    {
+      "name": "equal percents on the add-ons join, a rupiah discount on an add-on never does",
+      "target": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_percent": 10
+        },
+        {
+          "id": "c",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "d",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "c", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_amount": 1000
+        }
+      ],
+      "incoming": [
+        { "id": "x", "product": "nasi", "qty": 1 },
+        {
+          "id": "y",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_percent": 10
+        },
+        {
+          "id": "z",
+          "product": "nasi",
+          "qty": 1,
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "w",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "z", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 2 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 2,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_percent": 10
+          },
+          {
+            "id": "c",
+            "product": "nasi",
+            "qty": 1,
+            "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+          },
+          {
+            "id": "d",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "c", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_amount": 1000
+          },
+          {
+            "id": "new1",
+            "product": "nasi",
+            "qty": 1,
+            "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+          },
+          {
+            "id": "new2",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+          }
+        ],
+        "id_map": { "x": "a", "y": "b", "z": "new1", "w": "new2" }
+      }
+    },
+    {
+      "name": "of several menus alike, the one whose add-ons also match takes it",
+      "target": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_percent": 10
+        },
+        { "id": "c", "product": "nasi", "qty": 1 },
+        {
+          "id": "d",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "c", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "incoming": [
+        { "id": "x", "product": "nasi", "qty": 1 },
+        {
+          "id": "y",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "x", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 1 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_percent": 10
+          },
+          { "id": "c", "product": "nasi", "qty": 2 },
+          {
+            "id": "d",
+            "product": "telur",
+            "qty": 2,
+            "addon": { "parent": "c", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+          }
+        ],
+        "id_map": { "x": "c", "y": "d" }
+      }
+    },
+    {
+      "name": "a plain line of the add-on's product stays apart from the add-on",
+      "target": [
+        { "id": "a", "product": "nasi", "qty": 1 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "incoming": [{ "id": "x", "product": "telur", "qty": 1 }],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 1 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+          },
+          { "id": "new1", "product": "telur", "qty": 1 }
+        ],
+        "id_map": { "x": "new1" }
+      }
+    }
+  ],
+  "split": [
+    {
+      "name": "the add-ons go with their menus, a rupiah discount shared to the rupiah",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 3 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 6,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+          "discount_amount": 10000
+        },
+        {
+          "id": "c",
+          "product": "esteh",
+          "qty": 3,
+          "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        },
+        { "id": "d", "product": "telur", "qty": 2 }
+      ],
+      "selection": { "a": 1 },
+      "expected": {
+        "picked": [
+          { "id": "a", "product": "nasi", "qty": 1 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 2,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+            "discount_amount": 3333
+          },
+          {
+            "id": "c",
+            "product": "esteh",
+            "qty": 1,
+            "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+          }
+        ],
+        "remaining": [
+          { "id": "a", "product": "nasi", "qty": 2 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 4,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+            "discount_amount": 6667
+          },
+          {
+            "id": "c",
+            "product": "esteh",
+            "qty": 2,
+            "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+          },
+          { "id": "d", "product": "telur", "qty": 2 }
+        ],
+        "selected_qty": 1,
+        "is_all": false
+      }
+    },
+    {
+      "name": "an add-on named in the selection is not read",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 3 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 6,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+          "discount_amount": 10000
+        },
+        {
+          "id": "c",
+          "product": "esteh",
+          "qty": 3,
+          "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        },
+        { "id": "d", "product": "telur", "qty": 2 }
+      ],
+      "selection": { "b": 4, "c": 1, "d": 1 },
+      "expected": {
+        "picked": [{ "id": "d", "product": "telur", "qty": 1 }],
+        "remaining": [
+          { "id": "a", "product": "nasi", "qty": 3 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 6,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+            "discount_amount": 10000
+          },
+          {
+            "id": "c",
+            "product": "esteh",
+            "qty": 3,
+            "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+          },
+          { "id": "d", "product": "telur", "qty": 1 }
+        ],
+        "selected_qty": 1,
+        "is_all": false
+      }
+    },
+    {
+      "name": "every menu picked is the whole cart, add-ons not counted",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 3 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 6,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+          "discount_amount": 10000
+        },
+        {
+          "id": "c",
+          "product": "esteh",
+          "qty": 3,
+          "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        },
+        { "id": "d", "product": "telur", "qty": 2 }
+      ],
+      "selection": { "a": 3, "d": 2 },
+      "expected": {
+        "picked": [
+          { "id": "a", "product": "nasi", "qty": 3 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 6,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" },
+            "discount_amount": 10000
+          },
+          {
+            "id": "c",
+            "product": "esteh",
+            "qty": 3,
+            "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+          },
+          { "id": "d", "product": "telur", "qty": 2 }
+        ],
+        "remaining": [],
+        "selected_qty": 5,
+        "is_all": true
+      }
+    }
+  ],
+  "move_back": [
+    {
+      "name": "a rupiah discount on an add-on comes back whole, on two menus",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 3 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 3,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_amount": 10000
+        }
+      ],
+      "selection": { "a": 1 },
+      "overrides": [],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 2 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 2,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_amount": 6667
+          },
+          { "id": "new1", "product": "nasi", "qty": 1 },
+          {
+            "id": "new2",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_amount": 3333
+          }
+        ],
+        "overrides": [],
+        "total": 155000
+      }
+    },
+    {
+      "name": "without one the menu is whole again and the log names the add-on once",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 3 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 3,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_percent": 10,
+          "initial_discount_overridden": true
+        }
+      ],
+      "selection": { "a": 2 },
+      "overrides": [{ "kind": "INITIAL_DISCOUNT", "line": "b", "before": "10", "after": null }],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 3 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 3,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_percent": 10,
+            "initial_discount_overridden": true
+          }
+        ],
+        "overrides": [{ "kind": "INITIAL_DISCOUNT", "line": "b", "before": "10", "after": null }],
+        "total": 162000
+      }
+    },
+    {
+      "name": "the log follows an add-on that stays apart",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 2 },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_amount": 5001,
+          "initial_discount_overridden": true
+        }
+      ],
+      "selection": { "a": 1 },
+      "overrides": [{ "kind": "INITIAL_DISCOUNT", "line": "b", "before": "10", "after": null }],
+      "expected": {
+        "lines": [
+          { "id": "a", "product": "nasi", "qty": 1 },
+          {
+            "id": "b",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_amount": 2500,
+            "initial_discount_overridden": true
+          },
+          { "id": "new1", "product": "nasi", "qty": 1 },
+          {
+            "id": "new2",
+            "product": "telur",
+            "qty": 1,
+            "addon": { "parent": "new1", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+            "discount_amount": 2501,
+            "initial_discount_overridden": true
+          }
+        ],
+        "overrides": [
+          { "kind": "INITIAL_DISCOUNT", "line": "b", "before": "10", "after": null },
+          { "kind": "INITIAL_DISCOUNT", "line": "new2", "before": "10", "after": null }
+        ],
+        "total": 104999
+      }
+    }
+  ],
+  "totals": [
+    {
+      "name": "Promo Nasi 10%",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "rules": [
+        {
+          "id": "r-nasi",
+          "code": "r-nasi",
+          "name": "Promo Nasi",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 1,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "10",
+          "condition": { "scope": "SELECTED", "products": ["p-nasi"] },
+          "result": { "scope": "SELECTED", "products": ["p-nasi"] }
+        }
+      ],
+      "expected": { "line_totals": { "n": 40500, "t": 10000 }, "starting_discounts": {}, "grand_total": 50500 }
+    },
+    {
+      "name": "Promo Nasi 10% dan promo Telur 20%",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "rules": [
+        {
+          "id": "r-nasi",
+          "code": "r-nasi",
+          "name": "Promo Nasi",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 1,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "10",
+          "condition": { "scope": "SELECTED", "products": ["p-nasi"] },
+          "result": { "scope": "SELECTED", "products": ["p-nasi"] }
+        },
+        {
+          "id": "r-telur",
+          "code": "r-telur",
+          "name": "Promo Telur",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 1,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "20",
+          "condition": { "scope": "SELECTED", "products": ["p-telur"] },
+          "result": { "scope": "SELECTED", "products": ["p-telur"] }
+        }
+      ],
+      "expected": { "line_totals": { "n": 40500, "t": 8000 }, "starting_discounts": {}, "grand_total": 48500 }
+    },
+    {
+      "name": "Promo semua barang 10%",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "rules": [
+        {
+          "id": "r-semua",
+          "code": "r-semua",
+          "name": "Promo semua barang",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 1,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "10",
+          "condition": { "scope": "ALL" },
+          "result": { "scope": "ALL" }
+        }
+      ],
+      "expected": { "line_totals": { "n": 40500, "t": 10000 }, "starting_discounts": {}, "grand_total": 50500 }
+    },
+    {
+      "name": "Diskon member 10%",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "pricing": true,
+      "customer_discount": "10",
+      "expected": { "line_totals": { "n": 40500, "t": 9000 }, "starting_discounts": { "n": "10", "t": "10" }, "grand_total": 49500 }
+    },
+    {
+      "name": "Diskon nota 10%",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "bill": { "percent": 10 },
+      "expected": { "line_totals": { "n": 45000, "t": 10000 }, "starting_discounts": {}, "grand_total": 49500 }
+    },
+    {
+      "name": "a cashier discount on the menu leaves the add-on",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1, "discount_percent": 10 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "expected": { "line_totals": { "n": 40500, "t": 10000 }, "starting_discounts": {}, "grand_total": 50500 }
+    },
+    {
+      "name": "a cashier discount on the add-on leaves the menu",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "discount_amount": 2500
+        }
+      ],
+      "expected": { "line_totals": { "n": 45000, "t": 7500 }, "starting_discounts": {}, "grand_total": 52500 }
+    },
+    {
+      "name": "a special price, with customer pricing off",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 2 },
+        {
+          "id": "k",
+          "product": "keju",
+          "qty": 4,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-keju", "per_unit": 2, "fixed_price": 6000, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "e",
+          "product": "esteh",
+          "qty": 2,
+          "addon": { "parent": "n", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        }
+      ],
+      "expected": { "line_totals": { "n": 90000, "k": 24000, "e": 0 }, "starting_discounts": {}, "grand_total": 114000 }
+    },
+    {
+      "name": "a special price wins over a synced price, and the starting discount is taken from it",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 2 },
+        {
+          "id": "k",
+          "product": "keju",
+          "qty": 4,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-keju", "per_unit": 2, "fixed_price": 6000, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "e",
+          "product": "esteh",
+          "qty": 2,
+          "addon": { "parent": "n", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "pricing": true,
+      "customer_discount": "10",
+      "price_rows": [{ "product_id": "p-keju", "price": 7000 }, { "product_id": "p-telur", "price": 8000 }],
+      "expected": {
+        "line_totals": { "n": 81000, "k": 21600, "e": 0, "t": 14400 },
+        "starting_discounts": { "n": "10", "k": "10", "e": "10", "t": "10" },
+        "grand_total": 117000
+      }
+    },
+    {
+      "name": "a special price stays when customer pricing is switched off on a held basket",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1, "unit_price": 40000 },
+        {
+          "id": "k",
+          "product": "keju",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-keju", "per_unit": 1, "fixed_price": 6000, "ticket_mode": "MENU" },
+          "unit_price": 7000,
+          "initial_discount": { "formula": "10", "source": "CUSTOMER", "label": "" }
+        }
+      ],
+      "expected": { "line_totals": { "n": 45000, "k": 6000 }, "starting_discounts": {}, "grand_total": 51000 }
+    },
+    {
+      "name": "a promotion that allows no other discount on the menu leaves the add-on its starting discount and the bill discount",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "pricing": true,
+      "customer_discount": "10",
+      "rules": [
+        {
+          "id": "r-khusus",
+          "code": "r-khusus",
+          "name": "Promo Nasi khusus",
+          "is_stackable": false,
+          "allow_other_discounts": false,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 1,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "10",
+          "condition": { "scope": "SELECTED", "products": ["p-nasi"] },
+          "result": { "scope": "SELECTED", "products": ["p-nasi"] }
+        }
+      ],
+      "bill": { "percent": 10 },
+      "expected": { "line_totals": { "n": 40500, "t": 9000 }, "starting_discounts": { "t": "10" }, "grand_total": 48600 }
+    },
+    {
+      "name": "the bill discount in rupiah is shared over both",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "bill": { "amount": 5000 },
+      "expected": { "line_totals": { "n": 45000, "t": 10000 }, "starting_discounts": {}, "grand_total": 50000 }
+    }
+  ],
+  "checkout": [
+    {
+      "name": "without add-ons nothing is added",
+      "lines": [{ "id": "a", "product": "nasi", "qty": 1 }, { "id": "b", "product": "telur", "qty": 2, "discount_percent": 10 }],
+      "overrides": [],
+      "expected": {
+        "items": [
+          { "product_id": "p-nasi", "unit_id": "u-porsi", "quantity": 1, "price": 45000 },
+          { "product_id": "p-telur", "unit_id": "u-pcs", "quantity": 2, "price": 10000, "discount_percent": 10 }
+        ]
+      }
+    },
+    {
+      "name": "an add-on names its menu's line, the menu its text choices",
+      "lines": [
+        { "id": "z", "product": "telur", "qty": 1 },
+        {
+          "id": "a",
+          "product": "nasi",
+          "qty": 2,
+          "note": "cepat",
+          "choices": [{ "group": "g-pedas", "group_name": "Level pedas", "option": "o-tidak", "name": "Tidak pedas", "quantity": 1 }]
+        },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 4,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        },
+        {
+          "id": "c",
+          "product": "esteh",
+          "qty": 2,
+          "addon": { "parent": "a", "group": "g-minum", "option": "o-esteh", "per_unit": 1, "fixed_price": 0, "ticket_mode": "OWN_CATEGORY" }
+        }
+      ],
+      "tax": true,
+      "overrides": [],
+      "expected": {
+        "items": [
+          { "product_id": "p-telur", "unit_id": "u-pcs", "quantity": 1, "price": 10000 },
+          {
+            "product_id": "p-nasi",
+            "unit_id": "u-porsi",
+            "quantity": 2,
+            "price": 45000,
+            "note": "cepat",
+            "menu_choices": [{ "group": "Level pedas", "name": "Tidak pedas", "quantity": 1, "option_id": "o-tidak" }]
+          },
+          { "product_id": "p-telur", "unit_id": "u-pcs", "quantity": 4, "price": 10000, "parent_line_no": 2, "addon_ticket_mode": "MENU" },
+          {
+            "product_id": "p-esteh",
+            "unit_id": "u-gelas",
+            "quantity": 2,
+            "price": 0,
+            "tax_id": "t-ppn",
+            "parent_line_no": 2,
+            "addon_ticket_mode": "OWN_CATEGORY"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sales and the parts of a discount come before them; the log counts the lines as sent",
+      "lines": [
+        { "id": "a", "product": "nasi", "qty": 1, "sales_id": "s1", "sales_name": "Ayu" },
+        {
+          "id": "b",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "a", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" },
+          "sales_id": "s1",
+          "sales_name": "Ayu",
+          "discount_percent": 5,
+          "initial_discount": { "formula": "10", "source": "CUSTOMER", "label": "" }
+        },
+        { "id": "d", "product": "telur", "qty": 1, "initial_discount_overridden": true }
+      ],
+      "sales_commission": true,
+      "overrides": [
+        { "kind": "INITIAL_DISCOUNT", "line": "d", "before": "10", "after": null },
+        { "kind": "INITIAL_DISCOUNT", "line": "gone", "before": "10", "after": null }
+      ],
+      "expected": {
+        "items": [
+          { "product_id": "p-nasi", "unit_id": "u-porsi", "quantity": 1, "price": 45000, "sales_id": "s1" },
+          {
+            "product_id": "p-telur",
+            "unit_id": "u-pcs",
+            "quantity": 1,
+            "price": 10000,
+            "discount_formula": "10+5",
+            "manual_discount_formula": "10+5",
+            "initial_discount_formula": "10",
+            "initial_discount_source": "CUSTOMER",
+            "excludes_header_discount": false,
+            "sales_id": "s1",
+            "parent_line_no": 1,
+            "addon_ticket_mode": "MENU"
+          },
+          { "product_id": "p-telur", "unit_id": "u-pcs", "quantity": 1, "price": 10000 }
+        ],
+        "discount_overrides": [{ "kind": "INITIAL_DISCOUNT", "line_no": 3, "promotion_id": null, "before": "10", "after": null }]
+      }
+    }
+  ],
+  "panel": [
+    { "name": "an optional group asks for nothing", "groups": ["g-tambahan"], "picks": [], "expected": { "effective_min": [0], "issues": [] } },
+    {
+      "name": "a required group left empty",
+      "groups": ["g-pedas", "g-tambahan"],
+      "picks": [{ "group": "g-tambahan", "option": "o-telur", "quantity": 3 }],
+      "expected": { "effective_min": [1, 0], "issues": [{ "group": "g-pedas", "code": "MIN", "need": 1, "have": 0 }] }
+    },
+    {
+      "name": "units count where a pick may be more than one",
+      "groups": ["g-duatiga"],
+      "picks": [{ "group": "g-duatiga", "option": "o-dt-telur", "quantity": 2 }],
+      "expected": { "effective_min": [2], "issues": [] }
+    },
+    {
+      "name": "more than the most allowed",
+      "groups": ["g-duatiga"],
+      "picks": [{ "group": "g-duatiga", "option": "o-dt-telur", "quantity": 2 }, { "group": "g-duatiga", "option": "o-dt-keju", "quantity": 2 }],
+      "expected": { "effective_min": [2], "issues": [{ "group": "g-duatiga", "code": "MAX", "need": 3, "have": 4 }] }
+    },
+    {
+      "name": "fewer options left than asked: all that is left is enough",
+      "groups": ["g-wajib3"],
+      "picks": [{ "group": "g-wajib3", "option": "o-w-telur", "quantity": 1 }, { "group": "g-wajib3", "option": "o-w-keju", "quantity": 1 }],
+      "expected": { "effective_min": [2], "issues": [] }
+    },
+    {
+      "name": "an option no longer offered does not count",
+      "groups": ["g-pedas"],
+      "picks": [{ "group": "g-pedas", "option": "o-hilang", "quantity": 1 }],
+      "expected": { "effective_min": [1], "issues": [{ "group": "g-pedas", "code": "MIN", "need": 1, "have": 0 }] }
+    }
+  ],
+  "offers": [
+    {
+      "name": "only a promotion naming the add-on's product is offered on it",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 1,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 1, "ticket_mode": "MENU" }
+        }
+      ],
+      "rules": [
+        {
+          "id": "r-semua",
+          "code": "r-semua",
+          "name": "Promo semua barang",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 1,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "10",
+          "condition": { "scope": "ALL" },
+          "result": { "scope": "ALL" }
+        },
+        {
+          "id": "r-telur",
+          "code": "r-telur",
+          "name": "Promo Telur",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 1,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "20",
+          "condition": { "scope": "SELECTED", "products": ["p-telur"] },
+          "result": { "scope": "SELECTED", "products": ["p-telur"] }
+        }
+      ],
+      "expected": { "n": { "r-semua": "APPLIED" }, "t": { "r-telur": "APPLIED" } }
+    },
+    {
+      "name": "add-ons do not bring a promotion on every item closer",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 3,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 3, "ticket_mode": "MENU" }
+        }
+      ],
+      "rules": [
+        {
+          "id": "r-semua",
+          "code": "r-semua",
+          "name": "Promo semua barang",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 2,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "10",
+          "condition": { "scope": "ALL" },
+          "result": { "scope": "ALL" }
+        }
+      ],
+      "expected": { "n": { "r-semua": "UNMET" } }
+    },
+    {
+      "name": "add-ons count for a promotion naming their product",
+      "lines": [
+        { "id": "n", "product": "nasi", "qty": 1 },
+        {
+          "id": "t",
+          "product": "telur",
+          "qty": 2,
+          "addon": { "parent": "n", "group": "g-tambahan", "option": "o-telur", "per_unit": 2, "ticket_mode": "MENU" }
+        }
+      ],
+      "rules": [
+        {
+          "id": "r-telur",
+          "code": "r-telur",
+          "name": "Promo Telur",
+          "is_stackable": true,
+          "allow_other_discounts": true,
+          "condition_type": "ITEM_QTY",
+          "min_qty": 3,
+          "result_type": "ITEM_DISCOUNT",
+          "formula": "20",
+          "condition": { "scope": "SELECTED", "products": ["p-telur"] },
+          "result": { "scope": "SELECTED", "products": ["p-telur"] }
+        }
+      ],
+      "expected": { "t": { "r-telur": "UNMET" } },
+      "have": { "r-telur": 2 }
+    }
+  ],
+  "text_choice_tax": [
+    {
+      "name": "tax on top: the text is taxed like its menu, the product beside it is not",
+      "product": "esteh",
+      "picks": [{ "group": "g-rasa", "option": "o-pedas", "quantity": 1 }, { "group": "g-rasa", "option": "o-r-telur", "quantity": 1 }],
+      "quantity": 2,
+      "inclusive_tax": false,
+      "expected": {
+        "items": [
+          { "product_id": "p-esteh", "unit_id": "u-gelas", "quantity": 2, "price": 5000, "tax_id": "t-ppn" },
+          { "product_id": "p-teks-pedas", "unit_id": "u-porsi", "quantity": 2, "price": 2000, "tax_id": "t-ppn", "parent_line_no": 1, "addon_ticket_mode": "MENU" },
+          { "product_id": "p-telur", "unit_id": "u-pcs", "quantity": 2, "price": 10000, "parent_line_no": 1, "addon_ticket_mode": "OWN_CATEGORY" }
+        ],
+        "total_tax": 1400,
+        "grand_total": 35400
+      }
+    },
+    {
+      "name": "tax included: the total stays, and the tax inside it counts the text",
+      "product": "esteh",
+      "picks": [{ "group": "g-rasa", "option": "o-pedas", "quantity": 1 }, { "group": "g-rasa", "option": "o-r-telur", "quantity": 1 }],
+      "quantity": 2,
+      "inclusive_tax": true,
+      "expected": {
+        "items": [
+          { "product_id": "p-esteh", "unit_id": "u-gelas", "quantity": 2, "price": 5000, "tax_id": "t-ppn" },
+          { "product_id": "p-teks-pedas", "unit_id": "u-porsi", "quantity": 2, "price": 2000, "tax_id": "t-ppn", "parent_line_no": 1, "addon_ticket_mode": "MENU" },
+          { "product_id": "p-telur", "unit_id": "u-pcs", "quantity": 2, "price": 10000, "parent_line_no": 1, "addon_ticket_mode": "OWN_CATEGORY" }
+        ],
+        "total_tax": 1272.73,
+        "grand_total": 34000
+      }
+    }
+  ]
+}

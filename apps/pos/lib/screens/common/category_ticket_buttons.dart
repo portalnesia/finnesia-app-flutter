@@ -37,7 +37,7 @@ class CategoryTicketButtons extends StatelessWidget {
   /// The customer receipt's button, first in the same row, as the web lays them out.
   final Widget? leading;
 
-  final List<PrintableLine> lines;
+  final TicketLines lines;
   final String? outletName;
   final String? outletId;
   final String? saleNumber;

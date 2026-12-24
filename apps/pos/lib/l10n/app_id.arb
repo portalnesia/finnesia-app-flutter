@@ -1572,6 +1572,7 @@
   "tillRefreshPartPricing": "promo dan harga khusus",
   "tillRefreshPartCustomers": "pelanggan",
   "tillRefreshPartSettings": "pengaturan kasir",
+  "tillRefreshPartMenuOptions": "pilihan add-on",
   "tillRefreshPartSerials": "nomor seri",
   "tillRefreshPartPermissions": "izin kasir",
   "tillRefreshPartPaymentMethods": "metode pembayaran",
@@ -1608,6 +1609,7 @@
     }
   },
   "tillGridBasePrice": "Harga jual",
+  "tillGridPriceFrom": "mulai",
   "tillProductViewGrid": "Tampilan kotak",
   "tillProductViewList": "Tampilan daftar",
   "quickProductNameRequired": "Nama produk (wajib)",
@@ -1652,6 +1654,147 @@
   "lineSalesName": "Sales: {name}",
   "@lineSalesName": {
     "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketForMenu": "untuk {menu}",
+  "@ticketForMenu": {
+    "placeholders": {
+      "menu": {
+        "type": "String"
+      }
+    }
+  },
+  "menuOptionsEdit": "Ubah pilihan {name}",
+  "@menuOptionsEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "menuOptionsEditShort": "Ubah pilihan",
+  "menuOptionsEditAll": "Berlaku untuk {count} {name} di baris ini.",
+  "@menuOptionsEditAll": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "menuOptionsPickExact": "Wajib, pilih {count}",
+  "@menuOptionsPickExact": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "menuOptionsPickAtLeast": "Wajib, minimal {min}",
+  "@menuOptionsPickAtLeast": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "menuOptionsPickRange": "Wajib, pilih {min} sampai {max}",
+  "@menuOptionsPickRange": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "menuOptionsPickUpTo": "Opsional, maks. {max}",
+  "@menuOptionsPickUpTo": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "menuOptionsPickAny": "Opsional",
+  "menuOptionsPicked": "{count} dipilih",
+  "@menuOptionsPicked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "menuOptionsNone": "Tidak memilih",
+  "menuOptionsFree": "Gratis",
+  "menuOptionsQty": "Jumlah menu",
+  "menuOptionsNeedMore": "Pilih {count} lagi di {group}.",
+  "@menuOptionsNeedMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "menuOptionsTooMany": "Kurangi {count} di {group}.",
+  "@menuOptionsTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "menuOptionsAdd": "Tambah {total}",
+  "@menuOptionsAdd": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "menuOptionsSave": "Simpan {total}",
+  "@menuOptionsSave": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "menuOptionsGone": "Tidak ditawarkan lagi: {names}. Pilihan ini hilang dari pesanan setelah disimpan.",
+  "@menuOptionsGone": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "menuVariantPick": "Pilih {kind}.",
+  "@menuVariantPick": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "menuVariantAdd": "Tambah",
+  "addonDiscountEdit": "{label} untuk {name}",
+  "@addonDiscountEdit": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
       "name": {
         "type": "String"
       }

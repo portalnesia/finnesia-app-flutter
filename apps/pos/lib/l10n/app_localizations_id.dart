@@ -2576,6 +2576,9 @@ class L10nId extends L10n {
   String get tillRefreshPartSettings => 'pengaturan kasir';
 
   @override
+  String get tillRefreshPartMenuOptions => 'pilihan add-on';
+
+  @override
   String get tillRefreshPartSerials => 'nomor seri';
 
   @override
@@ -2630,6 +2633,9 @@ class L10nId extends L10n {
 
   @override
   String get tillGridBasePrice => 'Harga jual';
+
+  @override
+  String get tillGridPriceFrom => 'mulai';
 
   @override
   String get tillProductViewGrid => 'Tampilan kotak';
@@ -2701,5 +2707,98 @@ class L10nId extends L10n {
   @override
   String lineSalesName(String name) {
     return 'Sales: $name';
+  }
+
+  @override
+  String ticketForMenu(String menu) {
+    return 'untuk $menu';
+  }
+
+  @override
+  String menuOptionsEdit(String name) {
+    return 'Ubah pilihan $name';
+  }
+
+  @override
+  String get menuOptionsEditShort => 'Ubah pilihan';
+
+  @override
+  String menuOptionsEditAll(String count, String name) {
+    return 'Berlaku untuk $count $name di baris ini.';
+  }
+
+  @override
+  String menuOptionsPickExact(int count) {
+    return 'Wajib, pilih $count';
+  }
+
+  @override
+  String menuOptionsPickAtLeast(int min) {
+    return 'Wajib, minimal $min';
+  }
+
+  @override
+  String menuOptionsPickRange(int min, int max) {
+    return 'Wajib, pilih $min sampai $max';
+  }
+
+  @override
+  String menuOptionsPickUpTo(int max) {
+    return 'Opsional, maks. $max';
+  }
+
+  @override
+  String get menuOptionsPickAny => 'Opsional';
+
+  @override
+  String menuOptionsPicked(int count) {
+    return '$count dipilih';
+  }
+
+  @override
+  String get menuOptionsNone => 'Tidak memilih';
+
+  @override
+  String get menuOptionsFree => 'Gratis';
+
+  @override
+  String get menuOptionsQty => 'Jumlah menu';
+
+  @override
+  String menuOptionsNeedMore(int count, String group) {
+    return 'Pilih $count lagi di $group.';
+  }
+
+  @override
+  String menuOptionsTooMany(int count, String group) {
+    return 'Kurangi $count di $group.';
+  }
+
+  @override
+  String menuOptionsAdd(String total) {
+    return 'Tambah $total';
+  }
+
+  @override
+  String menuOptionsSave(String total) {
+    return 'Simpan $total';
+  }
+
+  @override
+  String menuOptionsGone(String names) {
+    return 'Tidak ditawarkan lagi: $names. Pilihan ini hilang dari pesanan setelah disimpan.';
+  }
+
+  @override
+  String menuVariantPick(String kind) {
+    return 'Pilih $kind.';
+  }
+
+  @override
+  String get menuVariantAdd => 'Tambah';
+
+  @override
+  String addonDiscountEdit(String label, String name) {
+    return '$label untuk $name';
   }
 }

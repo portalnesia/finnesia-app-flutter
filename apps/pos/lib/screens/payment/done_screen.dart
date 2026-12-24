@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
+import 'package:pn_pos/src/pos_receipt.dart' show invoiceItemsOf;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/ledger_row.dart';
@@ -17,7 +18,6 @@ import 'package:pn_ui/src/widgets/money_text.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_receipt.dart';
-import 'package:pos/sale/invoice_item.dart';
 import 'package:pos/screens/common/category_ticket_buttons.dart';
 import 'package:pos/screens/common/print_flow.dart';
 
@@ -143,9 +143,11 @@ class DoneScreen extends StatelessWidget {
         ),
       ),
       lines: receiptLinesWithCategory(
-        invoiceItems: recorded != null
-            ? recorded.invoice?.items.map(toInvoiceItem).toList()
-            : queued!.receipt.items.map(toInvoiceItem).toList(),
+        invoiceItems: invoiceItemsOf(
+          recorded != null
+              ? recorded.invoice?.items ?? const []
+              : queued!.receipt.items,
+        ),
         fallbackName: l10n.saleDetailUnknownProduct,
         uncategorizedLabel: l10n.posUncategorized,
       ),

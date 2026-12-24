@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_calculations.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
@@ -104,7 +105,7 @@ class _MoveLinesSheetState extends State<MoveLinesSheet> {
     _selection,
   ).values.fold<num>(0, (sum, q) => sum + q);
 
-  num get _total => widget.lines.fold<num>(0, (sum, l) => sum + l.qty);
+  num get _total => cartItemCount(widget.lines);
 
   void _set(CartLine line, num qty) =>
       setState(() => _unique = _unique.withQty(widget.lines, line, qty));
@@ -134,10 +135,12 @@ class _MoveLinesSheetState extends State<MoveLinesSheet> {
                   style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
                 ),
               ),
-              for (final line in widget.lines)
+              // Menus are picked; what they were ordered with goes along.
+              for (final line in menuLines(widget.lines))
                 LineQtyPicker(
                   keyPrefix: 'move',
                   line: line,
+                  addons: addonsOf(widget.lines, line.id),
                   qty: _selection[line.id] ?? 0,
                   onChanged: (qty) => _set(line, qty),
                   pickedSerials: _unique.picks[line.id] ?? const [],
@@ -180,7 +183,7 @@ class _MoveLinesSheetState extends State<MoveLinesSheet> {
                   selected: _targetId == target.id,
                   title: target.label,
                   subtitle:
-                      '${l10n.tillItemCount(target.lines.fold<num>(0, (s, l) => s + l.qty).toInt())}'
+                      '${l10n.tillItemCount(cartItemCount(target.lines).toInt())}'
                       ' · ${formatCurrency(totalsOfLines(target.lines, preferences: widget.preferences).grandTotal)}',
                   onTap: () => setState(() => _targetId = target.id),
                 ),

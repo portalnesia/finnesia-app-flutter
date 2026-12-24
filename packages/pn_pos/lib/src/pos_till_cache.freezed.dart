@@ -329,7 +329,8 @@ class __$TillCachePartCopyWithImpl<T, $Res>
 mixin _$TillCache {
   TillCachePart<List<Category>>? get categories;
 
-  /// Up to 500 sellable products, read apart from the grid: no search, no category.
+  /// Up to 500 rows of what is sold, read apart from the grid: no search, no category. A variant
+  /// group is one row (`pos_variant.dart`); a copy from before variants has none.
   TillCachePart<List<Product>>? get products;
   TillCachePart<Map<String, num>>? get stock;
 
@@ -862,7 +863,8 @@ class _TillCache extends TillCache {
   @override
   final TillCachePart<List<Category>>? categories;
 
-  /// Up to 500 sellable products, read apart from the grid: no search, no category.
+  /// Up to 500 rows of what is sold, read apart from the grid: no search, no category. A variant
+  /// group is one row (`pos_variant.dart`); a copy from before variants has none.
   @override
   final TillCachePart<List<Product>>? products;
   @override

@@ -212,6 +212,7 @@ void main() {
     ),
     read('pos.stock', '/api/v1/pos/stock', PosApi.stock),
     read('pos.promotions', '/api/v1/pos/promotions', PosApi.promotions),
+    read('pos.menuOptions.get', '/api/v1/pos/menu-options', PosApi.menuOptions),
     read(
       'pos.serialNumbers',
       '/api/v1/pos/serial-numbers',
@@ -273,8 +274,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 40 endpoints the POS uses', () {
-      expect(rows, hasLength(40));
+    test('has the 41 endpoints the POS uses', () {
+      expect(rows, hasLength(41));
     });
 
     test(

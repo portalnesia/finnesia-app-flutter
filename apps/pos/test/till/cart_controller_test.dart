@@ -6,6 +6,7 @@
  */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_pricing_cache.dart';
@@ -14,12 +15,15 @@ import 'package:pn_pos/src/pos_promotion_offer.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pos/till/cart_controller.dart';
+
+import '../support/menu_options.dart';
 
 // Written new: the cart is a list in the page's state and every mutation is a call to a pure
 // function of `pn_pos`, so there is no source object to port. What is ported is the arithmetic
@@ -49,6 +53,31 @@ void main() {
 
       expect(cart.lines, hasLength(1));
       expect(cart.lines.single.qty, 2);
+    });
+
+    // The group and its list belong to the catalogue: kept on a line they would be stored with
+    // every held basket.
+    test('a line holds its variant alone, not the group it came with', () {
+      final variant = product('v')
+          .copyWith(variantGroupId: 'vg', variantValues: const ['Large']);
+      final row = variant.copyWith(
+        variantGroup: const VariantGroupRef(id: 'vg', name: 'Kopi'),
+        variants: [variant, product('w')],
+      );
+      final cart = CartController(analytics: FakeAnalytics())
+        ..add(row)
+        ..addMenu(row, picks(eggs: 1))
+        ..addSerial(
+          row.copyWith(id: 'x', serialTracking: SerialTracking.unique),
+          const CartSerial(number: 'IMEI-1'),
+        );
+
+      expect(cart.lines, hasLength(4));
+      for (final line in cart.lines) {
+        expect(line.product.variantGroup, isNull);
+        expect(line.product.variants, isNull);
+      }
+      expect(cart.lines.first.product, variant);
     });
 
     test('counts the pieces, not the lines', () {
@@ -299,6 +328,174 @@ void main() {
       cart.remove('no such line');
 
       expect(cart.canUndoRemove, isFalse);
+    });
+  });
+
+  group('menus with add-ons', () {
+    CartController rig() => CartController(analytics: FakeAnalytics());
+
+    test(
+      'a menu goes in with its picks, and the same order again joins it',
+      () {
+        final cart = rig();
+        final first = cart.addMenu(pizza, picks(eggs: 2, freeTea: true));
+        final again = cart.addMenu(
+          pizza,
+          picks(eggs: 2, freeTea: true),
+          qty: 2,
+        );
+
+        expect(cartRows(cart.lines), [
+          '3x Margherita Pizza',
+          '+ 3x Es Teh',
+          '+ 6x Telur',
+        ]);
+        expect(again, first);
+        expect(cart.itemCount, 3);
+        expect(cart.payable, 3 * (50000 + 2 * 5000));
+      },
+    );
+
+    test('four pizzas with other picks are four orders', () {
+      final cart = rig()
+        ..addMenu(pizza, picks(eggs: 1))
+        ..addMenu(pizza, picks(cheeses: 1))
+        ..addMenu(pizza, picks(mild: true))
+        ..addMenu(pizza, emptyMenuSelection);
+
+      expect(cartRows(cart.lines), [
+        '1x Margherita Pizza',
+        '+ 1x Telur',
+        '1x Margherita Pizza',
+        '+ 1x Keju',
+        '1x Margherita Pizza (Tidak pedas)',
+        '1x Margherita Pizza',
+      ]);
+      expect(cart.itemCount, 4);
+    });
+
+    test('a scanned number goes on the menu it was scanned for', () {
+      final phone = pizza.copyWith(serialTracking: SerialTracking.unique);
+      final cart = rig()..addMenu(phone, picks(eggs: 1));
+
+      final id = cart.addMenu(
+        phone,
+        picks(cheeses: 1),
+        serial: const CartSerial(number: 'SN-1'),
+      );
+
+      final line = cart.lines.firstWhere((l) => l.id == id);
+      expect(line.serials!.single.number, 'SN-1');
+      expect(line.qty, 1);
+      expect(cart.lines.first.serials, isNull);
+    });
+
+    test('other picks for a menu keep its quantity, note and place', () {
+      final cart = rig();
+      final id = cart.addMenu(pizza, picks(eggs: 1), qty: 2, note: 'potong 8');
+      cart.add(product('b'));
+
+      cart.changeMenu(id, picks(cheeses: 1));
+
+      expect(cartRows(cart.lines), [
+        '2x Margherita Pizza',
+        '+ 2x Keju',
+        '1x Produk b',
+      ]);
+      expect(cart.lines.first.note, 'potong 8');
+      expect(cart.lines.first.id, id);
+    });
+
+    test('a removed menu comes back with its add-ons, behind the menu it '
+        'followed', () {
+      final cart = rig()..addMenu(pizza, picks(eggs: 1));
+      final middle = cart.addMenu(pizza, picks(cheeses: 2, freeTea: true));
+      cart.setLineDiscount(cart.lines.last.id, const CartDiscountPercent(50));
+      cart.add(product('b'));
+      final before = cart.lines.toList();
+
+      cart.remove(middle);
+      expect(cartRows(cart.lines), [
+        '1x Margherita Pizza',
+        '+ 1x Telur',
+        '1x Produk b',
+      ]);
+      // The menu before it grows while the notice is still up: the place is counted in menus.
+      cart.changeMenu(cart.lines.first.id, picks(eggs: 1, cheeses: 1));
+      cart.undoRemove();
+
+      expect(cartRows(cart.lines), [
+        '1x Margherita Pizza',
+        '+ 1x Telur',
+        '+ 1x Keju',
+        '1x Margherita Pizza',
+        '+ 1x Es Teh',
+        '+ 2x Keju',
+        '1x Produk b',
+      ]);
+      expect(addonsInPlace(cart.lines), isTrue);
+      expect(cart.lines.sublist(3, 6), before.sublist(2, 5));
+    });
+
+    test('undoing joins only the very same order, and brings its add-ons', () {
+      final cart = rig();
+      final id = cart.addMenu(pizza, picks(eggs: 1), qty: 2);
+      cart.remove(id);
+      cart
+        ..addMenu(pizza, emptyMenuSelection)
+        ..addMenu(pizza, picks(eggs: 1));
+
+      cart.undoRemove();
+
+      expect(cartRows(cart.lines), [
+        '1x Margherita Pizza',
+        '3x Margherita Pizza',
+        '+ 3x Telur',
+      ]);
+    });
+
+    test(
+      'undoing a plain product never joins an add-on of the same product',
+      () {
+        final cart = rig()..add(egg);
+        cart.remove(cart.lines.single.id);
+        cart.addMenu(pizza, picks(eggs: 1));
+
+        cart.undoRemove();
+
+        expect(cartRows(cart.lines), [
+          '1x Telur',
+          '1x Margherita Pizza',
+          '+ 1x Telur',
+        ]);
+      },
+    );
+
+    test('an add-on is not taken out on its own', () {
+      final cart = rig()..addMenu(pizza, picks(eggs: 1));
+
+      cart.remove(cart.lines.last.id);
+
+      expect(cart.lines, hasLength(2));
+      expect(cart.canUndoRemove, isFalse);
+    });
+
+    test('a basket taken over keeps every add-on with its menu', () {
+      final held = rig()
+        ..addMenu(pizza, picks(eggs: 1))
+        ..addMenu(pizza, picks(cheeses: 1, freeTea: true));
+      final lines = held.inputLines;
+
+      final cart = rig()..replaceAll(lines);
+
+      expect(cartRows(cart.lines), cartRows(lines));
+      expect(addonsInPlace(cart.lines), isTrue);
+      cart.setQty(cart.lines[2].id, 3);
+      expect(cartRows(cart.lines).skip(2), [
+        '3x Margherita Pizza',
+        '+ 3x Es Teh',
+        '+ 3x Keju',
+      ]);
     });
   });
 

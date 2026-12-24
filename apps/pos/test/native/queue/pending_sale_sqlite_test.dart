@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pos/native/db/app_database.dart';
 import 'package:pos/native/queue/pending_sale_sqlite.dart';
@@ -162,6 +163,79 @@ void main() {
       await s.enqueue(full);
 
       expect(await s.readAll(), [full]);
+    });
+
+    test(
+      'a menu and its add-on come back with the link between them',
+      () async {
+        final s = await store();
+        final plain = sale();
+        final menu = plain.payload.items.single;
+        final printed = plain.receipt.items.single;
+        final withAddon = plain.copyWith(
+          payload: plain.payload.copyWith(
+            items: [
+              menu.copyWith(
+                menuChoices: const [
+                  MenuChoice(
+                    group: 'Permintaan',
+                    name: 'Tidak pedas',
+                    optionId: 'opt_1',
+                  ),
+                ],
+              ),
+              menu.copyWith(
+                productId: 'prd_2',
+                parentLineNo: 1,
+                addonTicketMode: AddonTicketMode.ownCategory,
+              ),
+            ],
+          ),
+          receipt: plain.receipt.copyWith(
+            items: [
+              printed,
+              printed.copyWith(
+                id: 'inv_2',
+                parentItemId: 'inv_1',
+                addonTicketMode: AddonTicketMode.ownCategory,
+              ),
+            ],
+          ),
+        );
+
+        await s.enqueue(withAddon);
+
+        expect(await s.readAll(), [withAddon]);
+      },
+    );
+
+    test('a sale queued by a build from before add-ons is read, and goes out '
+        'as it was written', () async {
+      final db = await database();
+      const item =
+          '{"product_id":"prd_1","unit_id":"unt_1","quantity":1,"price":1000}';
+      await db.insert(
+        'pending_sales',
+        rawRow(
+          payload:
+              '{"outlet_id":"out_1","transaction_date":"2026-09-21",'
+              '"items":[$item],"payments":[{"method":"CASH","amount":1000}]}',
+          receipt:
+              '{"subtotal":1000,"discountAmount":0,"taxAmount":0,'
+              '"grandTotal":1000,"tenderedAmount":1000,"changeAmount":0,'
+              '"items":[{"id":"inv_1","quantity":1,"price":1000,'
+              '"line_subtotal":1000,"line_total":1000}]}',
+        ),
+      );
+
+      final read = await SqlitePendingSaleStore(
+        () async => db,
+        companyId: 'comp_1',
+      ).readAll();
+
+      final sent = jsonDecode(jsonEncode(read.single.payload));
+      expect((sent as Map<String, dynamic>)['items'], [jsonDecode(item)]);
+      expect(read.single.receipt.items.single.parentItemId, isNull);
     });
 
     test('the payload is stored without the three fields that have their own '

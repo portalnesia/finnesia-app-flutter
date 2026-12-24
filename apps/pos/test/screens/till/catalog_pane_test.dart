@@ -7,10 +7,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_variant.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/file_ref.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
+import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
@@ -20,6 +23,7 @@ import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/till/catalog_controller.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/menu_options.dart' show coffeeSizes;
 
 // The catalogue tile. A cashier picks goods hundreds of times a shift, so what the tile does
 // with a photo that is not there, with a photo that is wide, and with a long name at a large
@@ -71,6 +75,10 @@ CatalogController catalogWith(List<Product> items) {
   return catalog;
 }
 
+/// What the pane works out for [p], priced at [price] when the cart gives one.
+VariantCard cardOf(Product p, Map<String, num>? stock, num? price) =>
+    variantCard(p, (p) => price ?? p.sellPrice ?? 0, stock);
+
 Future<void> pumpRow(
   WidgetTester tester,
   Product p, {
@@ -87,11 +95,9 @@ Future<void> pumpRow(
         child: SizedBox(
           width: width,
           child: ProductRow(
-            product: p,
-            stockKnown: stockKnown,
-            stock: stock,
-            onPick: onPick,
-            price: price,
+            card: cardOf(p, stockKnown ? {'p1': ?stock} : null, price),
+            basePrice: p.sellPrice ?? 0,
+            onPick: () => onPick(p),
           ),
         ),
       ),
@@ -116,12 +122,10 @@ Future<void> pumpCard(
           width: size.width,
           height: size.height,
           child: ProductCard(
-            product: p,
-            stockKnown: false,
-            stock: null,
-            onPick: (_) {},
+            card: cardOf(p, null, price),
+            basePrice: p.sellPrice ?? 0,
+            onPick: () {},
             serverBase: serverBase,
-            price: price,
           ),
         ),
       ),
@@ -566,6 +570,175 @@ void main() {
       expect(find.bySemanticsLabel(l10n.commonLoading), findsOneWidget);
       expect(find.byKey(const Key('product-grid-skeleton')), findsNothing);
     });
+  });
+
+  group('a card of variants', () {
+    const largePhoto = FileRef(
+      id: 'f2',
+      status: 'attached',
+      url: 'https://cdn.example.com/large.png',
+    );
+    final [small, large] = coffeeSizes.variants!;
+    final row = coffeeSizes.copyWith(
+      variants: [
+        small,
+        large.copyWith(image: largePhoto),
+      ],
+    );
+
+    Future<List<Product>> pumpPane(
+      WidgetTester tester,
+      ProductViewMode mode,
+      List<Product> items, {
+      Map<String, num>? stock,
+      PriceCartContext? pricing,
+      double width = 800,
+      double textScale = 1,
+    }) async {
+      final picked = <Product>[];
+      final catalog = CatalogController(
+        client: ApiClient(transport: _NeverTransport(), language: () => 'id'),
+        outletId: 'out_1',
+        analytics: FakeAnalytics(),
+      )..products.seed(items);
+      if (stock != null) catalog.stock.seed(stock);
+      final prices = ValueNotifier(pricing);
+      addTearDown(prices.dispose);
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: SizedBox(
+              width: width,
+              height: 600,
+              child: CatalogPane(
+                catalog: catalog,
+                onPick: picked.add,
+                viewMode: mode,
+                pricing: prices,
+              ),
+            ),
+          ),
+          textScale: textScale,
+        ),
+      );
+      await tester.pump();
+      return picked;
+    }
+
+    for (final (mode, tile) in [
+      (ProductViewMode.grid, ProductCard),
+      (ProductViewMode.list, ProductRow),
+    ]) {
+      testWidgets('is one with the group\'s name, lowest price and stock '
+          'together (${mode.name})', (tester) async {
+        final picked = await pumpPane(
+          tester,
+          mode,
+          [row, product(name: 'Donat')],
+          stock: {'kopi_s': 0, 'kopi_l': 4, 'p1': 1},
+        );
+
+        Finder inCard(Finder what) => find.descendant(
+          of: find.ancestor(of: find.text('Kopi'), matching: find.byType(tile)),
+          matching: what,
+        );
+        expect(find.byType(tile), findsNWidgets(2));
+        expect(inCard(find.text('Rp 18.000')), findsOneWidget);
+        expect(inCard(find.text('mulai')), findsOneWidget);
+        expect(inCard(find.text('4')), findsOneWidget);
+        expect(find.text('Habis'), findsNothing);
+        expect(find.textContaining('Small'), findsNothing);
+        // No picture of its own: the first variant that has one.
+        expect(
+          tester.widget<Image>(inCard(find.byType(Image))).image,
+          isA<NetworkImage>().having((i) => i.url, 'url', largePhoto.url),
+        );
+        // An ordinary product has one price.
+        expect(find.text('mulai'), findsOneWidget);
+
+        await tester.tap(find.text('Kopi'));
+        expect(picked, [row]);
+      });
+    }
+
+    testWidgets('is sold out only when every variant is, and says "mulai" '
+        'only when the prices differ', (tester) async {
+      await pumpPane(
+        tester,
+        ProductViewMode.grid,
+        [
+          row.copyWith(variants: [small, large.copyWith(sellPrice: 18000)]),
+        ],
+        stock: {'kopi_s': 0},
+      );
+
+      expect(find.text('Habis'), findsOneWidget);
+      expect(find.text('mulai'), findsNothing);
+      expect(find.text('Rp 18.000'), findsOneWidget);
+    });
+
+    testWidgets('says nothing of stock before it is read', (tester) async {
+      await pumpPane(tester, ProductViewMode.grid, [row]);
+
+      expect(find.text('Habis'), findsNothing);
+    });
+
+    testWidgets('prices every variant the way the cart does', (tester) async {
+      await pumpPane(
+        tester,
+        ProductViewMode.grid,
+        [row],
+        pricing: PriceCartContext(
+          date: '2026-12-23',
+          pricing: cartPricingFromSync(
+            const POSPriceAdjustmentSyncResponse(
+              enabled: true,
+              generalCategoryId: 'umum',
+              salesCategories: [POSSalesCategoryItem(id: 'umum', name: 'Umum')],
+              priceRows: [
+                POSPriceCandidate(
+                  categoryId: 'umum',
+                  productId: 'kopi_l',
+                  price: 15000,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Rp 15.000'), findsOneWidget);
+      final base = tester.widget<Text>(find.text('Rp 18.000'));
+      expect(base.style?.decoration, TextDecoration.lineThrough);
+    });
+
+    for (final mode in ProductViewMode.values) {
+      testWidgets('fits a phone with large text (${mode.name})', (
+        tester,
+      ) async {
+        await pumpPane(
+          tester,
+          mode,
+          [
+            row.copyWith(
+              variantGroup: row.variantGroup!.copyWith(
+                name: 'Es Kopi Susu Gula Aren Spesial Musim Hujan',
+              ),
+              variants: [
+                small.copyWith(sellPrice: 12500000),
+                large.copyWith(sellPrice: 15000000),
+              ],
+            ),
+          ],
+          stock: {'kopi_s': 120},
+          width: 360,
+          textScale: 1.3,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Rp 12.500.000'), findsOneWidget);
+      });
+    }
   });
 
   // The list row's fixed height is the touch target contract: PnTouch.min at minimum.

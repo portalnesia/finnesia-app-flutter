@@ -12,8 +12,11 @@ import 'dart:typed_data';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/escpos.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/pos_bill.dart';
+import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart';
 import 'package:pn_pos/src/pos_print_category.dart';
+import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/pos.dart';
@@ -21,6 +24,7 @@ import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:test/test.dart';
 
+import 'pizza_cart.dart';
 import 'receipt_golden_cases.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-escpos-format.test.ts`.
@@ -203,17 +207,288 @@ ReceiptSale receiptSale({
       tenderedAmount: tenderedAmount,
       changeAmount: changeAmount,
       status: status,
-      invoiceItems: invoiceItems ?? [invoiceItem()],
+      invoiceItems: _saleOf(invoiceItems ?? [invoiceItem()]),
       taxItems: taxItems,
       payments: payments,
       promotionDiscountAmount: promotionDiscountAmount,
       promotions: promotions,
     );
 
+/// The lines of a sale: with their add-ons when the caller has them, else without any.
+InvoiceItems _saleOf(List<InvoiceItem> items) =>
+    items is InvoiceItems ? items : InvoiceItems.plain(items);
+
+/// The rows between the first two dividers of a slip: its goods.
+List<String> _goodsOf(Uint8List bytes, [int columns = 32]) =>
+    _decode(bytes).split('${'-' * columns}\n')[1].trimRight().split('\n');
+
+/// The rows under the divider of a kitchen ticket.
+List<String> _ticketRows(TicketLines lines, [int columns = 32]) {
+  final text = _decode(formatCategoryTicketEscPos(
+    'Makanan',
+    lines,
+    null,
+    null,
+    CategoryTicketEscPosLabels(
+      noItems: 'Kosong',
+      tableNumber: 'Meja',
+      queueNumber: 'Antrian',
+      note: 'Catatan',
+      forMenu: (menu) => 'untuk $menu',
+    ),
+    null,
+    null,
+    null,
+    columns,
+  ));
+  return text.split('${'-' * columns}\n')[1].trimRight().split('\n');
+}
+
 void main() {
   setUpAll(() async {
     await initializePosDateTime();
     initializePosNumberFormat();
+  });
+
+  // KONTRAK-TAHAP1 K7.1 (`plan/addon-varian-menu`). The web prints the same rows.
+  group('add-ons and text choices on paper', () {
+    List<InvoiceItem> sold(List<CartLine> lines) =>
+        invoiceItemsOf(lines.map(cartReceiptItem));
+    List<String> goods(List<InvoiceItem> items, [int columns = 32]) => _goodsOf(
+          formatReceiptEscPos(
+            receiptSale(invoiceItems: items),
+            'Barang',
+            receiptLabels,
+            null,
+            null,
+            columns,
+          ),
+          columns,
+        );
+    CartLine renamed(CartLine l, String name) =>
+        l.copyWith(product: l.product.copyWith(name: name));
+
+    test('the receipt puts every add-on under its menu', () {
+      expect(goods(sold(pizzas)), [
+        'Margherita Pizza',
+        '  Catatan: potong 8',
+        '2 x Rp 50.000         Rp 100.000',
+        'Diskon                -Rp 10.000',
+        '  - Tidak pedas',
+        '  - 2x Es batu',
+        '  + Telur',
+        '    2 x Rp 10.000      Rp 20.000',
+        'Margherita Pizza',
+        '1 x Rp 50.000          Rp 50.000',
+        '  + 2x Es Teh',
+        'Margherita Pizza',
+        '1 x Rp 50.000          Rp 50.000',
+        '  + Keju',
+        '    1 x Rp 8.000        Rp 8.000',
+        '    Diskon             -Rp 4.000',
+        'Margherita Pizza',
+        '1 x Rp 50.000          Rp 50.000',
+      ]);
+    });
+
+    test('the bill prints the same goods, and the same total', () {
+      const discount = BillDiscount();
+      final bill = cartBillSale(
+        lines: pizzas,
+        transactionPromotions: const [],
+        summary: summarizeCart(pizzas, const [], discount, null),
+        printedAt: '2026-12-23T12:30:00.000Z',
+      );
+      final bytes = formatBillEscPos(
+        bill,
+        'Barang',
+        const BillEscPosLabels(
+          title: 'TAGIHAN',
+          customer: 'Pelanggan',
+          receipt: receiptLabels,
+        ),
+      );
+      expect(_goodsOf(bytes), goods(sold(pizzas)));
+      // 250.000 - 10.000 for the pizzas, 20.000 of eggs, 4.000 of cheese.
+      expect(bill.grandTotal, 264000);
+      expect(_decode(bytes), contains('Rp 264.000'));
+    });
+
+    test('a promotion on an add-on is named under the add-on', () {
+      final lines = [
+        pizzas[0]
+            .copyWith(menuChoices: null, note: null, discountPercent: null),
+        pizzas[1].copyWith(
+          discountFormula: '20',
+          promotions: const [
+            AppliedLinePromo(
+              promotionId: 'x',
+              name: 'Promo Topping Akhir Tahun Meriah',
+              formula: '20',
+              sequence: 1,
+              discountAmount: 4000,
+              allowOtherDiscounts: true,
+            ),
+          ],
+        ),
+      ];
+      expect(goods(sold(lines)).skip(2), [
+        '  + Telur',
+        '    2 x Rp 10.000      Rp 20.000',
+        '    Promo Topping Akhir Tahun',
+        '    Meriah',
+        '                       -Rp 4.000',
+      ]);
+    });
+
+    test('the indent counts when a discount name is fitted on one row', () {
+      // 20 characters and the amount fit 32 columns, but not behind the indent.
+      final lines = [
+        pizzas[6].copyWith(id: 'a'),
+        pizzas[1].copyWith(
+          discountFormula: '20',
+          promotions: const [
+            AppliedLinePromo(
+              promotionId: 'x',
+              name: 'Promo Topping Meriah',
+              formula: '20',
+              sequence: 1,
+              discountAmount: 4000,
+              allowOtherDiscounts: true,
+            ),
+          ],
+        ),
+      ];
+      expect(goods(sold(lines)).skip(4), [
+        '    Promo Topping Meriah',
+        '                       -Rp 4.000',
+      ]);
+    });
+
+    test('a tiered discount that does not fit goes under the add-on, wrapped',
+        () {
+      final lines = [
+        pizzas[6].copyWith(id: 'a'),
+        pizzas[1].copyWith(
+          discountFormula: '10+5+2.5+#1500',
+          discountAmount: 4878,
+        ),
+      ];
+      expect(goods(sold(lines)).skip(4), [
+        '    Diskon             -Rp 4.878',
+        '      Diskon (10% + 5% + 2,5% +',
+        '      Rp 1.500)',
+      ]);
+    });
+
+    test('long names wrap under their own sign at 32 and 48 columns', () {
+      final lines = [
+        pizzas[0].copyWith(
+          note: null,
+          discountPercent: null,
+          menuChoices: [
+            pizzas[0].menuChoices!.last.copyWith(
+                  name: 'Es batu dipisah dalam gelas plastik besar tertutup',
+                ),
+          ],
+        ),
+        renamed(pizzas[1], 'Telur Mata Sapi Setengah Matang Dengan Lada Hitam'),
+        renamed(
+          pizzas[3],
+          'Es Teh Manis Jumbo Gelas Besar Bonus Akhir Tahun',
+        ).copyWith(addon: pizzas[3].addon!.copyWith(parentId: 'a')),
+      ];
+      expect(goods(sold(lines)).skip(2), [
+        '  - 2x Es batu dipisah dalam',
+        '    gelas plastik besar tertutup',
+        '  + Telur Mata Sapi Setengah',
+        '    Matang Dengan Lada Hitam',
+        '    2 x Rp 10.000      Rp 20.000',
+        '  + 2x Es Teh Manis Jumbo Gelas',
+        '    Besar Bonus Akhir Tahun',
+      ]);
+      expect(goods(sold(lines), 48).skip(2), [
+        '  - 2x Es batu dipisah dalam gelas plastik besar',
+        '    tertutup',
+        '  + Telur Mata Sapi Setengah Matang Dengan Lada',
+        '    Hitam',
+        '    2 x Rp 10.000                      Rp 20.000',
+        '  + 2x Es Teh Manis Jumbo Gelas Besar Bonus',
+        '    Akhir Tahun',
+      ]);
+    });
+
+    test('an add-on whose menu is gone prints as a line of its own', () {
+      expect(goods(sold([pizzas[1], pizzas[6]])), [
+        'Telur',
+        '2 x Rp 10.000          Rp 20.000',
+        'Margherita Pizza',
+        '1 x Rp 50.000          Rp 50.000',
+      ]);
+    });
+
+    test('the kitchen gets each add-on with its dish, the bar its own', () {
+      final [kitchen, bar] = groupByCategory(cartLinesWithCategory(
+        pizzas,
+        'Tanpa Kategori',
+      ));
+      expect(_ticketRows(kitchen.lines), [
+        'Margherita Pizza              x2',
+        '  Catatan: potong 8',
+        '  - Tidak pedas',
+        '  - 2x Es batu',
+        '  + 2x Telur',
+        'Margherita Pizza              x1',
+        'Margherita Pizza              x1',
+        '  + 1x Keju',
+        'Margherita Pizza              x1',
+      ]);
+      expect(_ticketRows(bar.lines), [
+        'Es Teh                        x2',
+        '  untuk Margherita Pizza',
+      ]);
+    });
+
+    test('long names wrap on the ticket too', () {
+      final lines = [
+        renamed(pizzas[0], 'Margherita Pizza Keju Mozarella Ekstra Besar')
+            .copyWith(note: null, menuChoices: null),
+        renamed(pizzas[1], 'Telur Mata Sapi Setengah Matang Dengan Lada Hitam'),
+        pizzas[3].copyWith(addon: pizzas[3].addon!.copyWith(parentId: 'a')),
+      ];
+      final [kitchen, bar] =
+          groupByCategory(cartLinesWithCategory(lines, 'Tanpa Kategori'));
+      expect(_ticketRows(kitchen.lines).skip(1), [
+        '  + 2x Telur Mata Sapi Setengah',
+        '    Matang Dengan Lada Hitam',
+      ]);
+      expect(_ticketRows(bar.lines), [
+        'Es Teh                        x2',
+        '  untuk Margherita Pizza Keju',
+        '  Mozarella Ekstra Besar',
+      ]);
+      expect(_ticketRows(kitchen.lines, 48).skip(1), [
+        '  + 2x Telur Mata Sapi Setengah Matang Dengan',
+        '    Lada Hitam',
+      ]);
+    });
+
+    test('without a word for it the ticket still names the menu', () {
+      final bar = groupByCategory(cartLinesWithCategory(pizzas, '-')).last;
+      final text = _decode(formatCategoryTicketEscPos(
+        bar.name,
+        bar.lines,
+        null,
+        null,
+        const CategoryTicketEscPosLabels(
+          noItems: 'Kosong',
+          tableNumber: 'Meja',
+          queueNumber: 'Antrian',
+          note: 'Catatan',
+        ),
+      ));
+      expect(text, contains('\n  Margherita Pizza\n'));
+    });
   });
 
   // Port of `describe('promotions and starting discount on the printed receipt')`.
@@ -948,7 +1223,7 @@ void main() {
         () {
       final text = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         'Outlet Pusat',
         'PS/002',
         categoryLabels,
@@ -963,7 +1238,7 @@ void main() {
     test('never prints a price — this is a kitchen ticket, not a bill', () {
       final text = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line(name: 'Ayam Bakar')],
+        TicketLines.plain([line(name: 'Ayam Bakar')]),
         null,
         null,
         categoryLabels,
@@ -974,7 +1249,7 @@ void main() {
     test('falls back to the empty label with no lines', () {
       final text = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        const [],
+        TicketLines.plain(const []),
         null,
         null,
         categoryLabels,
@@ -985,7 +1260,7 @@ void main() {
     test('prints the table number only when present', () {
       final withTable = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         categoryLabels,
@@ -995,7 +1270,7 @@ void main() {
 
       final withoutTable = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         categoryLabels,
@@ -1006,7 +1281,7 @@ void main() {
     test('prints the queue number only when present', () {
       final withQueue = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         categoryLabels,
@@ -1017,7 +1292,7 @@ void main() {
 
       final withoutQueue = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         categoryLabels,
@@ -1028,7 +1303,7 @@ void main() {
     test('pads manual-tear tickets without sending a cut command', () {
       final arr = formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         categoryLabels,
@@ -1043,7 +1318,7 @@ void main() {
     test('feeds the requested tear margin on a category ticket', () {
       final arr = formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         categoryLabels,
@@ -1073,7 +1348,7 @@ void main() {
       // nothing to do with what this test is about.
       final text = _bodyOf(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         '',
         '',
         categoryLabels,
@@ -1100,7 +1375,7 @@ void main() {
       );
       final branded = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         labels,
@@ -1121,7 +1396,7 @@ void main() {
 
       final plain = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         labels,
@@ -1132,7 +1407,7 @@ void main() {
     test('prints an integral quantity without a decimal point', () {
       final text = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line(quantity: 2.0)],
+        TicketLines.plain([line(quantity: 2.0)]),
         null,
         null,
         categoryLabels,
@@ -1143,7 +1418,7 @@ void main() {
     test('uses the selected width and cutter profile', () {
       final bytes = formatCategoryTicketEscPos(
         'Makanan',
-        [line()],
+        TicketLines.plain([line()]),
         null,
         null,
         categoryLabels,
@@ -1654,7 +1929,10 @@ void main() {
     test('prints the note right under its item', () {
       final rows = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [line('l1', 'Nasi Goreng', 2, 'tidak pedas'), line('l2', 'Mie', 1)],
+        TicketLines.plain([
+          line('l1', 'Nasi Goreng', 2, 'tidak pedas'),
+          line('l2', 'Mie', 1),
+        ]),
         null,
         null,
         ticketLabels,
@@ -1667,10 +1945,10 @@ void main() {
     test('wraps a long note within the width', () {
       final text = _decode(formatCategoryTicketEscPos(
         'Makanan',
-        [
+        TicketLines.plain([
           line('l1', 'Nasi Goreng', 2,
               'tanpa bawang goreng dan tanpa seledri pedasnya dipisah ya'),
-        ],
+        ]),
         null,
         null,
         ticketLabels,
@@ -1716,7 +1994,7 @@ void main() {
           discountPercent: discountPercent,
           taxAmount: 0,
           grandTotal: 10758,
-          invoiceItems: invoiceItems ??
+          invoiceItems: _saleOf(invoiceItems ??
               [
                 invoiceItem(
                   quantity: 2,
@@ -1739,7 +2017,7 @@ void main() {
                     ),
                   ],
                 ),
-              ],
+              ]),
           taxItems: null,
           promotionDiscountAmount: 5000,
           promotions: const [
@@ -2437,7 +2715,7 @@ void main() {
       note: 'Catatan',
       finnesiaBranding: 'Finnesia.com',
     );
-    final lines = <PrintableLine>[
+    final lines = TicketLines.plain(const [
       (
         id: 'l1',
         name: 'Nasi',
@@ -2446,7 +2724,7 @@ void main() {
         categoryName: 'Makanan',
         note: null,
       ),
-    ];
+    ]);
     final clock = DateTime.utc(2026, 9, 9, 12);
     const billLabels = BillEscPosLabels(
       title: 'TAGIHAN - BELUM DIBAYAR',
@@ -2465,7 +2743,7 @@ void main() {
       discountPercent: 0,
       taxAmount: 0,
       grandTotal: 10000,
-      invoiceItems: [invoiceItem()],
+      invoiceItems: _saleOf([invoiceItem()]),
       taxItems: null,
       promotionDiscountAmount: null,
       promotions: null,

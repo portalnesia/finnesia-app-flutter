@@ -6,10 +6,12 @@
  */
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_pos/src/price_resolver.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -18,6 +20,8 @@ import 'package:pn_types/src/product.dart';
 import 'package:pos/native/db/app_database.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../support/menu_options.dart';
 
 // The real `HoldOrderStore`, against the real engine: SQLite in memory (`sqflite_common_ffi`), so
 // the SQL is actually run: the constraints, the transaction, the order. A store faked in memory
@@ -364,6 +368,45 @@ void main() {
       await s.writeAll([order('x'), order('x')]);
 
       expect((await s.readAll()).map((o) => o.id), ['a', 'b']);
+    });
+  });
+
+  group('menus with add-ons', () {
+    test('a menu comes back with its add-ons and text choices', () async {
+      final s = await store();
+      final lines = addMenuToCart(
+        const [],
+        pizza,
+        picks(eggs: 2, freeTea: true, mild: true),
+        2,
+      );
+
+      await s.writeAll([order('a', lines: lines)]);
+
+      final back = (await s.readAll()).single;
+      expect(back.lines, lines);
+      expect(back.lines[1].addon?.fixedPrice, 0);
+      expect(back.lines[1].addon?.ticketMode, AddonTicketMode.ownCategory);
+      expect(back.lines.first.menuChoices?.single.name, 'Tidak pedas');
+    });
+
+    test('a basket held before add-ons reads as plain lines', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      await sqlite.insert('held_orders', {
+        'id': 'old',
+        'label': 'Meja 1',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":3}]}',
+      });
+
+      final line = (await s.readAll()).single.lines.single;
+
+      expect(line.qty, 3);
+      expect(line.addon, isNull);
+      expect(line.menuChoices, isNull);
     });
   });
 

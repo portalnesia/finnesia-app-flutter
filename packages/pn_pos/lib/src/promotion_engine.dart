@@ -59,8 +59,12 @@ final class PromoTargetSet {
   final Set<String> exBrands;
 
   // Exclusions always win; ALL takes every other item; SELECTED needs the item in every kind
-  // that has targets, and at least one kind filled.
+  // that has targets, and at least one kind filled. An add-on is reached only by its own product
+  // in a SELECTED set: "every item" and a category or brand mean what is ordered, not its toppings.
   bool matches(PromoLine l) {
+    if (l.isAddon && (scope == _scopeAll || !products.contains(l.productId))) {
+      return false;
+    }
     if (exProducts.contains(l.productId) ||
         exCategories.contains(l.categoryId) ||
         exBrands.contains(l.brandId)) {
@@ -162,6 +166,7 @@ final class PromoLine {
     this.baseRatio = 1,
     this.manualFormula = '',
     this.taxRate = 0,
+    this.isAddon = false,
   });
 
   final String key;
@@ -175,6 +180,10 @@ final class PromoLine {
   /// The discount the user typed on the line, canonical, or "".
   final String manualFormula;
   final num taxRate;
+
+  /// An add-on of a menu. Only a promotion that names its product reaches it, as condition or as
+  /// result; amounts count it like any line.
+  final bool isAddon;
 }
 
 /// One promotion landed on a line or on the whole transaction.

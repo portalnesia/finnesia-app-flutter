@@ -33,6 +33,7 @@ import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/menu_options.dart' show picks, pizza;
 
 // The basket panel on its own: the per-line note and the whole-bill discount. The web counterpart
 // is `pos-cart-panel.test.tsx` (note button, note dialog, Rp/% pair); the layout is this app's
@@ -108,6 +109,114 @@ class SalesPaneRig {
 }
 
 void main() {
+  group('a menu with add-ons', () {
+    ({CartController cart, TransactionDetailController detail, String menu})
+    ordered() {
+      final r = rig();
+      final menu = r.cart.addMenu(
+        pizza,
+        picks(eggs: 2, freeTea: true, mild: true),
+        qty: 2,
+      );
+      return (cart: r.cart, detail: r.detail, menu: menu);
+    }
+
+    testWidgets('is one row, with what it was ordered with under it', (
+      tester,
+    ) async {
+      final r = ordered();
+      await pumpPane(tester, r.cart, r.detail);
+
+      expect(find.byType(CartLineTile), findsOneWidget);
+      expect(find.text('- Tidak pedas'), findsOneWidget);
+      expect(find.text('+ 2x Es Teh'), findsOneWidget);
+      expect(find.text('+ 4x Telur'), findsOneWidget);
+      expect(find.text('Gratis'), findsOneWidget);
+      expect(find.text(formatCurrency(20000)), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('+ 4x Telur')).dx,
+        greaterThan(tester.getTopLeft(find.text('Margherita Pizza')).dx),
+      );
+    });
+
+    testWidgets('has one stepper, note and removal: the menu\'s', (
+      tester,
+    ) async {
+      final r = ordered();
+      await pumpPane(tester, r.cart, r.detail);
+
+      expect(find.byIcon(Icons.remove), findsOneWidget);
+      expect(find.byIcon(Icons.edit_note_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+
+      await tester.tap(find.byTooltip(salesL10n.tillQtyMore(pizza.name)));
+      await tester.pumpAndSettle();
+      expect(find.text('+ 6x Telur'), findsOneWidget);
+    });
+
+    testWidgets('a discount on an add-on is the add-on\'s, and a free one has '
+        'none to give', (tester) async {
+      final r = ordered();
+      await pumpPane(tester, r.cart, r.detail);
+      final [_, tea, egg] = r.cart.lines.toList();
+
+      expect(find.byKey(Key('line-discount-${tea.id}')), findsNothing);
+      await tester.tap(find.byKey(Key('line-discount-${egg.id}')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+      await tester.pumpAndSettle();
+
+      r.cart.setLineDiscount(egg.id, const CartDiscountAmount(5000));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(Key('cart-addon-${egg.id}')),
+          matching: find.text(
+            salesL10n.tillLineDiscountValue(formatCurrency(5000)),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip(
+          salesL10n.addonDiscountEdit(salesL10n.tillLineDiscountInUse, 'Telur'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('offers "Ubah pilihan" only when the till can change it', (
+      tester,
+    ) async {
+      final r = ordered();
+      await pumpPane(tester, r.cart, r.detail);
+      final button = find.byKey(Key('menu-options-open-${r.menu}'));
+      expect(button, findsNothing);
+
+      final opened = <String>[];
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: r.cart,
+              detail: r.detail,
+              menuOptions: CartMenuOptions(
+                canEdit: (_) => true,
+                onEdit: opened.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(PnTouch.min));
+      await tester.tap(button);
+
+      expect(opened, [r.menu]);
+    });
+  });
+
   group('the note on a line', () {
     testWidgets('each line has a note button named for its product', (
       tester,

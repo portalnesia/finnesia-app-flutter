@@ -19,6 +19,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 
 import 'discount_formula.dart';
+import 'pos_addon.dart';
 import 'pos_calculations.dart';
 import 'pos_cart.dart';
 import 'pos_promotion.dart';
@@ -175,6 +176,7 @@ PromoLine _itemOf(CartLine l) => PromoLine(
       brandId: l.product.merekId ?? '',
       quantity: l.qty,
       price: 0,
+      isAddon: isAddonLine(l),
     );
 
 num _baseUnits(CartLine l) {

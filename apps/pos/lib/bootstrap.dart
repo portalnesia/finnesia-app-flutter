@@ -36,6 +36,7 @@ import 'package:pos/device/device_reset.dart';
 import 'package:pos/http/pos_transport.dart';
 import 'package:pos/login/login_controller.dart';
 import 'package:pos/login/native_login.dart';
+import 'package:pos/native/menu_options/menu_options_cache.dart';
 import 'package:pos/notifications/push_lifecycle_controller.dart';
 import 'package:pos/native/scanner/scanner_port.dart';
 import 'package:pos/pairing/pairing.dart';
@@ -78,6 +79,7 @@ class AppServices extends ChangeNotifier {
     this.serialCacheStore,
     this.serialWarningStore,
     this.tillCacheStore,
+    this.menuOptionsCacheStore,
   }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? ''),
        pushController = pushMessaging == null
            ? null
@@ -233,6 +235,11 @@ class AppServices extends ChangeNotifier {
   /// without one wants.
   final TillCacheStore? tillCacheStore;
 
+  /// Where the add-on groups of the menus are kept for selling offline
+  /// (`plan/addon-varian-menu`). Null: the till does not sync them and rings every menu up with
+  /// one tap, which is what a test that boots the app without one wants.
+  final MenuOptionsCacheStore? menuOptionsCacheStore;
+
   /// The company's receipt logo for every POS ticket, kept in [tillCacheStore] for the paired
   /// company and outlet. Read when the till opens or refreshes and when the paper width changes;
   /// a print only reads the kept copy.
@@ -385,6 +392,7 @@ class AppServices extends ChangeNotifier {
     serialCache: serialCacheStore,
     serialWarnings: serialWarningStore,
     tillCache: tillCacheStore,
+    menuOptionsCache: menuOptionsCacheStore,
     analytics: analytics,
   );
 
@@ -547,6 +555,7 @@ Future<BootResult> bootstrap({
   SerialCacheStore? serialCacheStore,
   SerialWarningStore? serialWarningStore,
   TillCacheStore? tillCacheStore,
+  MenuOptionsCacheStore? menuOptionsCacheStore,
   Future<void> Function() delay = _pollEvery2Seconds,
   Duration pollTimeout = _pollFor,
   DateTime Function() now = DateTime.now,
@@ -610,6 +619,7 @@ Future<BootResult> bootstrap({
       serialCacheStore: serialCacheStore,
       serialWarningStore: serialWarningStore,
       tillCacheStore: tillCacheStore,
+      menuOptionsCacheStore: menuOptionsCacheStore,
     ),
   );
 }

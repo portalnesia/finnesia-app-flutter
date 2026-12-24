@@ -112,6 +112,16 @@ _SalesInvoiceItem _$SalesInvoiceItemFromJson(Map<String, dynamic> json) =>
       serialNumbers: (json['serial_numbers'] as List<dynamic>?)
           ?.map((e) => POSSerialAssignment.fromJson(e as Map<String, dynamic>))
           .toList(),
+      parentItemId: json['parent_item_id'] as String?,
+      lineOrder: (json['line_order'] as num?)?.toInt(),
+      addonTicketMode: $enumDecodeNullable(
+        _$AddonTicketModeEnumMap,
+        json['addon_ticket_mode'],
+        unknownValue: AddonTicketMode.menu,
+      ),
+      menuChoices: (json['menu_choices'] as List<dynamic>?)
+          ?.map((e) => MenuChoice.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
 
 Map<String, dynamic> _$SalesInvoiceItemToJson(
@@ -140,12 +150,21 @@ Map<String, dynamic> _$SalesInvoiceItemToJson(
   'initial_discount_label': ?instance.initialDiscountLabel,
   'excludes_header_discount': ?instance.excludesHeaderDiscount,
   'serial_numbers': ?instance.serialNumbers?.map((e) => e.toJson()).toList(),
+  'parent_item_id': ?instance.parentItemId,
+  'line_order': ?instance.lineOrder,
+  'addon_ticket_mode': ?_$AddonTicketModeEnumMap[instance.addonTicketMode],
+  'menu_choices': ?instance.menuChoices?.map((e) => e.toJson()).toList(),
 };
 
 const _$POSInitialDiscountSourceEnumMap = {
   POSInitialDiscountSource.adjustment: 'ADJUSTMENT',
   POSInitialDiscountSource.customer: 'CUSTOMER',
   POSInitialDiscountSource.product: 'PRODUCT',
+};
+
+const _$AddonTicketModeEnumMap = {
+  AddonTicketMode.menu: 'MENU',
+  AddonTicketMode.ownCategory: 'OWN_CATEGORY',
 };
 
 _SalesInvoice _$SalesInvoiceFromJson(Map<String, dynamic> json) =>
@@ -270,6 +289,15 @@ _POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(
   serialNumbers: (json['serial_numbers'] as List<dynamic>?)
       ?.map((e) => POSSerialAssignmentInput.fromJson(e as Map<String, dynamic>))
       .toList(),
+  parentLineNo: (json['parent_line_no'] as num?)?.toInt(),
+  addonTicketMode: $enumDecodeNullable(
+    _$AddonTicketModeEnumMap,
+    json['addon_ticket_mode'],
+    unknownValue: AddonTicketMode.menu,
+  ),
+  menuChoices: (json['menu_choices'] as List<dynamic>?)
+      ?.map((e) => MenuChoice.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$POSCheckoutItemDTOToJson(
@@ -293,6 +321,9 @@ Map<String, dynamic> _$POSCheckoutItemDTOToJson(
   'excludes_header_discount': ?instance.excludesHeaderDiscount,
   'sales_id': ?instance.salesId,
   'serial_numbers': ?instance.serialNumbers?.map((e) => e.toJson()).toList(),
+  'parent_line_no': ?instance.parentLineNo,
+  'addon_ticket_mode': ?_$AddonTicketModeEnumMap[instance.addonTicketMode],
+  'menu_choices': ?instance.menuChoices?.map((e) => e.toJson()).toList(),
 };
 
 _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>

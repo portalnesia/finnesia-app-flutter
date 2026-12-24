@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import '../../addon.dart';
 import '../../master_data.dart';
 import '../../pos.dart';
 import '../../pos_promotion.dart';
@@ -151,6 +152,12 @@ abstract final class PosApi {
     parseObject(POSPriceAdjustmentSyncResponse.fromJson),
   );
   // Both syncs above take [posSalesChannelsQuery] next to `outlet_id`.
+
+  // The add-on groups the till offers with its menus (`?outlet_id=`), cached to sell offline.
+  static final menuOptions = ReadEndpoint<POSMenuOptionsResponse>(
+    '/api/v1/pos/menu-options',
+    parseObject(POSMenuOptionsResponse.fromJson),
+  );
 
   // What the till keeps to pick numbers offline, per place: `outlet_id` (and the shift's
   // `warehouse_id`), or `warehouse_id` alone; neither is a 400. `since` (the last `synced_at`)

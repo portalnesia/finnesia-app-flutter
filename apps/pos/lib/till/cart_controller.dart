@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_bundle_recipe.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart' as pos_bundle_serial;
@@ -188,9 +189,11 @@ class CartController extends ChangeNotifier {
     super.dispose();
   }
 
-  // The last removal only, with the place it sat. One level, on purpose: a cashier who removed
-  // three lines by mistake is looking at the cart, and the line they meant is the last one.
-  ({CartLine line, int index})? _removed;
+  // The last removal only: the menu with its add-ons right behind it, and how many menus stood
+  // before it. One level, on purpose: a cashier who removed three lines by mistake is looking at
+  // the cart, and the line they meant is the last one. The place is counted in menus because the
+  // add-ons of the menus before it may change while the notice is up.
+  ({List<CartLine> lines, int menusBefore})? _removed;
 
   /// A view that cannot be changed from outside, so the only way to alter the basket is through
   /// the methods below, which is where listeners are told.
@@ -203,8 +206,9 @@ class CartController extends ChangeNotifier {
   List<CartLine> get inputLines =>
       UnmodifiableListView(cartInputLines(_lines, _entered));
 
-  /// How many pieces, not how many rows: two of one product is two.
-  num get itemCount => _lines.fold<num>(0, (sum, line) => sum + line.qty);
+  /// How many pieces, not how many rows: two of one product is two. An add-on is part of its menu
+  /// and not counted.
+  num get itemCount => cartItemCount(_lines);
 
   /// The lines are priced at their unit price (`sell_price` without an adjustment), and a product
   /// with none counts as free, as `pos-page.tsx` does (`p.sell_price ?? 0`): the server is what
@@ -600,7 +604,18 @@ class CartController extends ChangeNotifier {
     final ids = <String, String>{};
     _entered = [
       for (final line in lines)
-        line.copyWith(id: ids[line.id] = 'resumed_${++_resumedSequence}'),
+        line.copyWith(
+          // A new id per line even when two arrive with the same one.
+          id: ids[line.id] = 'resumed_${++_resumedSequence}',
+          // An add-on names its menu by id, so it follows the menu, which stands before it, to
+          // its new one.
+          addon: switch (line.addon) {
+            null => null,
+            final addon => addon.copyWith(
+              parentId: ids[addon.parentId] ?? addon.parentId,
+            ),
+          },
+        ),
     ];
     // The override log names lines by id, so it follows them to their new ones.
     _header = promotionHeader.copyWith(
@@ -636,17 +651,67 @@ class CartController extends ChangeNotifier {
     return result.lines;
   }
 
+  /// [product] as a line keeps it: a variant without its group and the group's other variants, which
+  /// only the catalogue reads and which every held basket would otherwise be stored with.
+  Product _ownProduct(Product product) =>
+      product.variantGroup == null && product.variants == null
+      ? product
+      : product.copyWith(variantGroup: null, variants: null);
+
   /// Rings [product] up. A bundle gets [bundleComponents] (its numbered components, from the
   /// serial sync) on a line that has none yet.
   void add(Product product, {List<BundleSerialComponent>? bundleComponents}) {
     final before = _entered;
-    var next = addToCart(before, product);
+    var next = addToCart(before, _ownProduct(product));
     if (bundleComponents != null) {
       next = attachBundleComponents(next, product.id, bundleComponents);
     }
     _entered = _filled(before, next);
     _changed();
     unawaited(_analytics.logEvent('tenant_item_added_to_cart'));
+  }
+
+  /// Rings up [qty] of the menu [product] with its [selection] from the options panel
+  /// (`addMenuToCart`), and answers the id of the line it landed on: a new one, or the same order
+  /// already there. [serial] is the number that was scanned to ring it up; [bundleComponents] as in
+  /// [add].
+  String addMenu(
+    Product product,
+    MenuSelection selection, {
+    num qty = 1,
+    String? note,
+    CartSerial? serial,
+    List<BundleSerialComponent>? bundleComponents,
+  }) {
+    final before = _entered;
+    final had = {for (final line in before) line.id: line.qty};
+    var next = addMenuToCart(
+      before,
+      _ownProduct(product),
+      selection,
+      qty,
+      note: note,
+    );
+    // Always there: `addMenuToCart` adds a menu line or raises the quantity of one.
+    final menu = menuLines(next).firstWhere((line) => line.qty != had[line.id]);
+    if (bundleComponents != null) {
+      next = attachBundleComponents(next, product.id, bundleComponents);
+    }
+    if (serial != null) {
+      next = pos_cart.setLineSerials(next, menu.id, [...?menu.serials, serial]);
+    }
+    _entered = _filled(before, next);
+    _changed();
+    unawaited(_analytics.logEvent('tenant_item_added_to_cart'));
+    return menu.id;
+  }
+
+  /// "Ubah pilihan": gives the menu [lineId] other picks, for all of its units
+  /// (`replaceMenuSelection`). Its quantity, note and own discounts stay.
+  void changeMenu(String lineId, MenuSelection selection) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    _entered = replaceMenuSelection(_entered, lineId, selection);
+    _changed();
   }
 
   /// Gives the bundle lines of [productId] that have none yet their numbered [components]: the
@@ -668,7 +733,12 @@ class CartController extends ChangeNotifier {
     CartSerial serial, {
     List<TakenSerial> taken = const [],
   }) {
-    final result = addSerialToCart(_entered, product, serial, taken: taken);
+    final result = addSerialToCart(
+      _entered,
+      _ownProduct(product),
+      serial,
+      taken: taken,
+    );
     if (result case AddSerialOk(:final lines)) {
       _entered = lines;
       _changed();
@@ -729,42 +799,56 @@ class CartController extends ChangeNotifier {
     _changed();
   }
 
+  /// Takes a menu out with its add-ons. An add-on is not removed on its own: it is changed with
+  /// its menu's picks ([changeMenu]).
   void remove(String lineId) {
-    final index = _entered.indexWhere((line) => line.id == lineId);
+    final menus = menuLines(_entered);
+    final index = menus.indexWhere((line) => line.id == lineId);
     if (index < 0) return;
-    _removed = (line: _entered[index], index: index);
+    _removed = (
+      lines: [menus[index], ...addonsOf(_entered, lineId)],
+      menusBefore: index,
+    );
     _entered = removeLine(_entered, lineId);
     _changed();
     unawaited(_analytics.logEvent('tenant_item_removed_from_cart'));
   }
 
-  /// Puts back the line that was removed last, where it was (or at the end, if the cart is
-  /// shorter now). Does nothing when there is nothing to put back.
+  /// Puts back the menu that was removed last with its add-ons, where it was (or at the end, if
+  /// the cart is shorter now). Does nothing when there is nothing to put back.
   void undoRemove() {
     final removed = _removed;
     if (removed == null) return;
     _removed = null;
+    final before = _entered;
+    final menus = menuLines(before);
+    final [menu, ...addons] = removed.lines;
 
-    // Only a line that carries the same note: a noted line is a specific order, and folding it
-    // into a plain one (or the other way round) would hand the kitchen the wrong dish.
-    final same = _entered
+    // Only a line that carries the same note and the same picks: either one makes it a specific
+    // order, and folding it into another would hand the kitchen the wrong dish.
+    final picks = menuConfigKey(menu, addons);
+    final held = addonsByMenu(before);
+    final same = menus
         .where(
           (line) =>
-              line.product.id == removed.line.product.id &&
-              line.note == removed.line.note,
+              line.product.id == menu.product.id &&
+              line.note == menu.note &&
+              menuConfigKey(line, held[line.id] ?? const []) == picks,
         )
         .firstOrNull;
-    final before = _entered;
     if (same != null) {
       // The product was rung up again in the meantime. A second row for one product would
       // print twice on the receipt, so the quantities are joined into the row that is there.
       _entered = _filled(
         before,
-        setLineQty(before, same.id, same.qty + removed.line.qty),
+        setLineQty(before, same.id, same.qty + menu.qty),
       );
     } else {
-      final at = removed.index.clamp(0, _entered.length);
-      _entered = [..._entered.take(at), removed.line, ..._entered.skip(at)];
+      // Before the menu that stands there now, so never between a menu and its add-ons.
+      final at = removed.menusBefore < menus.length
+          ? before.indexOf(menus[removed.menusBefore])
+          : before.length;
+      _entered = [...before.take(at), ...removed.lines, ...before.skip(at)];
     }
     _changed();
   }

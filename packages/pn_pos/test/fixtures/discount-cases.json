@@ -112,7 +112,7 @@
     { "discount_percent": 0, "discount_amount": 0, "formula": "" }
   ],
   "promotions": {
-    "comment": "Promotion engine cases. evaluate: lines + rules in, per-line applied promotions and the transaction promotions out. A missing field is its zero value; base_ratio 0 or missing reads as 1; a \"@\" step of the manual formula counts the quantity as it is, in the product's own unit, not in base units; a promotion's own formula carries no \"@\" step and one that does is dropped; a target set lists include ids (products, categories, brands; categories already expanded to their descendants) and exclude ids (ex_products, ex_categories, ex_brands). Applied discount_amount on a line is what that step takes off, in order, starting from quantity x price. schedule: one promotion schedule against a date (YYYY-MM-DD), clock ('' for a back-office document), channel (POS or SALES), branch and outlet ('' for none).",
+    "comment": "Promotion engine cases. evaluate: lines + rules in, per-line applied promotions and the transaction promotions out. A missing field is its zero value; base_ratio 0 or missing reads as 1; a \"@\" step of the manual formula counts the quantity as it is, in the product's own unit, not in base units; a promotion's own formula carries no \"@\" step and one that does is dropped; a target set lists include ids (products, categories, brands; categories already expanded to their descendants) and exclude ids (ex_products, ex_categories, ex_brands). is_addon marks a line that is an add-on of a menu: a target set takes it only when its scope is SELECTED and its products name the item, after which the usual rules hold; it still counts in every amount. Applied discount_amount on a line is what that step takes off, in order, starting from quantity x price. schedule: one promotion schedule against a date (YYYY-MM-DD), clock ('' for a back-office document), channel (POS or SALES), branch and outlet ('' for none).",
     "evaluate": [
       {
         "name": "buy 2 get 1 of the same item: quantity 2 does not qualify",
@@ -515,6 +515,131 @@
           { "id": "B", "code": "B", "name": "Promo B", "priority": 1, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
         ],
         "expect": { "lines": [{ "key": "L1", "formula": "10+1+1+1+1+1+1+1+1+1", "applied": [{ "promotion_id": "A", "formula": "10", "sequence": 1, "discount_amount": 1000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: a promotion on every item skips an add-on line",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "ALL", "code": "ALL", "name": "Promo ALL", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "10", "applied": [{ "promotion_id": "ALL", "formula": "10", "sequence": 1, "discount_amount": 4500 }] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: a list of products on a promotion for every item still skips an add-on line",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "ALL", "code": "ALL", "name": "Promo ALL", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL", "products": ["telur"] }, "result": { "scope": "ALL", "products": ["telur"] } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "10", "applied": [{ "promotion_id": "ALL", "formula": "10", "sequence": 1, "discount_amount": 4500 }] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: a category or brand promotion skips an add-on line",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "CAT", "code": "CAT", "name": "Promo CAT", "priority": 2, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "categories": ["makanan"] }, "result": { "scope": "SELECTED", "categories": ["makanan"] } },
+          { "id": "BRAND", "code": "BRAND", "name": "Promo BRAND", "priority": 1, "is_stackable": true, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "5", "condition": { "scope": "SELECTED", "brands": ["dapur"] }, "result": { "scope": "SELECTED", "brands": ["dapur"] } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "10+5", "applied": [{ "promotion_id": "CAT", "formula": "10", "sequence": 1, "discount_amount": 4500 }, { "promotion_id": "BRAND", "formula": "5", "sequence": 2, "discount_amount": 2025 }] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: a promotion naming the add-on's product lands on it, the menu's own on the menu",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "NASI", "code": "NASI", "name": "Promo NASI", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["nasi"] }, "result": { "scope": "SELECTED", "products": ["nasi"] } },
+          { "id": "TELUR", "code": "TELUR", "name": "Promo TELUR", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "20", "condition": { "scope": "SELECTED", "products": ["telur"] }, "result": { "scope": "SELECTED", "products": ["telur"] } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "10", "applied": [{ "promotion_id": "NASI", "formula": "10", "sequence": 1, "discount_amount": 4500 }] }, { "key": "A", "formula": "20", "applied": [{ "promotion_id": "TELUR", "formula": "20", "sequence": 1, "discount_amount": 2000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: naming the product does not lift the other kinds of target",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "BOTH", "code": "BOTH", "name": "Promo BOTH", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["nasi", "telur"], "categories": ["minuman"] }, "result": { "scope": "SELECTED", "products": ["nasi", "telur"], "categories": ["minuman"] } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "", "applied": [] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: an exclusion still wins over the named product",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "EX", "code": "EX", "name": "Promo EX", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["nasi", "telur"], "ex_products": ["telur"] }, "result": { "scope": "SELECTED", "products": ["nasi", "telur"], "ex_products": ["telur"] } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "10", "applied": [{ "promotion_id": "EX", "formula": "10", "sequence": 1, "discount_amount": 4500 }] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: buy 2 get 1 on every item neither counts nor frees an add-on",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 2, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 2, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "BOGO", "code": "BOGO", "name": "Promo BOGO", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "100", "max_discounted_qty": 1, "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "", "applied": [] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: a condition naming the product counts the add-on units",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 2, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "TELUR2", "code": "TELUR2", "name": "Promo TELUR2", "condition_type": "ITEM_QTY", "min_qty": 2, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["telur"] }, "result": { "scope": "SELECTED", "products": ["nasi"] } }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "10", "applied": [{ "promotion_id": "TELUR2", "formula": "10", "sequence": 1, "discount_amount": 4500 }] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: the same product sold on its own takes a promotion on every item, its add-on line does not",
+        "lines": [
+          { "key": "P", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": false },
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "ALL", "code": "ALL", "name": "Promo ALL", "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "ALL" }, "result": { "scope": "ALL" } }
+        ],
+        "expect": { "lines": [{ "key": "P", "formula": "10", "applied": [{ "promotion_id": "ALL", "formula": "10", "sequence": 1, "discount_amount": 1000 }] }, { "key": "M", "formula": "10", "applied": [{ "promotion_id": "ALL", "formula": "10", "sequence": 1, "discount_amount": 4500 }] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "add-on: an amount condition and a transaction percent count the add-on",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "TRX", "code": "TRX", "name": "Promo TRX", "condition_type": "TRANSACTION_AMOUNT", "min_amount": 55000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10" }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "", "applied": [] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [{ "promotion_id": "TRX", "formula": "10", "sequence": 1, "discount_amount": 5500 }], "transaction_discount": 5500 }
+      },
+      {
+        "name": "add-on: a promotion that does not combine on the menu leaves the add-on to the transaction promotion",
+        "lines": [
+          { "key": "M", "product_id": "nasi", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 45000, "base_ratio": 1 },
+          { "key": "A", "product_id": "telur", "category_id": "makanan", "brand_id": "dapur", "quantity": 1, "price": 10000, "base_ratio": 1, "is_addon": true }
+        ],
+        "rules": [
+          { "id": "SOLO", "code": "SOLO", "name": "Promo SOLO", "priority": 1, "condition_type": "ITEM_QTY", "min_qty": 1, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["nasi"] }, "result": { "scope": "SELECTED", "products": ["nasi"] } },
+          { "id": "TRX", "code": "TRX", "name": "Promo TRX", "is_stackable": true, "condition_type": "TRANSACTION_AMOUNT", "min_amount": 50000, "result_type": "TRANSACTION_DISCOUNT", "formula": "10" }
+        ],
+        "expect": { "lines": [{ "key": "M", "formula": "10", "applied": [{ "promotion_id": "SOLO", "formula": "10", "sequence": 1, "discount_amount": 4500 }] }, { "key": "A", "formula": "", "applied": [] }], "transaction": [{ "promotion_id": "TRX", "formula": "10", "sequence": 1, "discount_amount": 1000 }], "transaction_discount": 1000 }
       }
     ],
     "schedule": [

@@ -16,9 +16,11 @@
 /// receipt would have shown the customer was a ULID.
 library;
 
+import 'dart:collection' show UnmodifiableListView;
 import 'dart:math' show max;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -120,6 +122,93 @@ typedef InvoiceItem = ({
   List<POSSerialAssignment>? serials,
 });
 
+/// The lines of one sale with what ties its menus and add-ons together, for [posReceiptLines] and
+/// `receiptLinesWithCategory`. Built by [invoiceItemsOf].
+///
+/// The ties live on the list rather than on [InvoiceItem]: they only mean something among the lines
+/// of one sale. Everything on the way to a receipt or a ticket takes this type and not a
+/// `List<InvoiceItem>`: a copy made with `map` or `toList` lost the ties, and must not compile as
+/// a sale's lines.
+final class InvoiceItems extends UnmodifiableListView<InvoiceItem> {
+  /// Lines known to have no add-ons.
+  InvoiceItems.plain(super.source)
+      : _menus = const {},
+        _addons = const {},
+        _ticketModes = const {},
+        _choices = const {};
+
+  InvoiceItems._(
+    super.source, {
+    required Map<String, InvoiceItem> menus,
+    required Map<String, List<InvoiceItem>> addons,
+    required Map<String, AddonTicketMode> ticketModes,
+    required Map<String, List<MenuChoice>> choices,
+  })  : _menus = menus,
+        _addons = addons,
+        _ticketModes = ticketModes,
+        _choices = choices;
+
+  // All by line id.
+  final Map<String, InvoiceItem> _menus;
+  final Map<String, List<InvoiceItem>> _addons;
+  final Map<String, AddonTicketMode> _ticketModes;
+  final Map<String, List<MenuChoice>> _choices;
+
+  /// The menu [item] is an add-on of; null for any other line, and for an add-on whose menu is not
+  /// in the sale any more (a corrected invoice), which is a line like any other.
+  InvoiceItem? menuOf(InvoiceItem item) => _menus[item.id];
+
+  /// The add-ons of a menu, in the order of the sale.
+  List<InvoiceItem> addonsOf(InvoiceItem item) => _addons[item.id] ?? const [];
+
+  /// The kitchen ticket an add-on goes to; its menu's when the sale does not say.
+  AddonTicketMode ticketModeOf(InvoiceItem item) =>
+      _ticketModes[item.id] ?? AddonTicketMode.menu;
+
+  /// The text choices of a menu, quantities per menu.
+  List<MenuChoice> choicesOf(InvoiceItem item) => _choices[item.id] ?? const [];
+}
+
+/// The lines of a sale in the shape a receipt reads ([invoiceItemOf]), add-ons tied to their menus.
+///
+/// In the order the sale was rung up when the server says it (`line_order`); a sale recorded before
+/// that field keeps the order it came in.
+InvoiceItems invoiceItemsOf(Iterable<SalesInvoiceItem> items) {
+  // `List.sort` is not stable, so lines without a different order keep the one they came in.
+  final ordered = [...items.indexed]..sort((a, b) {
+      final byOrder = (a.$2.lineOrder ?? 0).compareTo(b.$2.lineOrder ?? 0);
+      return byOrder != 0 ? byOrder : a.$1 - b.$1;
+    });
+  final lines = [
+    for (final (_, i) in ordered) (stored: i, item: invoiceItemOf(i)),
+  ];
+  final menuLines = {
+    for (final l in lines)
+      if (orAbsent(l.stored.parentItemId) == null) l.item.id: l.item,
+  };
+  final menus = <String, InvoiceItem>{};
+  final addons = <String, List<InvoiceItem>>{};
+  final ticketModes = <String, AddonTicketMode>{};
+  final choices = <String, List<MenuChoice>>{};
+  for (final (:stored, :item) in lines) {
+    if (stored.menuChoices case final picked? when picked.isNotEmpty) {
+      choices[item.id] = picked;
+    }
+    final menu = menuLines[stored.parentItemId];
+    if (menu == null) continue;
+    menus[item.id] = menu;
+    (addons[menu.id] ??= []).add(item);
+    if (stored.addonTicketMode case final mode?) ticketModes[item.id] = mode;
+  }
+  return InvoiceItems._(
+    [for (final l in lines) l.item],
+    menus: menus,
+    addons: addons,
+    ticketModes: ticketModes,
+    choices: choices,
+  );
+}
+
 /// One row of the receipt.
 ///
 /// [discount] comes from the discount the cashier entered. A price gap is not reliable here:
@@ -152,6 +241,12 @@ typedef ReceiptLine = ({
 
   /// The numbers printed under the line ([receiptSerialRows]); null when it has none.
   List<POSSerialAssignment>? serials,
+
+  /// An add-on, printed under the menu row before it.
+  bool isAddon,
+
+  /// The text choices printed under a menu, quantities per menu; empty when it has none.
+  List<MenuChoice> choices,
 });
 
 /// The words of the number rows; [component] heads a bundle component's numbers ("Komponen").
@@ -241,17 +336,29 @@ List<String> receiptSerialRows(
 /// unchanged, and that is preserved. Trimming here would be a behaviour change the oracle
 /// does not sanction, and the whitespace-only name would have to be rejected upstream first
 /// (`.claude/rules/cross-repo.md` §4).
+///
+/// Every add-on comes right behind its menu.
 List<ReceiptLine> posReceiptLines({
-  required List<InvoiceItem>? invoiceItems,
+  required InvoiceItems? invoiceItems,
   required String fallbackName,
 }) {
-  final items = invoiceItems ?? const <InvoiceItem>[];
+  final items = invoiceItems ?? InvoiceItems.plain(const []);
   return [
-    for (final item in items) _receiptLine(item, fallbackName),
+    for (final item in items)
+      if (items.menuOf(item) == null) ...[
+        _receiptLine(item, fallbackName, choices: items.choicesOf(item)),
+        for (final addon in items.addonsOf(item))
+          _receiptLine(addon, fallbackName, isAddon: true),
+      ],
   ];
 }
 
-ReceiptLine _receiptLine(InvoiceItem item, String fallbackName) {
+ReceiptLine _receiptLine(
+  InvoiceItem item,
+  String fallbackName, {
+  bool isAddon = false,
+  List<MenuChoice> choices = const [],
+}) {
   final rows = _discountRows(item);
   return (
     id: item.id,
@@ -269,6 +376,8 @@ ReceiptLine _receiptLine(InvoiceItem item, String fallbackName) {
     note: trimmedNote(item.note),
     serials:
         item.serials == null || item.serials!.isEmpty ? null : item.serials,
+    isAddon: isAddon,
+    choices: choices,
   );
 }
 
@@ -451,6 +560,15 @@ SalesInvoiceItem cartReceiptItem(
       category: line.product.category,
     ),
     serialNumbers: serials ? _cartReceiptSerials(line) : null,
+    // The cart's line ids stand in for the invoice's, so the menu's id is the add-on's parent.
+    parentItemId: line.addon?.parentId,
+    addonTicketMode: line.addon?.ticketMode,
+    menuChoices: line.menuChoices == null || line.menuChoices!.isEmpty
+        ? null
+        : [
+            for (final c in line.menuChoices!)
+              MenuChoice(group: c.group, name: c.name, quantity: c.quantity),
+          ],
   );
   if (!sendsDiscountParts(line)) {
     final formula = line.discountFormula ?? '';

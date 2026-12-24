@@ -259,8 +259,8 @@ void main() {
   section('bundle_receipt', (c) {
     final columns = c['columns']! as int;
     final [receipt] = posReceiptLines(
-      invoiceItems: [
-        invoiceItemOf(SalesInvoiceItem(
+      invoiceItems: invoiceItemsOf([
+        SalesInvoiceItem(
           id: 'itm_1',
           quantity: 1,
           price: 10000,
@@ -274,8 +274,8 @@ void main() {
             for (final s in c['serials']! as List)
               POSSerialAssignment.fromJson(s as Map<String, Object?>),
           ],
-        )),
-      ],
+        ),
+      ]),
       fallbackName: '',
     );
     final rows =
