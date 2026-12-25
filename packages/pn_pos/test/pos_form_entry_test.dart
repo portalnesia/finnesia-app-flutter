@@ -5,8 +5,9 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
-import 'package:pn_pos/src/pos_customer_attributes.dart';
+import 'package:pn_pos/src/pos_form_entry.dart';
 import 'package:pn_types/src/forms.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:test/test.dart';
 
 // Oracle: `apps/web/src/lib/form-entry.test.ts` (finnesia-monorepo), the cases of a new entry:
@@ -43,7 +44,7 @@ FormFieldDef table(
 const other = FormFieldConfig(allowOther: true);
 
 void main() {
-  group('customerAttributesPayload', () {
+  group('formEntryPayload', () {
     test('drops empty answers of optional fields and trims text', () {
       final fields = [
         f('a', FormFieldType.text),
@@ -52,7 +53,7 @@ void main() {
         f('d', FormFieldType.number),
       ];
       expect(
-        customerAttributesPayload(
+        formEntryPayload(
           fields,
           {'a': '  halo  ', 'b': '   ', 'c': <String>[], 'd': null},
         ),
@@ -67,7 +68,7 @@ void main() {
         f('j', FormFieldType.checkbox),
       ];
       expect(
-        customerAttributesPayload(fields, {'n': 0, 'k': false}),
+        formEntryPayload(fields, {'n': 0, 'k': false}),
         {'n': 0, 'k': false},
       );
     });
@@ -83,7 +84,7 @@ void main() {
         f('files', FormFieldType.file),
       ];
       expect(
-        customerAttributesPayload(fields, {
+        formEntryPayload(fields, {
           'one': {'id': 'i1', 'code': 'A', 'name': 'a'},
           'many': [
             {'id': 'i2', 'code': 'B', 'name': 'b'},
@@ -109,7 +110,7 @@ void main() {
         f('c', FormFieldType.select),
       ];
       expect(
-        customerAttributesPayload(fields, {
+        formEntryPayload(fields, {
           'a': {'value': otherFormValue, 'other': ' Malam '},
           'b': {'value': otherFormValue, 'other': '  '},
           'c': 'pagi',
@@ -131,7 +132,7 @@ void main() {
         ]),
       ];
       expect(
-        customerAttributesPayload(fields, {
+        formEntryPayload(fields, {
           'obat': [
             {
               'nama': ' A ',
@@ -154,7 +155,7 @@ void main() {
 
     test('sends the picked options as they are, without the empty ones', () {
       expect(
-        customerAttributesPayload(
+        formEntryPayload(
           [f('m', FormFieldType.multiselect)],
           {
             'm': ['a ', '', 'b'],
@@ -168,7 +169,7 @@ void main() {
 
     test('ignores a key no field has and never sends a section', () {
       expect(
-        customerAttributesPayload(
+        formEntryPayload(
           [f('s', FormFieldType.section)],
           {'s': 'x', 'ghost': 'y'},
         ),
@@ -177,10 +178,10 @@ void main() {
     });
   });
 
-  group('missingCustomerAttributes', () {
+  group('missingFormAnswers', () {
     test('flags a required field left empty, with the server path', () {
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           [
             f('a', FormFieldType.text, required: true),
             f('b', FormFieldType.text),
@@ -194,7 +195,7 @@ void main() {
     test('counts zero as an answer and an unticked required checkbox as none',
         () {
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           [
             f('n', FormFieldType.number, required: true),
             f('k', FormFieldType.checkbox, required: true),
@@ -207,7 +208,7 @@ void main() {
 
     test('wants the typed text of an "other" answer', () {
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           [f('a', FormFieldType.select, required: true, config: other)],
           {
             'a': {'value': otherFormValue, 'other': ' '},
@@ -220,10 +221,10 @@ void main() {
     test('wants a file only when told to', () {
       final fields = [f('f', FormFieldType.file, required: true)];
       expect(
-        missingCustomerAttributes(fields, {}, filesRequired: true),
+        missingFormAnswers(fields, {}, filesRequired: true),
         ['values.f'],
       );
-      expect(missingCustomerAttributes(fields, {}), isEmpty);
+      expect(missingFormAnswers(fields, {}), isEmpty);
     });
 
     test('wants a row in a required table and the required columns of each row',
@@ -238,9 +239,9 @@ void main() {
           required: true,
         ),
       ];
-      expect(missingCustomerAttributes(fields, {}), ['values.obat']);
+      expect(missingFormAnswers(fields, {}), ['values.obat']);
       expect(
-        missingCustomerAttributes(fields, {
+        missingFormAnswers(fields, {
           'obat': [
             {'nama': 'A'},
             {'jml': 1},
@@ -253,7 +254,7 @@ void main() {
     // `false` in a required column is an answer in the source, unlike the box of a whole field.
     test('takes an unticked box in a required column as an answer', () {
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           [
             table('t', [f('k', FormFieldType.checkbox, required: true)]),
           ],
@@ -269,7 +270,7 @@ void main() {
 
     test('does not ask for a diagram: the till cannot draw one', () {
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           [f('d', FormFieldType.diagram, required: true)],
           {},
         ),
@@ -279,7 +280,7 @@ void main() {
 
     test('skips sections', () {
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           [f('s', FormFieldType.section, required: true)],
           {},
         ),
@@ -304,11 +305,11 @@ void main() {
         ],
       };
       expect(
-        missingCustomerAttributes(fields, state),
+        missingFormAnswers(fields, state),
         ['values.dx', 'values.note', 'values.rows.0.item'],
       );
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           fields,
           state,
           fieldsOff: {'dx': 'feat_clinic', 'rows.item': 'feat_clinic'},
@@ -326,18 +327,18 @@ void main() {
         ),
       ];
       expect(
-        missingCustomerAttributes(
+        missingFormAnswers(
           fields,
           {},
           fieldsOff: {'rows.item': 'feat_clinic'},
         ),
         isEmpty,
       );
-      expect(missingCustomerAttributes(fields, {}), ['values.rows']);
+      expect(missingFormAnswers(fields, {}), ['values.rows']);
     });
   });
 
-  group('customerAttributeScreenPath', () {
+  group('formEntryScreenPath', () {
     final fields = [
       table('obat', [f('nama', FormFieldType.text)]),
     ];
@@ -352,11 +353,11 @@ void main() {
         ],
       };
       expect(
-        customerAttributeScreenPath('values.obat.0.nama', fields, state),
+        formEntryScreenPath('values.obat.0.nama', fields, state),
         'values.obat.1.nama',
       );
       expect(
-        customerAttributeScreenPath('values.obat.1.nama', fields, state),
+        formEntryScreenPath('values.obat.1.nama', fields, state),
         'values.obat.3.nama',
       );
     });
@@ -364,7 +365,7 @@ void main() {
     test('leaves any other path alone', () {
       for (final path in ['values.a', 'name', 'values.obat']) {
         expect(
-          customerAttributeScreenPath(path, fields, {
+          formEntryScreenPath(path, fields, {
             'obat': [<String, Object?>{}],
           }),
           path,
@@ -412,20 +413,73 @@ void main() {
     });
   });
 
-  group('customerAttributePaths', () {
+  group('formEntryPaths', () {
     test('every path the server may name for the asked fields', () {
       final fields = [
         f('a', FormFieldType.text),
         table('t', [f('x', FormFieldType.text), f('y', FormFieldType.text)]),
       ];
       expect(
-        customerAttributePaths(fields, {
+        formEntryPaths(fields, {
           't': [
             {'x': '1'},
           ],
         }),
         ['values.a', 'values.t', 'values.t.0.x', 'values.t.0.y'],
       );
+    });
+  });
+
+  group('askedShiftFields', () {
+    POSShiftForm form(
+      List<FormFieldDef> fields, [
+      Map<String, String> off = const {},
+    ]) =>
+        POSShiftForm(
+          templateId: 't',
+          versionId: 'v',
+          name: 'Buka toko',
+          fields: fields,
+          fieldsOff: off,
+        );
+
+    test('keeps optional fields and headings, in order', () {
+      final fields = [
+        f('judul', FormFieldType.section),
+        f('a', FormFieldType.text),
+        f('b', FormFieldType.checkbox, required: true),
+      ];
+      expect(askedShiftFields(form(fields)), fields);
+    });
+
+    test('a file and a diagram stay, never required', () {
+      final asked = askedShiftFields(
+        form([
+          f('foto', FormFieldType.file, required: true),
+          f('denah', FormFieldType.diagram, required: true),
+        ]),
+      );
+      expect(asked.map((x) => x.key), ['foto', 'denah']);
+      expect(asked.every((x) => !x.required), isTrue);
+      expect(missingFormAnswers(asked, {}, filesRequired: true), isEmpty);
+    });
+
+    test('drops a field whose add-on is off, and a table with no column left',
+        () {
+      final asked = askedShiftFields(
+        form(
+          [
+            f('x', FormFieldType.catalog, required: true),
+            table('t', [f('c', FormFieldType.catalog)], required: true),
+            table('u', [
+              f('c', FormFieldType.catalog),
+              f('n', FormFieldType.text),
+            ]),
+          ],
+          {'x': 'p', 't.c': 'p', 'u.c': 'p'},
+        ),
+      );
+      expect(asked.map((x) => x.key), ['u']);
     });
   });
 }

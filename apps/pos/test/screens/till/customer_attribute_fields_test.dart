@@ -320,6 +320,47 @@ void main() {
     expect(sent['catatan'], 'Alergi debu');
   });
 
+  // The server's rule (`ValidateFormValues`): no `decimals` is any precision, and only a `min` of
+  // zero or more rules out a negative.
+  for (final (config, typed, sent, decimal, signed) in [
+    (<String, Object?>{}, '-18,375', -18.375, true, true),
+    ({'decimals': null, 'min': null}, '4.5', 4.5, true, true),
+    ({'decimals': 0}, '-18,5', null, false, true),
+    ({'decimals': 0, 'min': 0}, '7', 7, false, false),
+    ({'decimals': 2, 'min': -5}, '-1,25', -1.25, true, true),
+    ({'decimals': 2}, '1,255', null, true, true),
+    ({'min': 0}, '-1', null, true, false),
+    ({'min': 1}, '2,', 2, true, false),
+  ]) {
+    testWidgets('a number with $config takes "$typed" as $sent', (
+      tester,
+    ) async {
+      final r = await openForm(
+        tester,
+        definition([field('suhu', 'number', config: config)]),
+      );
+      await typeIn(tester, 'values.suhu', typed);
+
+      final input = tester.widget<TextField>(
+        find.descendant(
+          of: attribute('values.suhu'),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(
+        input.keyboardType,
+        TextInputType.numberWithOptions(decimal: decimal, signed: signed),
+      );
+      if (sent == null) {
+        expect(input.controller!.text, isEmpty);
+        return;
+      }
+      r.transport.respond(ok(saved));
+      await save(tester);
+      expect(posted(r.transport)['attributes'], {'suhu': sent});
+    });
+  }
+
   testWidgets('select with other, multiselect and checkbox', (tester) async {
     final r = await openForm(
       tester,

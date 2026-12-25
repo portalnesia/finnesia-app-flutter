@@ -5,13 +5,13 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
-// The contact attributes a cashier fills in when adding a customer: which fields are asked, what
-// is still missing, and the payload.
+// The forms a cashier fills on the till, the contact attributes of a new customer and the forms of
+// a shift: which fields are asked, what is still missing, and the payload.
 //
 // Ported from `entryValuesPayload`, `missingRequired` and `remapServerPath` in
 // `finnesia-monorepo/apps/web/src/lib/form-entry.ts`, and the `requiredOnly` rules of
-// `use-contact-attributes.ts`. Editing a stored entry and diagrams stay behind: the till only adds
-// customers, and a diagram cannot be a contact attribute.
+// `use-contact-attributes.ts`. Editing a stored entry and marking a diagram stay behind: the till
+// only adds entries, and has no control for a diagram.
 //
 // What the form holds per field key, by type:
 //
@@ -25,6 +25,7 @@
 // - table: a List of rows, each a Map by column key
 
 import 'package:pn_types/src/forms.dart';
+import 'package:pn_types/src/pos_shift.dart';
 
 /// The value of a select answered with typed text. `OTHER_VALUE` in the source.
 const otherFormValue = '__other__';
@@ -121,9 +122,33 @@ List<FormFieldDef> askedCustomerAttributes(
             field,
     ];
 
-/// The answers as `POSQuickCustomerDTO.attributes`, unanswered fields left out. Empty means the
-/// key stays off the request.
-Map<String, Object?> customerAttributesPayload(
+/// The fields of a shift form as the till shows them: all of them, optional ones and headings
+/// included, without what an add-on that is off locks.
+///
+/// A file or a diagram stays, to say it is filled on the web, but is never required: the till has
+/// no control for either, and a shop must not be held shut by its tablet.
+List<FormFieldDef> askedShiftFields(POSShiftForm form) => [
+      for (final field in form.fields)
+        if (!_isOff(field, form.fieldsOff))
+          switch (field.type) {
+            FormFieldType.file ||
+            FormFieldType.diagram =>
+              field.copyWith(required: false),
+            _ => field,
+          },
+    ];
+
+/// Whether nothing of [field] can be answered: its add-on is off, or that of every column.
+bool _isOff(FormFieldDef field, Map<String, String> fieldsOff) {
+  if (fieldsOff.containsKey(field.key)) return true;
+  final columns = field.config.columns;
+  return field.type == FormFieldType.table &&
+      columns.isNotEmpty &&
+      columns.every((c) => fieldsOff.containsKey('${field.key}.${c.key}'));
+}
+
+/// The answers as the server takes them, unanswered fields left out.
+Map<String, Object?> formEntryPayload(
   List<FormFieldDef> fields,
   Map<String, Object?> state,
 ) =>
@@ -136,7 +161,7 @@ Map<String, Object?> customerAttributesPayload(
 /// `values.<table>.<row>.<column>` with the row as it stands on the screen.
 ///
 /// A required file is left to the server unless [filesRequired], as on the web till.
-List<String> missingCustomerAttributes(
+List<String> missingFormAnswers(
   List<FormFieldDef> fields,
   Map<String, Object?> state, {
   Map<String, String> fieldsOff = const {},
@@ -179,7 +204,7 @@ List<String> missingCustomerAttributes(
 
 /// A server path with its row counted as on the screen. Empty rows are not sent, so the server
 /// counts only the filled ones. Any other path comes back as it is.
-String customerAttributeScreenPath(
+String formEntryScreenPath(
   String path,
   List<FormFieldDef> fields,
   Map<String, Object?> state,
@@ -200,8 +225,8 @@ String customerAttributeScreenPath(
 }
 
 /// Every path the server may name for [fields], so a save error on one of them is known to have a
-/// place on the form. Rows are counted as sent; see [customerAttributeScreenPath].
-List<String> customerAttributePaths(
+/// place on the form. Rows are counted as sent; see [formEntryScreenPath].
+List<String> formEntryPaths(
   List<FormFieldDef> fields,
   Map<String, Object?> state,
 ) =>

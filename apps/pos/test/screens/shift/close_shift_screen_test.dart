@@ -174,6 +174,33 @@ Future<void> countExactly(WidgetTester tester) async {
 int asked(RoutedHttp http, String path) =>
     http.calls.where((c) => c.path.split('?').first == path).length;
 
+/// A form of the shift: `suhu` (text, required), and a photo and a
+/// drawing the till cannot take.
+Map<String, Object?> checklist({
+  bool required = true,
+  Map<String, String> off = const {},
+}) => {
+  'template_id': 't1',
+  'version_id': 'v1',
+  'name': 'Checklist toko',
+  'required': required,
+  'can_fill': true,
+  'fields_off': off,
+  'fields': [
+    {'key': 'suhu', 'label': 'Suhu', 'type': 'text', 'required': true},
+    {'key': 'foto', 'label': 'Foto', 'type': 'file', 'required': true},
+    {'key': 'denah', 'label': 'Denah', 'type': 'diagram', 'required': true},
+  ],
+};
+
+Finder get suhu => find.byKey(const Key('attribute-values.suhu'));
+
+Future<void> typeSuhu(WidgetTester tester, String text) async {
+  await tester.ensureVisible(suhu);
+  await tester.enterText(suhu, text);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('reading the figures', () {
     testWidgets('reads the summary of that shift, and shows every term of the '
@@ -675,6 +702,224 @@ void main() {
       expect(find.text(l10n.closeShiftUncertain), findsOneWidget);
       // The server's own words for an error are not a sentence for a cashier.
       expect(find.text('internal error'), findsNothing);
+    });
+  });
+
+  group('the forms of closing a shift', () {
+    Finder closeButton() =>
+        find.widgetWithText(FilledButton, l10n.closeShiftButton);
+
+    Map<String, Object?> bodySent(RoutedHttp http) =>
+        jsonDecode(http.calls.lastWhere((c) => c.path == closePath).body!)
+            as Map<String, Object?>;
+
+    testWidgets('a required one is marked, holds the close, then goes with '
+        'it', (tester) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(shiftFormsPath, ok([checklist()]))
+        ..respond(closePath, ok(closedShift()));
+      await pumpClose(tester, http);
+      expect(
+        http.calls.map((c) => c.path),
+        contains('$shiftFormsPath?stage=close'),
+      );
+      expect(
+        find.text(l10n.attributeRequiredLabel('Checklist toko')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.shiftFormWebOnly), findsNWidgets(2));
+      expect(find.text('Foto'), findsOneWidget);
+      await countExactly(tester);
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+      expect(asked(http, closePath), 0);
+      expect(find.text(l10n.attributeRequired), findsOneWidget);
+      expect(find.text(l10n.shiftFormsCheck('Checklist toko')), findsOneWidget);
+
+      await typeSuhu(tester, '4');
+      expect(find.text(l10n.shiftFormsCheck('Checklist toko')), findsNothing);
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+
+      expect(bodySent(http), {
+        'counted_cash': 275000,
+        'forms_supported': true,
+        'forms': [
+          {
+            'template_id': 't1',
+            'version_id': 'v1',
+            'values': {'suhu': '4'},
+          },
+        ],
+      });
+      expect(find.byType(CloseShiftScreen), findsNothing);
+    });
+
+    testWidgets('the note and the forms say what they miss in one press', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(shiftFormsPath, ok([checklist()]));
+      await pumpClose(tester, http);
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.attributeRequired), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('close-notes')))
+            .decoration
+            ?.errorText,
+        l10n.closeShiftNoteNeededVariance,
+      );
+    });
+
+    // Whoever closes it for the holder may not know the answers, so the server requires none.
+    testWidgets("another cashier's drawer: a required one is there to fill, "
+        'but does not hold the close', (tester) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody(cashierId: 'user_9')))
+        ..respond(shiftFormsPath, ok([checklist()]))
+        ..respond(closePath, ok(closedShift()));
+      await pumpClose(tester, http, isOverride: true);
+      expect(suhu, findsOneWidget);
+      expect(find.text('Checklist toko'), findsOneWidget);
+      expect(find.text(l10n.shiftFormOptional), findsOneWidget);
+      await countExactly(tester);
+      await tester.ensureVisible(find.byKey(const Key('close-notes')));
+      await tester.enterText(find.byKey(const Key('close-notes')), 'Pulang');
+      await tester.pump();
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+
+      expect(bodySent(http), {
+        'counted_cash': 275000,
+        'notes': 'Pulang',
+        'forms_supported': true,
+      });
+    });
+
+    testWidgets('an optional one left empty is not sent', (tester) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(shiftFormsPath, ok([checklist(required: false)]))
+        ..respond(closePath, ok(closedShift()));
+      await pumpClose(tester, http);
+      expect(find.text(l10n.shiftFormOptional), findsOneWidget);
+      await countExactly(tester);
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+
+      expect(bodySent(http), {'counted_cash': 275000, 'forms_supported': true});
+    });
+
+    testWidgets('a field whose add-on is off is not there to fill', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(
+          shiftFormsPath,
+          ok([
+            checklist(off: {'suhu': 'feat_x'}),
+          ]),
+        )
+        ..respond(closePath, ok(closedShift()));
+      await pumpClose(tester, http);
+      expect(suhu, findsNothing);
+      await countExactly(tester);
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+
+      expect(asked(http, closePath), 1);
+    });
+
+    testWidgets('a refusal about the note keeps the answers', (tester) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(shiftFormsPath, ok([checklist()]))
+        ..respond(closePath, refused(422, 'Selisih kas perlu catatan'))
+        ..respond(shiftFormsPath, ok([checklist()]));
+      await pumpClose(tester, http);
+      await countExactly(tester);
+      await typeSuhu(tester, '4 derajat');
+
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Selisih kas perlu catatan'), findsOneWidget);
+      expect(find.text('4 derajat'), findsOneWidget);
+      expect(asked(http, shiftFormsPath), 2);
+    });
+
+    testWidgets('no connection: says so, holds the close, and reads again on '
+        'Coba lagi', (tester) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..fail(shiftFormsPath);
+      await pumpClose(tester, http);
+      expect(find.text(l10n.shiftFormsLoadFailed), findsOneWidget);
+      expect(tester.widget<FilledButton>(closeButton()).onPressed, isNull);
+
+      http.respond(shiftFormsPath, ok([checklist()]));
+      await tester.ensureVisible(find.text(l10n.commonRetry));
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pumpAndSettle();
+
+      expect(suhu, findsOneWidget);
+      expect(tester.widget<FilledButton>(closeButton()).onPressed, isNotNull);
+    });
+
+    // The count lives in the keypad itself: a lazy list would drop it once a long form pushed it
+    // out of view, and show Rp 0 over a drawer already counted.
+    testWidgets('scrolling a long form keeps the count on the keypad', (
+      tester,
+    ) async {
+      final http = RoutedHttp()
+        ..respond(summaryPath, ok(summaryBody()))
+        ..respond(
+          shiftFormsPath,
+          ok([
+            {
+              ...checklist(),
+              'fields': [
+                for (var i = 0; i < 40; i++)
+                  {'key': 'f$i', 'label': 'Isian $i', 'type': 'text'},
+              ],
+            },
+          ]),
+        );
+      await pumpClose(tester, http, size: const Size(360, 740));
+      for (final key in ['2', '7', '5', '00', '0']) {
+        final button = find.widgetWithText(OutlinedButton, key).first;
+        await tester.ensureVisible(button);
+        await tester.pump();
+        await tester.tap(button);
+        await tester.pump();
+      }
+
+      final list = find.byType(Scrollable).first;
+      await tester.drag(list, const Offset(0, -4000));
+      await tester.pumpAndSettle();
+      await tester.drag(list, const Offset(0, 9000));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AmountEntry, skipOffstage: false),
+          matching: find.text(money(275000), skipOffstage: false),
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 

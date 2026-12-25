@@ -5876,7 +5876,7 @@ as String?,
 mixin _$POSQuickCustomerDTO {
 
  String get name; String? get phone; String? get email;/// The answers to the company's contact attributes by field key
-/// (`customerAttributesPayload` in `pn_pos`). Null when none were asked or given.
+/// (`formEntryPayload` in `pn_pos`). Null when none were asked or given.
  Map<String, Object?>? get attributes;
 /// Create a copy of POSQuickCustomerDTO
 /// with the given fields replaced by the non-null parameter values.
@@ -6086,10 +6086,10 @@ class _POSQuickCustomerDTO implements POSQuickCustomerDTO {
 @override final  String? phone;
 @override final  String? email;
 /// The answers to the company's contact attributes by field key
-/// (`customerAttributesPayload` in `pn_pos`). Null when none were asked or given.
+/// (`formEntryPayload` in `pn_pos`). Null when none were asked or given.
  final  Map<String, Object?>? _attributes;
 /// The answers to the company's contact attributes by field key
-/// (`customerAttributesPayload` in `pn_pos`). Null when none were asked or given.
+/// (`formEntryPayload` in `pn_pos`). Null when none were asked or given.
 @override Map<String, Object?>? get attributes {
   final value = _attributes;
   if (value == null) return null;

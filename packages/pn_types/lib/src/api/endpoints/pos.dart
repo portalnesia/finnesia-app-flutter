@@ -108,6 +108,15 @@ abstract final class PosApi {
     parseList(POSShift.fromJson),
   );
 
+  // The forms to fill while opening or closing a shift (`?stage=open|close`). Empty while no
+  // template is placed there or the Forms add-on is off.
+  static final shiftForms = ReadEndpoint<List<POSShiftForm>>(
+    '/api/v1/pos/shift-forms',
+    (data) => data == null
+        ? <POSShiftForm>[]
+        : parseList(POSShiftForm.fromJson)(data),
+  );
+
   static final shiftsOpen = WriteEndpoint<OpenShiftDTO, POSShift>(
     HttpMethod.post,
     '/api/v1/pos/shifts/open',

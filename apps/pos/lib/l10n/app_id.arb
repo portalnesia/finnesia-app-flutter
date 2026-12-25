@@ -1807,6 +1807,17 @@
   "attributeCatalogEmpty": "Tidak ada yang cocok.",
   "attributeCatalogFailed": "Daftar belum bisa dimuat. Periksa koneksi, lalu coba lagi.",
   "attributeFileOnWeb": "Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.",
+  "shiftFormWebOnly": "Isi lewat web.",
+  "shiftFormOptional": "Formulir ini boleh dikosongkan.",
+  "shiftFormsLoadFailed": "Formulir shift belum bisa dimuat. Periksa koneksi, lalu coba lagi.",
+  "shiftFormsCheck": "Periksa lagi isian di {names}.",
+  "@shiftFormsCheck": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "commonClear": "Kosongkan",
   "ticketForMenu": "untuk {menu}",
   "@ticketForMenu": {

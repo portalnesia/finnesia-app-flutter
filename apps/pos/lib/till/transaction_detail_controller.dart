@@ -521,8 +521,8 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// Adds a customer from the till, without leaving it, and offers it at the top of the list.
   ///
   /// Name, phone, email, and the [attributes] the company made required
-  /// (`customerAttributesPayload`; empty sends no key). [attributeFields] are the server paths the
-  /// form shows a message under (`customerAttributePaths`). Terms, accounts and addresses stay on the contact page. A name
+  /// (`formEntryPayload`; empty sends no key). [attributeFields] are the server paths the
+  /// form shows a message under (`formEntryPaths`). Terms, accounts and addresses stay on the contact page. A name
   /// of nothing but spaces is refused here, before it leaves; one create goes out at a time
   /// ([QuickCreateRunner]).
   Future<QuickCreateOutcome<Contact>> create({

@@ -177,6 +177,7 @@ void main() {
           'outlet_id': 'o1',
           'opening_cash': 100000,
           'supports_unit_discount': true,
+          'forms_supported': true,
         });
       },
     );
@@ -200,13 +201,48 @@ void main() {
     test('close writes the count, and the note only when there is one', () {
       expect(const CloseShiftDTO(countedCash: 315000).toJson(), {
         'counted_cash': 315000,
+        'forms_supported': true,
       });
       expect(
         const CloseShiftDTO(
           countedCash: 315000,
           notes: 'selisih parkir',
         ).toJson(),
-        {'counted_cash': 315000, 'notes': 'selisih parkir'},
+        {
+          'counted_cash': 315000,
+          'notes': 'selisih parkir',
+          'forms_supported': true,
+        },
+      );
+    });
+
+    test('both carry the filled forms as plain JSON', () {
+      const forms = [
+        POSShiftFormAnswers(
+          templateId: 't1',
+          versionId: 'v1',
+          values: {'suhu': 4},
+        ),
+      ];
+      const sent = [
+        {
+          'template_id': 't1',
+          'version_id': 'v1',
+          'values': {'suhu': 4},
+        },
+      ];
+
+      expect(
+        const OpenShiftDTO(
+          outletId: 'o1',
+          openingCash: 0,
+          forms: forms,
+        ).toJson()['forms'],
+        sent,
+      );
+      expect(
+        const CloseShiftDTO(countedCash: 0, forms: forms).toJson()['forms'],
+        sent,
       );
     });
   });

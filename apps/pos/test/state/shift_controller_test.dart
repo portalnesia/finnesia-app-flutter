@@ -17,6 +17,8 @@ import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/api/transport_fake.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
+import 'package:pn_types/src/pos_shift.dart';
+import 'package:pos/shift/shift_forms_controller.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/state/shift_controller.dart';
@@ -244,6 +246,7 @@ void main() {
         'opening_cash': 150000,
         // Without it the server refuses the shift where a discount per unit is used.
         'supports_unit_discount': true,
+        'forms_supported': true,
       });
     });
 
@@ -263,6 +266,77 @@ void main() {
         expect(controller.openProblem, isNull);
       },
     );
+
+    group('with the forms of opening a shift', () {
+      Future<ShiftFormsController> formsOf(FakeApiTransport transport) async {
+        final forms = ShiftFormsController(
+          ApiClient(transport: transport, language: () => 'id'),
+          ShiftStage.open,
+        );
+        addTearDown(forms.dispose);
+        transport.respond(
+          ok(
+            '[{"template_id":"t1","version_id":"v1","name":"Buka toko",'
+            '"required":true,"can_fill":true,"fields":'
+            '[{"key":"a","label":"A","type":"text","required":true}]}]',
+          ),
+        );
+        await forms.load();
+        return forms;
+      }
+
+      test('sends nothing while a required answer is empty', () async {
+        final (:controller, :transport, analytics: _) = rig();
+        answer(transport);
+        await controller.load();
+        final forms = await formsOf(transport);
+
+        await controller.open(0, forms: forms);
+
+        expect(transport.requests, hasLength(3));
+        expect(forms.entries.single.missing, {'values.a'});
+        expect(controller.isOpening, isFalse);
+      });
+
+      test('sends the answers, and puts a refusal of one on its field, '
+          'keeping what was typed', () async {
+        final (:controller, :transport, analytics: _) = rig();
+        answer(transport);
+        await controller.load();
+        final forms = await formsOf(transport);
+        final entry = forms.entries.single;
+        entry.answer(entry.values, 'a', 'values.a', 'ya');
+        transport.respond(
+          TransportResponse(
+            status: 422,
+            headers: {'content-type': 'application/json'},
+            body: jsonEncode({
+              'error': {
+                'message': 'Ditolak',
+                'details': [
+                  {'field': 'forms.0.values.a', 'message': 'Salah'},
+                ],
+              },
+            }),
+          ),
+        );
+
+        // Read again after the refusal; an answer that does not come changes nothing.
+        transport.fail(TransportException('down'));
+        await controller.open(0, forms: forms);
+
+        expect(jsonDecode(transport.requests[3].body!)['forms'], [
+          {
+            'template_id': 't1',
+            'version_id': 'v1',
+            'values': {'a': 'ya'},
+          },
+        ]);
+        expect(entry.refused, {'values.a': 'Salah'});
+        expect(entry.values, {'a': 'ya'});
+        expect(controller.openProblem?.placedOnFields, isTrue);
+      });
+    });
 
     test('says what the server said when it refuses', () async {
       final (:controller, :transport, analytics: _) = rig();

@@ -6,10 +6,14 @@
  */
 
 import 'package:flutter/material.dart';
+import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
+import 'package:pos/screens/shift/shift_forms_section.dart';
+import 'package:pos/shift/shift_forms_controller.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/shift_controller.dart';
 
@@ -26,14 +30,32 @@ class OpenShiftPanel extends StatefulWidget {
 
 class _OpenShiftPanelState extends State<OpenShiftPanel> {
   var _amount = 0;
+  ShiftFormsController? _forms;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _forms ??= ShiftFormsController(
+      AppScope.of(context).client,
+      ShiftStage.open,
+    )..load();
+  }
+
+  @override
+  void dispose() {
+    _forms?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
 
+    final forms = _forms!;
+
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, forms]),
       builder: (context, _) {
         final isOpening = widget.controller.isOpening;
         final problem = widget.controller.openProblem;
@@ -58,14 +80,19 @@ class _OpenShiftPanelState extends State<OpenShiftPanel> {
               enabled: !isOpening,
               errorText: problem?.fieldErrors['opening_cash'],
             ),
+            AbsorbPointer(
+              absorbing: isOpening,
+              child: ShiftFormsSection(forms: forms),
+            ),
             const SizedBox(height: 16),
+            ShiftFormsProblem(forms: forms),
             _Problem(problem),
             SizedBox(
               height: PnTouch.primary,
               child: FilledButton(
-                onPressed: isOpening
+                onPressed: isOpening || !forms.isReady
                     ? null
-                    : () => widget.controller.open(_amount),
+                    : () => widget.controller.open(_amount, forms: forms),
                 child: Text(
                   isOpening ? l10n.shiftOpening : l10n.shiftOpenButton,
                 ),

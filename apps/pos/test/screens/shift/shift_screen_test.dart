@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
@@ -661,6 +662,24 @@ void main() {
       await pumpShift(tester, http, size: const Size(1280, 1600));
 
       expect(find.text('Laci sempat macet'), findsOneWidget);
+    });
+
+    // The server joins the opening and the closing note in one text.
+    testWidgets('shows both notes of a shift, each on its own line and whole', (
+      tester,
+    ) async {
+      const notes =
+          'Catatan buka: Uang receh kurang, sudah dilaporkan ke pemilik toko\n'
+          'Catatan tutup: Laci dihitung dua kali karena selisih parkir';
+      final http = RoutedHttp();
+      backend(http, summary: summaryBody(notes: notes));
+
+      await pumpShift(tester, http, size: const Size(360, 2400));
+
+      final shown = tester.renderObject<RenderParagraph>(find.text(notes));
+      expect(shown.didExceedMaxLines, isFalse);
+      expect(shown.text.toPlainText().split('\n'), hasLength(2));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a failed summary says so and can be read again, while the '

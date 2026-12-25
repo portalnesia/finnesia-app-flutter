@@ -2924,6 +2924,21 @@ class L10nId extends L10n {
       'Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.';
 
   @override
+  String get shiftFormWebOnly => 'Isi lewat web.';
+
+  @override
+  String get shiftFormOptional => 'Formulir ini boleh dikosongkan.';
+
+  @override
+  String get shiftFormsLoadFailed =>
+      'Formulir shift belum bisa dimuat. Periksa koneksi, lalu coba lagi.';
+
+  @override
+  String shiftFormsCheck(String names) {
+    return 'Periksa lagi isian di $names.';
+  }
+
+  @override
   String get commonClear => 'Kosongkan';
 
   @override

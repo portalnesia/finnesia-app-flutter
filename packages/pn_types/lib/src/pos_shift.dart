@@ -9,6 +9,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'forms.dart';
 import 'pos.dart';
 
 part 'pos_shift.freezed.dart';
@@ -179,6 +180,57 @@ abstract class CashMovementDTO with _$CashMovementDTO {
       _$CashMovementDTOFromJson(json);
 }
 
+/// When a shift form is filled: `?stage=` of `GET /pos/shift-forms`.
+enum ShiftStage {
+  open('open'),
+  close('close');
+
+  const ShiftStage(this.wire);
+
+  final String wire;
+}
+
+/// A form asked while a shift is opened or closed, from `GET /pos/shift-forms`.
+@freezed
+abstract class POSShiftForm with _$POSShiftForm {
+  @JsonSerializable(explicitToJson: true)
+  const factory POSShiftForm({
+    @JsonKey(name: 'template_id') required String templateId,
+    @JsonKey(name: 'version_id') required String versionId,
+    required String name,
+
+    /// The shift is held until this form is filled.
+    @Default(false) bool required,
+    @Default(<FormFieldDef>[]) List<FormFieldDef> fields,
+
+    /// The fields (`<key>`, or `<table>.<column>`) whose add-on is off, with the add-on.
+    @JsonKey(name: 'fields_off')
+    @Default(<String, String>{})
+    Map<String, String> fieldsOff,
+
+    /// Whether this cashier's role may fill it. One they may not is never required of them.
+    @JsonKey(name: 'can_fill') @Default(false) bool canFill,
+  }) = _POSShiftForm;
+
+  factory POSShiftForm.fromJson(Map<String, dynamic> json) =>
+      _$POSShiftFormFromJson(json);
+}
+
+/// One filled form, sent with the shift it was filled for.
+@freezed
+abstract class POSShiftFormAnswers with _$POSShiftFormAnswers {
+  const factory POSShiftFormAnswers({
+    @JsonKey(name: 'template_id') required String templateId,
+    @JsonKey(name: 'version_id') required String versionId,
+
+    /// By field key, unanswered fields left out (`formEntryPayload` in `pn_pos`).
+    required Map<String, Object?> values,
+  }) = _POSShiftFormAnswers;
+
+  factory POSShiftFormAnswers.fromJson(Map<String, dynamic> json) =>
+      _$POSShiftFormAnswersFromJson(json);
+}
+
 /// What `POST /pos/shifts/open` takes.
 ///
 /// Ported from `OpenShiftDTO` in `pos.ts`. The tablet never sends a warehouse (pairing locked
@@ -190,7 +242,7 @@ abstract class CashMovementDTO with _$CashMovementDTO {
 /// say it: an update sent over the air keeps the version of the installed build.
 @freezed
 abstract class OpenShiftDTO with _$OpenShiftDTO {
-  @JsonSerializable(includeIfNull: false)
+  @JsonSerializable(includeIfNull: false, explicitToJson: true)
   const factory OpenShiftDTO({
     @JsonKey(name: 'outlet_id') required String outletId,
     @JsonKey(name: 'opening_cash') required num openingCash,
@@ -199,6 +251,11 @@ abstract class OpenShiftDTO with _$OpenShiftDTO {
     @JsonKey(name: 'supports_unit_discount')
     @Default(true)
     bool supportsUnitDiscount,
+    List<POSShiftFormAnswers>? forms,
+
+    /// Tells the server this app can fill the shift forms, so it may hold the shift for a required
+    /// one. Always sent.
+    @JsonKey(name: 'forms_supported') @Default(true) bool formsSupported,
   }) = _OpenShiftDTO;
 
   factory OpenShiftDTO.fromJson(Map<String, dynamic> json) =>
@@ -211,10 +268,14 @@ abstract class OpenShiftDTO with _$OpenShiftDTO {
 /// variance) is `shiftCloseState` in `pn_pos`; this class only carries it.
 @freezed
 abstract class CloseShiftDTO with _$CloseShiftDTO {
-  @JsonSerializable(includeIfNull: false)
+  @JsonSerializable(includeIfNull: false, explicitToJson: true)
   const factory CloseShiftDTO({
     @JsonKey(name: 'counted_cash') required num countedCash,
     String? notes,
+    List<POSShiftFormAnswers>? forms,
+
+    /// See [OpenShiftDTO.formsSupported].
+    @JsonKey(name: 'forms_supported') @Default(true) bool formsSupported,
   }) = _CloseShiftDTO;
 
   factory CloseShiftDTO.fromJson(Map<String, dynamic> json) =>

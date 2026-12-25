@@ -31,7 +31,8 @@ enum FormFieldType {
   catalog('catalog'),
   table('table'),
 
-  /// Never a contact attribute: the server refuses a template that has one.
+  /// Never a contact attribute: the server refuses a template that has one. On a shift form the
+  /// till says it is filled on the web.
   diagram('diagram');
 
   const FormFieldType(this.wire);

@@ -702,7 +702,7 @@ abstract class POSQuickCustomerDTO with _$POSQuickCustomerDTO {
     String? email,
 
     /// The answers to the company's contact attributes by field key
-    /// (`customerAttributesPayload` in `pn_pos`). Null when none were asked or given.
+    /// (`formEntryPayload` in `pn_pos`). Null when none were asked or given.
     Map<String, Object?>? attributes,
   }) = _POSQuickCustomerDTO;
 

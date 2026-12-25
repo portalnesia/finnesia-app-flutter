@@ -1575,9 +1575,603 @@ as String?,
 
 
 /// @nodoc
+mixin _$POSShiftForm {
+
+@JsonKey(name: 'template_id') String get templateId;@JsonKey(name: 'version_id') String get versionId; String get name;/// The shift is held until this form is filled.
+ bool get required; List<FormFieldDef> get fields;/// The fields (`<key>`, or `<table>.<column>`) whose add-on is off, with the add-on.
+@JsonKey(name: 'fields_off') Map<String, String> get fieldsOff;/// Whether this cashier's role may fill it. One they may not is never required of them.
+@JsonKey(name: 'can_fill') bool get canFill;
+/// Create a copy of POSShiftForm
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$POSShiftFormCopyWith<POSShiftForm> get copyWith => _$POSShiftFormCopyWithImpl<POSShiftForm>(this as POSShiftForm, _$identity);
+
+  /// Serializes this POSShiftForm to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as POSShiftForm;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSShiftForm&&(identical(other.templateId, _this.templateId) || other.templateId == _this.templateId)&&(identical(other.versionId, _this.versionId) || other.versionId == _this.versionId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.required, _this.required) || other.required == _this.required)&&const DeepCollectionEquality().equals(other.fields, _this.fields)&&const DeepCollectionEquality().equals(other.fieldsOff, _this.fieldsOff)&&(identical(other.canFill, _this.canFill) || other.canFill == _this.canFill));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as POSShiftForm;
+  return Object.hash(runtimeType,_this.templateId,_this.versionId,_this.name,_this.required,const DeepCollectionEquality().hash(_this.fields),const DeepCollectionEquality().hash(_this.fieldsOff),_this.canFill);
+}
+
+@override
+String toString() {
+  final _this = this as POSShiftForm;
+  return 'POSShiftForm(templateId: ${_this.templateId}, versionId: ${_this.versionId}, name: ${_this.name}, required: ${_this.required}, fields: ${_this.fields}, fieldsOff: ${_this.fieldsOff}, canFill: ${_this.canFill})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $POSShiftFormCopyWith<$Res>  {
+  factory $POSShiftFormCopyWith(POSShiftForm value, $Res Function(POSShiftForm) _then) = _$POSShiftFormCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(name: 'template_id') String templateId,@JsonKey(name: 'version_id') String versionId, String name, bool required, List<FormFieldDef> fields,@JsonKey(name: 'fields_off') Map<String, String> fieldsOff,@JsonKey(name: 'can_fill') bool canFill
+});
+
+
+
+
+}
+/// @nodoc
+class _$POSShiftFormCopyWithImpl<$Res>
+    implements $POSShiftFormCopyWith<$Res> {
+  _$POSShiftFormCopyWithImpl(this._self, this._then);
+
+  final POSShiftForm _self;
+  final $Res Function(POSShiftForm) _then;
+
+/// Create a copy of POSShiftForm
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? templateId = null,Object? versionId = null,Object? name = null,Object? required = null,Object? fields = null,Object? fieldsOff = null,Object? canFill = null,}) {
+  return _then(POSShiftForm(
+templateId: null == templateId ? _self.templateId : templateId // ignore: cast_nullable_to_non_nullable
+as String,versionId: null == versionId ? _self.versionId : versionId // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,required: null == required ? _self.required : required // ignore: cast_nullable_to_non_nullable
+as bool,fields: null == fields ? _self.fields : fields // ignore: cast_nullable_to_non_nullable
+as List<FormFieldDef>,fieldsOff: null == fieldsOff ? _self.fieldsOff : fieldsOff // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,canFill: null == canFill ? _self.canFill : canFill // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [POSShiftForm].
+extension POSShiftFormPatterns on POSShiftForm {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _POSShiftForm value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _POSShiftForm() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _POSShiftForm value)  $default,){
+final _that = this;
+switch (_that) {
+case _POSShiftForm():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _POSShiftForm value)?  $default,){
+final _that = this;
+switch (_that) {
+case _POSShiftForm() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'template_id')  String templateId, @JsonKey(name: 'version_id')  String versionId,  String name,  bool required,  List<FormFieldDef> fields, @JsonKey(name: 'fields_off')  Map<String, String> fieldsOff, @JsonKey(name: 'can_fill')  bool canFill)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _POSShiftForm() when $default != null:
+return $default(_that.templateId,_that.versionId,_that.name,_that.required,_that.fields,_that.fieldsOff,_that.canFill);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'template_id')  String templateId, @JsonKey(name: 'version_id')  String versionId,  String name,  bool required,  List<FormFieldDef> fields, @JsonKey(name: 'fields_off')  Map<String, String> fieldsOff, @JsonKey(name: 'can_fill')  bool canFill)  $default,) {final _that = this;
+switch (_that) {
+case _POSShiftForm():
+return $default(_that.templateId,_that.versionId,_that.name,_that.required,_that.fields,_that.fieldsOff,_that.canFill);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'template_id')  String templateId, @JsonKey(name: 'version_id')  String versionId,  String name,  bool required,  List<FormFieldDef> fields, @JsonKey(name: 'fields_off')  Map<String, String> fieldsOff, @JsonKey(name: 'can_fill')  bool canFill)?  $default,) {final _that = this;
+switch (_that) {
+case _POSShiftForm() when $default != null:
+return $default(_that.templateId,_that.versionId,_that.name,_that.required,_that.fields,_that.fieldsOff,_that.canFill);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+@JsonSerializable(explicitToJson: true)
+class _POSShiftForm implements POSShiftForm {
+  const _POSShiftForm({@JsonKey(name: 'template_id') required this.templateId, @JsonKey(name: 'version_id') required this.versionId, required this.name, this.required = false,  List<FormFieldDef> fields = const <FormFieldDef>[], @JsonKey(name: 'fields_off')  Map<String, String> fieldsOff = const <String, String>{}, @JsonKey(name: 'can_fill') this.canFill = false}): _fields = fields,_fieldsOff = fieldsOff;
+  factory _POSShiftForm.fromJson(Map<String, dynamic> json) => _$POSShiftFormFromJson(json);
+
+@override@JsonKey(name: 'template_id') final  String templateId;
+@override@JsonKey(name: 'version_id') final  String versionId;
+@override final  String name;
+/// The shift is held until this form is filled.
+@override@JsonKey() final  bool required;
+ final  List<FormFieldDef> _fields;
+@override@JsonKey() List<FormFieldDef> get fields {
+  if (_fields is EqualUnmodifiableListView) return _fields;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_fields);
+}
+
+/// The fields (`<key>`, or `<table>.<column>`) whose add-on is off, with the add-on.
+ final  Map<String, String> _fieldsOff;
+/// The fields (`<key>`, or `<table>.<column>`) whose add-on is off, with the add-on.
+@override@JsonKey(name: 'fields_off') Map<String, String> get fieldsOff {
+  if (_fieldsOff is EqualUnmodifiableMapView) return _fieldsOff;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_fieldsOff);
+}
+
+/// Whether this cashier's role may fill it. One they may not is never required of them.
+@override@JsonKey(name: 'can_fill') final  bool canFill;
+
+/// Create a copy of POSShiftForm
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$POSShiftFormCopyWith<_POSShiftForm> get copyWith => __$POSShiftFormCopyWithImpl<_POSShiftForm>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$POSShiftFormToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSShiftForm&&(identical(other.templateId, templateId) || other.templateId == templateId)&&(identical(other.versionId, versionId) || other.versionId == versionId)&&(identical(other.name, name) || other.name == name)&&(identical(other.required, required) || other.required == required)&&const DeepCollectionEquality().equals(other.fields, _fields)&&const DeepCollectionEquality().equals(other.fieldsOff, _fieldsOff)&&(identical(other.canFill, canFill) || other.canFill == canFill));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,templateId,versionId,name,required,const DeepCollectionEquality().hash(_fields),const DeepCollectionEquality().hash(_fieldsOff),canFill);
+}
+
+@override
+String toString() {
+    return 'POSShiftForm(templateId: $templateId, versionId: $versionId, name: $name, required: $required, fields: $fields, fieldsOff: $fieldsOff, canFill: $canFill)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$POSShiftFormCopyWith<$Res> implements $POSShiftFormCopyWith<$Res> {
+  factory _$POSShiftFormCopyWith(_POSShiftForm value, $Res Function(_POSShiftForm) _then) = __$POSShiftFormCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(name: 'template_id') String templateId,@JsonKey(name: 'version_id') String versionId, String name, bool required, List<FormFieldDef> fields,@JsonKey(name: 'fields_off') Map<String, String> fieldsOff,@JsonKey(name: 'can_fill') bool canFill
+});
+
+
+
+
+}
+/// @nodoc
+class __$POSShiftFormCopyWithImpl<$Res>
+    implements _$POSShiftFormCopyWith<$Res> {
+  __$POSShiftFormCopyWithImpl(this._self, this._then);
+
+  final _POSShiftForm _self;
+  final $Res Function(_POSShiftForm) _then;
+
+/// Create a copy of POSShiftForm
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? templateId = null,Object? versionId = null,Object? name = null,Object? required = null,Object? fields = null,Object? fieldsOff = null,Object? canFill = null,}) {
+  return _then(_POSShiftForm(
+templateId: null == templateId ? _self.templateId : templateId // ignore: cast_nullable_to_non_nullable
+as String,versionId: null == versionId ? _self.versionId : versionId // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,required: null == required ? _self.required : required // ignore: cast_nullable_to_non_nullable
+as bool,fields: null == fields ? _self._fields : fields // ignore: cast_nullable_to_non_nullable
+as List<FormFieldDef>,fieldsOff: null == fieldsOff ? _self._fieldsOff : fieldsOff // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,canFill: null == canFill ? _self.canFill : canFill // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$POSShiftFormAnswers {
+
+@JsonKey(name: 'template_id') String get templateId;@JsonKey(name: 'version_id') String get versionId;/// By field key, unanswered fields left out (`formEntryPayload` in `pn_pos`).
+ Map<String, Object?> get values;
+/// Create a copy of POSShiftFormAnswers
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$POSShiftFormAnswersCopyWith<POSShiftFormAnswers> get copyWith => _$POSShiftFormAnswersCopyWithImpl<POSShiftFormAnswers>(this as POSShiftFormAnswers, _$identity);
+
+  /// Serializes this POSShiftFormAnswers to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as POSShiftFormAnswers;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSShiftFormAnswers&&(identical(other.templateId, _this.templateId) || other.templateId == _this.templateId)&&(identical(other.versionId, _this.versionId) || other.versionId == _this.versionId)&&const DeepCollectionEquality().equals(other.values, _this.values));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as POSShiftFormAnswers;
+  return Object.hash(runtimeType,_this.templateId,_this.versionId,const DeepCollectionEquality().hash(_this.values));
+}
+
+@override
+String toString() {
+  final _this = this as POSShiftFormAnswers;
+  return 'POSShiftFormAnswers(templateId: ${_this.templateId}, versionId: ${_this.versionId}, values: ${_this.values})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $POSShiftFormAnswersCopyWith<$Res>  {
+  factory $POSShiftFormAnswersCopyWith(POSShiftFormAnswers value, $Res Function(POSShiftFormAnswers) _then) = _$POSShiftFormAnswersCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(name: 'template_id') String templateId,@JsonKey(name: 'version_id') String versionId, Map<String, Object?> values
+});
+
+
+
+
+}
+/// @nodoc
+class _$POSShiftFormAnswersCopyWithImpl<$Res>
+    implements $POSShiftFormAnswersCopyWith<$Res> {
+  _$POSShiftFormAnswersCopyWithImpl(this._self, this._then);
+
+  final POSShiftFormAnswers _self;
+  final $Res Function(POSShiftFormAnswers) _then;
+
+/// Create a copy of POSShiftFormAnswers
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? templateId = null,Object? versionId = null,Object? values = null,}) {
+  return _then(POSShiftFormAnswers(
+templateId: null == templateId ? _self.templateId : templateId // ignore: cast_nullable_to_non_nullable
+as String,versionId: null == versionId ? _self.versionId : versionId // ignore: cast_nullable_to_non_nullable
+as String,values: null == values ? _self.values : values // ignore: cast_nullable_to_non_nullable
+as Map<String, Object?>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [POSShiftFormAnswers].
+extension POSShiftFormAnswersPatterns on POSShiftFormAnswers {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _POSShiftFormAnswers value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _POSShiftFormAnswers() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _POSShiftFormAnswers value)  $default,){
+final _that = this;
+switch (_that) {
+case _POSShiftFormAnswers():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _POSShiftFormAnswers value)?  $default,){
+final _that = this;
+switch (_that) {
+case _POSShiftFormAnswers() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'template_id')  String templateId, @JsonKey(name: 'version_id')  String versionId,  Map<String, Object?> values)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _POSShiftFormAnswers() when $default != null:
+return $default(_that.templateId,_that.versionId,_that.values);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'template_id')  String templateId, @JsonKey(name: 'version_id')  String versionId,  Map<String, Object?> values)  $default,) {final _that = this;
+switch (_that) {
+case _POSShiftFormAnswers():
+return $default(_that.templateId,_that.versionId,_that.values);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'template_id')  String templateId, @JsonKey(name: 'version_id')  String versionId,  Map<String, Object?> values)?  $default,) {final _that = this;
+switch (_that) {
+case _POSShiftFormAnswers() when $default != null:
+return $default(_that.templateId,_that.versionId,_that.values);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _POSShiftFormAnswers implements POSShiftFormAnswers {
+  const _POSShiftFormAnswers({@JsonKey(name: 'template_id') required this.templateId, @JsonKey(name: 'version_id') required this.versionId, required  Map<String, Object?> values}): _values = values;
+  factory _POSShiftFormAnswers.fromJson(Map<String, dynamic> json) => _$POSShiftFormAnswersFromJson(json);
+
+@override@JsonKey(name: 'template_id') final  String templateId;
+@override@JsonKey(name: 'version_id') final  String versionId;
+/// By field key, unanswered fields left out (`formEntryPayload` in `pn_pos`).
+ final  Map<String, Object?> _values;
+/// By field key, unanswered fields left out (`formEntryPayload` in `pn_pos`).
+@override Map<String, Object?> get values {
+  if (_values is EqualUnmodifiableMapView) return _values;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_values);
+}
+
+
+/// Create a copy of POSShiftFormAnswers
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$POSShiftFormAnswersCopyWith<_POSShiftFormAnswers> get copyWith => __$POSShiftFormAnswersCopyWithImpl<_POSShiftFormAnswers>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$POSShiftFormAnswersToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSShiftFormAnswers&&(identical(other.templateId, templateId) || other.templateId == templateId)&&(identical(other.versionId, versionId) || other.versionId == versionId)&&const DeepCollectionEquality().equals(other.values, _values));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,templateId,versionId,const DeepCollectionEquality().hash(_values));
+}
+
+@override
+String toString() {
+    return 'POSShiftFormAnswers(templateId: $templateId, versionId: $versionId, values: $values)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$POSShiftFormAnswersCopyWith<$Res> implements $POSShiftFormAnswersCopyWith<$Res> {
+  factory _$POSShiftFormAnswersCopyWith(_POSShiftFormAnswers value, $Res Function(_POSShiftFormAnswers) _then) = __$POSShiftFormAnswersCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(name: 'template_id') String templateId,@JsonKey(name: 'version_id') String versionId, Map<String, Object?> values
+});
+
+
+
+
+}
+/// @nodoc
+class __$POSShiftFormAnswersCopyWithImpl<$Res>
+    implements _$POSShiftFormAnswersCopyWith<$Res> {
+  __$POSShiftFormAnswersCopyWithImpl(this._self, this._then);
+
+  final _POSShiftFormAnswers _self;
+  final $Res Function(_POSShiftFormAnswers) _then;
+
+/// Create a copy of POSShiftFormAnswers
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? templateId = null,Object? versionId = null,Object? values = null,}) {
+  return _then(_POSShiftFormAnswers(
+templateId: null == templateId ? _self.templateId : templateId // ignore: cast_nullable_to_non_nullable
+as String,versionId: null == versionId ? _self.versionId : versionId // ignore: cast_nullable_to_non_nullable
+as String,values: null == values ? _self._values : values // ignore: cast_nullable_to_non_nullable
+as Map<String, Object?>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$OpenShiftDTO {
 
-@JsonKey(name: 'outlet_id') String get outletId;@JsonKey(name: 'opening_cash') num get openingCash;@JsonKey(name: 'warehouse_id') String? get warehouseId; String? get notes;@JsonKey(name: 'supports_unit_discount') bool get supportsUnitDiscount;
+@JsonKey(name: 'outlet_id') String get outletId;@JsonKey(name: 'opening_cash') num get openingCash;@JsonKey(name: 'warehouse_id') String? get warehouseId; String? get notes;@JsonKey(name: 'supports_unit_discount') bool get supportsUnitDiscount; List<POSShiftFormAnswers>? get forms;/// Tells the server this app can fill the shift forms, so it may hold the shift for a required
+/// one. Always sent.
+@JsonKey(name: 'forms_supported') bool get formsSupported;
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1591,20 +2185,20 @@ $OpenShiftDTOCopyWith<OpenShiftDTO> get copyWith => _$OpenShiftDTOCopyWithImpl<O
 @override
 bool operator ==(Object other) {
   final _this = this as OpenShiftDTO;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpenShiftDTO&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.supportsUnitDiscount, _this.supportsUnitDiscount) || other.supportsUnitDiscount == _this.supportsUnitDiscount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpenShiftDTO&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.openingCash, _this.openingCash) || other.openingCash == _this.openingCash)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&(identical(other.supportsUnitDiscount, _this.supportsUnitDiscount) || other.supportsUnitDiscount == _this.supportsUnitDiscount)&&const DeepCollectionEquality().equals(other.forms, _this.forms)&&(identical(other.formsSupported, _this.formsSupported) || other.formsSupported == _this.formsSupported));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as OpenShiftDTO;
-  return Object.hash(runtimeType,_this.outletId,_this.openingCash,_this.warehouseId,_this.notes,_this.supportsUnitDiscount);
+  return Object.hash(runtimeType,_this.outletId,_this.openingCash,_this.warehouseId,_this.notes,_this.supportsUnitDiscount,const DeepCollectionEquality().hash(_this.forms),_this.formsSupported);
 }
 
 @override
 String toString() {
   final _this = this as OpenShiftDTO;
-  return 'OpenShiftDTO(outletId: ${_this.outletId}, openingCash: ${_this.openingCash}, warehouseId: ${_this.warehouseId}, notes: ${_this.notes}, supportsUnitDiscount: ${_this.supportsUnitDiscount})';
+  return 'OpenShiftDTO(outletId: ${_this.outletId}, openingCash: ${_this.openingCash}, warehouseId: ${_this.warehouseId}, notes: ${_this.notes}, supportsUnitDiscount: ${_this.supportsUnitDiscount}, forms: ${_this.forms}, formsSupported: ${_this.formsSupported})';
 }
 
 
@@ -1615,7 +2209,7 @@ abstract mixin class $OpenShiftDTOCopyWith<$Res>  {
   factory $OpenShiftDTOCopyWith(OpenShiftDTO value, $Res Function(OpenShiftDTO) _then) = _$OpenShiftDTOCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes,@JsonKey(name: 'supports_unit_discount') bool supportsUnitDiscount
+@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes,@JsonKey(name: 'supports_unit_discount') bool supportsUnitDiscount, List<POSShiftFormAnswers>? forms,@JsonKey(name: 'forms_supported') bool formsSupported
 });
 
 
@@ -1632,13 +2226,15 @@ class _$OpenShiftDTOCopyWithImpl<$Res>
 
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,Object? supportsUnitDiscount = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,Object? supportsUnitDiscount = null,Object? forms = freezed,Object? formsSupported = null,}) {
   return _then(OpenShiftDTO(
 outletId: null == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
 as String,openingCash: null == openingCash ? _self.openingCash : openingCash // ignore: cast_nullable_to_non_nullable
 as num,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
 as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
 as String?,supportsUnitDiscount: null == supportsUnitDiscount ? _self.supportsUnitDiscount : supportsUnitDiscount // ignore: cast_nullable_to_non_nullable
+as bool,forms: freezed == forms ? _self.forms : forms // ignore: cast_nullable_to_non_nullable
+as List<POSShiftFormAnswers>?,formsSupported: null == formsSupported ? _self.formsSupported : formsSupported // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1724,10 +2320,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported')  bool formsSupported)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OpenShiftDTO() when $default != null:
-return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount);case _:
+return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount,_that.forms,_that.formsSupported);case _:
   return orElse();
 
 }
@@ -1745,10 +2341,10 @@ return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported')  bool formsSupported)  $default,) {final _that = this;
 switch (_that) {
 case _OpenShiftDTO():
-return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount);case _:
+return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount,_that.forms,_that.formsSupported);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1765,10 +2361,10 @@ return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'outlet_id')  String outletId, @JsonKey(name: 'opening_cash')  num openingCash, @JsonKey(name: 'warehouse_id')  String? warehouseId,  String? notes, @JsonKey(name: 'supports_unit_discount')  bool supportsUnitDiscount,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported')  bool formsSupported)?  $default,) {final _that = this;
 switch (_that) {
 case _OpenShiftDTO() when $default != null:
-return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount);case _:
+return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_that.supportsUnitDiscount,_that.forms,_that.formsSupported);case _:
   return null;
 
 }
@@ -1778,9 +2374,9 @@ return $default(_that.outletId,_that.openingCash,_that.warehouseId,_that.notes,_
 
 /// @nodoc
 
-@JsonSerializable(includeIfNull: false)
+@JsonSerializable(includeIfNull: false, explicitToJson: true)
 class _OpenShiftDTO implements OpenShiftDTO {
-  const _OpenShiftDTO({@JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'warehouse_id') this.warehouseId, this.notes, @JsonKey(name: 'supports_unit_discount') this.supportsUnitDiscount = true});
+  const _OpenShiftDTO({@JsonKey(name: 'outlet_id') required this.outletId, @JsonKey(name: 'opening_cash') required this.openingCash, @JsonKey(name: 'warehouse_id') this.warehouseId, this.notes, @JsonKey(name: 'supports_unit_discount') this.supportsUnitDiscount = true,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported') this.formsSupported = true}): _forms = forms;
   factory _OpenShiftDTO.fromJson(Map<String, dynamic> json) => _$OpenShiftDTOFromJson(json);
 
 @override@JsonKey(name: 'outlet_id') final  String outletId;
@@ -1788,6 +2384,18 @@ class _OpenShiftDTO implements OpenShiftDTO {
 @override@JsonKey(name: 'warehouse_id') final  String? warehouseId;
 @override final  String? notes;
 @override@JsonKey(name: 'supports_unit_discount') final  bool supportsUnitDiscount;
+ final  List<POSShiftFormAnswers>? _forms;
+@override List<POSShiftFormAnswers>? get forms {
+  final value = _forms;
+  if (value == null) return null;
+  if (_forms is EqualUnmodifiableListView) return _forms;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+/// Tells the server this app can fill the shift forms, so it may hold the shift for a required
+/// one. Always sent.
+@override@JsonKey(name: 'forms_supported') final  bool formsSupported;
 
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
@@ -1802,18 +2410,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OpenShiftDTO&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.supportsUnitDiscount, supportsUnitDiscount) || other.supportsUnitDiscount == supportsUnitDiscount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OpenShiftDTO&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.openingCash, openingCash) || other.openingCash == openingCash)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.supportsUnitDiscount, supportsUnitDiscount) || other.supportsUnitDiscount == supportsUnitDiscount)&&const DeepCollectionEquality().equals(other.forms, _forms)&&(identical(other.formsSupported, formsSupported) || other.formsSupported == formsSupported));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,outletId,openingCash,warehouseId,notes,supportsUnitDiscount);
+    return Object.hash(runtimeType,outletId,openingCash,warehouseId,notes,supportsUnitDiscount,const DeepCollectionEquality().hash(_forms),formsSupported);
 }
 
 @override
 String toString() {
-    return 'OpenShiftDTO(outletId: $outletId, openingCash: $openingCash, warehouseId: $warehouseId, notes: $notes, supportsUnitDiscount: $supportsUnitDiscount)';
+    return 'OpenShiftDTO(outletId: $outletId, openingCash: $openingCash, warehouseId: $warehouseId, notes: $notes, supportsUnitDiscount: $supportsUnitDiscount, forms: $forms, formsSupported: $formsSupported)';
 }
 
 
@@ -1824,7 +2432,7 @@ abstract mixin class _$OpenShiftDTOCopyWith<$Res> implements $OpenShiftDTOCopyWi
   factory _$OpenShiftDTOCopyWith(_OpenShiftDTO value, $Res Function(_OpenShiftDTO) _then) = __$OpenShiftDTOCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes,@JsonKey(name: 'supports_unit_discount') bool supportsUnitDiscount
+@JsonKey(name: 'outlet_id') String outletId,@JsonKey(name: 'opening_cash') num openingCash,@JsonKey(name: 'warehouse_id') String? warehouseId, String? notes,@JsonKey(name: 'supports_unit_discount') bool supportsUnitDiscount, List<POSShiftFormAnswers>? forms,@JsonKey(name: 'forms_supported') bool formsSupported
 });
 
 
@@ -1841,13 +2449,15 @@ class __$OpenShiftDTOCopyWithImpl<$Res>
 
 /// Create a copy of OpenShiftDTO
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,Object? supportsUnitDiscount = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? outletId = null,Object? openingCash = null,Object? warehouseId = freezed,Object? notes = freezed,Object? supportsUnitDiscount = null,Object? forms = freezed,Object? formsSupported = null,}) {
   return _then(_OpenShiftDTO(
 outletId: null == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
 as String,openingCash: null == openingCash ? _self.openingCash : openingCash // ignore: cast_nullable_to_non_nullable
 as num,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
 as String?,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
 as String?,supportsUnitDiscount: null == supportsUnitDiscount ? _self.supportsUnitDiscount : supportsUnitDiscount // ignore: cast_nullable_to_non_nullable
+as bool,forms: freezed == forms ? _self._forms : forms // ignore: cast_nullable_to_non_nullable
+as List<POSShiftFormAnswers>?,formsSupported: null == formsSupported ? _self.formsSupported : formsSupported // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1859,7 +2469,8 @@ as bool,
 /// @nodoc
 mixin _$CloseShiftDTO {
 
-@JsonKey(name: 'counted_cash') num get countedCash; String? get notes;
+@JsonKey(name: 'counted_cash') num get countedCash; String? get notes; List<POSShiftFormAnswers>? get forms;/// See [OpenShiftDTO.formsSupported].
+@JsonKey(name: 'forms_supported') bool get formsSupported;
 /// Create a copy of CloseShiftDTO
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1873,20 +2484,20 @@ $CloseShiftDTOCopyWith<CloseShiftDTO> get copyWith => _$CloseShiftDTOCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as CloseShiftDTO;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseShiftDTO&&(identical(other.countedCash, _this.countedCash) || other.countedCash == _this.countedCash)&&(identical(other.notes, _this.notes) || other.notes == _this.notes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CloseShiftDTO&&(identical(other.countedCash, _this.countedCash) || other.countedCash == _this.countedCash)&&(identical(other.notes, _this.notes) || other.notes == _this.notes)&&const DeepCollectionEquality().equals(other.forms, _this.forms)&&(identical(other.formsSupported, _this.formsSupported) || other.formsSupported == _this.formsSupported));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CloseShiftDTO;
-  return Object.hash(runtimeType,_this.countedCash,_this.notes);
+  return Object.hash(runtimeType,_this.countedCash,_this.notes,const DeepCollectionEquality().hash(_this.forms),_this.formsSupported);
 }
 
 @override
 String toString() {
   final _this = this as CloseShiftDTO;
-  return 'CloseShiftDTO(countedCash: ${_this.countedCash}, notes: ${_this.notes})';
+  return 'CloseShiftDTO(countedCash: ${_this.countedCash}, notes: ${_this.notes}, forms: ${_this.forms}, formsSupported: ${_this.formsSupported})';
 }
 
 
@@ -1897,7 +2508,7 @@ abstract mixin class $CloseShiftDTOCopyWith<$Res>  {
   factory $CloseShiftDTOCopyWith(CloseShiftDTO value, $Res Function(CloseShiftDTO) _then) = _$CloseShiftDTOCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'counted_cash') num countedCash, String? notes
+@JsonKey(name: 'counted_cash') num countedCash, String? notes, List<POSShiftFormAnswers>? forms,@JsonKey(name: 'forms_supported') bool formsSupported
 });
 
 
@@ -1914,11 +2525,13 @@ class _$CloseShiftDTOCopyWithImpl<$Res>
 
 /// Create a copy of CloseShiftDTO
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? countedCash = null,Object? notes = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? countedCash = null,Object? notes = freezed,Object? forms = freezed,Object? formsSupported = null,}) {
   return _then(CloseShiftDTO(
 countedCash: null == countedCash ? _self.countedCash : countedCash // ignore: cast_nullable_to_non_nullable
 as num,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,forms: freezed == forms ? _self.forms : forms // ignore: cast_nullable_to_non_nullable
+as List<POSShiftFormAnswers>?,formsSupported: null == formsSupported ? _self.formsSupported : formsSupported // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -2003,10 +2616,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'counted_cash')  num countedCash,  String? notes)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'counted_cash')  num countedCash,  String? notes,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported')  bool formsSupported)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CloseShiftDTO() when $default != null:
-return $default(_that.countedCash,_that.notes);case _:
+return $default(_that.countedCash,_that.notes,_that.forms,_that.formsSupported);case _:
   return orElse();
 
 }
@@ -2024,10 +2637,10 @@ return $default(_that.countedCash,_that.notes);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'counted_cash')  num countedCash,  String? notes)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'counted_cash')  num countedCash,  String? notes,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported')  bool formsSupported)  $default,) {final _that = this;
 switch (_that) {
 case _CloseShiftDTO():
-return $default(_that.countedCash,_that.notes);case _:
+return $default(_that.countedCash,_that.notes,_that.forms,_that.formsSupported);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2044,10 +2657,10 @@ return $default(_that.countedCash,_that.notes);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'counted_cash')  num countedCash,  String? notes)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'counted_cash')  num countedCash,  String? notes,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported')  bool formsSupported)?  $default,) {final _that = this;
 switch (_that) {
 case _CloseShiftDTO() when $default != null:
-return $default(_that.countedCash,_that.notes);case _:
+return $default(_that.countedCash,_that.notes,_that.forms,_that.formsSupported);case _:
   return null;
 
 }
@@ -2057,13 +2670,24 @@ return $default(_that.countedCash,_that.notes);case _:
 
 /// @nodoc
 
-@JsonSerializable(includeIfNull: false)
+@JsonSerializable(includeIfNull: false, explicitToJson: true)
 class _CloseShiftDTO implements CloseShiftDTO {
-  const _CloseShiftDTO({@JsonKey(name: 'counted_cash') required this.countedCash, this.notes});
+  const _CloseShiftDTO({@JsonKey(name: 'counted_cash') required this.countedCash, this.notes,  List<POSShiftFormAnswers>? forms, @JsonKey(name: 'forms_supported') this.formsSupported = true}): _forms = forms;
   factory _CloseShiftDTO.fromJson(Map<String, dynamic> json) => _$CloseShiftDTOFromJson(json);
 
 @override@JsonKey(name: 'counted_cash') final  num countedCash;
 @override final  String? notes;
+ final  List<POSShiftFormAnswers>? _forms;
+@override List<POSShiftFormAnswers>? get forms {
+  final value = _forms;
+  if (value == null) return null;
+  if (_forms is EqualUnmodifiableListView) return _forms;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+/// See [OpenShiftDTO.formsSupported].
+@override@JsonKey(name: 'forms_supported') final  bool formsSupported;
 
 /// Create a copy of CloseShiftDTO
 /// with the given fields replaced by the non-null parameter values.
@@ -2078,18 +2702,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CloseShiftDTO&&(identical(other.countedCash, countedCash) || other.countedCash == countedCash)&&(identical(other.notes, notes) || other.notes == notes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CloseShiftDTO&&(identical(other.countedCash, countedCash) || other.countedCash == countedCash)&&(identical(other.notes, notes) || other.notes == notes)&&const DeepCollectionEquality().equals(other.forms, _forms)&&(identical(other.formsSupported, formsSupported) || other.formsSupported == formsSupported));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,countedCash,notes);
+    return Object.hash(runtimeType,countedCash,notes,const DeepCollectionEquality().hash(_forms),formsSupported);
 }
 
 @override
 String toString() {
-    return 'CloseShiftDTO(countedCash: $countedCash, notes: $notes)';
+    return 'CloseShiftDTO(countedCash: $countedCash, notes: $notes, forms: $forms, formsSupported: $formsSupported)';
 }
 
 
@@ -2100,7 +2724,7 @@ abstract mixin class _$CloseShiftDTOCopyWith<$Res> implements $CloseShiftDTOCopy
   factory _$CloseShiftDTOCopyWith(_CloseShiftDTO value, $Res Function(_CloseShiftDTO) _then) = __$CloseShiftDTOCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'counted_cash') num countedCash, String? notes
+@JsonKey(name: 'counted_cash') num countedCash, String? notes, List<POSShiftFormAnswers>? forms,@JsonKey(name: 'forms_supported') bool formsSupported
 });
 
 
@@ -2117,11 +2741,13 @@ class __$CloseShiftDTOCopyWithImpl<$Res>
 
 /// Create a copy of CloseShiftDTO
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? countedCash = null,Object? notes = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? countedCash = null,Object? notes = freezed,Object? forms = freezed,Object? formsSupported = null,}) {
   return _then(_CloseShiftDTO(
 countedCash: null == countedCash ? _self.countedCash : countedCash // ignore: cast_nullable_to_non_nullable
 as num,notes: freezed == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,forms: freezed == forms ? _self._forms : forms // ignore: cast_nullable_to_non_nullable
+as List<POSShiftFormAnswers>?,formsSupported: null == formsSupported ? _self.formsSupported : formsSupported // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

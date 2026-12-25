@@ -4964,6 +4964,30 @@ abstract class L10n {
   /// **'Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.'**
   String get attributeFileOnWeb;
 
+  /// No description provided for @shiftFormWebOnly.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi lewat web.'**
+  String get shiftFormWebOnly;
+
+  /// No description provided for @shiftFormOptional.
+  ///
+  /// In id, this message translates to:
+  /// **'Formulir ini boleh dikosongkan.'**
+  String get shiftFormOptional;
+
+  /// No description provided for @shiftFormsLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Formulir shift belum bisa dimuat. Periksa koneksi, lalu coba lagi.'**
+  String get shiftFormsLoadFailed;
+
+  /// No description provided for @shiftFormsCheck.
+  ///
+  /// In id, this message translates to:
+  /// **'Periksa lagi isian di {names}.'**
+  String shiftFormsCheck(String names);
+
   /// No description provided for @commonClear.
   ///
   /// In id, this message translates to:

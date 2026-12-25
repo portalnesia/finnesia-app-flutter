@@ -180,6 +180,7 @@ void main() {
       '/api/v1/pos/customers/attributes',
       PosApi.customerAttributes,
     ),
+    read('pos.shiftForms', '/api/v1/pos/shift-forms', PosApi.shiftForms),
     withMeta(
       'pos.activityItems',
       '/api/v1/pos/activity-items',
@@ -312,8 +313,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 45 endpoints the POS uses', () {
-      expect(rows, hasLength(45));
+    test('has the 46 endpoints the POS uses', () {
+      expect(rows, hasLength(46));
     });
 
     test(
@@ -600,6 +601,29 @@ void main() {
       );
     });
 
+    test('the shift forms come back as a list, and null as none', () async {
+      final forms = await PosApi.shiftForms(
+        makeClient(
+          '{"data":[{"template_id":"t1","version_id":"v1","name":"Buka toko",'
+          '"required":true,"can_fill":true,"fields_off":{"dx":"feat_clinic"},'
+          '"fields":[{"key":"suhu","label":"Suhu","type":"number"}]},'
+          '{"template_id":"t2","version_id":"v2","name":"Kosong",'
+          '"required":false,"can_fill":false,"fields_off":null,"fields":null}]}',
+        ).client,
+      );
+
+      expect(forms.first.required, isTrue);
+      expect(forms.first.canFill, isTrue);
+      expect(forms.first.fields.single.type, FormFieldType.number);
+      expect(forms.first.fieldsOff, {'dx': 'feat_clinic'});
+      expect(forms.last.canFill, isFalse);
+      expect(forms.last.fields, isEmpty);
+      expect(
+        await PosApi.shiftForms(makeClient('{"data":null}').client),
+        isEmpty,
+      );
+    });
+
     test('one sale comes back as a POSSale', () async {
       final t = makeClient('{"data":$saleJson}');
 
@@ -623,6 +647,7 @@ void main() {
         'outlet_id': 'o1',
         'opening_cash': 100000,
         'supports_unit_discount': true,
+        'forms_supported': true,
       });
     });
 
@@ -638,6 +663,7 @@ void main() {
       expect(jsonDecode(t.transport.requests.single.body!), {
         'counted_cash': 100000,
         'notes': 'pas',
+        'forms_supported': true,
       });
     });
 

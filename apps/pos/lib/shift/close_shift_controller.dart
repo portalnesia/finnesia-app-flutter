@@ -13,6 +13,7 @@ import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos_shift.dart';
+import 'package:pos/shift/shift_forms_controller.dart';
 import 'package:pos/shift/submit_problem.dart';
 
 /// The state behind closing a drawer: what was counted, the note, and the act of closing.
@@ -22,6 +23,7 @@ class CloseShiftController extends ChangeNotifier {
     required this.summary,
     required this.isOverride,
     required this._analytics,
+    this.forms,
   });
 
   final ApiClient _client;
@@ -32,6 +34,9 @@ class CloseShiftController extends ChangeNotifier {
 
   /// The drawer is another cashier's, closed through `pos.shift.override`.
   final bool isOverride;
+
+  /// The forms sent with the close. Null: none are asked.
+  final ShiftFormsController? forms;
 
   num countedCash = 0;
   String notes = '';
@@ -77,11 +82,13 @@ class CloseShiftController extends ChangeNotifier {
   /// Closes the drawer with what is entered now.
   ///
   /// When the rule does not allow it nothing is sent, and [noteMissing] turns on: a drawer closed
-  /// on a count nobody explained is not something to send.
+  /// on a count nobody explained is not something to send. A required answer of [forms] left empty
+  /// holds it the same way, and both are named in one press.
   Future<void> submit() async {
     // Asked again while one is on its way, it does nothing: a double tap must not close twice.
     if (isClosing) return;
-    if (!close.canClose) {
+    final isFilled = forms?.check() ?? true;
+    if (!close.canClose || !isFilled) {
       showErrors = true;
       notifyListeners();
       return;
@@ -97,6 +104,7 @@ class CloseShiftController extends ChangeNotifier {
         CloseShiftDTO(
           countedCash: countedCash,
           notes: note.isEmpty ? null : note,
+          forms: forms?.collect(),
         ),
       );
       isClosed = true;
@@ -104,8 +112,9 @@ class CloseShiftController extends ChangeNotifier {
     } on ApiError catch (failure) {
       problem = SubmitProblem.answered(
         failure,
-        fields: const ['counted_cash', 'notes'],
+        fields: ['counted_cash', 'notes', ...?forms?.paths],
       );
+      if (!problem!.mayHaveSucceeded) await forms?.refused(failure);
     } on TransportException {
       problem = const SubmitProblem.noAnswer();
     } finally {

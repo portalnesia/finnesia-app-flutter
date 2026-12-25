@@ -42,6 +42,11 @@ class RoutedHttp implements PublicHttpPort {
     if (held != null) return held.future;
     final queue = _answers[path];
     if (queue == null || queue.isEmpty) {
+      // A server without the shift forms, so a test that says nothing about them runs against
+      // the shift screens as they are there.
+      if (path == shiftFormsPath) {
+        return Future.value(refused(404, 'Not found'));
+      }
       throw StateError('RoutedHttp: no answer queued for $path');
     }
     return queue.removeAt(0)();
@@ -51,6 +56,7 @@ class RoutedHttp implements PublicHttpPort {
 const activePath = '/api/v1/pos/shifts/active';
 const settingsPath = '/api/v1/pos/settings';
 const openPath = '/api/v1/pos/shifts/open';
+const shiftFormsPath = '/api/v1/pos/shift-forms';
 const receiptLogoPath = '/api/v1/pos/settings/receipt-logo';
 
 const _json = {'content-type': 'application/json'};

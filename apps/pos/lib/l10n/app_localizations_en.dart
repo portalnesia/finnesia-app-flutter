@@ -2949,6 +2949,21 @@ class L10nEn extends L10n {
       'Add this customer on the web: this field needs a file attached.';
 
   @override
+  String get shiftFormWebOnly => 'Fill this in on the web.';
+
+  @override
+  String get shiftFormOptional => 'You can leave this form empty.';
+
+  @override
+  String get shiftFormsLoadFailed =>
+      'The shift forms couldn\'t be loaded. Check the connection, then try again.';
+
+  @override
+  String shiftFormsCheck(String names) {
+    return 'Check your answers in $names.';
+  }
+
+  @override
   String get commonClear => 'Clear';
 
   @override
