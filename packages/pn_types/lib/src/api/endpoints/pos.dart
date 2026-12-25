@@ -171,6 +171,13 @@ abstract final class PosApi {
     _activityItems,
   );
 
+  // One activity item with the lines its workers billed and nobody paid (`?outlet_id=`), each with
+  // the product as the outlet's catalogue lists it.
+  static final activityItem = ReadEndpointP<ById, POSActivityItemCharges>(
+    (p) => '/api/v1/pos/activity-items/${Uri.encodeComponent(p.id)}',
+    parseObject(POSActivityItemCharges.fromJson),
+  );
+
   // What the till keeps to price offline, per outlet (`?outlet_id=`): the promotions that may
   // apply there (upcoming ones included) and the price adjustments of the outlet's branch.
   // `enabled: false` is the add-on switched off: the till drops its cache.

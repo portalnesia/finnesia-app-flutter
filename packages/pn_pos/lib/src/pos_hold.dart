@@ -65,6 +65,10 @@ abstract class HeldOrder with _$HeldOrder {
     String? activityItemId,
     String? activityItemLabel,
 
+    /// Visit charges the cashier removed (`pos.visit_charge.update`); the checkout deletes them.
+    /// Empty on a basket without any, or held before charges.
+    @Default(<String>[]) List<String> removedChargeIds,
+
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
 
@@ -124,6 +128,10 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
     /// basket without one, or held before activity items.
     String? activityItemId,
     String? activityItemLabel,
+
+    /// Visit charges the cashier removed (`pos.visit_charge.update`); the checkout deletes them.
+    /// Empty on a basket without any, or held before charges.
+    @Default(<String>[]) List<String> removedChargeIds,
 
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
@@ -251,6 +259,7 @@ Future<HeldOrder> holdOrder(
     salesChannelId: draft.salesChannelId,
     activityItemId: draft.activityItemId,
     activityItemLabel: draft.activityItemLabel,
+    removedChargeIds: draft.removedChargeIds,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -325,6 +334,7 @@ Future<HeldOrder?> updateHeldOrder(
     salesChannelId: draft.salesChannelId,
     activityItemId: draft.activityItemId,
     activityItemLabel: draft.activityItemLabel,
+    removedChargeIds: draft.removedChargeIds,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,

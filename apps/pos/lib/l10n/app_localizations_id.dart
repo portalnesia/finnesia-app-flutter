@@ -130,6 +130,11 @@ class L10nId extends L10n {
       'Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.';
 
   @override
+  String tillItemCountDecimal(String count) {
+    return '$count item';
+  }
+
+  @override
   String tillItemCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2750,7 +2755,93 @@ class L10nId extends L10n {
   String get visitNoTime => 'Tanpa jam';
 
   @override
-  String get visitBilled => 'Sudah ada nota';
+  String get visitBilled => 'Sudah dibayar';
+
+  @override
+  String visitCharges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tagihan belum dibayar',
+      one: '1 tagihan belum dibayar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitReading => 'Memuat tagihan kunjungan...';
+
+  @override
+  String get visitChargesLoadFailed =>
+      'Tagihan kunjungan ini belum bisa dimuat. Periksa koneksi, lalu pilih lagi.';
+
+  @override
+  String visitChargesUnavailable(String products) {
+    return '$products tidak bisa dijual di outlet ini, jadi tidak masuk nota. Tagihannya tetap belum dibayar.';
+  }
+
+  @override
+  String visitChargesInQueue(int count) {
+    return '$count tagihan tidak ditagih lagi karena sudah diproses di penjualan yang masih menunggu dikirim.';
+  }
+
+  @override
+  String visitChargesInHeld(int count, String names) {
+    return '$count tagihan tidak ditambahkan karena sudah ada di nota tertahan: $names.';
+  }
+
+  @override
+  String visitCartHeld(String name) {
+    return 'Keranjang sebelumnya ditahan sebagai $name.';
+  }
+
+  @override
+  String get visitCartNotHeld =>
+      'Keranjang yang sedang tampil belum bisa ditahan, jadi kunjungan tidak dibuka. Isinya tetap di layar.';
+
+  @override
+  String visitHeldOpened(String name) {
+    return 'Tagihan kunjungan ini sudah ada di nota tertahan $name, jadi nota itu yang dibuka.';
+  }
+
+  @override
+  String get visitChargesReleased =>
+      'Tagihan kunjungan dilepas dari nota dan tetap belum dibayar.';
+
+  @override
+  String visitChargesOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tagihan dari kunjungan lain di nota ini',
+      one: '1 tagihan dari kunjungan lain di nota ini',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitChargesOtherRemove =>
+      'Lepas tagihan kunjungan lain dari nota ini';
+
+  @override
+  String visitChargeWarning(String reason) {
+    return 'Penjualan offline sudah masuk, tetapi ada tagihan kunjungan yang perlu dicek: $reason';
+  }
+
+  @override
+  String chargeFrom(String name) {
+    return 'Dari $name';
+  }
+
+  @override
+  String get chargeFromVisit => 'Dari kunjungan';
+
+  @override
+  String get chargeLocked =>
+      'Diisi petugas. Jumlah, catatan, dan hapus terkunci untuk Anda.';
+
+  @override
+  String get chargeSplitWhole => 'Dibayar utuh, tidak dibagi per jumlah.';
 
   @override
   String get visitsEmpty => 'Belum ada kunjungan hari ini.';

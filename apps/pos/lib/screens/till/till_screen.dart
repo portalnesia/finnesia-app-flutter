@@ -50,6 +50,7 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/printer/print_receipt.dart'
     show printBill, readCachedOutletName;
+import 'package:pos/screens/common/item_count.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/serial_warnings.dart' show formatSerialCount;
 import 'package:pos/screens/payment/done_screen.dart';
@@ -85,6 +86,7 @@ import 'package:pos/till/serial_sync.dart';
 import 'package:pos/till/till_copy.dart';
 import 'package:pos/till/till_refresh.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
+import 'package:pos/till/visit_billing.dart';
 import 'package:pos/session/profile.dart';
 import 'package:pos/state/loadable.dart' show Ready, isServerOrNetworkFailure;
 import 'package:intl/intl.dart' show DateFormat;
@@ -309,6 +311,13 @@ class _TillScreenState extends State<TillScreen> {
     );
     // Not awaited: the count shows when it arrives, and a bug it rethrows stays loud.
     _hold!.refresh();
+    visits.billing = VisitBilling(
+      cart: _cart!,
+      detail: _detail!,
+      hold: _hold!,
+      queue: services.pendingSaleStore,
+      onPlaced: () => unawaited(_attachUnknownBundles()),
+    );
 
     // Sales the queue sent (here or later) left the stock, and their numbers with it.
     _queueSync = services.queueSync..salesSent.addListener(_onSalesSent);
@@ -846,7 +855,7 @@ class _TillScreenState extends State<TillScreen> {
     final l10n = L10n.of(context);
     final message = switch (result.outcome) {
       MoveOutcome.moved => l10n.tillMoveLinesDone(
-        result.pieces.toInt().toString(),
+        formatSerialCount(result.pieces),
         result.targetLabel,
       ),
       MoveOutcome.targetMissing => l10n.tillMoveLinesTargetMissing,
@@ -992,6 +1001,7 @@ class _TillScreenState extends State<TillScreen> {
           .where(
             (l) =>
                 l.product.id == product.id &&
+                l.charge == null &&
                 !isAddonLine(l) &&
                 (l.note ?? '').isEmpty,
           )
@@ -1028,6 +1038,32 @@ class _TillScreenState extends State<TillScreen> {
     }
   }
 
+  /// A visit put bundles on the cart before any serial sync knew the recipes: asks for them once, for
+  /// all of them. No number dialog opens; Pay asks for the numbers the company requires.
+  Future<void> _attachUnknownBundles() async {
+    final sync = _serialSync;
+    if (sync == null || !sync.enabled || sync.recipes != null) return;
+    final bundles = {
+      for (final line in _cart!.inputLines)
+        if (line.product.type == ProductType.bundle &&
+            line.bundleComponents == null &&
+            !isAddonLine(line))
+          line.product.id: line.product.name,
+    };
+    if (bundles.isEmpty) return;
+    await sync.refresh();
+    if (!mounted) return;
+    if (sync.recipes == null) {
+      _report(
+        L10n.of(context).serialBundleRecipeUnknown(bundles.values.join(', ')),
+      );
+      return;
+    }
+    for (final id in bundles.keys) {
+      _cart!.attachComponents(id, readBundleComponents(sync.recipes, id)!);
+    }
+  }
+
   /// Opens the first numbered component of the bundle [productId] that still needs numbers: of the
   /// line [lineId] when it is known, else of the product's line without a note.
   void _openBundleComponent(String productId, {String? lineId}) {
@@ -1038,6 +1074,7 @@ class _TillScreenState extends State<TillScreen> {
               (lineId != null
                   ? l.id == lineId
                   : l.product.id == productId &&
+                        l.charge == null &&
                         !isAddonLine(l) &&
                         (l.note ?? '').isEmpty),
         )
@@ -1219,6 +1256,7 @@ class _TillScreenState extends State<TillScreen> {
             _ => const [],
           },
           discountOverrides: cart.promotionHeader.discountOverrides,
+          removedChargeIds: cart.removedChargeIds,
           preferences: _preferences,
           shiftId: widget.shift?.id,
           outletId: current.outletId,
@@ -1742,10 +1780,7 @@ class _TillScreenState extends State<TillScreen> {
                             detail: _detail!,
                             salesOn: _salesFeature?.isOn.value ?? false,
                             // The cart that names the visit is behind the bar here.
-                            onPicked: wide
-                                ? null
-                                : (visit) =>
-                                      _report(l10n.visitBilledTo(visit.label)),
+                            namesVisit: !wide,
                           ),
                         ),
                       );
@@ -2082,7 +2117,7 @@ class _SummaryBar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ItemCountWithChannel(
-                          count: l10n.tillItemCount(cart.itemCount.toInt()),
+                          count: itemCountText(l10n, cart.itemCount),
                           style: theme.bodySmall,
                           channelName: cart.salesChannelName,
                           markKey: const Key('summary-sales-channel'),

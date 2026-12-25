@@ -28,6 +28,13 @@ void main() {
       expect(formatCurrency(0), equals('Rp 0'));
     });
 
+    test('formats a count grouped, a fraction with a comma', () {
+      expect(formatCount(20000), '20.000');
+      expect(formatCount(0), '0');
+      expect(formatCount(2.0), '2');
+      expect(formatCount(0.5), '0,5');
+    });
+
     test('formats null/undefined as a dash', () {
       expect(formatCurrency(null), equals('-'));
     });

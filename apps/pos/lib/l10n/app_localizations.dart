@@ -310,6 +310,12 @@ abstract class L10n {
   /// **'Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.'**
   String get tillLookupFailed;
 
+  /// No description provided for @tillItemCountDecimal.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} item'**
+  String tillItemCountDecimal(String count);
+
   /// No description provided for @tillItemCount.
   ///
   /// In id, this message translates to:
@@ -4709,8 +4715,110 @@ abstract class L10n {
   /// No description provided for @visitBilled.
   ///
   /// In id, this message translates to:
-  /// **'Sudah ada nota'**
+  /// **'Sudah dibayar'**
   String get visitBilled;
+
+  /// No description provided for @visitCharges.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, =1{1 tagihan belum dibayar} other{{count} tagihan belum dibayar}}'**
+  String visitCharges(int count);
+
+  /// No description provided for @visitReading.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat tagihan kunjungan...'**
+  String get visitReading;
+
+  /// No description provided for @visitChargesLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Tagihan kunjungan ini belum bisa dimuat. Periksa koneksi, lalu pilih lagi.'**
+  String get visitChargesLoadFailed;
+
+  /// No description provided for @visitChargesUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'{products} tidak bisa dijual di outlet ini, jadi tidak masuk nota. Tagihannya tetap belum dibayar.'**
+  String visitChargesUnavailable(String products);
+
+  /// No description provided for @visitChargesInQueue.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} tagihan tidak ditagih lagi karena sudah diproses di penjualan yang masih menunggu dikirim.'**
+  String visitChargesInQueue(int count);
+
+  /// No description provided for @visitChargesInHeld.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} tagihan tidak ditambahkan karena sudah ada di nota tertahan: {names}.'**
+  String visitChargesInHeld(int count, String names);
+
+  /// No description provided for @visitCartHeld.
+  ///
+  /// In id, this message translates to:
+  /// **'Keranjang sebelumnya ditahan sebagai {name}.'**
+  String visitCartHeld(String name);
+
+  /// No description provided for @visitCartNotHeld.
+  ///
+  /// In id, this message translates to:
+  /// **'Keranjang yang sedang tampil belum bisa ditahan, jadi kunjungan tidak dibuka. Isinya tetap di layar.'**
+  String get visitCartNotHeld;
+
+  /// No description provided for @visitHeldOpened.
+  ///
+  /// In id, this message translates to:
+  /// **'Tagihan kunjungan ini sudah ada di nota tertahan {name}, jadi nota itu yang dibuka.'**
+  String visitHeldOpened(String name);
+
+  /// No description provided for @visitChargesReleased.
+  ///
+  /// In id, this message translates to:
+  /// **'Tagihan kunjungan dilepas dari nota dan tetap belum dibayar.'**
+  String get visitChargesReleased;
+
+  /// No description provided for @visitChargesOther.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, =1{1 tagihan dari kunjungan lain di nota ini} other{{count} tagihan dari kunjungan lain di nota ini}}'**
+  String visitChargesOther(int count);
+
+  /// No description provided for @visitChargesOtherRemove.
+  ///
+  /// In id, this message translates to:
+  /// **'Lepas tagihan kunjungan lain dari nota ini'**
+  String get visitChargesOtherRemove;
+
+  /// No description provided for @visitChargeWarning.
+  ///
+  /// In id, this message translates to:
+  /// **'Penjualan offline sudah masuk, tetapi ada tagihan kunjungan yang perlu dicek: {reason}'**
+  String visitChargeWarning(String reason);
+
+  /// No description provided for @chargeFrom.
+  ///
+  /// In id, this message translates to:
+  /// **'Dari {name}'**
+  String chargeFrom(String name);
+
+  /// No description provided for @chargeFromVisit.
+  ///
+  /// In id, this message translates to:
+  /// **'Dari kunjungan'**
+  String get chargeFromVisit;
+
+  /// No description provided for @chargeLocked.
+  ///
+  /// In id, this message translates to:
+  /// **'Diisi petugas. Jumlah, catatan, dan hapus terkunci untuk Anda.'**
+  String get chargeLocked;
+
+  /// No description provided for @chargeSplitWhole.
+  ///
+  /// In id, this message translates to:
+  /// **'Dibayar utuh, tidak dibagi per jumlah.'**
+  String get chargeSplitWhole;
 
   /// No description provided for @visitsEmpty.
   ///

@@ -263,8 +263,11 @@ class _PendingSaleRow extends StatelessWidget {
   }
 }
 
-/// Why the server posted the sale without linking its visit, from the key it answered.
+/// What did not go with the visit of a sale the server took. A link it dropped is named by its error
+/// key; a charge it could not mark paid, by a sentence of its own (`activityWarningText`).
 String _notLinked(L10n l10n, String key) => switch (key) {
+  final sentence when !RegExp(r'^\w*$').hasMatch(sentence) =>
+    l10n.visitChargeWarning(sentence),
   'pos_activity_item_cancelled' => l10n.queueActivityNotLinkedCancelled,
   'pos_activity_item_not_confirmed' => l10n.queueActivityNotLinkedNotConfirmed,
   'pos_activity_item_not_found' => l10n.queueActivityNotLinkedNotFound,

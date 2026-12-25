@@ -3040,4 +3040,116 @@ void main() {
       expect(onTill(r).$1, 'ai_1');
     });
   });
+
+  group('visit charges', () {
+    CartLine charge(String id, {String item = 'ai_1'}) => CartLine(
+      id: 'line_$id',
+      product: product('p_$id'),
+      qty: 1.5,
+      charge: CartCharge(id: id, itemId: item),
+    );
+    HeldOrder basket(
+      String id,
+      List<CartLine> lines, {
+      List<String> removed = const [],
+      String? visit,
+    }) => heldOrder(
+      id,
+    ).copyWith(lines: lines, removedChargeIds: removed, activityItemId: visit);
+    List<String?> charges(Iterable<CartLine> lines) => [
+      for (final l in lines) l.charge?.id,
+    ];
+
+    test('holding and resuming keep them, with what was removed', () async {
+      final r = rig();
+      r.cart.placeVisitCharges('ai_1', [charge('c1'), charge('c2')]);
+      r.cart.remove(r.cart.lines.first.id);
+
+      await r.hold.hold(label: 'Sari');
+      final stored = (await r.store.readAll()).single;
+      expect(charges(stored.lines), ['c2']);
+      expect(stored.removedChargeIds, ['c1']);
+      expect(r.cart.removedChargeIds, isEmpty);
+
+      await r.hold.resume(stored);
+      expect(charges(r.cart.lines), ['c2']);
+      expect(r.cart.lines.single.qty, 1.5);
+      expect(r.cart.removedChargeIds, ['c1']);
+    });
+
+    test('a merge bills a charge one basket removed and the other still '
+        'holds', () async {
+      final source = basket('src', [charge('c1')], removed: ['c3']);
+      final r = rig(seed: [source]);
+      r.cart.placeVisitCharges('ai_1', [charge('c1'), charge('c2')]);
+      r.cart.remove(r.cart.lines.first.id);
+
+      expect(await r.hold.merge(source), MergeOutcome.merged);
+
+      expect(charges(r.cart.lines), ['c2', 'c1']);
+      expect(r.cart.removedChargeIds, ['c3']);
+      expect((await r.store.readAll()).single.removedChargeIds, ['c3']);
+    });
+
+    test('moved into a basket without a visit take theirs along; the removals '
+        'stay with the cart', () async {
+      final r = rig(
+        seed: [
+          basket('plain', [charge('x', item: 'ai_9')]),
+          basket('other', [charge('y', item: 'ai_9')], visit: 'ai_9'),
+        ],
+      );
+      r.detail.setActivityItem('ai_1', 'Servis');
+      r.cart
+        ..placeVisitCharges('ai_1', [
+          charge('c1'),
+          charge('c2'),
+          charge('c3'),
+          charge('c4'),
+        ])
+        ..add(product('kopi'));
+      r.cart.remove(r.cart.lines.first.id);
+
+      Future<void> move(String? target) async {
+        await r.hold.moveLines({r.cart.lines.first.id: 1}, targetId: target);
+      }
+
+      await move('plain');
+      await move('other');
+      await move(null);
+      // A plain line takes no visit with it.
+      await move(null);
+
+      final stored = await r.store.readAll();
+      HeldOrder of(String id) => stored.firstWhere((o) => o.id == id);
+      expect(charges(of('plain').lines), ['x', 'c2']);
+      expect(of('plain').activityItemId, 'ai_1');
+      expect(of('plain').activityItemLabel, 'Servis');
+      expect(of('other').activityItemId, 'ai_9');
+      final fresh = stored
+          .where((o) => o.id != 'plain' && o.id != 'other')
+          .toList();
+      expect([for (final o in fresh) o.activityItemId], ['ai_1', null]);
+      expect(stored.expand((o) => o.removedChargeIds), ['c1']);
+      expect(fresh.last.removedChargeIds, ['c1'], reason: 'the last line left');
+      expect(r.cart.lines, isEmpty);
+    });
+
+    test('the rest of a split bill does not name the removals again', () async {
+      final mine = basket(
+        'mine',
+        [charge('c1'), charge('c2')],
+        removed: ['c0'],
+      );
+      final r = rig(seed: [mine]);
+      await r.hold.resume(mine);
+      r.cart.applyPaidPart(r.cart.planPart({r.cart.lines.first.id: 1}));
+
+      await r.hold.keepRemaining();
+
+      final kept = (await r.store.readAll()).single;
+      expect(charges(kept.lines), ['c2']);
+      expect(kept.removedChargeIds, isEmpty);
+    });
+  });
 }

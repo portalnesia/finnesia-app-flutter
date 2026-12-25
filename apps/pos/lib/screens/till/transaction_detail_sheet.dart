@@ -24,6 +24,7 @@ import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
+import 'package:pos/till/visit_billing.dart';
 
 /// S8: who the sale is for, and what the floor or the kitchen needs to know about it.
 ///
@@ -197,7 +198,8 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                               salesOn: widget.salesOn?.value ?? false,
                             )
                           : null,
-                      onClear: controller.removeActivityItem,
+                      onClear: () =>
+                          releaseVisit(cart, controller, detail.activityItemId),
                     ),
                   ],
                   if (picker.show) ...[

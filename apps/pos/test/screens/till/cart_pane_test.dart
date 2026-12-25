@@ -157,6 +157,164 @@ void main() {
     });
   });
 
+  group('a line a worker billed', () {
+    CartLine charge(
+      String id, {
+      num qty = 1,
+      String item = 'act_1',
+      String? worker,
+    }) => CartLine(
+      id: id,
+      product: product(id),
+      qty: qty,
+      note: 'kiri',
+      salesId: worker == null ? null : 's1',
+      salesName: worker,
+      charge: CartCharge(id: 'ch_$id', itemId: item),
+    );
+
+    Future<void> pump(
+      WidgetTester tester,
+      ({CartController cart, TransactionDetailController detail}) r, {
+      bool mayEdit = false,
+      bool sales = false,
+      Size size = const Size(1000, 1400),
+      double textScale = 1,
+    }) async {
+      final on = ValueNotifier(sales);
+      addTearDown(on.dispose);
+      await tester.useSize(size);
+      await tester.pumpWidget(
+        harness(
+          Scaffold(
+            body: CartPane(
+              cart: r.cart,
+              detail: r.detail,
+              onPay: () {},
+              salesOn: on,
+              permissions: PromotionPermissions.fixed(
+                canEditVisitCharge: mayEdit,
+              ),
+            ),
+          ),
+          textScale: textScale,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    VoidCallback? pressed(WidgetTester tester, IconData icon) => tester
+        .widget<IconButton>(find.widgetWithIcon(IconButton, icon))
+        .onPressed;
+
+    testWidgets('is marked, and closed to a cashier with the reason; the '
+        'discount stays open', (tester) async {
+      final r = rig();
+      r.cart.placeVisitCharges('act_1', [charge('a', qty: 1.5)]);
+      await pump(tester, r);
+
+      expect(
+        find.byKey(Key('charge-mark-${r.cart.lines.single.id}')),
+        findsOneWidget,
+      );
+      expect(find.text(salesL10n.chargeFromVisit), findsOneWidget);
+      expect(find.text(salesL10n.chargeLocked), findsOneWidget);
+      expect(find.text('1,5'), findsOneWidget);
+      expect(find.text('1,5 item'), findsOneWidget);
+      for (final icon in [
+        Icons.remove,
+        Icons.add,
+        Icons.edit_note_outlined,
+        Icons.delete_outline,
+      ]) {
+        expect(pressed(tester, icon), isNull, reason: '$icon');
+      }
+      expect(find.byTooltip(salesL10n.chargeLocked), findsNWidgets(4));
+      expect(pressed(tester, Icons.percent), isNotNull);
+    });
+
+    testWidgets('opens with the right, and a removal is named for the '
+        'checkout', (tester) async {
+      final r = rig();
+      r.cart.placeVisitCharges('act_1', [charge('a', qty: 2, worker: 'Dewi')]);
+      await pump(tester, r, mayEdit: true);
+
+      expect(find.text(salesL10n.chargeFrom('Dewi')), findsOneWidget);
+      expect(find.text(salesL10n.chargeLocked), findsNothing);
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.add));
+      await tester.pump();
+      expect(r.cart.lines.single.qty, 3);
+
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pump();
+      expect(r.cart.removedChargeIds, ['ch_a']);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('half a unit has nothing to take off', (tester) async {
+      final r = rig();
+      r.cart.placeVisitCharges('act_1', [charge('a', qty: 0.5)]);
+      await pump(tester, r, mayEdit: true);
+
+      expect(pressed(tester, Icons.remove), isNull);
+      expect(pressed(tester, Icons.add), isNotNull);
+    });
+
+    testWidgets('with Komisi Sales its note opens to read, for the '
+        'salesperson', (tester) async {
+      final r = rig();
+      r.cart.placeVisitCharges('act_1', [charge('a')]);
+      await pump(tester, r, sales: true);
+
+      await tester.tap(noteButton(r.cart));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(noteDialogField).readOnly, isTrue);
+      expect(find.textContaining(salesL10n.chargeLocked), findsNWidgets(2));
+      await tester.tap(find.byKey(const Key('line-note-save')));
+      await tester.pumpAndSettle();
+      expect(r.cart.lines.single.note, 'kiri');
+    });
+
+    testWidgets('leaves with its visit, and each other visit goes whole', (
+      tester,
+    ) async {
+      final r = rig();
+      r.detail.setActivityItem('act_1', 'Servis');
+      r.cart
+        ..placeVisitCharges('act_1', [charge('a')])
+        ..placeVisitCharges('act_2', [
+          charge('b', item: 'act_2'),
+          charge('c', item: 'act_2'),
+        ]);
+      await pump(tester, r);
+      expect(find.text(salesL10n.visitChargesOther(2)), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('other-visit-remove-act_2')));
+      await tester.pump();
+      expect(find.text(salesL10n.visitChargesReleased), findsOneWidget);
+      expect(r.cart.lines.single.product.id, 'a');
+      expect(r.detail.detail.activityItemId, 'act_1');
+
+      await tester.tap(find.byKey(const Key('cart-visit-remove')));
+      await tester.pump();
+      expect(r.cart.lines, isEmpty);
+      expect(r.cart.removedChargeIds, isEmpty);
+      expect(r.detail.detail.activityItemId, isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('fits a phone sheet with large text', (tester) async {
+      final r = rig();
+      r.cart.placeVisitCharges('act_1', [
+        charge('a', qty: 12.75, worker: 'Raden Mas Haryo Kusumawardhana'),
+        charge('b', item: 'act_9'),
+      ]);
+      await pump(tester, r, size: const Size(360, 1400), textScale: 1.6);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('a menu with add-ons', () {
     ({CartController cart, TransactionDetailController detail, String menu})
     ordered() {

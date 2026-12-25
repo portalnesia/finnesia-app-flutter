@@ -53,6 +53,14 @@
   "tillTotal": "Total",
   "tillUndo": "Urungkan",
   "tillLookupFailed": "Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.",
+  "tillItemCountDecimal": "{count} item",
+  "@tillItemCountDecimal": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "tillItemCount": "{count, plural, =1{1 item} other{{count} item}}",
   "@tillItemCount": {
     "placeholders": {
@@ -1677,7 +1685,90 @@
   "visitSearch": "Cari nama atau kode pelanggan, atau petugas",
   "visitNoCustomer": "Tanpa pelanggan",
   "visitNoTime": "Tanpa jam",
-  "visitBilled": "Sudah ada nota",
+  "visitBilled": "Sudah dibayar",
+  "visitCharges": "{count, plural, =1{1 tagihan belum dibayar} other{{count} tagihan belum dibayar}}",
+  "@visitCharges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitReading": "Memuat tagihan kunjungan...",
+  "visitChargesLoadFailed": "Tagihan kunjungan ini belum bisa dimuat. Periksa koneksi, lalu pilih lagi.",
+  "visitChargesUnavailable": "{products} tidak bisa dijual di outlet ini, jadi tidak masuk nota. Tagihannya tetap belum dibayar.",
+  "@visitChargesUnavailable": {
+    "placeholders": {
+      "products": {
+        "type": "String"
+      }
+    }
+  },
+  "visitChargesInQueue": "{count} tagihan tidak ditagih lagi karena sudah diproses di penjualan yang masih menunggu dikirim.",
+  "@visitChargesInQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitChargesInHeld": "{count} tagihan tidak ditambahkan karena sudah ada di nota tertahan: {names}.",
+  "@visitChargesInHeld": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "visitCartHeld": "Keranjang sebelumnya ditahan sebagai {name}.",
+  "@visitCartHeld": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "visitCartNotHeld": "Keranjang yang sedang tampil belum bisa ditahan, jadi kunjungan tidak dibuka. Isinya tetap di layar.",
+  "visitHeldOpened": "Tagihan kunjungan ini sudah ada di nota tertahan {name}, jadi nota itu yang dibuka.",
+  "@visitHeldOpened": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "visitChargesReleased": "Tagihan kunjungan dilepas dari nota dan tetap belum dibayar.",
+  "visitChargesOther": "{count, plural, =1{1 tagihan dari kunjungan lain di nota ini} other{{count} tagihan dari kunjungan lain di nota ini}}",
+  "@visitChargesOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitChargesOtherRemove": "Lepas tagihan kunjungan lain dari nota ini",
+  "visitChargeWarning": "Penjualan offline sudah masuk, tetapi ada tagihan kunjungan yang perlu dicek: {reason}",
+  "@visitChargeWarning": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeFrom": "Dari {name}",
+  "@chargeFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeFromVisit": "Dari kunjungan",
+  "chargeLocked": "Diisi petugas. Jumlah, catatan, dan hapus terkunci untuk Anda.",
+  "chargeSplitWhole": "Dibayar utuh, tidak dibagi per jumlah.",
   "visitsEmpty": "Belum ada kunjungan hari ini.",
   "visitsNoMatch": "Tidak ada kunjungan yang cocok dengan pencarian.",
   "visitsLoadFailed": "Daftar kunjungan belum bisa dimuat. Periksa koneksi, lalu coba lagi.",

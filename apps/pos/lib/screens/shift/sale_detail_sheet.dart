@@ -392,7 +392,7 @@ Widget _addonRow(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
     padding: const EdgeInsets.only(left: 16),
     child: LedgerRow(
       label: free
-          ? '+ ${jsNumber(line.quantity)}x ${line.name}'
+          ? '+ ${formatCount(line.quantity)}x ${line.name}'
           : '+ ${line.name}',
       detail: free ? null : _lineDetail(l10n, labels, line),
       value: free ? l10n.menuOptionsFree : formatCurrency(line.total),
@@ -404,7 +404,7 @@ Widget _addonRow(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
 /// promotion, the starting discount and the cashier's step on a line that carries them, or the
 /// single discount (in words when it was tiered) on an old-style line. Never the formula (T29).
 String _lineDetail(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
-  final base = '${jsNumber(line.quantity)} x ${formatCurrency(line.price)}';
+  final base = '${formatCount(line.quantity)} x ${formatCurrency(line.price)}';
   final note = line.note;
   final rows = [
     note == null ? base : '$base\n${l10n.posNote}: $note',

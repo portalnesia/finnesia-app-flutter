@@ -487,6 +487,14 @@ void main() {
       });
     }
 
+    testWidgets('a visit charge that could not be marked paid is told in the '
+        'server\'s words', (tester) async {
+      const reason = 'Oli Mesin sudah dibayar di nota lain.';
+      await pumpWarned(tester, notes: [unlinked(reason)]);
+
+      expect(find.text(l10n.visitChargeWarning(reason)), findsOneWidget);
+    });
+
     testWidgets('a sale with both says both', (tester) async {
       await pumpWarned(
         tester,

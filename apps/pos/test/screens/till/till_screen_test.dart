@@ -4912,6 +4912,123 @@ void main() {
       expect(http.count(activityPath), 3);
     });
 
+    const chargesPath = '/api/v1/pos/activity-items/act_1';
+    final billed = {...visit, 'charge_count': 2, 'paid': false};
+    TransportResponse charges() => ok({
+      'item': billed,
+      'lines': [
+        {
+          'charge_id': 'ch_1',
+          'product': kopi,
+          'quantity': 0.5,
+          'note': 'kiri',
+          'sales': null,
+        },
+      ],
+      'unavailable': [
+        {'charge_id': 'ch_2', 'product_name': 'Busi'},
+      ],
+    });
+
+    testWidgets('a visit with charges holds the basket, fills the cart, and '
+        'each line pays its charge', (tester) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, visits(unpaid: 1));
+      http
+        ..respond(activityPath, visits(unpaid: 1, items: [billed]))
+        ..respond(chargesPath, charges())
+        ..respond(checkoutPath, sale())
+        ..respond(activityPath, visits());
+      await tapProduct(tester, 'Teh');
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('activity-act_1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(
+        http.calls.map((c) => c.path),
+        contains('$chargesPath?outlet_id=out_1'),
+      );
+      expect(
+        find.textContaining(
+          l10n.visitCartHeld('').split(' ').take(3).join(' '),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.visitChargesUnavailable('Busi')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.chargeLocked), findsOneWidget);
+      expect(find.text(l10n.tillHeldCount(1)), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      await tester.tap(find.byKey(const Key('pay')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-payment')));
+      await tester.pumpAndSettle();
+
+      final body = jsonDecode(lastCheckout(http).body!) as Map<String, dynamic>;
+      final line = (body['items'] as List).single as Map<String, dynamic>;
+      expect(line['activity_charge_id'], 'ch_1');
+      expect(line['quantity'], 0.5);
+      expect(line['note'], 'kiri');
+      expect(body['activity_item_id'], 'act_1');
+      expect(body, isNot(contains('removed_charge_ids')));
+    });
+
+    testWidgets('charges that cannot be read leave the sale as it is', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, visits(unpaid: 1));
+      http
+        ..respond(activityPath, visits(unpaid: 1, items: [billed]))
+        ..fail(chargesPath);
+      await tapProduct(tester, 'Teh');
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('activity-act_1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(l10n.visitChargesLoadFailed), findsOneWidget);
+      // The list is still there to try again.
+      expect(find.byKey(const Key('activity-act_1')), findsOneWidget);
+      expect(find.byKey(const Key('cart-visit')), findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('a server that counts charges but cannot list them names the '
+        'visit alone', (tester) async {
+      final http = RoutedHttp();
+      await pumpWithSchedule(tester, http, visits(unpaid: 1));
+      http
+        ..respond(activityPath, visits(unpaid: 1, items: [billed]))
+        ..respond(
+          chargesPath,
+          TransportResponse(
+            status: 404,
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode({
+              'error': {'key': 'endpoint_not_found', 'message': 'x'},
+            }),
+          ),
+        );
+      await tapProduct(tester, 'Teh');
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('activity-act_1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('cart-visit')), findsOneWidget);
+      expect(find.text(l10n.tillHeld), findsOneWidget);
+    });
+
     testWidgets('the count is read again after the queue is sent', (
       tester,
     ) async {

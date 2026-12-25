@@ -290,23 +290,24 @@ void main() {
       expect(find.text(money(12000)), findsWidgets);
     });
 
-    testWidgets('shows a fractional quantity as it is, not as 1.5.0', (
-      tester,
-    ) async {
-      final http = RoutedHttp()
-        ..respond(
-          salePath,
-          ok(
-            sale(
-              items: [line('i1', name: 'Gula', quantity: 1.5, price: 10000)],
+    testWidgets(
+      'shows a fractional quantity with a comma, as the receipt does',
+      (tester) async {
+        final http = RoutedHttp()
+          ..respond(
+            salePath,
+            ok(
+              sale(
+                items: [line('i1', name: 'Gula', quantity: 1.5, price: 10000)],
+              ),
             ),
-          ),
-        );
+          );
 
-      await openSheet(tester, http);
+        await openSheet(tester, http);
 
-      expect(find.textContaining('1.5 x ${money(10000)}'), findsOneWidget);
-    });
+        expect(find.textContaining('1,5 x ${money(10000)}'), findsOneWidget);
+      },
+    );
 
     testWidgets('shows a whole quantity the server sent as 2.0 as 2', (
       tester,

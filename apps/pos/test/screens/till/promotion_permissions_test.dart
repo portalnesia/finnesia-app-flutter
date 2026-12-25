@@ -46,6 +46,28 @@ Future<GrantedPermissions> granted(String role, List<String> codes) async {
 }
 
 void main() {
+  group('changing what a worker billed', () {
+    test('only with pos.visit_charge.update, or as the owner', () async {
+      expect(PromotionPermissions.none.canEditVisitCharge, isFalse);
+      expect(
+        const PromotionPermissions.fixed(canEditVisitCharge: true)
+            .canEditVisitCharge,
+        isTrue,
+      );
+      final may = PromotionPermissions.live(
+        await granted('cashier', ['pos.visit_charge.update']),
+      );
+      expect(may.canEditVisitCharge, isTrue);
+      expect(may.canOverridePromotion, isFalse);
+      final cashier = PromotionPermissions.live(
+        await granted('cashier', ['pos.cashier.access']),
+      );
+      expect(cashier.canEditVisitCharge, isFalse);
+      final owner = PromotionPermissions.live(await granted('owner', []));
+      expect(owner.canEditVisitCharge, isTrue);
+    });
+  });
+
   group('changing the sales channel', () {
     test('fixed: only when given, and none gives nothing', () {
       expect(

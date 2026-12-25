@@ -31,6 +31,8 @@ Map<String, Object?> item(
   String? time = '09:00',
   String status = 'planned',
   int sales = 0,
+  int? charges,
+  bool? paid,
 }) => {
   'id': id,
   'type_name': 'Servis',
@@ -43,6 +45,8 @@ Map<String, Object?> item(
   'sales': null,
   'staff_name': 'Ayu',
   'sale_count': sales,
+  'charge_count': ?charges,
+  'paid': ?paid,
 };
 
 TransportResponse page(List<Map<String, Object?>> items, {String? next}) =>
@@ -91,7 +95,7 @@ Future<Opened> open(
                 controller: controller,
                 selectedId: selectedId,
               );
-              if (picked != null) opened.picked.add(picked);
+              if (picked != null) opened.picked.add(picked.item);
             },
             child: const Text('open'),
           ),
@@ -134,6 +138,30 @@ void main() {
       find.text('${l10n.visitStatusNoShow} · ${l10n.visitBilled}'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('says how many charges wait, and whether a visit is paid', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      FakeApiTransport()..respond(
+        page([
+          // Billed again after its first sale: not paid, whatever the sales say.
+          item('a', sales: 1, charges: 3, paid: false),
+          item('b', paid: true),
+          item('c', status: 'running'),
+        ]),
+      ),
+    );
+
+    expect(find.text('3 tagihan belum dibayar'), findsOneWidget);
+    expect(find.text(l10n.visitStatusPlanned), findsOneWidget);
+    expect(
+      find.text('${l10n.visitStatusPlanned} · Sudah dibayar'),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.visitStatusRunning), findsOneWidget);
   });
 
   testWidgets('marks the chosen item, and a billed item can still be chosen', (

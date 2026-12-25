@@ -129,6 +129,11 @@ class L10nEn extends L10n {
       'Could not look that product up. Check the connection and try again.';
 
   @override
+  String tillItemCountDecimal(String count) {
+    return '$count items';
+  }
+
+  @override
   String tillItemCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2761,7 +2766,108 @@ class L10nEn extends L10n {
   String get visitNoTime => 'No time';
 
   @override
-  String get visitBilled => 'Has a sale';
+  String get visitBilled => 'Paid';
+
+  @override
+  String visitCharges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unpaid charges',
+      one: '1 unpaid charge',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitReading => 'Loading the visit charges...';
+
+  @override
+  String get visitChargesLoadFailed =>
+      'The charges of this visit couldn\'t be loaded. Check the connection, then choose it again.';
+
+  @override
+  String visitChargesUnavailable(String products) {
+    return '$products can\'t be sold at this outlet, so it isn\'t on the sale. The charge stays unpaid.';
+  }
+
+  @override
+  String visitChargesInQueue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count charges are not billed again: a sale still waiting to be sent already covers them.',
+      one: '1 charge is not billed again: a sale still waiting to be sent already covers it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String visitChargesInHeld(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count charges were not added because they are already in held sales: $names.',
+      one:
+          '1 charge was not added because it is already in a held sale: $names.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String visitCartHeld(String name) {
+    return 'The previous cart is held as $name.';
+  }
+
+  @override
+  String get visitCartNotHeld =>
+      'The cart on screen couldn\'t be held, so the visit was not opened. The cart is still on screen.';
+
+  @override
+  String visitHeldOpened(String name) {
+    return 'The charges of this visit are already in the held sale $name, so that sale was opened.';
+  }
+
+  @override
+  String get visitChargesReleased =>
+      'The visit charges were taken off the sale and stay unpaid.';
+
+  @override
+  String visitChargesOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count charges from another visit on this sale',
+      one: '1 charge from another visit on this sale',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitChargesOtherRemove =>
+      'Take the charges of the other visit off this sale';
+
+  @override
+  String visitChargeWarning(String reason) {
+    return 'The offline sale was posted, but some visit charges need checking: $reason';
+  }
+
+  @override
+  String chargeFrom(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get chargeFromVisit => 'From the visit';
+
+  @override
+  String get chargeLocked =>
+      'Filled in by staff. You cannot change the quantity or note, or remove it.';
+
+  @override
+  String get chargeSplitWhole => 'Paid whole, not split by quantity.';
 
   @override
   String get visitsEmpty => 'No visits today.';

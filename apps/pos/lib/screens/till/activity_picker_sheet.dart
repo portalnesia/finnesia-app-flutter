@@ -10,14 +10,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
+import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/paged_list.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
+import 'package:pos/state/loadable.dart' show isServerOrNetworkFailure;
 import 'package:pos/state/paged_loadable.dart';
 import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
+import 'package:pos/till/visit_billing.dart';
 
 /// `HH:MM` the way the cashier reads it, or null when the visit has no time.
 String? visitTimeText(String? time) =>
@@ -31,22 +35,26 @@ ActivityItemForSale visitForSale(POSActivityItem item) =>
       timeText: visitTimeText(item.time),
     );
 
+/// A visit the cashier tapped, with what it still has to pay when that had to be read.
+typedef PickedVisit = ({POSActivityItem item, POSActivityItemCharges? charges});
+
 /// Today's visits of the outlet, to bill the sale to one (`pos-visits-dialog.tsx`). Each opening
 /// reads again: another till may have billed a visit since.
 ///
-/// Answers the tapped visit, or null when the sheet was closed. A visit that already has a sale
-/// can still be chosen.
-Future<POSActivityItem?> showActivityPickerSheet(
+/// Answers the tapped visit, or null when the sheet was closed. A visit that is already paid can
+/// still be chosen. One with charges is read before the sheet closes: a read that fails leaves the
+/// sale as it is, so a visit is never billed without its charges.
+Future<PickedVisit?> showActivityPickerSheet(
   BuildContext context, {
   required ActivityItemsController controller,
   required String selectedId,
-}) => showPosSheet<POSActivityItem>(
+}) => showPosSheet<PickedVisit>(
   context,
   heightFactor: 0.9,
   builder: (context) => _ActivityPickerBody(
     controller: controller,
     selectedId: selectedId,
-    onPick: (item) => Navigator.of(context).pop(item),
+    onPick: (picked) => Navigator.of(context).pop(picked),
   ),
 );
 
@@ -57,18 +65,46 @@ Future<void> chooseVisit(
   required ActivityItemsController visits,
   required TransactionDetailController detail,
   required bool salesOn,
-  ValueChanged<ActivityItemForSale>? onPicked,
+  bool namesVisit = false,
 }) async {
-  final item = await showActivityPickerSheet(
+  final picked = await showActivityPickerSheet(
     context,
     controller: visits,
     selectedId: detail.detail.activityItemId,
   );
-  if (item == null) return;
-  final visit = visitForSale(item);
-  onPicked?.call(visit);
-  await detail.pickActivityItem(visit, salesOn: salesOn);
+  if (picked == null) return;
+  final visit = visitForSale(picked.item);
+  final billing = visits.billing;
+  if (billing == null) {
+    await detail.pickActivityItem(visit, salesOn: salesOn);
+    return;
+  }
+  final placed = await billing.place(visit, picked.charges, salesOn: salesOn);
+  if (!context.mounted) return;
+  final l10n = L10n.of(context);
+  final said = [
+    if (namesVisit && placed.stored && placed.opened == null)
+      l10n.visitBilledTo(visit.label),
+    ..._placedNotices(l10n, placed),
+  ];
+  if (said.isNotEmpty) showTopNotice(context, message: said.join('\n'));
 }
+
+List<String> _placedNotices(L10n l10n, VisitPlaced placed) => [
+  if (!placed.stored)
+    l10n.visitCartNotHeld
+  else if (placed.opened case final label?)
+    l10n.visitHeldOpened(label),
+  if (placed.heldAs case final name?) l10n.visitCartHeld(name),
+  if (placed.queued > 0) l10n.visitChargesInQueue(placed.queued),
+  if (placed.held.isNotEmpty)
+    l10n.visitChargesInHeld(
+      placed.held.fold(0, (sum, h) => sum + h.count),
+      placed.held.map((h) => h.label).join(', '),
+    ),
+  if (placed.unavailable.isNotEmpty)
+    l10n.visitChargesUnavailable(placed.unavailable.join(', ')),
+];
 
 class _ActivityPickerBody extends StatefulWidget {
   const _ActivityPickerBody({
@@ -79,7 +115,7 @@ class _ActivityPickerBody extends StatefulWidget {
 
   final ActivityItemsController controller;
   final String selectedId;
-  final ValueChanged<POSActivityItem> onPick;
+  final ValueChanged<PickedVisit> onPick;
 
   @override
   State<_ActivityPickerBody> createState() => _ActivityPickerBodyState();
@@ -90,6 +126,9 @@ class _ActivityPickerBodyState extends State<_ActivityPickerBody> {
 
   String _search = '';
   Timer? _timer;
+
+  /// The tapped visit whose charges are being read; the list waits for them.
+  String? _readingId;
   late final _items = PagedLoadable<POSActivityItem>(
     (cursor) => widget.controller.readPage(_search, cursor),
   );
@@ -98,6 +137,34 @@ class _ActivityPickerBodyState extends State<_ActivityPickerBody> {
   void initState() {
     super.initState();
     unawaited(_items.load());
+  }
+
+  Future<void> _pick(POSActivityItem item) async {
+    if (_readingId != null) return;
+    if (!(widget.controller.billing?.needsRead(item) ?? false)) {
+      widget.onPick((item: item, charges: null));
+      return;
+    }
+    setState(() => _readingId = item.id);
+    try {
+      final charges = await widget.controller.readCharges(item.id);
+      if (mounted) widget.onPick((item: item, charges: charges));
+    } on Object catch (error) {
+      if (!isServerOrNetworkFailure(error)) rethrow;
+      if (!mounted) return;
+      setState(() => _readingId = null);
+      showTopNotice(
+        context,
+        // A refusal says what is wrong with the visit; anything else is the connection.
+        message:
+            error is ApiError &&
+                error.status >= 400 &&
+                error.status < 500 &&
+                error.message.isNotEmpty
+            ? error.message
+            : L10n.of(context).visitChargesLoadFailed,
+      );
+    }
   }
 
   void _onSearch(String text) {
@@ -150,7 +217,8 @@ class _ActivityPickerBodyState extends State<_ActivityPickerBody> {
               itemBuilder: (context, item) => _VisitTile(
                 item: item,
                 selected: item.id == widget.selectedId,
-                onTap: () => widget.onPick(item),
+                reading: item.id == _readingId,
+                onTap: _readingId == null ? () => _pick(item) : null,
               ),
             ),
           ),
@@ -164,12 +232,14 @@ class _VisitTile extends StatelessWidget {
   const _VisitTile({
     required this.item,
     required this.selected,
+    required this.reading,
     required this.onTap,
   });
 
   final POSActivityItem item;
   final bool selected;
-  final VoidCallback onTap;
+  final bool reading;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -189,12 +259,22 @@ class _VisitTile extends StatelessWidget {
       POSActivityItemStatus.noShow => l10n.visitStatusNoShow,
       null => null,
     };
-    final marks = [?status, if (item.saleCount > 0) l10n.visitBilled];
+    final marks = [?status, if (item.isPaid) l10n.visitBilled];
     return ListTile(
       key: Key('activity-${item.id}'),
       contentPadding: EdgeInsets.zero,
       selected: selected,
-      trailing: selected ? const Icon(Icons.check) : null,
+      trailing: reading
+          ? SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                semanticsLabel: l10n.visitReading,
+              ),
+            )
+          : selected
+          ? const Icon(Icons.check)
+          : null,
       title: Text(name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,6 +286,11 @@ class _VisitTile extends StatelessWidget {
               item.staffName,
             ].where((part) => part.isNotEmpty).join(' · '),
           ),
+          if (item.chargeCount > 0)
+            Text(
+              l10n.visitCharges(item.chargeCount),
+              style: theme.bodySmall!.copyWith(fontWeight: FontWeight.w600),
+            ),
           if (marks.isNotEmpty)
             Text(
               marks.join(' · '),

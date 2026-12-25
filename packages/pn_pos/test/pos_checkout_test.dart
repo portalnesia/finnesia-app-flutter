@@ -45,6 +45,7 @@ POSCheckoutDTO build({
   String? salesId,
   bool salesCommission = false,
   String? activityItemId,
+  List<String> removedChargeIds = const [],
 }) =>
     buildCheckoutPayload(
       shiftId: shiftId,
@@ -62,6 +63,7 @@ POSCheckoutDTO build({
       salesId: salesId,
       salesCommission: salesCommission,
       activityItemId: activityItemId,
+      removedChargeIds: removedChargeIds,
     );
 
 POSCheckoutDTO buildWithTaxSettings({
@@ -127,6 +129,14 @@ void main() {
           isFalse,
         );
       }
+    });
+
+    test('sends the removed visit charges only when there are any', () {
+      expect(
+        build(removedChargeIds: ['ch_1']).toJson()['removed_charge_ids'],
+        ['ch_1'],
+      );
+      expect(build().toJson().containsKey('removed_charge_ids'), isFalse);
     });
 
     test('sends the sales channel only when the cart has one', () {

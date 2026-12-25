@@ -785,6 +785,51 @@ void main() {
       expect(back.lines.single.salesName, isNull);
     });
   });
+
+  // In the lines JSON like the activity item, so no migration.
+  group('visit charges', () {
+    test('a charged line and the removed charges come back as they went '
+        'in', () async {
+      final s = await store();
+      final held = order(
+        'o1',
+        lines: const [
+          CartLine(
+            id: 'l1',
+            product: kopi,
+            qty: 1.5,
+            charge: CartCharge(id: 'ch_1', itemId: 'ai_1'),
+          ),
+          CartLine(id: 'l2', product: kopi, qty: 1),
+        ],
+      ).copyWith(removedChargeIds: ['ch_2']);
+
+      await s.writeAll([held]);
+
+      expect((await s.readAll()).single, held);
+    });
+
+    test('a basket held before them reads without any', () async {
+      final sqlite = await _database();
+      final s = SqliteHoldOrderStore(() async => sqlite);
+      await sqlite.insert('held_orders', {
+        'id': 'old',
+        'label': 'old',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines':
+            '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":1}],'
+            '"activity_item_id":"ai_1"}',
+      });
+
+      final back = (await s.readAll()).single;
+
+      expect(back.lines.single.charge, isNull);
+      expect(back.removedChargeIds, isEmpty);
+      expect(back.activityItemId, 'ai_1');
+    });
+  });
 }
 
 Future<Database> _database() async {

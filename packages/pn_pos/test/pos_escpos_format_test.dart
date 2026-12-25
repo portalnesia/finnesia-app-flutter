@@ -1158,6 +1158,16 @@ void main() {
       expect(text, contains('2 x Rp 10.000'));
       expect(text, isNot(contains('2.0 x')));
     });
+
+    // Half an hour of work a worker billed reads like the amounts beside it.
+    test('prints a fraction of a unit with a comma', () {
+      final text = _decode(formatReceiptEscPos(
+        receiptSale(invoiceItems: [invoiceItem(quantity: 0.5)]),
+        'Barang',
+        receiptLabels,
+      ));
+      expect(text, contains('0,5 x Rp 10.000'));
+    });
     test('uses the selected width and auto-cutter commands', () {
       final bytes = formatReceiptEscPos(
         receiptSale(),
@@ -1217,6 +1227,17 @@ void main() {
       queueNumber: 'No. Antrian',
       note: 'Catatan',
     );
+
+    test('prints a fraction of a unit with a comma', () {
+      final text = _decode(formatCategoryTicketEscPos(
+        'Makanan',
+        TicketLines.plain([line(quantity: 1.5)]),
+        'Outlet Pusat',
+        'PS/002',
+        categoryLabels,
+      ));
+      expect(text, contains('x1,5'));
+    });
 
     test(
         'prints the category name, outlet, sale number, and each line with its quantity',
@@ -1569,6 +1590,23 @@ void main() {
       ));
       expect(text, isNot(contains('Rincian Produk')));
       expect(text, isNot(contains('Kopi Susu')));
+    });
+
+    test('prints a fraction of a product with a comma', () {
+      final text = _decode(formatShiftReportEscPos(
+        summary(productSales: const [
+          (
+            productName: 'Jasa Servis',
+            quantity: 1.5,
+            unitPrice: 100000,
+            total: 150000,
+          ),
+        ]),
+        printedAt,
+        shiftLabels,
+        true,
+      ));
+      expect(text, contains('1,5 x Rp 100.000'));
     });
 
     test(
@@ -2571,7 +2609,8 @@ void main() {
 
   // Receipts without numbers, locked against the bytes the code printed before the numbers were
   // added (`fixtures/receipt-legacy-golden.txt`, written by running `receipt_golden_cases.dart`
-  // on that code). Also with the serial labels set: a line without numbers prints alike.
+  // on that code). Also with the serial labels set: a line without numbers prints alike. One change
+  // since, on both tills: a fraction of a unit prints with a comma (`1,5 x`).
   group('receipts without numbers print as before', () {
     final golden = {
       for (final row in File('test/fixtures/receipt-legacy-golden.txt')

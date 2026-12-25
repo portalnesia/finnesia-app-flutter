@@ -126,6 +126,9 @@ Map<String, Object?> _toRow(HeldOrder o) => {
           // as plain lines.
           'addon': l.addon?.toJson(),
           'menu_choices': l.menuChoices?.map((c) => c.toJson()).toList(),
+          // The worker's charge the line pays. Absent on a line the cashier rang up, and on a
+          // basket held before charges.
+          'charge': l.charge?.toJson(),
           // The line's own salesperson (Komisi Sales), for the reason the note is: only ever
           // read with the lines, and absent (null) on a line stored before salespeople. A
           // column would need a schema step for a value only the basket reads.
@@ -177,6 +180,9 @@ Map<String, Object?> _toRow(HeldOrder o) => {
     // held before activity items.
     'activity_item_id': o.activityItemId,
     'activity_item_label': o.activityItemLabel,
+    // The visit charges the cashier removed, for the same reason. Absent on a basket held before
+    // them, which reads as none.
+    'removed_charge_ids': o.removedChargeIds,
     // In the same JSON for the reason the percent is: a column would need a schema step, and it
     // is only ever read together with the lines.
     'promotion_header': {
@@ -189,14 +195,15 @@ Map<String, Object?> _toRow(HeldOrder o) => {
   }),
 };
 
+List<String> _readIds(Object? stored) => [
+  for (final id in (stored as List<Object?>?) ?? const []) id! as String,
+];
+
 CartPromotionHeader _readPromotionHeader(Object? stored) {
   if (stored is! Map<String, Object?>) return const CartPromotionHeader();
-  List<String> ids(Object? list) => [
-    for (final id in (list as List<Object?>?) ?? const []) id! as String,
-  ];
   return CartPromotionHeader(
-    manualPromotionIds: ids(stored['manual_promotion_ids']),
-    excludedPromotionIds: ids(stored['excluded_promotion_ids']),
+    manualPromotionIds: _readIds(stored['manual_promotion_ids']),
+    excludedPromotionIds: _readIds(stored['excluded_promotion_ids']),
     discountOverrides: [
       for (final d
           in (stored['discount_overrides'] as List<Object?>?) ?? const [])
@@ -216,6 +223,7 @@ CartLine _readLine(Map<String, Object?> l) {
   final initial = l['initial_discount'] as Map<String, dynamic>?;
   final promotions = l['promotions'] as List<Object?>?;
   final addon = l['addon'] as Map<String, dynamic>?;
+  final charge = l['charge'] as Map<String, dynamic>?;
   final choices = l['menu_choices'] as List<Object?>?;
   final serials = l['serials'] as List<Object?>?;
   final components = l['bundle_components'] as List<Object?>?;
@@ -234,6 +242,7 @@ CartLine _readLine(Map<String, Object?> l) {
             for (final c in choices)
               CartMenuChoice.fromJson(c! as Map<String, dynamic>),
           ],
+    charge: charge == null ? null : CartCharge.fromJson(charge),
     salesId: l['sales_id'] as String?,
     salesName: l['sales_name'] as String?,
     discountFormula: l['discount_formula'] as String?,
@@ -322,6 +331,9 @@ HeldOrder _fromRow(Map<String, Object?> row) {
     activityItemLabel: stored is Map<String, Object?>
         ? stored['activity_item_label'] as String?
         : null,
+    removedChargeIds: stored is Map<String, Object?>
+        ? _readIds(stored['removed_charge_ids'])
+        : const [],
     headerDiscount: row['header_discount']! as num,
     headerDiscountPercent: percent,
     heldAt: row['held_at']! as String,

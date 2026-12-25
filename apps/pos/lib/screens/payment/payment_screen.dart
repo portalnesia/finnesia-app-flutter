@@ -62,7 +62,12 @@ class PaymentScreen extends StatefulWidget {
     this.salesChannelId = '',
     this.salesId,
     this.salesCommission = false,
+    this.removedChargeIds = const [],
   });
+
+  /// The visit charges the cashier removed from the basket (`CartController.removedChargeIds`), sent
+  /// with the sale and kept in its queued copy: the server deletes them.
+  final List<String> removedChargeIds;
 
   /// The cart's sales channel (`CartController.salesChannelId`), sent with the sale and kept in
   /// its queued copy so the replay posts the channel it was rung up on. `''` while customer pricing
@@ -317,6 +322,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       salesId: widget.salesId ?? widget.detail.salesId,
       salesCommission: widget.salesCommission,
       activityItemId: widget.detail.activityItemId,
+      removedChargeIds: widget.removedChargeIds,
     );
     widget.onSent?.call(payload);
 
@@ -352,6 +358,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             salesId: widget.salesId ?? widget.detail.salesId,
             salesCommission: widget.salesCommission,
             activityItemId: widget.detail.activityItemId,
+            removedChargeIds: widget.removedChargeIds,
           ),
         ),
         payload: payload,

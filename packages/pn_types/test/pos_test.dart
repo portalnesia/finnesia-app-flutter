@@ -1202,6 +1202,45 @@ void main() {
       expect(item.saleCount, 2);
     });
 
+    test('an older server says neither the bills nor whether it is paid', () {
+      POSActivityItem read(String extra) => POSActivityItem.fromJson(
+        jsonDecode(
+              '{"id":"ai_1","type_name":"X","activity_date":"2026-12-21"$extra}',
+            )
+            as Map<String, dynamic>,
+      );
+      expect(read('').chargeCount, 0);
+      expect(read('').isPaid, isFalse);
+      expect(read(',"sale_count":1').isPaid, isTrue);
+      // A second worker billed after the first sale: the server's answer wins over the count.
+      final again = read(',"sale_count":1,"charge_count":2,"paid":false');
+      expect(again.chargeCount, 2);
+      expect(again.isPaid, isFalse);
+      expect(read(',"sale_count":0,"paid":true').isPaid, isTrue);
+    });
+
+    test('checkout writes the charge fields only when set', () {
+      const line = POSCheckoutItemDTO(
+        productId: 'p1',
+        unitId: 'u1',
+        quantity: 1,
+        price: 1,
+      );
+      expect(line.toJson().containsKey('activity_charge_id'), isFalse);
+      final billed = line.copyWith(activityChargeId: 'ch_1');
+      expect(billed.toJson()['activity_charge_id'], 'ch_1');
+      const dto = POSCheckoutDTO(
+        outletId: 'o1',
+        transactionDate: '2026-12-21',
+        items: [],
+        payments: [],
+      );
+      expect(dto.toJson().containsKey('removed_charge_ids'), isFalse);
+      final removed = dto.copyWith(items: [billed], removedChargeIds: ['ch_2']);
+      expect(removed.toJson()['removed_charge_ids'], ['ch_2']);
+      expect(POSCheckoutDTO.fromJson(removed.toJson()), removed);
+    });
+
     test('a status this build does not know reads as null', () {
       final item = POSActivityItem.fromJson(
         jsonDecode(

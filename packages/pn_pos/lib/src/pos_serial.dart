@@ -24,7 +24,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 
-import 'js_compat.dart';
+import 'format.dart';
 import 'pos_addon.dart';
 import 'pos_cart.dart';
 
@@ -163,7 +163,7 @@ SerialHeldWhere? _uniqueHeldAt(
 
 // Puts a number on one line. [grow]: the number brings its own units (a scan); otherwise it is
 // given to units the line already has (the dialog). A UNIQUE line always grows to the number of
-// its IMEIs.
+// its IMEIs, except one a worker charged: its units are theirs.
 AddSerialResult _placeSerial(
   List<CartLine> lines,
   CartLine target,
@@ -199,7 +199,10 @@ AddSerialResult _placeSerial(
         where: where,
       );
     }
-  } else if (!grow && filled + serial.quantity > target.qty) {
+  }
+  final fixedUnits =
+      tracking == SerialTracking.unique ? target.charge != null : !grow;
+  if (fixedUnits && filled + serial.quantity > target.qty) {
     return AddSerialResult.failed(
       code: SerialErrorCode.countExceeds,
       number: typed,
@@ -253,7 +256,9 @@ AddSerialResult addSerialToLine(
 /// A scanned number for a product: it lands on the product's line without a note (a noted line is
 /// a specific order, as in `addToCart`), or starts one. It fills a unit that has no number yet
 /// before it adds a unit, so a tapped phone followed by its IMEI scan stays one phone. Never an
-/// add-on, nor a menu with picks: the scanned unit was not ordered with them.
+/// add-on, nor a menu with picks: the scanned unit was not ordered with them. A line a worker
+/// charged takes the number for a unit still without one (it is that unit being handed over), and
+/// never grows.
 AddSerialResult addSerialToCart(
   List<CartLine> lines,
   Product product,
@@ -261,16 +266,26 @@ AddSerialResult addSerialToCart(
   List<TakenSerial> taken = const [],
 }) {
   final withAddons = addonsByMenu(lines);
-  final host = lines
+  final waiting = lines
       .where(
         (l) =>
+            l.charge != null &&
             l.product.id == product.id &&
-            !isAddonLine(l) &&
-            (l.menuChoices ?? const []).isEmpty &&
-            !withAddons.containsKey(l.id) &&
-            (l.note ?? '').isEmpty,
+            serialsFilled(l.serials) + _positive(serial.quantity) <= l.qty,
       )
       .firstOrNull;
+  final host = waiting ??
+      lines
+          .where(
+            (l) =>
+                l.product.id == product.id &&
+                l.charge == null &&
+                !isAddonLine(l) &&
+                (l.menuChoices ?? const []).isEmpty &&
+                !withAddons.containsKey(l.id) &&
+                (l.note ?? '').isEmpty,
+          )
+          .firstOrNull;
   if (host != null) {
     return _placeSerial(lines, host, serial, taken, grow: true);
   }
@@ -281,7 +296,8 @@ AddSerialResult addSerialToCart(
 
 /// Takes a number off a line. A UNIQUE number takes its unit with it (the quantity stepper is off
 /// for such a line, so this is how the cashier sells one fewer); the line goes when no unit is
-/// left. A BATCH number only stops naming its units.
+/// left. A BATCH number only stops naming its units, as does any number of a line charged by a
+/// worker.
 List<CartLine> removeSerialFromLine(
   List<CartLine> lines,
   String lineId,
@@ -302,7 +318,8 @@ List<CartLine> removeSerialFromLine(
       for (var i = 0; i < serials.length; i++)
         if (i != index) serials[i],
     ];
-    if (productTracking(l.product) == SerialTracking.unique) {
+    if (productTracking(l.product) == SerialTracking.unique &&
+        l.charge == null) {
       final qty = l.qty - 1;
       if (qty > 0) out.add(l.copyWith(qty: qty, serials: kept));
       continue;
@@ -736,7 +753,7 @@ List<String> serialReceiptRows(
     final label = unique ? labels.serial : labels.batch;
     final tokens = [...'$label:'.split(RegExp(r'\s+')), s.number];
     if (!unique) {
-      tokens.add('x${jsNumber(s.quantity)}');
+      tokens.add('x${formatCount(s.quantity)}');
       final expiry = s.expiryDate;
       if (expiry != null && expiry.isNotEmpty) {
         tokens.add('(${labels.expiry} ${formatSerialExpiry(expiry)})');

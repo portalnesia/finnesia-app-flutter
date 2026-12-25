@@ -24,6 +24,20 @@ void main() {
     );
   });
 
+  test('charges left out of a visit are told in the web words', () {
+    final id = lookupL10n(const Locale('id'));
+    expect(
+      id.visitChargesInQueue(2),
+      '2 tagihan tidak ditagih lagi karena sudah diproses di penjualan yang '
+      'masih menunggu dikirim.',
+    );
+    expect(
+      id.visitChargesInHeld(3, 'Istri, Anak'),
+      '3 tagihan tidak ditambahkan karena sudah ada di nota tertahan: '
+      'Istri, Anak.',
+    );
+  });
+
   test('Indonesian names Move items and More as the web does', () {
     final id = lookupL10n(const Locale('id'));
     expect(id.tillMoveLines, 'Pindah barang');

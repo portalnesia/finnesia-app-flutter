@@ -185,6 +185,11 @@ void main() {
       '/api/v1/pos/activity-items',
       PosApi.activityItems,
     ),
+    readP(
+      'pos.activityItem',
+      '/api/v1/pos/activity-items/:id',
+      PosApi.activityItem,
+    ),
     write(
       'pos.sales.checkout',
       HttpMethod.post,
@@ -307,8 +312,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 44 endpoints the POS uses', () {
-      expect(rows, hasLength(44));
+    test('has the 45 endpoints the POS uses', () {
+      expect(rows, hasLength(45));
     });
 
     test(
@@ -513,6 +518,46 @@ void main() {
         t.transport.requests.single.path,
         '/api/v1/pos/activity-items?outlet_id=o1&date=2026-12-21&q=budi&next_cursor=cur_1',
       );
+    });
+
+    test('one activity item comes back with what its workers billed', () async {
+      final t = makeClient(
+        '{"data":{"item":{"id":"ai_1","type_name":"Servis",'
+        '"activity_date":"2026-12-25","sale_count":0,"charge_count":1,'
+        '"paid":false},"lines":[{"charge_id":"ch_1","quantity":1.5,'
+        '"note":"Sisi kiri","sales":{"id":"s1","name":"Dewi"},'
+        '"product":{"id":"p1","name":"Oli","unit_id":"u1","sell_price":50000}}],'
+        '"unavailable":[{"charge_id":"ch_2","product_name":"Busi"}]}}',
+      );
+
+      final visit = await PosApi.activityItem(
+        t.client,
+        (id: 'ai_1'),
+        query: {'outlet_id': 'o1'},
+      );
+
+      expect(visit.item.chargeCount, 1);
+      expect(visit.lines.single.chargeId, 'ch_1');
+      expect(visit.lines.single.quantity, 1.5);
+      expect(visit.lines.single.product.sellPrice, 50000);
+      expect(visit.lines.single.sales?.name, 'Dewi');
+      expect(visit.unavailable.single.productName, 'Busi');
+      expect(
+        t.transport.requests.single.path,
+        '/api/v1/pos/activity-items/ai_1?outlet_id=o1',
+      );
+    });
+
+    test('an activity item with nothing billed reads as no lines', () async {
+      final visit = await PosApi.activityItem(
+        makeClient(
+          '{"data":{"item":{"id":"ai_1","type_name":"Servis",'
+          '"activity_date":"2026-12-25"},"lines":null}}',
+        ).client,
+        (id: 'ai_1'),
+      );
+      expect(visit.lines, isEmpty);
+      expect(visit.unavailable, isEmpty);
     });
 
     // The add-on off is an answer, not a refusal: the till hides its button.

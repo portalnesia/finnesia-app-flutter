@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
@@ -95,6 +96,9 @@ void section(String name, void Function(Map<String, Object?> c) run) {
 }
 
 void main() {
+  // The receipt rows write a lot's units as the receipt writes its quantities.
+  setUpAll(initializePosNumberFormat);
+
   section('add', (c) {
     final input = lines(c['lines']);
     final before = [...input];

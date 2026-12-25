@@ -325,6 +325,8 @@ _POSActivityItem _$POSActivityItemFromJson(Map<String, dynamic> json) =>
           : NamedRef.fromJson(json['sales'] as Map<String, dynamic>),
       staffName: json['staff_name'] as String? ?? '',
       saleCount: (json['sale_count'] as num?)?.toInt() ?? 0,
+      chargeCount: (json['charge_count'] as num?)?.toInt() ?? 0,
+      paid: json['paid'] as bool?,
     );
 
 Map<String, dynamic> _$POSActivityItemToJson(_POSActivityItem instance) =>
@@ -338,6 +340,8 @@ Map<String, dynamic> _$POSActivityItemToJson(_POSActivityItem instance) =>
       'sales': instance.sales,
       'staff_name': instance.staffName,
       'sale_count': instance.saleCount,
+      'charge_count': instance.chargeCount,
+      'paid': instance.paid,
     };
 
 const _$POSActivityItemStatusEnumMap = {
@@ -345,6 +349,63 @@ const _$POSActivityItemStatusEnumMap = {
   POSActivityItemStatus.running: 'running',
   POSActivityItemStatus.done: 'done',
   POSActivityItemStatus.noShow: 'no_show',
+};
+
+_POSVisitLine _$POSVisitLineFromJson(Map<String, dynamic> json) =>
+    _POSVisitLine(
+      chargeId: json['charge_id'] as String,
+      product: Product.fromJson(json['product'] as Map<String, dynamic>),
+      quantity: json['quantity'] as num,
+      note: json['note'] as String?,
+      sales: json['sales'] == null
+          ? null
+          : NamedRef.fromJson(json['sales'] as Map<String, dynamic>),
+    );
+
+Map<String, dynamic> _$POSVisitLineToJson(_POSVisitLine instance) =>
+    <String, dynamic>{
+      'charge_id': instance.chargeId,
+      'product': instance.product.toJson(),
+      'quantity': instance.quantity,
+      'note': instance.note,
+      'sales': instance.sales?.toJson(),
+    };
+
+_POSVisitUnavailable _$POSVisitUnavailableFromJson(Map<String, dynamic> json) =>
+    _POSVisitUnavailable(
+      chargeId: json['charge_id'] as String,
+      productName: json['product_name'] as String? ?? '',
+    );
+
+Map<String, dynamic> _$POSVisitUnavailableToJson(
+  _POSVisitUnavailable instance,
+) => <String, dynamic>{
+  'charge_id': instance.chargeId,
+  'product_name': instance.productName,
+};
+
+_POSActivityItemCharges _$POSActivityItemChargesFromJson(
+  Map<String, dynamic> json,
+) => _POSActivityItemCharges(
+  item: POSActivityItem.fromJson(json['item'] as Map<String, dynamic>),
+  lines:
+      (json['lines'] as List<dynamic>?)
+          ?.map((e) => POSVisitLine.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <POSVisitLine>[],
+  unavailable:
+      (json['unavailable'] as List<dynamic>?)
+          ?.map((e) => POSVisitUnavailable.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <POSVisitUnavailable>[],
+);
+
+Map<String, dynamic> _$POSActivityItemChargesToJson(
+  _POSActivityItemCharges instance,
+) => <String, dynamic>{
+  'item': instance.item.toJson(),
+  'lines': instance.lines.map((e) => e.toJson()).toList(),
+  'unavailable': instance.unavailable.map((e) => e.toJson()).toList(),
 };
 
 _POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(
@@ -383,6 +444,7 @@ _POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(
   menuChoices: (json['menu_choices'] as List<dynamic>?)
       ?.map((e) => MenuChoice.fromJson(e as Map<String, dynamic>))
       .toList(),
+  activityChargeId: json['activity_charge_id'] as String?,
 );
 
 Map<String, dynamic> _$POSCheckoutItemDTOToJson(
@@ -409,6 +471,7 @@ Map<String, dynamic> _$POSCheckoutItemDTOToJson(
   'parent_line_no': ?instance.parentLineNo,
   'addon_ticket_mode': ?_$AddonTicketModeEnumMap[instance.addonTicketMode],
   'menu_choices': ?instance.menuChoices?.map((e) => e.toJson()).toList(),
+  'activity_charge_id': ?instance.activityChargeId,
 };
 
 _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
@@ -433,6 +496,9 @@ _POSCheckoutDTO _$POSCheckoutDTOFromJson(Map<String, dynamic> json) =>
       salesChannelId: json['sales_channel_id'] as String?,
       salesId: json['sales_id'] as String?,
       activityItemId: json['activity_item_id'] as String?,
+      removedChargeIds: (json['removed_charge_ids'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
       promotions: (json['promotions'] as List<dynamic>?)
           ?.map(
             (e) => POSAppliedPromotionInput.fromJson(e as Map<String, dynamic>),
@@ -462,6 +528,7 @@ Map<String, dynamic> _$POSCheckoutDTOToJson(_POSCheckoutDTO instance) =>
       'sales_channel_id': ?instance.salesChannelId,
       'sales_id': ?instance.salesId,
       'activity_item_id': ?instance.activityItemId,
+      'removed_charge_ids': ?instance.removedChargeIds,
       'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
       'discount_overrides': ?instance.discountOverrides
           ?.map((e) => e.toJson())

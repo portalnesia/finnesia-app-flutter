@@ -15,7 +15,9 @@ import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/page.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/company_feature.dart';
+import 'package:pn_types/src/pos.dart';
 import 'package:pos/till/till_copy.dart';
+import 'package:pos/till/visit_billing.dart';
 
 const activityScheduleFeature = 'feat_activity_schedule';
 
@@ -46,6 +48,10 @@ class ActivityItemsController extends ChangeNotifier {
 
   /// The device's clock: the day listed is the one the cashier is living in.
   final DateTime Function() now;
+
+  /// How a picked visit goes on the till's cart; the till sets it. Null: a visit is only named on
+  /// the sale.
+  VisitBilling? billing;
 
   bool _addOn = false;
 
@@ -120,6 +126,21 @@ class ActivityItemsController extends ChangeNotifier {
   Future<ActivityItemPage> readPage(String search, String? cursor) {
     final query = search.trim();
     return _read({if (query.isNotEmpty) 'q': query}, cursor: cursor);
+  }
+
+  /// What the visit [id] still has to pay. Null from a server without the workers' charges, which
+  /// has nothing to put on the cart.
+  Future<POSActivityItemCharges?> readCharges(String id) async {
+    try {
+      return await PosApi.activityItem(
+        api,
+        (id: id),
+        query: {'outlet_id': outletId},
+      );
+    } on ApiError catch (error) {
+      if (ApiError.isEndpointMissing(error)) return null;
+      rethrow;
+    }
   }
 
   Future<ActivityItemPage> _read(

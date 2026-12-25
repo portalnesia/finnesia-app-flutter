@@ -13,6 +13,7 @@ import 'addon.dart';
 import 'category.dart';
 import 'pos_promotion.dart';
 import 'pos_serial.dart';
+import 'product.dart';
 
 part 'pos.freezed.dart';
 part 'pos.g.dart';
@@ -380,6 +381,8 @@ abstract class POSActivityCustomer with _$POSActivityCustomer {
 /// or form answer: the cashier holds no role of the activity type.
 @freezed
 abstract class POSActivityItem with _$POSActivityItem {
+  const POSActivityItem._();
+
   const factory POSActivityItem({
     required String id,
     @JsonKey(name: 'type_name') required String typeName,
@@ -397,12 +400,67 @@ abstract class POSActivityItem with _$POSActivityItem {
     NamedRef? sales,
     @JsonKey(name: 'staff_name') @Default('') String staffName,
 
-    /// The sales linked to the item, voided ones left out. 0 is not paid yet.
+    /// The sales linked to the item, voided ones left out.
     @JsonKey(name: 'sale_count') @Default(0) int saleCount,
+
+    /// The lines its workers billed that nobody has paid. 0 from a server without them.
+    @JsonKey(name: 'charge_count') @Default(0) int chargeCount,
+
+    /// The server's own answer; null from one that only counts sales. Read [isPaid].
+    bool? paid,
   }) = _POSActivityItem;
+
+  /// Whether nothing is left to pay on the item.
+  bool get isPaid => paid ?? saleCount > 0;
 
   factory POSActivityItem.fromJson(Map<String, dynamic> json) =>
       _$POSActivityItemFromJson(json);
+}
+
+/// One line a worker billed on an activity item, not paid yet.
+@freezed
+abstract class POSVisitLine with _$POSVisitLine {
+  @JsonSerializable(explicitToJson: true)
+  const factory POSVisitLine({
+    @JsonKey(name: 'charge_id') required String chargeId,
+
+    /// As the till's own catalogue lists it for the outlet.
+    required Product product,
+
+    /// As the worker wrote it, fractions included.
+    required num quantity,
+    String? note,
+    NamedRef? sales,
+  }) = _POSVisitLine;
+
+  factory POSVisitLine.fromJson(Map<String, dynamic> json) =>
+      _$POSVisitLineFromJson(json);
+}
+
+/// A billed line this outlet cannot sell now: it stays unpaid, and the cashier is told its name.
+@freezed
+abstract class POSVisitUnavailable with _$POSVisitUnavailable {
+  const factory POSVisitUnavailable({
+    @JsonKey(name: 'charge_id') required String chargeId,
+    @JsonKey(name: 'product_name') @Default('') String productName,
+  }) = _POSVisitUnavailable;
+
+  factory POSVisitUnavailable.fromJson(Map<String, dynamic> json) =>
+      _$POSVisitUnavailableFromJson(json);
+}
+
+/// One activity item with what is left to pay on it (`GET /pos/activity-items/:id`).
+@freezed
+abstract class POSActivityItemCharges with _$POSActivityItemCharges {
+  @JsonSerializable(explicitToJson: true)
+  const factory POSActivityItemCharges({
+    required POSActivityItem item,
+    @Default(<POSVisitLine>[]) List<POSVisitLine> lines,
+    @Default(<POSVisitUnavailable>[]) List<POSVisitUnavailable> unavailable,
+  }) = _POSActivityItemCharges;
+
+  factory POSActivityItemCharges.fromJson(Map<String, dynamic> json) =>
+      _$POSActivityItemChargesFromJson(json);
 }
 
 /// One line of the checkout payload.
@@ -468,6 +526,9 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
 
     /// The text choices of a menu, at most 30.
     @JsonKey(name: 'menu_choices') List<MenuChoice>? menuChoices,
+
+    /// The worker's bill this line pays. Absent on a line the cashier rang up.
+    @JsonKey(name: 'activity_charge_id') String? activityChargeId,
   }) = _POSCheckoutItemDTO;
 
   factory POSCheckoutItemDTO.fromJson(Map<String, dynamic> json) =>
@@ -521,6 +582,9 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     /// The activity item the sale is paid for; the server links the sale to it. Absent: none.
     @JsonKey(name: 'activity_item_id') String? activityItemId,
 
+    /// The workers' bills a cashier with the right took off the sale for good. Absent: none.
+    @JsonKey(name: 'removed_charge_ids') List<String>? removedChargeIds,
+
     /// The transaction promotions, in order; the server works out their amounts.
     List<POSAppliedPromotionInput>? promotions,
 
@@ -530,7 +594,7 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     List<POSDiscountOverride>? discountOverrides,
 
     /// True only when the offline queue sends the sale again and it carries something the server
-    /// may drop (numbers, a salesperson, an activity item): the money is taken, so what the server
+    /// may drop (numbers, a salesperson, an activity item or its bills): the money is taken, so what the server
     /// cannot take is dropped and reported instead of refusing the sale. Null (never false)
     /// otherwise, so the key stays off the wire.
     @JsonKey(name: 'from_queue') bool? fromQueue,

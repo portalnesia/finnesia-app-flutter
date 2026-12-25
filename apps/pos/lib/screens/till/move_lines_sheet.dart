@@ -16,6 +16,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/item_count.dart';
 import 'package:pos/screens/till/line_qty_picker.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 
@@ -183,7 +184,7 @@ class _MoveLinesSheetState extends State<MoveLinesSheet> {
                   selected: _targetId == target.id,
                   title: target.label,
                   subtitle:
-                      '${l10n.tillItemCount(cartItemCount(target.lines).toInt())}'
+                      '${itemCountText(l10n, cartItemCount(target.lines))}'
                       ' · ${formatCurrency(totalsOfLines(target.lines, preferences: widget.preferences).grandTotal)}',
                   onTap: () => setState(() => _targetId = target.id),
                 ),

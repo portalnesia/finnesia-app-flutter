@@ -81,7 +81,8 @@ bool _addonsFold(List<CartLine> a, List<CartLine> b) {
 ///
 /// [addonsA] and [addonsB] are the add-ons of each, left out for lines that have none: two menus
 /// join only with the same picks, and only when every add-on of one could join its counterpart
-/// too. An add-on never joins on its own; it goes where its menu goes.
+/// too. An add-on never joins on its own; it goes where its menu goes. Neither does a line charged
+/// by a worker: it is billed as they wrote it, and marked paid by its own line.
 bool canFoldLines(
   CartLine a,
   CartLine b, {
@@ -90,6 +91,8 @@ bool canFoldLines(
 }) =>
     !isAddonLine(a) &&
     !isAddonLine(b) &&
+    a.charge == null &&
+    b.charge == null &&
     a.product.id == b.product.id &&
     a.product.unitId == b.product.unitId &&
     a.note == null &&
@@ -110,7 +113,8 @@ List<CartLine> mergeLines(List<CartLine> target, List<CartLine> incoming) =>
 
 /// [mergeLines], also saying which line each incoming line ended up in (incoming id → merged id).
 ///
-/// A menu brings its add-ons: onto the add-ons of the menu it joins, or right behind it.
+/// A menu brings its add-ons: onto the add-ons of the menu it joins, or right behind it. A visit
+/// charge both baskets hold is billed once: the target's line stays and the other is dropped.
 ({List<CartLine> lines, Map<String, String> idMap}) mergeLinesTracked(
   List<CartLine> target,
   List<CartLine> incoming,
@@ -126,6 +130,16 @@ List<CartLine> mergeLines(List<CartLine> target, List<CartLine> incoming) =>
     // Handled with its menu.
     if (idMap.containsKey(line.addon?.parentId)) continue;
     final addons = incomingAddons[line.id] ?? const <CartLine>[];
+    final charge = line.charge;
+    final same = charge == null
+        ? null
+        : merged.where((l) => l.charge?.id == charge.id).firstOrNull;
+    if (same != null) {
+      for (final l in [line, ...addons]) {
+        idMap[l.id] = same.id;
+      }
+      continue;
+    }
     final at = merged.indexWhere(
       (m) => canFoldLines(
         m,
@@ -358,6 +372,10 @@ MergedHeader mergeHeldHeader(HeldOrderDraft target, HeldOrder source) {
               ? null
               : source.activityItemLabel)
           : target.activityItemLabel,
+      removedChargeIds: {
+        ...target.removedChargeIds,
+        ...source.removedChargeIds,
+      }.toList(),
     ),
     droppedDiscount: heldBillDiscount(source),
     customerReplaced: sourceCustomer != null &&
