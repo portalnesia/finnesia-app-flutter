@@ -28,10 +28,14 @@ import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pos/native/scanner/scanner_fake.dart';
 import 'package:pn_types/src/native/public_http_fake.dart';
 import 'package:pn_types/src/native/public_http_port.dart';
+import 'package:pn_types/src/native/push_messaging_port.dart';
+import 'package:pn_types/src/native/realtime_socket_port.dart';
 import 'package:pn_types/src/native/store_fake.dart';
 import 'package:pn_types/src/session.dart';
+import 'package:pos/booking/booking_chime.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/native/menu_options/menu_options_cache.dart';
+import 'package:pos/native/sound/sound_port.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
 import 'package:pos/session/session_holder.dart';
@@ -102,6 +106,15 @@ class Rig {
   /// them, and every menu goes in with one tap.
   MenuOptionsCacheStore? menuOptionsCacheStore;
 
+  /// The realtime socket and push. Null, as most tests want: the app then reads no bookings by
+  /// itself, and the HTTP needs no answer for them.
+  RealtimeSocketPort? realtimeSocket;
+  PushMessagingPort? pushMessaging;
+
+  /// What a new booking rings with. Null, either of them, and the app has no chime.
+  SoundPort? sound;
+  BookingChimeSettings? chimeSettings;
+
   // The same objects the app is given, so a test can pick a language the way a cashier does.
   late final EnumPreference<AppLanguage> language = languagePreference(
     preferences,
@@ -164,6 +177,10 @@ class Rig {
     serialWarningStore: serialWarningStore,
     tillCacheStore: tillCacheStore,
     menuOptionsCacheStore: menuOptionsCacheStore,
+    realtimeSocket: realtimeSocket,
+    pushMessaging: pushMessaging,
+    sound: sound,
+    chimeSettings: chimeSettings,
     language: language,
     theme: theme,
     productView: productView,

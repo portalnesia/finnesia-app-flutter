@@ -24,6 +24,7 @@ import 'package:pn_pos/src/format.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pn_types/src/native/printer_port.dart';
+import 'package:pn_types/src/native/realtime_socket_fake.dart';
 import 'package:pn_types/src/product.dart' as model;
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
@@ -33,8 +34,11 @@ import 'package:pn_ui/src/widgets/status_strip.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pos/booking/booking_chime.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/native/sound/sound_fake.dart';
+import 'package:pos/native/sound/sound_port.dart';
 import 'package:pos/printer/print_receipt.dart' show saveOutletName;
 import 'package:pos/printer/printer_failure_text.dart';
 import 'package:pos/printer/printer_service.dart';
@@ -3661,6 +3665,32 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('reads the online bookings too', (tester) async {
+      const bookingInboxPath = '/api/v1/pos/booking-inbox';
+      final http = RoutedHttp()
+        ..respond(
+          '/api/v1/realtime/ticket',
+          ok({'ticket': 't1', 'expires_in': 30}),
+        )
+        ..respond(bookingInboxPath, ok({'enabled': false}));
+      catalog(http);
+      await pumpTill(
+        tester,
+        http,
+        rig: Rig(storedSession(signedIn))
+          ..realtimeSocket = FakeRealtimeSockets(),
+      );
+      final before = http.count(bookingInboxPath);
+
+      catalog(http);
+      refreshAnswers(http);
+      http.respond(bookingInboxPath, ok({'enabled': true}));
+      await refresh(tester);
+
+      expect(http.count(bookingInboxPath), before + 1);
+      expect(find.byKey(const Key('booking-button')), findsOneWidget);
+    });
+
     testWidgets('is offered while the till is open, and not after', (
       tester,
     ) async {
@@ -5094,6 +5124,210 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(button, findsOneWidget);
         expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      });
+    }
+  });
+
+  group('online bookings', () {
+    const bookingInboxPath = '/api/v1/pos/booking-inbox';
+    final button = find.byKey(const Key('booking-button'));
+    late FakeSound sound;
+
+    setUp(() => sound = FakeSound());
+
+    Map<String, Object?> booking(String id) => {
+      'id': id,
+      'type_id': 't1',
+      'type_name': 'Potong rambut',
+      'branch_id': 'b1',
+      'branch_name': 'Pusat',
+      'status': 'requested',
+      'name': 'Sari',
+      'phone': '081234567890',
+      'date': '2026-12-28',
+      'start': '10:00',
+      'can_answer': true,
+    };
+
+    TransportResponse inbox(List<String> ids, {bool enabled = true}) => ok({
+      'enabled': enabled,
+      'waiting_count': ids.length,
+      'items': [for (final id in ids) booking(id)],
+    });
+
+    /// The till of a device with a sound, and what the app holds behind it.
+    Future<AppServices> pumpWithSound(
+      WidgetTester tester,
+      RoutedHttp http, {
+      Size size = const Size(1280, 800),
+      double textScale = 1,
+    }) async {
+      catalog(http);
+      final rig = Rig(storedSession(signedIn));
+      rig
+        ..sound = sound
+        ..chimeSettings = BookingChimeSettings(rig.preferences);
+      await pumpTill(tester, http, rig: rig, size: size, textScale: textScale);
+      return AppScope.of(tester.element(find.byType(TillScreen)));
+    }
+
+    /// The server says [ids] are waiting, the way an event makes the app read them.
+    Future<void> receive(
+      WidgetTester tester,
+      AppServices services,
+      RoutedHttp http,
+      TransportResponse answer,
+    ) async {
+      http.respond(bookingInboxPath, answer);
+      await services.bookingInbox.refresh();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> letNoticeGo(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('there is no button while the company takes none', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      final services = await pumpWithSound(tester, http);
+      expect(button, findsNothing);
+
+      await receive(tester, services, http, inbox([], enabled: false));
+
+      expect(button, findsNothing);
+      expect(sound.played, isEmpty);
+    });
+
+    testWidgets('a new one rings once, is named, and opens from its notice', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      final services = await pumpWithSound(tester, http);
+
+      await receive(tester, services, http, inbox(['b1']));
+      await receive(tester, services, http, inbox(['b1']));
+
+      expect(sound.played, hasLength(1));
+      expect(
+        find.text(l10n.bookingArrived('Potong rambut, 28/12/2026, 10.00')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: button,
+          matching: find.text(l10n.bookingButtonCount(1)),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(l10n.bookingArrivedView));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.bookingInboxTitle), findsOneWidget);
+      expect(find.byKey(const Key('booking-confirm-b1')), findsOneWidget);
+    });
+
+    testWidgets('the notice does not open a second list over the first', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      final services = await pumpWithSound(tester, http);
+      await receive(tester, services, http, inbox([]));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      await receive(tester, services, http, inbox(['b1']));
+      await tester.tap(find.text(l10n.bookingArrivedView));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.bookingInboxTitle), findsOneWidget);
+    });
+
+    testWidgets('a device that cannot play the sound still tells', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      final services = await pumpWithSound(tester, http);
+      sound.failNext(SoundException('no audio device'));
+
+      await receive(tester, services, http, inbox(['b1']));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(l10n.bookingArrivedView), findsOneWidget);
+      await letNoticeGo(tester);
+    });
+
+    testWidgets('the button fits over the catalogue of a small tablet lying '
+        'down', (tester) async {
+      final http = RoutedHttp();
+      final services = await pumpWithSound(
+        tester,
+        http,
+        size: const Size(840, 1200),
+        textScale: 1.6,
+      );
+
+      await receive(tester, services, http, inbox(['b1']));
+      await letNoticeGo(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(button.hitTestable(), findsOneWidget);
+    });
+
+    for (final size in const [
+      Size(360, 800),
+      Size(600, 960),
+      Size(800, 1280),
+      Size(1280, 800),
+    ]) {
+      testWidgets('the button fits beside the visits at ${size.width} wide '
+          'with large text', (tester) async {
+        final http = RoutedHttp()
+          ..respond(
+            companyFeaturesPath,
+            ok([
+              {'feature_id': 'feat_activity_schedule', 'is_active': true},
+            ]),
+          )
+          ..respond(
+            '/api/v1/pos/activity-items',
+            TransportResponse(
+              status: 200,
+              headers: const {'content-type': 'application/json'},
+              body: jsonEncode({
+                'data': {'enabled': true, 'items': <Object?>[]},
+                'meta': {'unpaid_count': 12, 'next_cursor': null},
+              }),
+            ),
+          );
+        final services = await pumpWithSound(
+          tester,
+          http,
+          size: size,
+          textScale: 1.6,
+        );
+        final search = find.byType(TextField).first;
+        final before = tester.getSize(search).width;
+
+        await receive(
+          tester,
+          services,
+          http,
+          inbox([for (var i = 0; i < 12; i++) 'b$i']),
+        );
+        await letNoticeGo(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('visits-button')), findsOneWidget);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        expect(
+          find.descendant(of: button, matching: find.textContaining('12')),
+          findsOneWidget,
+        );
+        // The search gives nothing up for it.
+        expect(tester.getSize(search).width, before);
       });
     }
   });

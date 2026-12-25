@@ -12,13 +12,26 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:pn_types/src/native/preferences_port.dart';
 import 'package:pn_types/src/native/push_messaging_port.dart';
 import 'package:pos/firebase_options.dart';
+import 'package:pos/native/preferences/active.dart';
+import 'package:pos/notifications/booking_push.dart';
 import 'package:pos/notifications/push_debug_log.dart';
+import 'package:pos/preferences/app_preferences.dart';
 
 const _channelId = 'finnesia_pos_notifications';
 const _channelName = 'Finnesia POS';
 const _channelDescription = 'Notifications from your Finnesia POS account.';
+
+// A channel of its own, because Android fixes the sound of a channel when it is created and lets
+// the cashier silence each one apart. The other keeps the id it was installed with.
+const _bookingChannelId = 'finnesia_pos_bookings';
+const _bookingChannelName = 'Booking online';
+const _bookingChannelDescription = 'New and changed online bookings.';
+
+/// `res/raw/booking_bell.wav`, kept in release builds by `res/raw/keep.xml`.
+const _bookingSound = RawResourceAndroidNotificationSound('booking_bell');
 
 /// Exposed for a regression test so notification UI never falls back to the square launcher icon.
 @visibleForTesting
@@ -34,6 +47,56 @@ const _androidNotificationDetails = NotificationDetails(
     priority: Priority.high,
   ),
 );
+const _androidBookingDetails = NotificationDetails(
+  android: AndroidNotificationDetails(
+    _bookingChannelId,
+    _bookingChannelName,
+    channelDescription: _bookingChannelDescription,
+    importance: Importance.high,
+    priority: Priority.high,
+    sound: _bookingSound,
+  ),
+);
+
+const _androidMutedBookingDetails = NotificationDetails(
+  android: AndroidNotificationDetails(
+    _bookingChannelId,
+    _bookingChannelName,
+    channelDescription: _bookingChannelDescription,
+    importance: Importance.high,
+    priority: Priority.high,
+    sound: _bookingSound,
+    silent: true,
+  ),
+);
+
+/// How a push of [type] (the server's `data.type`) is shown: a booking rings on its own channel,
+/// unless the cashier muted it in the Menu.
+@visibleForTesting
+NotificationDetails androidPushNotificationDetails(
+  String? type, {
+  BookingSound sound = BookingSound.audible,
+}) {
+  if (!isBookingPush(type)) return _androidNotificationDetails;
+  return switch (sound) {
+    BookingSound.audible => _androidBookingDetails,
+    BookingSound.muted => _androidMutedBookingDetails,
+  };
+}
+
+/// The cashier's choice, read on its own: the background isolate shares nothing with the app.
+@visibleForTesting
+Future<BookingSound> readBookingSound(PreferencesPort port) async {
+  final preference = bookingSoundPreference(port);
+  try {
+    await preference.load();
+  } on Object {
+    // A sound too many is better than a booking that is never shown.
+  }
+  final sound = preference.value;
+  preference.dispose();
+  return sound;
+}
 
 /// Receives FCM data while Android has the app backgrounded or terminated.
 ///
@@ -77,11 +140,17 @@ Future<void> firebasePushBackgroundMessageHandler(RemoteMessage message) async {
       logPushDebug('background notification skipped: display text unavailable');
       return;
     }
+    final type = _stringValue(message.data['type']);
     await notifications.show(
       id: (message.messageId?.hashCode ?? message.hashCode) & 0x7fffffff,
       title: title,
       body: body,
-      notificationDetails: _androidNotificationDetails,
+      notificationDetails: androidPushNotificationDetails(
+        type,
+        sound: isBookingPush(type)
+            ? await readBookingSound(preferences)
+            : BookingSound.audible,
+      ),
       payload: payload,
     );
     logPushDebug('background local notification displayed');

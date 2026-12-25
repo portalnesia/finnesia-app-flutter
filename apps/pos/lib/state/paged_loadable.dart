@@ -39,6 +39,9 @@ class PagedLoadable<T> extends ChangeNotifier with RequestGuard {
   LoadState<PagedItems<T>> _state = const Loading();
   String? _cursor;
 
+  /// How many pages the rows on screen came from.
+  int _pages = 1;
+
   LoadState<PagedItems<T>> get state => _state;
 
   void _set(LoadState<PagedItems<T>> next) {
@@ -69,6 +72,7 @@ class PagedLoadable<T> extends ChangeNotifier with RequestGuard {
       final page = await _fetch(null);
       if (!isCurrent(request)) return;
       _cursor = page.nextCursor;
+      _pages = 1;
       _set(Ready(PagedItems(items: page.items, hasMore: _cursor != null)));
     } on Object catch (error) {
       if (isCurrent(request)) _set(Failed(error));
@@ -97,10 +101,52 @@ class PagedLoadable<T> extends ChangeNotifier with RequestGuard {
       final page = await _fetch(null);
       if (!isCurrent(request)) return null;
       _cursor = page.nextCursor;
+      _pages = 1;
       _set(Ready(PagedItems(items: page.items, hasMore: _cursor != null)));
       return null;
     } on Object catch (error) {
       if (isCurrent(request)) _set(Ready(kept));
+      if (!isServerOrNetworkFailure(error)) rethrow;
+      return error;
+    }
+  }
+
+  /// Reads every page shown again in the background, and swaps them all at once: a list that was
+  /// scrolled past its first page keeps its length, and so its place, which [refresh] cuts short.
+  /// Answers why it failed (null when it worked), and leaves the rows on screen then.
+  ///
+  /// One request after another, since each page names the cursor of the next.
+  Future<Object?> refreshShown() async {
+    final shown = _state;
+    if (shown is! Ready<PagedItems<T>>) return refresh();
+    // A next page on its way is dropped with its request, so it is read here instead.
+    final wanted = _pages + (shown.data.loadingMore ? 1 : 0);
+    final request = startRequest();
+    _set(Ready(shown.data, refreshing: true));
+    try {
+      final items = <T>[];
+      String? cursor;
+      var pages = 0;
+      do {
+        final page = await _fetch(cursor);
+        if (!isCurrent(request)) return null;
+        items.addAll(page.items);
+        pages++;
+        // As in [loadMore]: a cursor that has not moved would be asked for again for ever.
+        cursor = page.nextCursor == cursor ? null : page.nextCursor;
+      } while (cursor != null && pages < wanted);
+      _cursor = cursor;
+      _pages = pages;
+      _set(Ready(PagedItems(items: items, hasMore: cursor != null)));
+      return null;
+    } on Object catch (error) {
+      if (isCurrent(request)) {
+        _set(
+          Ready(
+            PagedItems(items: shown.data.items, hasMore: shown.data.hasMore),
+          ),
+        );
+      }
       if (!isServerOrNetworkFailure(error)) rethrow;
       return error;
     }
@@ -134,6 +180,7 @@ class PagedLoadable<T> extends ChangeNotifier with RequestGuard {
       if (!isCurrent(request)) return;
       // A cursor that has not moved would be asked for again for ever.
       _cursor = page.nextCursor == asked ? null : page.nextCursor;
+      _pages++;
       _set(
         Ready(
           PagedItems(

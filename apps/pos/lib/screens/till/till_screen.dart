@@ -44,6 +44,7 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/status_strip.dart';
 import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/app/app_scope.dart';
+import 'package:pos/booking/booking_chime.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/checkout/checkout_service.dart';
 import 'package:pos/l10n/app_localizations.dart';
@@ -58,6 +59,7 @@ import 'package:pos/screens/payment/payment_screen.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
 import 'package:pn_types/src/company_feature.dart';
 import 'package:pos/screens/till/activity_picker_sheet.dart';
+import 'package:pos/screens/till/booking_inbox_sheet.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/held_orders_sheet.dart';
 import 'package:pos/screens/till/hold_dialogs.dart';
@@ -217,6 +219,7 @@ class _TillScreenState extends State<TillScreen> {
       copy: copy,
       loadFeatures: () => _companyFeatures(services.client),
       now: _deviceNow,
+      changes: services.visitsChanged,
     );
     _visits = visits;
     unawaited(visits.refresh());
@@ -331,6 +334,43 @@ class _TillScreenState extends State<TillScreen> {
     });
     // The shift gate parks the basket through this when the shift turns out to be gone.
     _cartParking = services.cartParking..attach(_parkCart);
+    _bookingChime = services.bookingChime?..addListener(_onBookingArrived);
+  }
+
+  BookingChime? _bookingChime;
+
+  /// Names what the sound was about, or stands in for it on a muted device. Over whatever screen
+  /// is in front: the cashier may be in the menu or taking a payment.
+  void _onBookingArrived() {
+    if (!mounted) return;
+    final arrived = _bookingChime!.arrived;
+    final l10n = L10n.of(context);
+    showTopNotice(
+      context,
+      message: arrived.length == 1
+          ? l10n.bookingArrived(
+              '${arrived.single.typeName}, ${bookingWhenText(arrived.single)}',
+            )
+          : l10n.bookingArrivedCount(arrived.length),
+      actionLabel: l10n.bookingArrivedView,
+      onAction: _openBookings,
+    );
+  }
+
+  bool _bookingsOpen = false;
+
+  /// Once: the notice of a new booking can be tapped while the list is already open.
+  Future<void> _openBookings() async {
+    if (!mounted || _bookingsOpen) return;
+    _bookingsOpen = true;
+    try {
+      await showBookingInboxSheet(
+        context,
+        inbox: AppScope.of(context).bookingInbox,
+      );
+    } finally {
+      _bookingsOpen = false;
+    }
   }
 
   CartParking? _cartParking;
@@ -387,6 +427,8 @@ class _TillScreenState extends State<TillScreen> {
       unawaited(services.receiptLogo.refresh());
       // Nor the visit count: a read that fails keeps what the button shows.
       unawaited(_visits?.refresh());
+      // Nor the online bookings, for the same reason.
+      services.refreshBookings();
       // The settings first, then the customers: a new default customer is the one read.
       final settings = _readPart(() async {
         final next = await PosApi.settingsGet(client);
@@ -657,6 +699,7 @@ class _TillScreenState extends State<TillScreen> {
     final refresh = _tillRefresh;
     if (refresh != null) scheduleMicrotask(() => refresh.detach(_refreshAll));
     _cartParking?.detach(_parkCart);
+    _bookingChime?.removeListener(_onBookingArrived);
     _copy?.close();
     _pricingSync?.dispose();
     _queueSync?.salesSent.removeListener(_onSalesSent);
@@ -1575,8 +1618,9 @@ class _TillScreenState extends State<TillScreen> {
 
     final access = _access!;
     final wide = context.windowClass != WindowClass.compact;
+    final bookings = services.bookingInbox;
     final catalogPane = ListenableBuilder(
-      listenable: Listenable.merge([access, services.productView]),
+      listenable: Listenable.merge([access, services.productView, bookings]),
       builder: (context, _) => CatalogPane(
         catalog: catalog,
         onPick: _add,
@@ -1584,11 +1628,26 @@ class _TillScreenState extends State<TillScreen> {
         serverBase: session?.baseUrl,
         pricing: cart.gridPricing,
         viewMode: services.productView.value,
-        stripAction: wide
+        // The bookings are here and not beside the search: with the visits and the held baskets
+        // there too, the search would have no room left to type in.
+        stripAction: wide && !bookings.enabled
             ? null
-            : _ViewModeSwitch(
-                viewMode: services.productView.value,
-                onPick: services.productView.select,
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  if (bookings.enabled)
+                    _BookingButton(
+                      waiting: bookings.waitingCount,
+                      iconOnly: !wide,
+                      onPressed: _openBookings,
+                    ),
+                  if (!wide)
+                    _ViewModeSwitch(
+                      viewMode: services.productView.value,
+                      onPick: services.productView.select,
+                    ),
+                ],
               ),
       ),
     );
@@ -1868,6 +1927,34 @@ class _HeaderButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The way into the online bookings, with how many wait for an answer.
+class _BookingButton extends StatelessWidget {
+  const _BookingButton({
+    required this.waiting,
+    required this.iconOnly,
+    required this.onPressed,
+  });
+
+  final int waiting;
+  final bool iconOnly;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return _HeaderButton(
+      key: const Key('booking-button'),
+      label: waiting == 0
+          ? l10n.bookingButton
+          : l10n.bookingButtonCount(waiting),
+      icon: Icons.edit_calendar_outlined,
+      iconOnly: iconOnly,
+      badge: waiting == 0 ? null : '$waiting',
+      onPressed: onPressed,
     );
   }
 }

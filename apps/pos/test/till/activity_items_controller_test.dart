@@ -7,6 +7,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_pos/src/pos_till_cache_fake.dart';
@@ -51,6 +52,7 @@ TransportResponse noSuchAddress([int status = 404]) => TransportResponse(
 
 ({ActivityItemsController controller, FakeApiTransport transport}) rig({
   TillCacheStore? store,
+  Listenable? changes,
 }) {
   final transport = FakeApiTransport();
   final client = ApiClient(transport: transport, language: () => 'id');
@@ -66,6 +68,7 @@ TransportResponse noSuchAddress([int status = 404]) => TransportResponse(
     loadFeatures: () => FeaturesApi.company.call(client),
     // Early morning: the day asked for is the device's, not UTC's.
     now: () => DateTime(2026, 12, 23, 0, 30),
+    changes: changes,
   );
   addTearDown(controller.dispose);
   return (controller: controller, transport: transport);
@@ -144,6 +147,27 @@ void main() {
       r.transport.requests.last.path,
       '/api/v1/pos/activity-items?outlet_id=out_1&date=2026-12-23&page_size=1',
     );
+  });
+
+  test('a change told by the server reads the count again', () async {
+    final changes = ValueNotifier(0);
+    addTearDown(changes.dispose);
+    final r = rig(changes: changes);
+
+    // Nothing is offered yet, so there is nothing to count.
+    changes.value++;
+    await pumpEventQueue();
+    expect(r.transport.requests, isEmpty);
+
+    r.transport
+      ..respond(features())
+      ..respond(page(unpaid: 1))
+      ..respond(page(unpaid: 2));
+    await r.controller.refresh();
+    changes.value++;
+    await pumpEventQueue();
+
+    expect(r.controller.unpaidCount, 2);
   });
 
   test('is off when the server answers that it is not enabled', () async {

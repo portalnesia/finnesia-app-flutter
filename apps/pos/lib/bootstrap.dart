@@ -29,9 +29,12 @@ import 'package:pn_types/src/native/print_queue_port.dart';
 import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/native/public_http_port.dart';
 import 'package:pn_types/src/native/push_messaging_port.dart';
+import 'package:pn_types/src/native/realtime_socket_port.dart';
 import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_types/src/session.dart';
+import 'package:pos/booking/booking_chime.dart';
+import 'package:pos/booking/booking_inbox_controller.dart';
 import 'package:pos/device/device_reset.dart';
 import 'package:pos/http/pos_transport.dart';
 import 'package:pos/login/login_controller.dart';
@@ -39,11 +42,13 @@ import 'package:pos/login/native_login.dart';
 import 'package:pos/native/menu_options/menu_options_cache.dart';
 import 'package:pos/notifications/push_lifecycle_controller.dart';
 import 'package:pos/native/scanner/scanner_port.dart';
+import 'package:pos/native/sound/sound_port.dart';
 import 'package:pos/pairing/pairing.dart';
 import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
 import 'package:pos/printer/receipt_logo.dart';
+import 'package:pos/realtime/realtime_feed.dart';
 import 'package:pos/session/profile.dart';
 import 'package:pos/session/session_holder.dart';
 import 'package:pos/till/cart_parking.dart';
@@ -80,17 +85,38 @@ class AppServices extends ChangeNotifier {
     this.serialWarningStore,
     this.tillCacheStore,
     this.menuOptionsCacheStore,
-  }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? ''),
-       pushController = pushMessaging == null
-           ? null
-           : PushLifecycleController(
-               client: client,
-               messaging: pushMessaging,
-               session: session,
-               store: loginDeps.store,
-               deviceInfo: deviceInfo,
-               locale: () => language.value.name,
-             ) {
+    RealtimeSocketPort? realtimeSocket,
+    SoundPort? sound,
+    BookingChimeSettings? chimeSettings,
+  }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? '') {
+    pushController = pushMessaging == null
+        ? null
+        : PushLifecycleController(
+            client: client,
+            messaging: pushMessaging,
+            session: session,
+            store: loginDeps.store,
+            deviceInfo: deviceInfo,
+            locale: () => language.value.name,
+            onBookingPush: _readBookings,
+          );
+    bookingChime = sound == null || chimeSettings == null
+        ? null
+        : BookingChime(
+            inbox: bookingInbox,
+            sound: sound,
+            settings: chimeSettings,
+            companyId: () => session.current?.companyId ?? '',
+          );
+    _realtime = realtimeSocket == null
+        ? null
+        : RealtimeFeed(
+            client: client,
+            session: session,
+            socket: realtimeSocket,
+            onBookingsChanged: _readBookings,
+            onVisitsChanged: () => visitsChanged.value++,
+          );
     queueSync = QueueSync(
       client: client,
       queue: this.pendingSaleStore,
@@ -118,6 +144,7 @@ class AppServices extends ChangeNotifier {
         activeShift.value = null;
         shiftLeaveReminder.value = null;
         shiftKeptAt.value = null;
+        bookingInbox.clear();
       }
       _setAccountMode(
         next == null || _analyticsSignedOut ? null : next.branding?.accountMode,
@@ -266,7 +293,32 @@ class AppServices extends ChangeNotifier {
   final AnalyticsPort analytics;
 
   /// Optional FCM lifecycle for platforms that provide push messaging.
-  final PushLifecycleController? pushController;
+  late final PushLifecycleController? pushController;
+
+  /// The online bookings of the outlet's branch, for the till's panel. Empty until something reads
+  /// it: the realtime socket ([startRealtime]) or a push.
+  late final bookingInbox = BookingInboxController(
+    api: client,
+    outletId: () {
+      final current = session.current;
+      final signedIn = current != null && current.sessionToken.isNotEmpty;
+      return signedIn ? current.outletId : '';
+    },
+  );
+
+  /// Rings once for each group of new bookings in [bookingInbox]. Null: the app has no sound to
+  /// play them with, which is what a test that boots it without one wants.
+  late final BookingChime? bookingChime;
+
+  /// Counts the times the outlet's visits may have changed on the server. The till's visit count
+  /// reads again when it moves.
+  final visitsChanged = ValueNotifier<int>(0);
+
+  /// The server's own word that something changed. Null: nobody says so, and the till reads only
+  /// when it refreshes, which is what a test that boots the app without a socket wants.
+  late final RealtimeFeed? _realtime;
+
+  void _readBookings() => unawaited(bookingInbox.refresh());
 
   /// Every call to the tenant's API goes through this: the host and the bearer come from
   /// [session] on each request (`PosTransport`), never from the caller.
@@ -355,11 +407,15 @@ class AppServices extends ChangeNotifier {
 
   @override
   void dispose() {
+    _realtime?.dispose();
     _unsubscribe();
     _linkSubscription?.cancel();
     login.dispose();
     queueSync.dispose();
     pushController?.dispose();
+    bookingChime?.dispose();
+    bookingInbox.dispose();
+    visitsChanged.dispose();
     shiftClosed.dispose();
     activeShift.dispose();
     shiftLeaveReminder.dispose();
@@ -464,6 +520,19 @@ class AppServices extends ChangeNotifier {
   /// the same waiting state and the same Batal button.
   Future<void> resumeLogin() => login.resume();
 
+  /// Opens the realtime socket whenever a cashier is signed in, from now on.
+  void startRealtime() => _realtime?.start();
+
+  /// The till's refresh button: the bookings are read with everything else, for a till whose socket
+  /// cannot connect. Does nothing without a socket, like the rest of the feed.
+  void refreshBookings() {
+    if (_realtime != null) _readBookings();
+  }
+
+  /// The app went behind another one. The socket closes: from here the push notification is what
+  /// rings for a booking, and the two must not both do it.
+  void onBackground() => _realtime?.pause();
+
   /// Tells a running login that the app is back in the foreground, so it polls now instead of
   /// waiting out the interval it is in.
   ///
@@ -479,7 +548,10 @@ class AppServices extends ChangeNotifier {
   /// the last refresh that read everything: products, promotions and customers changed on the
   /// web reach a till that was left in the background. Not awaited: the till keeps working while
   /// it runs.
+  ///
+  /// The bookings and the visit count are read every time: they change while the app is behind.
   void onForeground() {
+    _realtime?.resume();
     login.pollNow();
     queueSync.sync();
     unawaited(tillRefresh.refreshIfStale());
@@ -556,6 +628,9 @@ Future<BootResult> bootstrap({
   SerialWarningStore? serialWarningStore,
   TillCacheStore? tillCacheStore,
   MenuOptionsCacheStore? menuOptionsCacheStore,
+  RealtimeSocketPort? realtimeSocket,
+  SoundPort? sound,
+  BookingChimeSettings? chimeSettings,
   Future<void> Function() delay = _pollEvery2Seconds,
   Duration pollTimeout = _pollFor,
   DateTime Function() now = DateTime.now,
@@ -620,6 +695,9 @@ Future<BootResult> bootstrap({
       serialWarningStore: serialWarningStore,
       tillCacheStore: tillCacheStore,
       menuOptionsCacheStore: menuOptionsCacheStore,
+      realtimeSocket: realtimeSocket,
+      sound: sound,
+      chimeSettings: chimeSettings,
     ),
   );
 }

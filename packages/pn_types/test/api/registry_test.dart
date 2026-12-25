@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoint.dart';
+import 'package:pn_types/src/api/endpoints/activity.dart';
 import 'package:pn_types/src/api/endpoints/auth.dart';
 import 'package:pn_types/src/api/endpoints/features.dart';
 import 'package:pn_types/src/api/endpoints/forms.dart';
@@ -17,6 +18,7 @@ import 'package:pn_types/src/api/endpoints/notification.dart';
 import 'package:pn_types/src/api/endpoints/push_token.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/endpoints/products.dart';
+import 'package:pn_types/src/api/endpoints/realtime.dart';
 import 'package:pn_types/src/api/endpoints/team.dart';
 import 'package:pn_types/src/api/endpoints/tenant.dart';
 import 'package:pn_types/src/api/http_method.dart';
@@ -107,6 +109,18 @@ Row writeP(
   path: path.replaceAll(':id', id),
   actualMethod: e.method,
   actualPath: e.buildPath((id: id)),
+);
+
+Row activityItemWrite(
+  String key,
+  String path,
+  WriteEndpointP<ActivityItemRef, Object?, Object?> e,
+) => (
+  key: key,
+  method: HttpMethod.post,
+  path: path.replaceAll(':typeId', 'TYPE').replaceAll(':id', id),
+  actualMethod: e.method,
+  actualPath: e.buildPath((typeId: 'TYPE', id: id)),
 );
 
 TransportResponse answer(String body) => TransportResponse(
@@ -310,11 +324,28 @@ void main() {
       '/api/v1/push-tokens/unregister',
       PushTokenApi.unregister,
     ),
+    read('pos.bookingInbox', '/api/v1/pos/booking-inbox', PosApi.bookingInbox),
+    write(
+      'realtime.ticket',
+      HttpMethod.post,
+      '/api/v1/realtime/ticket',
+      RealtimeApi.ticket,
+    ),
+    activityItemWrite(
+      'activity.items.confirm',
+      '/api/v1/activity-schedule/schedule/:typeId/items/:id/confirm',
+      ActivityApi.confirm,
+    ),
+    activityItemWrite(
+      'activity.items.reject',
+      '/api/v1/activity-schedule/schedule/:typeId/items/:id/reject',
+      ActivityApi.reject,
+    ),
   ];
 
   group('the registry table', () {
-    test('has the 46 endpoints the POS uses', () {
-      expect(rows, hasLength(46));
+    test('has the 50 endpoints the POS uses', () {
+      expect(rows, hasLength(50));
     });
 
     test(
@@ -424,6 +455,33 @@ void main() {
         });
       },
     );
+
+    test(
+      'answering a booking sends nothing but the reason to refuse',
+      () async {
+        const item = (typeId: 't 1', id: 'i1');
+        final yes = makeClient('{"data":{}}');
+        await ActivityApi.confirm(yes.client, item, null);
+        final no = makeClient('{"data":{}}');
+        await ActivityApi.reject(no.client, item, 'Penuh');
+
+        expect(
+          yes.transport.requests.single.path,
+          '/api/v1/activity-schedule/schedule/t%201/items/i1/confirm',
+        );
+        expect(yes.transport.requests.single.body, isNull);
+        expect(jsonDecode(no.transport.requests.single.body!), {
+          'reason': 'Penuh',
+        });
+      },
+    );
+
+    test('the realtime ticket comes back as the ticket alone', () async {
+      final t = makeClient('{"data":{"ticket":"tkt","expires_in":30}}');
+
+      expect(await RealtimeApi.ticket(t.client, null), 'tkt');
+      expect(t.transport.requests.single.body, isNull);
+    });
 
     test('the POS settings come back as POSPreferences', () async {
       final t = makeClient(

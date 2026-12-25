@@ -3033,4 +3033,146 @@ class L10nId extends L10n {
   String addonDiscountEdit(String label, String name) {
     return '$label untuk $name';
   }
+
+  @override
+  String get bookingButton => 'Booking';
+
+  @override
+  String bookingButtonCount(int count) {
+    return 'Booking ($count)';
+  }
+
+  @override
+  String get bookingInboxTitle => 'Booking masuk';
+
+  @override
+  String bookingWaitingSection(int count) {
+    return 'Menunggu jawaban ($count)';
+  }
+
+  @override
+  String get bookingConfirmedSection => 'Baru terkonfirmasi otomatis';
+
+  @override
+  String get bookingEmpty => 'Belum ada booking baru';
+
+  @override
+  String get bookingEmptyDesc =>
+      'Booking online yang masuk akan muncul di sini.';
+
+  @override
+  String bookingMoreWaiting(int count) {
+    return 'Masih ada $count booking lain yang menunggu. Jawab yang tampil dulu, sisanya akan menyusul muncul.';
+  }
+
+  @override
+  String get bookingViewOnly =>
+      'Akun Anda hanya bisa melihat booking ini. Untuk mengonfirmasi atau menolaknya, minta rekan yang berhak.';
+
+  @override
+  String get bookingOverdue => 'Jamnya sudah lewat, belum dijawab';
+
+  @override
+  String bookingStaff(String name) {
+    return 'Petugas: $name';
+  }
+
+  @override
+  String bookingStaffAssigned(String name) {
+    return 'Petugas: $name (dipilihkan sistem)';
+  }
+
+  @override
+  String bookingNote(String note) {
+    return 'Catatan: $note';
+  }
+
+  @override
+  String get bookingConfirm => 'Konfirmasi';
+
+  @override
+  String get bookingReject => 'Tolak';
+
+  @override
+  String bookingConfirmed(String name) {
+    return 'Booking $name dikonfirmasi.';
+  }
+
+  @override
+  String bookingRejected(String name) {
+    return 'Booking $name ditolak.';
+  }
+
+  @override
+  String get bookingAnswerNoReply =>
+      'Server belum menjawab, jadi hasilnya belum pasti. Periksa koneksi, lalu lihat lagi apakah booking ini masih menunggu.';
+
+  @override
+  String bookingRejectTitle(String name) {
+    return 'Tolak booking $name';
+  }
+
+  @override
+  String get bookingRejectDesc =>
+      'Booking yang ditolak menjadi dibatalkan. Alasannya tersimpan di jadwal dan tidak dikirim ke pelanggan.';
+
+  @override
+  String get bookingRejectReason => 'Alasan (wajib)';
+
+  @override
+  String get bookingRejectReasonHint => 'misal: jadwal petugas penuh';
+
+  @override
+  String get bookingRejectReasonRequired => 'Tulis alasan menolak booking ini.';
+
+  @override
+  String bookingArrived(String detail) {
+    return 'Booking baru: $detail';
+  }
+
+  @override
+  String bookingArrivedCount(int count) {
+    return '$count booking baru masuk';
+  }
+
+  @override
+  String get bookingArrivedView => 'Lihat';
+
+  @override
+  String get bookingSoundTitle => 'Nada booking masuk';
+
+  @override
+  String get bookingSoundHelp =>
+      'Berbunyi sekali untuk setiap booking baru di perangkat ini.';
+
+  @override
+  String get bookingSoundTone => 'Pilihan nada';
+
+  @override
+  String get bookingSoundToneBell => 'Lonceng';
+
+  @override
+  String get bookingSoundToneMarimba => 'Marimba';
+
+  @override
+  String get bookingSoundToneSoft => 'Lembut';
+
+  @override
+  String get bookingSoundVolume => 'Volume';
+
+  @override
+  String get bookingSoundVolumeLow => 'Pelan';
+
+  @override
+  String get bookingSoundVolumeMedium => 'Sedang';
+
+  @override
+  String get bookingSoundVolumeHigh => 'Keras';
+
+  @override
+  String get bookingSoundTry => 'Coba nada';
+
+  @override
+  String get bookingSoundFailed =>
+      'Nada tidak bisa diputar. Periksa pengeras suara perangkat ini, lalu coba lagi.';
 }

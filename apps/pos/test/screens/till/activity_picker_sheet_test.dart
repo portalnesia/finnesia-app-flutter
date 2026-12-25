@@ -72,6 +72,7 @@ Future<Opened> open(
   Size size = const Size(1280, 800),
   double textScale = 1,
   bool settle = true,
+  Listenable? changes,
 }) async {
   await tester.useSize(size);
   final client = ApiClient(transport: transport, language: () => 'id');
@@ -81,6 +82,7 @@ Future<Opened> open(
     copy: null,
     loadFeatures: () => FeaturesApi.company.call(client),
     now: () => DateTime(2026, 12, 23, 10),
+    changes: changes,
   );
   addTearDown(controller.dispose);
   final opened = Opened(transport);
@@ -268,6 +270,120 @@ void main() {
     transport.release(page([item('a')]));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('activity-a')), findsOneWidget);
+  });
+
+  group('while it is open', () {
+    late ValueNotifier<int> changes;
+
+    setUp(() {
+      changes = ValueNotifier(0);
+      addTearDown(changes.dispose);
+    });
+
+    testWidgets('a change is read in behind the list, which stays', (
+      tester,
+    ) async {
+      final transport = FakeApiTransport()..respond(page([item('a')]));
+      await open(tester, transport, changes: changes);
+
+      transport.hold();
+      changes.value++;
+      await tester.pump();
+      expect(find.byKey(const Key('activity-a')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      transport.release(page([item('b', customer: 'Sari'), item('a')]));
+      await tester.pumpAndSettle();
+
+      expect(transport.requests, hasLength(2));
+      expect(find.byKey(const Key('activity-b')), findsOneWidget);
+      expect(find.byKey(const Key('activity-a')), findsOneWidget);
+    });
+
+    testWidgets('keeps the search and the day', (tester) async {
+      final transport = FakeApiTransport()
+        ..respond(page([item('a')]))
+        ..respond(page([item('b', customer: 'Sari')]))
+        ..respond(page([item('c', customer: 'Sari Dewi')]));
+      await open(tester, transport, changes: changes);
+      await tester.enterText(find.byKey(const Key('activity-search')), 'sar');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      final searched = transport.requests.last.path;
+
+      changes.value++;
+      await tester.pumpAndSettle();
+
+      expect(transport.requests, hasLength(3));
+      expect(transport.requests.last.path, searched);
+      expect(find.text('sar'), findsOneWidget);
+      expect(find.byKey(const Key('activity-c')), findsOneWidget);
+    });
+
+    testWidgets('keeps the place in a list of more than one page', (
+      tester,
+    ) async {
+      List<Map<String, Object?>> rows(int from, int to) => [
+        for (var i = from; i < to; i++) item('v$i'),
+      ];
+      final transport = FakeApiTransport()
+        ..respond(page(rows(0, 20), next: 'cur_2'))
+        ..respond(page(rows(20, 40)))
+        ..respond(page(rows(0, 20), next: 'cur_2'))
+        ..respond(page([...rows(20, 39), item('v39', status: 'done')]));
+      await open(tester, transport, changes: changes);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('activity-v39')),
+        400,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      final place = tester.getTopLeft(find.byKey(const Key('activity-v39')));
+
+      changes.value++;
+      await tester.pumpAndSettle();
+
+      expect(transport.requests, hasLength(4));
+      expect(tester.getTopLeft(find.byKey(const Key('activity-v39'))), place);
+      expect(find.text(l10n.visitStatusDone), findsOneWidget);
+    });
+
+    testWidgets('a read that fails leaves the list as it was', (tester) async {
+      final transport = FakeApiTransport()
+        ..respond(page([item('a')]))
+        ..fail(TransportException('offline'));
+      await open(tester, transport, changes: changes);
+
+      changes.value++;
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('activity-a')), findsOneWidget);
+      expect(find.text(l10n.visitsLoadFailed), findsNothing);
+    });
+
+    testWidgets('a list that could not be read is tried again', (tester) async {
+      final transport = FakeApiTransport()
+        ..fail(TransportException('offline'))
+        ..respond(page([item('a')]));
+      await open(tester, transport, changes: changes);
+
+      changes.value++;
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('activity-a')), findsOneWidget);
+    });
+
+    testWidgets('nothing is read once it is closed', (tester) async {
+      final transport = FakeApiTransport()..respond(page([item('a')]));
+      await open(tester, transport, changes: changes);
+      await tester.tap(find.byTooltip(l10n.commonClose));
+      await tester.pumpAndSettle();
+
+      changes.value++;
+      await tester.pumpAndSettle();
+
+      expect(transport.requests, hasLength(1));
+    });
   });
 
   for (final size in const [Size(360, 800), Size(800, 1280), Size(1280, 800)]) {

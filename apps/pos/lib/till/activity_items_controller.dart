@@ -37,7 +37,10 @@ class ActivityItemsController extends ChangeNotifier {
     required this.copy,
     required this.loadFeatures,
     required this.now,
-  });
+    this.changes,
+  }) {
+    changes?.addListener(_onChanged);
+  }
 
   final ApiClient api;
   final String outletId;
@@ -48,6 +51,10 @@ class ActivityItemsController extends ChangeNotifier {
 
   /// The device's clock: the day listed is the one the cashier is living in.
   final DateTime Function() now;
+
+  /// Notifies when the server said the outlet's visits changed (`AppServices.visitsChanged`): the
+  /// count is read again. Null: only the till's own refreshes read it.
+  final Listenable? changes;
 
   /// How a picked visit goes on the till's cart; the till sets it. Null: a visit is only named on
   /// the sale.
@@ -113,6 +120,8 @@ class ActivityItemsController extends ChangeNotifier {
     await _count();
   }
 
+  void _onChanged() => unawaited(refreshCount());
+
   Future<void> _count() async {
     if (outletId.isEmpty) return;
     try {
@@ -175,6 +184,7 @@ class ActivityItemsController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    changes?.removeListener(_onChanged);
     super.dispose();
   }
 }

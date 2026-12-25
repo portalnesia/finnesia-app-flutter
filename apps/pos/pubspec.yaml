@@ -67,6 +67,12 @@ dependencies:
   # Shorebird patch, which never changes the installed app's versionCode at all. Cannot
   # be exercised locally: Play Core requires the app to be installed through Play.
   in_app_update: ^5.0.0
+  # The chime of a new online booking (`lib/native/sound/`). One verified publisher maintains the
+  # Android and the Windows side of it, so neither needs a second community package.
+  audioplayers: ^6.8.1
+  # The realtime socket (`lib/native/realtime/`). It was already in the lock through other
+  # packages. Dart only: nothing native is added.
+  web_socket_channel: ^3.0.3
   pdf: ^3.13.0
   printing: ^5.15.1
 dev_dependencies:
@@ -78,6 +84,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   freezed: ^4.0.1
   url_launcher_platform_interface: ^2.3.2
+  audioplayers_platform_interface: ^7.2.0
   plugin_platform_interface: ^2.1.8
   flutter_secure_storage_platform_interface: ^2.1.1
   shared_preferences_platform_interface: ^2.4.2
@@ -95,6 +102,7 @@ flutter:
 
   assets:
     - assets/logo/finnesia.png
+    - assets/chimes/
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf
     - assets/fonts/NotoSansMono-Regular.ttf

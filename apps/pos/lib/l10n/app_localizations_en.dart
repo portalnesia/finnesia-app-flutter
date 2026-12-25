@@ -3058,4 +3058,153 @@ class L10nEn extends L10n {
   String addonDiscountEdit(String label, String name) {
     return '$label for $name';
   }
+
+  @override
+  String get bookingButton => 'Bookings';
+
+  @override
+  String bookingButtonCount(int count) {
+    return 'Bookings ($count)';
+  }
+
+  @override
+  String get bookingInboxTitle => 'Incoming bookings';
+
+  @override
+  String bookingWaitingSection(int count) {
+    return 'Waiting for an answer ($count)';
+  }
+
+  @override
+  String get bookingConfirmedSection => 'Just confirmed automatically';
+
+  @override
+  String get bookingEmpty => 'No new bookings';
+
+  @override
+  String get bookingEmptyDesc =>
+      'Online bookings show up here as they come in.';
+
+  @override
+  String bookingMoreWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more bookings are',
+      one: '1 more booking is',
+    );
+    return '$_temp0 waiting. Answer the ones shown first and the rest will appear.';
+  }
+
+  @override
+  String get bookingViewOnly =>
+      'Your account can only view these bookings. Ask a colleague with the right to confirm or reject them.';
+
+  @override
+  String get bookingOverdue => 'The time has passed without an answer';
+
+  @override
+  String bookingStaff(String name) {
+    return 'Staff: $name';
+  }
+
+  @override
+  String bookingStaffAssigned(String name) {
+    return 'Staff: $name (picked by the system)';
+  }
+
+  @override
+  String bookingNote(String note) {
+    return 'Note: $note';
+  }
+
+  @override
+  String get bookingConfirm => 'Confirm';
+
+  @override
+  String get bookingReject => 'Reject';
+
+  @override
+  String bookingConfirmed(String name) {
+    return 'Booking of $name confirmed.';
+  }
+
+  @override
+  String bookingRejected(String name) {
+    return 'Booking of $name rejected.';
+  }
+
+  @override
+  String get bookingAnswerNoReply =>
+      'The server has not answered, so the result is not certain. Check the connection, then see whether this booking is still waiting.';
+
+  @override
+  String bookingRejectTitle(String name) {
+    return 'Reject the booking of $name';
+  }
+
+  @override
+  String get bookingRejectDesc =>
+      'A rejected booking becomes cancelled. The reason stays on the schedule and is not sent to the customer.';
+
+  @override
+  String get bookingRejectReason => 'Reason (required)';
+
+  @override
+  String get bookingRejectReasonHint => 'e.g. the staff is fully booked';
+
+  @override
+  String get bookingRejectReasonRequired =>
+      'Write why this booking is rejected.';
+
+  @override
+  String bookingArrived(String detail) {
+    return 'New booking: $detail';
+  }
+
+  @override
+  String bookingArrivedCount(int count) {
+    return '$count new bookings came in';
+  }
+
+  @override
+  String get bookingArrivedView => 'View';
+
+  @override
+  String get bookingSoundTitle => 'Sound for incoming bookings';
+
+  @override
+  String get bookingSoundHelp =>
+      'Plays once for each new booking on this device.';
+
+  @override
+  String get bookingSoundTone => 'Sound';
+
+  @override
+  String get bookingSoundToneBell => 'Bell';
+
+  @override
+  String get bookingSoundToneMarimba => 'Marimba';
+
+  @override
+  String get bookingSoundToneSoft => 'Soft';
+
+  @override
+  String get bookingSoundVolume => 'Volume';
+
+  @override
+  String get bookingSoundVolumeLow => 'Low';
+
+  @override
+  String get bookingSoundVolumeMedium => 'Medium';
+
+  @override
+  String get bookingSoundVolumeHigh => 'High';
+
+  @override
+  String get bookingSoundTry => 'Try the sound';
+
+  @override
+  String get bookingSoundFailed =>
+      'The sound could not be played. Check this device\'s speaker, then try again.';
 }

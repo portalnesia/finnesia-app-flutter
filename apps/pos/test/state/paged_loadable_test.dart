@@ -394,6 +394,124 @@ void main() {
     });
   });
 
+  group('refreshing what is shown', () {
+    /// Two pages on screen, and a third one named.
+    Future<PagedLoadable<String>> twoPages(PagedFetch fetch) async {
+      final l = await firstPage(fetch);
+      final more = l.loadMore();
+      fetch.page(['c'], next: 'c2', call: 1);
+      await more;
+      return l;
+    }
+
+    test('reads as many pages as are shown, and swaps them at once', () async {
+      final fetch = PagedFetch();
+      final l = await twoPages(fetch);
+      final shown = <List<String>>[];
+      l.addListener(() => shown.add(itemsOf(l).items));
+
+      final refreshing = l.refreshShown();
+      fetch.page(['n', 'a'], next: 'd1', call: 2);
+      await pumpEventQueue();
+      fetch.page(['b', 'c'], next: 'd2', call: 3);
+
+      expect(await refreshing, isNull);
+      expect(fetch.cursors.skip(2), [null, 'd1']);
+      expect(shown, everyElement(hasLength(greaterThanOrEqualTo(3))));
+      expect(itemsOf(l).items, ['n', 'a', 'b', 'c']);
+      expect(itemsOf(l).hasMore, isTrue);
+
+      unawaited(l.loadMore());
+      expect(fetch.cursors.last, 'd2');
+    });
+
+    test('stops where the list now ends', () async {
+      final fetch = PagedFetch();
+      final l = await twoPages(fetch);
+
+      final refreshing = l.refreshShown();
+      fetch.page(['a'], call: 2);
+      await refreshing;
+
+      expect(fetch.calls, 3);
+      expect(itemsOf(l).items, ['a']);
+      expect(itemsOf(l).hasMore, isFalse);
+    });
+
+    test('brings the next page that was on its way with it', () async {
+      final fetch = PagedFetch();
+      final l = await firstPage(fetch);
+      unawaited(l.loadMore());
+
+      final refreshing = l.refreshShown();
+      expect(itemsOf(l).loadingMore, isTrue);
+      fetch.page(['a', 'b'], next: 'd1', call: 2);
+      await pumpEventQueue();
+      fetch.page(['c'], call: 3);
+      await refreshing;
+      fetch.page(['old'], call: 1);
+      await pumpEventQueue();
+
+      expect(itemsOf(l).items, ['a', 'b', 'c']);
+      expect(itemsOf(l).loadingMore, isFalse);
+    });
+
+    test('a page that fails leaves every row, and the list can grow', () async {
+      final fetch = PagedFetch();
+      final l = await twoPages(fetch);
+      final failure = TransportException('offline');
+
+      final refreshing = l.refreshShown();
+      fetch.page(['n'], next: 'd1', call: 2);
+      await pumpEventQueue();
+      fetch.fail(failure, call: 3);
+
+      expect(await refreshing, same(failure));
+      expect(itemsOf(l).items, ['a', 'b', 'c']);
+      unawaited(l.loadMore());
+      expect(fetch.cursors.last, 'c2');
+    });
+
+    test('gives way to a load that starts meanwhile', () async {
+      final fetch = PagedFetch();
+      final l = await twoPages(fetch);
+
+      final refreshing = l.refreshShown();
+      final loading = l.load();
+      fetch.page(['late'], next: 'd1', call: 2);
+      fetch.page(['found'], call: 3);
+      await Future.wait([refreshing, loading]);
+
+      expect(fetch.calls, 4);
+      expect(itemsOf(l).items, ['found']);
+    });
+
+    test('a list started over counts its pages from one again', () async {
+      final fetch = PagedFetch();
+      final l = await twoPages(fetch);
+      final loading = l.load();
+      fetch.page(['x'], next: 'e1', call: 2);
+      await loading;
+
+      final refreshing = l.refreshShown();
+      fetch.page(['y'], next: 'e1', call: 3);
+      await refreshing;
+
+      expect(fetch.calls, 4);
+    });
+
+    test('with nothing on screen yet, loads', () async {
+      final fetch = PagedFetch();
+      final l = over(fetch);
+
+      final refreshing = l.refreshShown();
+      fetch.page(['a']);
+      await refreshing;
+
+      expect(itemsOf(l).items, ['a']);
+    });
+  });
+
   group('seeding', () {
     test(
       'shows the copy, with no next page, while the first answer is out',

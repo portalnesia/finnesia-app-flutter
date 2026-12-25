@@ -280,6 +280,7 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
       await result.services.resumeLogin();
       await result.services.refreshIfExpiring();
       result.services.queueSync.start();
+      result.services.startRealtime();
       // As at launch (`_run`): this is the app coming up again, for a new pairing.
       unawaited(result.services.refreshProfile());
     } finally {
@@ -306,8 +307,12 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
   /// services are what own it (`plan/ui/findings.md` F29).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
     final result = _result;
+    // Android only: a minimised window on Windows is `hidden`, and its till keeps listening.
+    if (state == AppLifecycleState.paused && result is BootReady) {
+      result.services.onBackground();
+    }
+    if (state != AppLifecycleState.resumed) return;
     if (result is BootReady) {
       result.services.onForeground();
       final pushController = result.services.pushController;
@@ -338,6 +343,8 @@ class _PosAppState extends State<PosApp> with WidgetsBindingObserver {
     // D-Q8: coming up is also a moment to try the offline queue, and starts the periodic pass
     // that keeps trying every interval for the rest of the app's life.
     result.services.queueSync.start();
+    // After the refresh for the same reason as the profile below: on a live token.
+    result.services.startRealtime();
     // The profile the session holds may be an id and nothing else (what the login poll hands
     // over) or simply old, so the header would show a letter where a name and a photo belong.
     // Read again at every launch, after the refresh so it goes out on a live token. Not awaited:

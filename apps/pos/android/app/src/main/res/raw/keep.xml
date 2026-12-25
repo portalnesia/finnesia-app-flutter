@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The booking notification channel names its sound from Dart
+     (`lib/native/push_messaging/android_firebase_push_messaging.dart`), where the resource shrinker
+     of a release build cannot see it: without this the file is dropped and the channel is silent. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/booking_bell" />

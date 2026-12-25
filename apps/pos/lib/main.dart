@@ -9,6 +9,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pos/app/pos_app.dart';
+import 'package:pos/booking/booking_chime.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/firebase_options.dart';
 import 'package:pos/native/analytics/active.dart';
@@ -27,8 +28,10 @@ import 'package:pos/native/preferences/active.dart';
 import 'package:pos/native/printer/active.dart';
 import 'package:pos/native/push_messaging/active.dart';
 import 'package:pos/native/queue/active.dart';
+import 'package:pos/native/realtime/active.dart';
 import 'package:pos/native/scanner/active.dart';
 import 'package:pos/native/serial/active.dart';
+import 'package:pos/native/sound/active.dart';
 import 'package:pos/native/store/active.dart';
 import 'package:pos/native/till_cache/active.dart';
 import 'package:pos/native/updater/active.dart';
@@ -73,9 +76,15 @@ Future<void> main() async {
   final language = languagePreference(preferences);
   final theme = themePreference(preferences);
   final productView = productViewPreference(preferences);
+  final chimeSettings = BookingChimeSettings(preferences);
   // Before the first frame, so the boot screen is already in the cashier's language and theme.
   // Neither load throws: a storage that cannot be read leaves the defaults.
-  await Future.wait([language.load(), theme.load(), productView.load()]);
+  await Future.wait([
+    language.load(),
+    theme.load(),
+    productView.load(),
+    chimeSettings.load(),
+  ]);
 
   runApp(
     PosApp(
@@ -102,6 +111,9 @@ Future<void> main() async {
         theme: theme,
         productView: productView,
         pushMessaging: pushMessaging,
+        realtimeSocket: realtimeSocket,
+        sound: sound,
+        chimeSettings: chimeSettings,
       ),
       language: language,
       theme: theme,

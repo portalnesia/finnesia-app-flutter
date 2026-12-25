@@ -39,7 +39,8 @@ ActivityItemForSale visitForSale(POSActivityItem item) =>
 typedef PickedVisit = ({POSActivityItem item, POSActivityItemCharges? charges});
 
 /// Today's visits of the outlet, to bill the sale to one (`pos-visits-dialog.tsx`). Each opening
-/// reads again: another till may have billed a visit since.
+/// reads again: another till may have billed a visit since. While it is open the list follows the
+/// changes the server tells of, behind the rows on screen.
 ///
 /// Answers the tapped visit, or null when the sheet was closed. A visit that is already paid can
 /// still be chosen. One with charges is read before the sheet closes: a read that fails leaves the
@@ -136,8 +137,12 @@ class _ActivityPickerBodyState extends State<_ActivityPickerBody> {
   @override
   void initState() {
     super.initState();
+    widget.controller.changes?.addListener(_onChanged);
     unawaited(_items.load());
   }
+
+  /// A read that fails says nothing: nobody asked for it, and the rows on screen stay.
+  void _onChanged() => unawaited(_items.refreshShown());
 
   Future<void> _pick(POSActivityItem item) async {
     if (_readingId != null) return;
@@ -180,6 +185,7 @@ class _ActivityPickerBodyState extends State<_ActivityPickerBody> {
   @override
   void dispose() {
     _timer?.cancel();
+    widget.controller.changes?.removeListener(_onChanged);
     _items.dispose();
     super.dispose();
   }

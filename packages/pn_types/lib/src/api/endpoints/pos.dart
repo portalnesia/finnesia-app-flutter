@@ -6,6 +6,7 @@
  */
 
 import '../../addon.dart';
+import '../../booking.dart';
 import '../../forms.dart';
 import '../../master_data.dart';
 import '../../pos.dart';
@@ -185,6 +186,13 @@ abstract final class PosApi {
   static final activityItem = ReadEndpointP<ById, POSActivityItemCharges>(
     (p) => '/api/v1/pos/activity-items/${Uri.encodeComponent(p.id)}',
     parseObject(POSActivityItemCharges.fromJson),
+  );
+
+  // The online bookings of the outlet's branch (`?outlet_id=`), under the cashier permission only.
+  // Not behind the add-on gate: an off add-on answers `enabled: false`.
+  static final bookingInbox = ReadEndpoint<BookingInbox>(
+    '/api/v1/pos/booking-inbox',
+    parseObject(BookingInbox.fromJson),
   );
 
   // What the till keeps to price offline, per outlet (`?outlet_id=`): the promotions that may

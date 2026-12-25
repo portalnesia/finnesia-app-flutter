@@ -1959,5 +1959,120 @@
         "type": "String"
       }
     }
-  }
+  },
+  "bookingButton": "Booking",
+  "bookingButtonCount": "Booking ({count})",
+  "@bookingButtonCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingInboxTitle": "Booking masuk",
+  "bookingWaitingSection": "Menunggu jawaban ({count})",
+  "@bookingWaitingSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingConfirmedSection": "Baru terkonfirmasi otomatis",
+  "bookingEmpty": "Belum ada booking baru",
+  "bookingEmptyDesc": "Booking online yang masuk akan muncul di sini.",
+  "bookingMoreWaiting": "Masih ada {count} booking lain yang menunggu. Jawab yang tampil dulu, sisanya akan menyusul muncul.",
+  "@bookingMoreWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingViewOnly": "Akun Anda hanya bisa melihat booking ini. Untuk mengonfirmasi atau menolaknya, minta rekan yang berhak.",
+  "bookingOverdue": "Jamnya sudah lewat, belum dijawab",
+  "bookingStaff": "Petugas: {name}",
+  "@bookingStaff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingStaffAssigned": "Petugas: {name} (dipilihkan sistem)",
+  "@bookingStaffAssigned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingNote": "Catatan: {note}",
+  "@bookingNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingConfirm": "Konfirmasi",
+  "bookingReject": "Tolak",
+  "bookingConfirmed": "Booking {name} dikonfirmasi.",
+  "@bookingConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingRejected": "Booking {name} ditolak.",
+  "@bookingRejected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingAnswerNoReply": "Server belum menjawab, jadi hasilnya belum pasti. Periksa koneksi, lalu lihat lagi apakah booking ini masih menunggu.",
+  "bookingRejectTitle": "Tolak booking {name}",
+  "@bookingRejectTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingRejectDesc": "Booking yang ditolak menjadi dibatalkan. Alasannya tersimpan di jadwal dan tidak dikirim ke pelanggan.",
+  "bookingRejectReason": "Alasan (wajib)",
+  "bookingRejectReasonHint": "misal: jadwal petugas penuh",
+  "bookingRejectReasonRequired": "Tulis alasan menolak booking ini.",
+  "bookingArrived": "Booking baru: {detail}",
+  "@bookingArrived": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingArrivedCount": "{count} booking baru masuk",
+  "@bookingArrivedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingArrivedView": "Lihat",
+  "bookingSoundTitle": "Nada booking masuk",
+  "bookingSoundHelp": "Berbunyi sekali untuk setiap booking baru di perangkat ini.",
+  "bookingSoundTone": "Pilihan nada",
+  "bookingSoundToneBell": "Lonceng",
+  "bookingSoundToneMarimba": "Marimba",
+  "bookingSoundToneSoft": "Lembut",
+  "bookingSoundVolume": "Volume",
+  "bookingSoundVolumeLow": "Pelan",
+  "bookingSoundVolumeMedium": "Sedang",
+  "bookingSoundVolumeHigh": "Keras",
+  "bookingSoundTry": "Coba nada",
+  "bookingSoundFailed": "Nada tidak bisa diputar. Periksa pengeras suara perangkat ini, lalu coba lagi."
 }
