@@ -4591,7 +4591,7 @@ void main() {
     Finder row(String name) =>
         find.ancestor(of: find.text(name), matching: find.byType(ProductRow));
 
-    testWidgets('defaults to grid with both toggle buttons in the header', (
+    testWidgets('defaults to grid with one button that offers the list', (
       tester,
     ) async {
       final http = RoutedHttp();
@@ -4601,7 +4601,7 @@ void main() {
 
       expect(find.byType(ProductCard), findsWidgets);
       expect(find.byType(ProductRow), findsNothing);
-      expect(find.byKey(const Key('product-view-grid')), findsOneWidget);
+      expect(find.byKey(const Key('product-view-grid')), findsNothing);
       expect(find.byKey(const Key('product-view-list')), findsOneWidget);
     });
 
@@ -4624,8 +4624,45 @@ void main() {
       expect(line('Kopi'), findsOneWidget);
     });
 
-    // Two 48 px buttons beside the search left a phone 44 px to type in. There the switch is
-    // one button, on the category strip.
+    for (final (size, beside) in const [
+      (Size(800, 1280), false),
+      (Size(1280, 800), true),
+    ]) {
+      testWidgets('at ${size.width.round()} dp one button switches, '
+          '${beside ? 'beside the search' : 'on the category strip'}', (
+        tester,
+      ) async {
+        final http = RoutedHttp();
+        catalog(http);
+        await pumpTill(tester, http, size: size);
+        final search = find.byType(TextField).first;
+        final grid = find.byKey(const Key('product-view-grid'));
+        final list = find.byKey(const Key('product-view-list'));
+
+        expect(grid, findsNothing);
+        if (beside) {
+          expect(tester.getCenter(list).dy, tester.getCenter(search).dy);
+        } else {
+          expect(
+            tester.getTopLeft(list).dy,
+            greaterThan(tester.getBottomLeft(search).dy),
+          );
+        }
+
+        await tester.tap(list);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductRow), findsWidgets);
+        expect(list, findsNothing);
+
+        await tester.tap(grid);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductCard), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    // Two 48 px buttons beside the search left a phone 44 px to type in, so the switch is one
+    // button, on the category strip.
     for (final size in const [Size(360, 800), Size(412, 915)]) {
       testWidgets(
         'on a ${size.width.round()} dp phone one button switches and the search keeps its room',
@@ -5216,12 +5253,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: button,
-          matching: find.text(l10n.bookingButtonCount(1)),
-        ),
+        find.descendant(of: button, matching: find.text('1')),
         findsOneWidget,
       );
+      expect(find.byTooltip(l10n.bookingButtonCount(1)), findsOneWidget);
 
       await tester.tap(find.text(l10n.bookingArrivedView));
       await tester.pumpAndSettle();
@@ -5326,8 +5361,16 @@ void main() {
           find.descendant(of: button, matching: find.textContaining('12')),
           findsOneWidget,
         );
-        // The search gives nothing up for it.
-        expect(tester.getSize(search).width, before);
+        if (size.width < 840) {
+          // On the category strip: the search gives nothing up for it.
+          expect(tester.getSize(search).width, before);
+        } else {
+          // Beside the search, next to the view switch, at the cost of one icon.
+          final view = find.byKey(const Key('product-view-list'));
+          expect(tester.getCenter(button).dy, tester.getCenter(search).dy);
+          expect(tester.getTopLeft(button).dx, tester.getTopRight(view).dx + 8);
+          expect(tester.getSize(search).width, before - 56);
+        }
       });
     }
   });

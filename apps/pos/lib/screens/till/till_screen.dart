@@ -1619,6 +1619,16 @@ class _TillScreenState extends State<TillScreen> {
     final access = _access!;
     final wide = context.windowClass != WindowClass.compact;
     final bookings = services.bookingInbox;
+    // Icons alone: beside the search on a wide screen, at the end of the category strip on a narrow
+    // one, where the visits and the held baskets already leave the search little room.
+    Widget viewSwitch() => _ViewModeSwitch(
+      viewMode: services.productView.value,
+      onPick: services.productView.select,
+    );
+    Widget bookingButton() => _BookingButton(
+      waiting: bookings.waitingCount,
+      onPressed: _openBookings,
+    );
     final catalogPane = ListenableBuilder(
       listenable: Listenable.merge([access, services.productView, bookings]),
       builder: (context, _) => CatalogPane(
@@ -1628,26 +1638,12 @@ class _TillScreenState extends State<TillScreen> {
         serverBase: session?.baseUrl,
         pricing: cart.gridPricing,
         viewMode: services.productView.value,
-        // The bookings are here and not beside the search: with the visits and the held baskets
-        // there too, the search would have no room left to type in.
-        stripAction: wide && !bookings.enabled
+        stripAction: wide
             ? null
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 8,
-                children: [
-                  if (bookings.enabled)
-                    _BookingButton(
-                      waiting: bookings.waitingCount,
-                      iconOnly: !wide,
-                      onPressed: _openBookings,
-                    ),
-                  if (!wide)
-                    _ViewModeSwitch(
-                      viewMode: services.productView.value,
-                      onPick: services.productView.select,
-                    ),
-                ],
+                children: [if (bookings.enabled) bookingButton(), viewSwitch()],
               ),
       ),
     );
@@ -1789,16 +1785,21 @@ class _TillScreenState extends State<TillScreen> {
                       onSubmitted: _submitSearch,
                     ),
                   ),
-                  // A narrow screen has it on the category strip instead: two more buttons here
-                  // would leave the search no room to type in.
                   if (wide)
                     ListenableBuilder(
-                      listenable: services.productView,
+                      listenable: Listenable.merge([
+                        services.productView,
+                        bookings,
+                      ]),
                       builder: (context, _) => Padding(
                         padding: const EdgeInsets.only(left: 8),
-                        child: _ViewModeToggle(
-                          viewMode: services.productView.value,
-                          onPick: services.productView.select,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 8,
+                          children: [
+                            viewSwitch(),
+                            if (bookings.enabled) bookingButton(),
+                          ],
                         ),
                       ),
                     ),
@@ -1933,14 +1934,9 @@ class _HeaderButton extends StatelessWidget {
 
 /// The way into the online bookings, with how many wait for an answer.
 class _BookingButton extends StatelessWidget {
-  const _BookingButton({
-    required this.waiting,
-    required this.iconOnly,
-    required this.onPressed,
-  });
+  const _BookingButton({required this.waiting, required this.onPressed});
 
   final int waiting;
-  final bool iconOnly;
   final VoidCallback onPressed;
 
   @override
@@ -1952,50 +1948,14 @@ class _BookingButton extends StatelessWidget {
           ? l10n.bookingButton
           : l10n.bookingButtonCount(waiting),
       icon: Icons.edit_calendar_outlined,
-      iconOnly: iconOnly,
+      iconOnly: true,
       badge: waiting == 0 ? null : '$waiting',
       onPressed: onPressed,
     );
   }
 }
 
-/// The two ways to draw the catalogue, beside the search field. Icon buttons, because the
-/// search is what the cashier types into all day and the row has no room for two labels; the
-/// mode in use is the accent one, and says so to a screen reader.
-class _ViewModeToggle extends StatelessWidget {
-  const _ViewModeToggle({required this.viewMode, required this.onPick});
-
-  final ProductViewMode viewMode;
-  final ValueChanged<ProductViewMode> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _ViewModeButton(
-          key: const Key('product-view-grid'),
-          icon: Icons.view_module_outlined,
-          label: l10n.tillProductViewGrid,
-          selected: viewMode == ProductViewMode.grid,
-          onPressed: () => onPick(ProductViewMode.grid),
-        ),
-        const SizedBox(width: 8),
-        _ViewModeButton(
-          key: const Key('product-view-list'),
-          icon: Icons.view_list_outlined,
-          label: l10n.tillProductViewList,
-          selected: viewMode == ProductViewMode.list,
-          onPressed: () => onPick(ProductViewMode.list),
-        ),
-      ],
-    );
-  }
-}
-
-/// The same choice as one button, for a narrow screen: it shows, and names, the drawing it
-/// switches to.
+/// How the catalogue is drawn, as one button: it shows, and names, the drawing it switches to.
 class _ViewModeSwitch extends StatelessWidget {
   const _ViewModeSwitch({required this.viewMode, required this.onPick});
 
@@ -2021,49 +1981,6 @@ class _ViewModeSwitch extends StatelessWidget {
         onPressed: () => onPick(ProductViewMode.grid),
       ),
     };
-  }
-}
-
-class _ViewModeButton extends StatelessWidget {
-  const _ViewModeButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final pn = context.pn;
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        excludeSemantics: true,
-        child: SizedBox.square(
-          dimension: PnTouch.min,
-          child: OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size.square(PnTouch.min),
-              backgroundColor: selected ? pn.accent : null,
-              foregroundColor: selected ? pn.onAccent : null,
-              side: BorderSide(color: selected ? pn.accent : pn.outline),
-            ),
-            child: Icon(icon),
-          ),
-        ),
-      ),
-    );
   }
 }
 
