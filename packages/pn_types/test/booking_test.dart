@@ -78,6 +78,23 @@ void main() {
       expect(row.end, isNull);
     });
 
+    test('reads the outlet, absent or null when it serves every outlet', () {
+      final one = BookingInboxRow.fromJson(
+        _row({'outlet_id': 'o1', 'outlet_name': 'Teuku Umar'}),
+      );
+      expect(one.outletId, 'o1');
+      expect(one.outletName, 'Teuku Umar');
+
+      for (final row in [
+        _row(),
+        _row({'outlet_id': null, 'outlet_name': null}),
+      ]) {
+        final every = BookingInboxRow.fromJson(row);
+        expect(every.outletId, isNull);
+        expect(every.outletName, isNull);
+      }
+    });
+
     test('a status this build does not know is not waiting', () {
       final row = BookingInboxRow.fromJson(_row({'status': 'paused'}));
 

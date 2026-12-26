@@ -197,6 +197,7 @@ class _BookingTile extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     final staff = row.staffName ?? '';
     final note = row.note?.trim() ?? '';
+    final outlet = row.outletName ?? '';
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: pn.border)),
@@ -223,6 +224,8 @@ class _BookingTile extends StatelessWidget {
                     : l10n.bookingStaffAssigned(staff),
                 style: theme.bodyMedium,
               ),
+            if (outlet.isNotEmpty)
+              Text(l10n.bookingOutlet(outlet), style: theme.bodyMedium),
             if (note.isNotEmpty)
               Text(l10n.bookingNote(note), style: theme.bodyMedium),
             if (row.overdue)

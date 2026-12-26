@@ -2007,6 +2007,14 @@
       }
     }
   },
+  "bookingOutlet": "Outlet: {name}",
+  "@bookingOutlet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "bookingNote": "Catatan: {note}",
   "@bookingNote": {
     "placeholders": {

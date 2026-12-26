@@ -5192,6 +5192,12 @@ abstract class L10n {
   /// **'Petugas: {name} (dipilihkan sistem)'**
   String bookingStaffAssigned(String name);
 
+  /// No description provided for @bookingOutlet.
+  ///
+  /// In id, this message translates to:
+  /// **'Outlet: {name}'**
+  String bookingOutlet(String name);
+
   /// No description provided for @bookingNote.
   ///
   /// In id, this message translates to:

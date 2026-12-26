@@ -1299,6 +1299,7 @@
   "bookingOverdue": "The time has passed without an answer",
   "bookingStaff": "Staff: {name}",
   "bookingStaffAssigned": "Staff: {name} (picked by the system)",
+  "bookingOutlet": "Outlet: {name}",
   "bookingNote": "Note: {note}",
   "bookingConfirm": "Confirm",
   "bookingReject": "Reject",

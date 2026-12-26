@@ -400,6 +400,10 @@ abstract class POSActivityItem with _$POSActivityItem {
     NamedRef? sales,
     @JsonKey(name: 'staff_name') @Default('') String staffName,
 
+    /// Null when the item serves every outlet of the branch.
+    @JsonKey(name: 'outlet_id') String? outletId,
+    @JsonKey(name: 'outlet_name') String? outletName,
+
     /// The sales linked to the item, voided ones left out.
     @JsonKey(name: 'sale_count') @Default(0) int saleCount,
 

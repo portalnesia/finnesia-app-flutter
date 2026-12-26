@@ -13,6 +13,8 @@ _BookingInboxRow _$BookingInboxRowFromJson(Map<String, dynamic> json) =>
       typeName: json['type_name'] as String,
       branchId: json['branch_id'] as String,
       branchName: json['branch_name'] as String,
+      outletId: json['outlet_id'] as String?,
+      outletName: json['outlet_name'] as String?,
       status: $enumDecodeNullable(
         _$BookingStatusEnumMap,
         json['status'],
@@ -40,6 +42,8 @@ Map<String, dynamic> _$BookingInboxRowToJson(_BookingInboxRow instance) =>
       'type_name': instance.typeName,
       'branch_id': instance.branchId,
       'branch_name': instance.branchName,
+      'outlet_id': instance.outletId,
+      'outlet_name': instance.outletName,
       'status': _$BookingStatusEnumMap[instance.status],
       'auto_confirmed': instance.autoConfirmed,
       'name': instance.name,

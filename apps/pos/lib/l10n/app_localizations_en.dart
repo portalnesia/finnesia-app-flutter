@@ -3114,6 +3114,11 @@ class L10nEn extends L10n {
   }
 
   @override
+  String bookingOutlet(String name) {
+    return 'Outlet: $name';
+  }
+
+  @override
   String bookingNote(String note) {
     return 'Note: $note';
   }
