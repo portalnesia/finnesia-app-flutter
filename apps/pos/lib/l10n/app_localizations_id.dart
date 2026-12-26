@@ -3083,6 +3083,11 @@ class L10nId extends L10n {
   }
 
   @override
+  String bookingOutlet(String name) {
+    return 'Outlet: $name';
+  }
+
+  @override
   String bookingNote(String note) {
     return 'Catatan: $note';
   }

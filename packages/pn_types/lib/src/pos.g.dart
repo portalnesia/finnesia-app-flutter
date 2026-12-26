@@ -324,6 +324,8 @@ _POSActivityItem _$POSActivityItemFromJson(Map<String, dynamic> json) =>
           ? null
           : NamedRef.fromJson(json['sales'] as Map<String, dynamic>),
       staffName: json['staff_name'] as String? ?? '',
+      outletId: json['outlet_id'] as String?,
+      outletName: json['outlet_name'] as String?,
       saleCount: (json['sale_count'] as num?)?.toInt() ?? 0,
       chargeCount: (json['charge_count'] as num?)?.toInt() ?? 0,
       paid: json['paid'] as bool?,
@@ -339,6 +341,8 @@ Map<String, dynamic> _$POSActivityItemToJson(_POSActivityItem instance) =>
       'customer': instance.customer,
       'sales': instance.sales,
       'staff_name': instance.staffName,
+      'outlet_id': instance.outletId,
+      'outlet_name': instance.outletName,
       'sale_count': instance.saleCount,
       'charge_count': instance.chargeCount,
       'paid': instance.paid,
