@@ -282,6 +282,7 @@ class _Results extends StatelessWidget {
           return ListTile(
             key: ValueKey('sales-${row.id}'),
             title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: (row.code ?? '').isEmpty ? null : Text(row.code!),
             selected: isCurrent,
             trailing: isCurrent ? const Icon(Icons.check) : null,
             onTap: () => onPick(SalesPicked(id: row.id, name: row.name)),

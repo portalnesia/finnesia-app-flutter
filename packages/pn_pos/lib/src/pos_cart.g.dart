@@ -138,3 +138,14 @@ Map<String, dynamic> _$CartMenuChoiceToJson(_CartMenuChoice instance) =>
       'name': instance.name,
       'quantity': instance.quantity,
     };
+
+_CartCharge _$CartChargeFromJson(Map<String, dynamic> json) => _CartCharge(
+      id: json['id'] as String,
+      itemId: json['item_id'] as String,
+    );
+
+Map<String, dynamic> _$CartChargeToJson(_CartCharge instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'item_id': instance.itemId,
+    };

@@ -17,6 +17,7 @@ import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_shift.dart';
+import 'package:pos/shift/shift_forms_controller.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 import 'package:pos/till/cart_parking.dart';
@@ -196,9 +197,11 @@ class ShiftController extends ChangeNotifier {
 
   /// Opens a shift with [openingCash] counted in the drawer.
   ///
-  /// Asked again while one is being opened, it does nothing: a double tap must not open two.
-  Future<void> open(num openingCash) async {
+  /// Asked again while one is being opened, it does nothing: a double tap must not open two. Nothing
+  /// is sent while a required answer of [forms] is empty; the form then says which.
+  Future<void> open(num openingCash, {ShiftFormsController? forms}) async {
     if (_isOpening) return;
+    if (forms != null && !forms.check()) return;
     _isOpening = true;
     _openProblem = null;
     _shiftEndedElsewhere = false;
@@ -208,7 +211,11 @@ class ShiftController extends ChangeNotifier {
     try {
       final shift = await PosApi.shiftsOpen(
         _client,
-        OpenShiftDTO(outletId: outletId, openingCash: openingCash),
+        OpenShiftDTO(
+          outletId: outletId,
+          openingCash: openingCash,
+          forms: forms?.collect(),
+        ),
       );
       // Opening is the "continue" decision, already made. Without recording it the gate would
       // answer the cashier's own form with the "already open" screen, as if it were someone
@@ -226,9 +233,12 @@ class ShiftController extends ChangeNotifier {
     } on ApiError catch (failure) {
       final problem = SubmitProblem.answered(
         failure,
-        fields: const ['opening_cash'],
+        fields: ['opening_cash', ...?forms?.paths],
       );
       _openProblem = problem;
+      if (!problem.mayHaveSucceeded && !_disposed) {
+        await forms?.refused(failure);
+      }
       // Only a 4xx is a refusal. A 5xx may have committed before it failed, and a 2xx that
       // could not be read means the shift exists: either way "no shift is open" is no longer
       // known, so the screen asks the server instead of guessing.

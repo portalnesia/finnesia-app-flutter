@@ -230,8 +230,9 @@ abstract class PendingSale with _$PendingSale {
 /// ## `from_queue`
 ///
 /// Only this sender says so, and only for a sale that carries serial numbers (a line with the
-/// `serial_numbers` key, an empty list included) or a salesperson (header or any line):
-/// the server then drops a number it cannot take instead of refusing a sale whose goods
+/// `serial_numbers` key, an empty list included), a salesperson (header or any line), an activity
+/// item (the link is dropped and said in `activity_link_warning`) or a visit charge it pays or
+/// removes (one another till took meanwhile is said there too): the server then drops a number it cannot take instead of refusing a sale whose goods
 /// already left the shop, reports it in `serial_warnings`, and books a salesperson it no
 /// longer knows or has since deactivated instead of refusing the sale. Any other sale
 /// posts exactly as before, without the key (null, never false). `''` never counts: an
@@ -242,6 +243,10 @@ POSCheckoutDTO toCheckoutPayload(PendingSale sale, {String? openShiftId}) {
   final numbered = payload.items.any((i) => i.serialNumbers != null);
   final hasSales = orAbsent(payload.salesId) != null ||
       payload.items.any((i) => i.salesId != null && i.salesId!.isNotEmpty);
+  final activityItemId = orAbsent(payload.activityItemId);
+  final hasVisit = activityItemId != null ||
+      (payload.removedChargeIds ?? const []).isNotEmpty ||
+      payload.items.any((i) => orAbsent(i.activityChargeId) != null);
   return payload.copyWith(
     clientRef: sale.clientRef,
     paidAt: sale.paidAt,
@@ -251,7 +256,8 @@ POSCheckoutDTO toCheckoutPayload(PendingSale sale, {String? openShiftId}) {
     tableNumber: orAbsent(payload.tableNumber),
     queueNumber: orAbsent(payload.queueNumber),
     notes: orAbsent(payload.notes),
-    fromQueue: numbered || hasSales ? true : null,
+    activityItemId: activityItemId,
+    fromQueue: numbered || hasSales || hasVisit ? true : null,
   );
 }
 
@@ -342,6 +348,14 @@ PendingSale buildPendingSale({
 
   /// Whether the sales commission add-on is on at this till; see `buildCheckoutPayload`.
   bool salesCommission = false,
+
+  /// The activity item on the sale; see `buildCheckoutPayload`. Queued inside the payload, so the
+  /// replay links the sale to it.
+  String? activityItemId,
+
+  /// The visit charges the cashier removed; see `buildCheckoutPayload`. Queued like the item, so
+  /// the replay deletes them.
+  List<String> removedChargeIds = const [],
 }) {
   final at = (now ?? DateTime.now()).toUtc().toIso8601String();
   final tendered = _tendered(payments);
@@ -402,6 +416,8 @@ PendingSale buildPendingSale({
       salesChannelId: salesChannelId,
       salesId: salesId,
       salesCommission: salesCommission,
+      activityItemId: activityItemId,
+      removedChargeIds: removedChargeIds,
     ),
     receipt: PendingSaleReceipt(
       outletName: outletName,

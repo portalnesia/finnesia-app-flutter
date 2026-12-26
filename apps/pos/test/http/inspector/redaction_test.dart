@@ -198,6 +198,18 @@ void main() {
       );
     });
 
+    // Short-lived, but whoever reads it first opens the cashier's socket with it.
+    test('hides the ticket of the realtime socket', () {
+      expect(
+        redactBody({
+          'data': {'ticket': 'tkt_secret', 'expires_in': 30},
+        }),
+        {
+          'data': {'ticket': '***', 'expires_in': 30},
+        },
+      );
+    });
+
     test('finds a field whatever its case', () {
       expect(redactBody({'Password': 'p', 'REFRESH_TOKEN': 'r'}), {
         'Password': '***',

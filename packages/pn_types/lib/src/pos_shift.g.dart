@@ -173,6 +173,51 @@ Map<String, dynamic> _$CashMovementDTOToJson(_CashMovementDTO instance) =>
       'product_id': ?instance.productId,
     };
 
+_POSShiftForm _$POSShiftFormFromJson(Map<String, dynamic> json) =>
+    _POSShiftForm(
+      templateId: json['template_id'] as String,
+      versionId: json['version_id'] as String,
+      name: json['name'] as String,
+      required: json['required'] as bool? ?? false,
+      fields:
+          (json['fields'] as List<dynamic>?)
+              ?.map((e) => FormFieldDef.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const <FormFieldDef>[],
+      fieldsOff:
+          (json['fields_off'] as Map<String, dynamic>?)?.map(
+            (k, e) => MapEntry(k, e as String),
+          ) ??
+          const <String, String>{},
+      canFill: json['can_fill'] as bool? ?? false,
+    );
+
+Map<String, dynamic> _$POSShiftFormToJson(_POSShiftForm instance) =>
+    <String, dynamic>{
+      'template_id': instance.templateId,
+      'version_id': instance.versionId,
+      'name': instance.name,
+      'required': instance.required,
+      'fields': instance.fields.map((e) => e.toJson()).toList(),
+      'fields_off': instance.fieldsOff,
+      'can_fill': instance.canFill,
+    };
+
+_POSShiftFormAnswers _$POSShiftFormAnswersFromJson(Map<String, dynamic> json) =>
+    _POSShiftFormAnswers(
+      templateId: json['template_id'] as String,
+      versionId: json['version_id'] as String,
+      values: json['values'] as Map<String, dynamic>,
+    );
+
+Map<String, dynamic> _$POSShiftFormAnswersToJson(
+  _POSShiftFormAnswers instance,
+) => <String, dynamic>{
+  'template_id': instance.templateId,
+  'version_id': instance.versionId,
+  'values': instance.values,
+};
+
 _OpenShiftDTO _$OpenShiftDTOFromJson(Map<String, dynamic> json) =>
     _OpenShiftDTO(
       outletId: json['outlet_id'] as String,
@@ -180,6 +225,10 @@ _OpenShiftDTO _$OpenShiftDTOFromJson(Map<String, dynamic> json) =>
       warehouseId: json['warehouse_id'] as String?,
       notes: json['notes'] as String?,
       supportsUnitDiscount: json['supports_unit_discount'] as bool? ?? true,
+      forms: (json['forms'] as List<dynamic>?)
+          ?.map((e) => POSShiftFormAnswers.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      formsSupported: json['forms_supported'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$OpenShiftDTOToJson(_OpenShiftDTO instance) =>
@@ -189,18 +238,26 @@ Map<String, dynamic> _$OpenShiftDTOToJson(_OpenShiftDTO instance) =>
       'warehouse_id': ?instance.warehouseId,
       'notes': ?instance.notes,
       'supports_unit_discount': instance.supportsUnitDiscount,
+      'forms': ?instance.forms?.map((e) => e.toJson()).toList(),
+      'forms_supported': instance.formsSupported,
     };
 
 _CloseShiftDTO _$CloseShiftDTOFromJson(Map<String, dynamic> json) =>
     _CloseShiftDTO(
       countedCash: json['counted_cash'] as num,
       notes: json['notes'] as String?,
+      forms: (json['forms'] as List<dynamic>?)
+          ?.map((e) => POSShiftFormAnswers.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      formsSupported: json['forms_supported'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$CloseShiftDTOToJson(_CloseShiftDTO instance) =>
     <String, dynamic>{
       'counted_cash': instance.countedCash,
       'notes': ?instance.notes,
+      'forms': ?instance.forms?.map((e) => e.toJson()).toList(),
+      'forms_supported': instance.formsSupported,
     };
 
 _POSShift _$POSShiftFromJson(Map<String, dynamic> json) => _POSShift(

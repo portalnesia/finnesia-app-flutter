@@ -130,6 +130,11 @@ class L10nId extends L10n {
       'Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.';
 
   @override
+  String tillItemCountDecimal(String count) {
+    return '$count item';
+  }
+
+  @override
   String tillItemCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2710,6 +2715,233 @@ class L10nId extends L10n {
   }
 
   @override
+  String get queueActivityNotLinked =>
+      'Penjualan offline sudah masuk, tetapi tidak tertaut ke kunjungannya. Tautkan lewat web.';
+
+  @override
+  String get queueActivityNotLinkedCancelled =>
+      'Penjualan sudah tercatat tanpa tautan: kunjungannya sudah dibatalkan. Periksa kunjungan itu lewat web.';
+
+  @override
+  String get queueActivityNotLinkedNotConfirmed =>
+      'Penjualan sudah tercatat tanpa tautan: reservasinya belum dikonfirmasi. Konfirmasi lalu tautkan lewat web.';
+
+  @override
+  String get queueActivityNotLinkedNotFound =>
+      'Penjualan sudah tercatat tanpa tautan: kunjungannya tidak ditemukan. Periksa lewat web.';
+
+  @override
+  String get queueActivityNotLinkedRefused =>
+      'Penjualan sudah tercatat tanpa tautan: kunjungan itu tidak bisa ditautkan. Periksa lewat web.';
+
+  @override
+  String get visit => 'Kunjungan';
+
+  @override
+  String visitCount(int count) {
+    return 'Kunjungan ($count)';
+  }
+
+  @override
+  String get visitsTitle => 'Kunjungan hari ini';
+
+  @override
+  String get visitSearch => 'Cari nama atau kode pelanggan, atau petugas';
+
+  @override
+  String get visitNoCustomer => 'Tanpa pelanggan';
+
+  @override
+  String get visitNoTime => 'Tanpa jam';
+
+  @override
+  String get visitBilled => 'Sudah dibayar';
+
+  @override
+  String visitCharges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tagihan belum dibayar',
+      one: '1 tagihan belum dibayar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitReading => 'Memuat tagihan kunjungan...';
+
+  @override
+  String get visitChargesLoadFailed =>
+      'Tagihan kunjungan ini belum bisa dimuat. Periksa koneksi, lalu pilih lagi.';
+
+  @override
+  String visitChargesUnavailable(String products) {
+    return '$products tidak bisa dijual di outlet ini, jadi tidak masuk nota. Tagihannya tetap belum dibayar.';
+  }
+
+  @override
+  String visitChargesInQueue(int count) {
+    return '$count tagihan tidak ditagih lagi karena sudah diproses di penjualan yang masih menunggu dikirim.';
+  }
+
+  @override
+  String visitChargesInHeld(int count, String names) {
+    return '$count tagihan tidak ditambahkan karena sudah ada di nota tertahan: $names.';
+  }
+
+  @override
+  String visitCartHeld(String name) {
+    return 'Keranjang sebelumnya ditahan sebagai $name.';
+  }
+
+  @override
+  String get visitCartNotHeld =>
+      'Keranjang yang sedang tampil belum bisa ditahan, jadi kunjungan tidak dibuka. Isinya tetap di layar.';
+
+  @override
+  String visitHeldOpened(String name) {
+    return 'Tagihan kunjungan ini sudah ada di nota tertahan $name, jadi nota itu yang dibuka.';
+  }
+
+  @override
+  String get visitChargesReleased =>
+      'Tagihan kunjungan dilepas dari nota dan tetap belum dibayar.';
+
+  @override
+  String visitChargesOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tagihan dari kunjungan lain di nota ini',
+      one: '1 tagihan dari kunjungan lain di nota ini',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitChargesOtherRemove =>
+      'Lepas tagihan kunjungan lain dari nota ini';
+
+  @override
+  String visitChargeWarning(String reason) {
+    return 'Penjualan offline sudah masuk, tetapi ada tagihan kunjungan yang perlu dicek: $reason';
+  }
+
+  @override
+  String chargeFrom(String name) {
+    return 'Dari $name';
+  }
+
+  @override
+  String get chargeFromVisit => 'Dari kunjungan';
+
+  @override
+  String get chargeLocked =>
+      'Diisi petugas. Jumlah, catatan, dan hapus terkunci untuk Anda.';
+
+  @override
+  String get chargeSplitWhole => 'Dibayar utuh, tidak dibagi per jumlah.';
+
+  @override
+  String get visitsEmpty => 'Belum ada kunjungan hari ini.';
+
+  @override
+  String get visitsNoMatch =>
+      'Tidak ada kunjungan yang cocok dengan pencarian.';
+
+  @override
+  String get visitsLoadFailed =>
+      'Daftar kunjungan belum bisa dimuat. Periksa koneksi, lalu coba lagi.';
+
+  @override
+  String get visitChoose => 'Pilih kunjungan';
+
+  @override
+  String get visitChosen => 'Kunjungan dipilih';
+
+  @override
+  String get visitRemove => 'Lepas kunjungan dari nota ini';
+
+  @override
+  String visitBilledTo(String label) {
+    return 'Ditagihkan ke kunjungan: $label';
+  }
+
+  @override
+  String get visitStatusPlanned => 'Rencana';
+
+  @override
+  String get visitStatusRunning => 'Berjalan';
+
+  @override
+  String get visitStatusDone => 'Selesai';
+
+  @override
+  String get visitStatusNoShow => 'Tidak datang';
+
+  @override
+  String get attributesTitle => 'Atribut Tambahan';
+
+  @override
+  String attributeRequiredLabel(String label) {
+    return '$label (wajib)';
+  }
+
+  @override
+  String get attributeRequired => 'Isian ini wajib diisi.';
+
+  @override
+  String get attributeSelectPlaceholder => 'Pilih salah satu';
+
+  @override
+  String get attributeOtherOption => 'Lainnya';
+
+  @override
+  String get attributeOtherPlaceholder => 'Tulis jawaban lain';
+
+  @override
+  String get attributeAddRow => 'Tambah baris';
+
+  @override
+  String get attributeRemoveRow => 'Hapus baris';
+
+  @override
+  String get attributeCatalogPlaceholder => 'Cari lalu pilih';
+
+  @override
+  String get attributeCatalogSearch => 'Cari kode atau nama';
+
+  @override
+  String get attributeCatalogEmpty => 'Tidak ada yang cocok.';
+
+  @override
+  String get attributeCatalogFailed =>
+      'Daftar belum bisa dimuat. Periksa koneksi, lalu coba lagi.';
+
+  @override
+  String get attributeFileOnWeb =>
+      'Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.';
+
+  @override
+  String get shiftFormWebOnly => 'Isi lewat web.';
+
+  @override
+  String get shiftFormOptional => 'Formulir ini boleh dikosongkan.';
+
+  @override
+  String get shiftFormsLoadFailed =>
+      'Formulir shift belum bisa dimuat. Periksa koneksi, lalu coba lagi.';
+
+  @override
+  String shiftFormsCheck(String names) {
+    return 'Periksa lagi isian di $names.';
+  }
+
+  @override
+  String get commonClear => 'Kosongkan';
+
+  @override
   String ticketForMenu(String menu) {
     return 'untuk $menu';
   }
@@ -2801,4 +3033,146 @@ class L10nId extends L10n {
   String addonDiscountEdit(String label, String name) {
     return '$label untuk $name';
   }
+
+  @override
+  String get bookingButton => 'Booking';
+
+  @override
+  String bookingButtonCount(int count) {
+    return 'Booking ($count)';
+  }
+
+  @override
+  String get bookingInboxTitle => 'Booking masuk';
+
+  @override
+  String bookingWaitingSection(int count) {
+    return 'Menunggu jawaban ($count)';
+  }
+
+  @override
+  String get bookingConfirmedSection => 'Baru terkonfirmasi otomatis';
+
+  @override
+  String get bookingEmpty => 'Belum ada booking baru';
+
+  @override
+  String get bookingEmptyDesc =>
+      'Booking online yang masuk akan muncul di sini.';
+
+  @override
+  String bookingMoreWaiting(int count) {
+    return 'Masih ada $count booking lain yang menunggu. Jawab yang tampil dulu, sisanya akan menyusul muncul.';
+  }
+
+  @override
+  String get bookingViewOnly =>
+      'Akun Anda hanya bisa melihat booking ini. Untuk mengonfirmasi atau menolaknya, minta rekan yang berhak.';
+
+  @override
+  String get bookingOverdue => 'Jamnya sudah lewat, belum dijawab';
+
+  @override
+  String bookingStaff(String name) {
+    return 'Petugas: $name';
+  }
+
+  @override
+  String bookingStaffAssigned(String name) {
+    return 'Petugas: $name (dipilihkan sistem)';
+  }
+
+  @override
+  String bookingNote(String note) {
+    return 'Catatan: $note';
+  }
+
+  @override
+  String get bookingConfirm => 'Konfirmasi';
+
+  @override
+  String get bookingReject => 'Tolak';
+
+  @override
+  String bookingConfirmed(String name) {
+    return 'Booking $name dikonfirmasi.';
+  }
+
+  @override
+  String bookingRejected(String name) {
+    return 'Booking $name ditolak.';
+  }
+
+  @override
+  String get bookingAnswerNoReply =>
+      'Server belum menjawab, jadi hasilnya belum pasti. Periksa koneksi, lalu lihat lagi apakah booking ini masih menunggu.';
+
+  @override
+  String bookingRejectTitle(String name) {
+    return 'Tolak booking $name';
+  }
+
+  @override
+  String get bookingRejectDesc =>
+      'Booking yang ditolak menjadi dibatalkan. Alasannya tersimpan di jadwal dan tidak dikirim ke pelanggan.';
+
+  @override
+  String get bookingRejectReason => 'Alasan (wajib)';
+
+  @override
+  String get bookingRejectReasonHint => 'misal: jadwal petugas penuh';
+
+  @override
+  String get bookingRejectReasonRequired => 'Tulis alasan menolak booking ini.';
+
+  @override
+  String bookingArrived(String detail) {
+    return 'Booking baru: $detail';
+  }
+
+  @override
+  String bookingArrivedCount(int count) {
+    return '$count booking baru masuk';
+  }
+
+  @override
+  String get bookingArrivedView => 'Lihat';
+
+  @override
+  String get bookingSoundTitle => 'Nada booking masuk';
+
+  @override
+  String get bookingSoundHelp =>
+      'Berbunyi sekali untuk setiap booking baru di perangkat ini.';
+
+  @override
+  String get bookingSoundTone => 'Pilihan nada';
+
+  @override
+  String get bookingSoundToneBell => 'Lonceng';
+
+  @override
+  String get bookingSoundToneMarimba => 'Marimba';
+
+  @override
+  String get bookingSoundToneSoft => 'Lembut';
+
+  @override
+  String get bookingSoundVolume => 'Volume';
+
+  @override
+  String get bookingSoundVolumeLow => 'Pelan';
+
+  @override
+  String get bookingSoundVolumeMedium => 'Sedang';
+
+  @override
+  String get bookingSoundVolumeHigh => 'Keras';
+
+  @override
+  String get bookingSoundTry => 'Coba nada';
+
+  @override
+  String get bookingSoundFailed =>
+      'Nada tidak bisa diputar. Periksa pengeras suara perangkat ini, lalu coba lagi.';
 }

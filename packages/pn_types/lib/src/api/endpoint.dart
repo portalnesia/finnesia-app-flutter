@@ -8,6 +8,7 @@
 import 'client.dart';
 import 'http_method.dart';
 import 'page.dart';
+import 'response.dart';
 
 /// The path parameter of every endpoint that addresses one record: `/shifts/:id`.
 typedef ById = ({String id});
@@ -46,6 +47,51 @@ class PagedEndpoint<Item> {
     String? cursor,
     Map<String, Object?>? query,
   }) => api.requestPaged(
+    method: method,
+    path: path,
+    query: {...?query, if (cursor != null) 'next_cursor': cursor},
+    parse: parse,
+  );
+}
+
+/// A [PagedEndpoint] with path parameters, as [ReadEndpointP] is to [ReadEndpoint].
+class PagedEndpointP<P extends Record, Item> {
+  const PagedEndpointP(this.buildPath, this.parse);
+
+  final String Function(P params) buildPath;
+  final List<Item> Function(Object? data) parse;
+
+  HttpMethod get method => HttpMethod.get;
+
+  /// The first page, or the one after [cursor].
+  Future<CursorPage<Item>> call(
+    ApiClient api,
+    P params, {
+    String? cursor,
+    Map<String, Object?>? query,
+  }) => api.requestPaged(
+    method: method,
+    path: buildPath(params),
+    query: {...?query, if (cursor != null) 'next_cursor': cursor},
+    parse: parse,
+  );
+}
+
+/// A [PagedEndpoint] whose answer says more than its rows: [parse] gets the `meta` as well.
+class MetaEndpoint<Res> {
+  const MetaEndpoint(this.path, this.parse);
+
+  final String path;
+  final Res Function(Object? data, PaginationMeta meta) parse;
+
+  HttpMethod get method => HttpMethod.get;
+
+  /// The first page, or the one after [cursor].
+  Future<Res> call(
+    ApiClient api, {
+    String? cursor,
+    Map<String, Object?>? query,
+  }) => api.requestWithMeta(
     method: method,
     path: path,
     query: {...?query, if (cursor != null) 'next_cursor': cursor},

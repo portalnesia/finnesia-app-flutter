@@ -68,7 +68,8 @@ class SplitPlan {
 
 /// Whole units only, never above what the line holds. Lines the selection does not mention
 /// count as 0, and ids that are not in [lines] are dropped. An add-on is not picked: it goes with
-/// its menu, so it is not in the result.
+/// its menu, so it is not in the result. A line charged by a worker is paid whole: any pick takes
+/// all of it, a fraction of a unit included.
 SplitSelection normalizeSelection(
   List<CartLine> lines,
   SplitSelection selection,
@@ -76,11 +77,20 @@ SplitSelection normalizeSelection(
   final out = <String, num>{};
   for (final line in menuLines(lines)) {
     final raw = selection[line.id];
-    final q = raw != null && raw.isFinite ? raw.floor() : 0;
-    out[line.id] = min(line.qty, max(0, q));
+    final picked = raw != null && raw.isFinite ? raw : 0;
+    out[line.id] = line.charge == null
+        ? min(line.qty, max(0, picked.floor()))
+        : (picked > 0 ? line.qty : 0);
   }
   return out;
 }
+
+/// Whether a bill can be shared at all: two parts need two units, and a line charged by a worker is
+/// one part whatever its quantity.
+bool canSplitCart(List<CartLine> lines) =>
+    menuLines(lines)
+        .fold<num>(0, (sum, l) => sum + (l.charge == null ? l.qty : 1)) >=
+    2;
 
 // The units of every line that move with the menus picked. An add-on moves with its menu: all of it
 // when the menu moves whole, so no unit is left behind without one, else its share per menu.

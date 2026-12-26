@@ -21,6 +21,7 @@ import 'package:pn_pos/src/pos_sales.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_pos/src/pos_visit_charge.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
@@ -127,7 +128,8 @@ class HoldController extends ChangeNotifier {
   List<TakenSerial> get takenSerials =>
       heldTakenSerials(_orders, outletId, exceptId: _resumed?.id);
 
-  List<CartLine> _fresh(List<CartLine> held) {
+  /// [held] lines taking numbers the way their products do now, a bundle's components included.
+  List<CartLine> withCurrentSerials(List<CartLine> held) {
     final recipes = serialRecipes?.call();
     return recipes == null ? held : refreshHeldSerials(held, recipes);
   }
@@ -156,6 +158,9 @@ class HoldController extends ChangeNotifier {
   /// The name of the resumed basket, or null when the cart is a fresh one.
   String? get resumedLabel => _resumed?.label;
 
+  /// The name the basket on the till is held under when nobody types one.
+  String get defaultLabel => _resumed?.label ?? _timeLabel();
+
   /// The baskets of this outlet that are waiting, latest first. Not the one on the till: it is
   /// already resumed, and listing it would let a tap reload its stale pre-edit snapshot over
   /// whatever has changed since.
@@ -183,7 +188,7 @@ class HoldController extends ChangeNotifier {
     if (cart.lines.isEmpty) return HoldOutcome.nothingToHold;
     // A resumed basket keeps the name it was given: holding it again must not ask twice.
     final named = label.trim();
-    final name = named.isNotEmpty ? named : (_resumed?.label ?? _timeLabel());
+    final name = named.isNotEmpty ? named : defaultLabel;
     if (!await _saveCurrent(name)) return HoldOutcome.notStored;
     cart.clear();
     detail.reset();
@@ -230,6 +235,7 @@ class HoldController extends ChangeNotifier {
     final bill = cart.billDiscount;
     final percent = bill.percent ?? 0;
     final held = heldSales(d);
+    final activity = heldActivityItem(d);
     return HeldOrderDraft(
       label: label,
       outletId: outletId,
@@ -248,6 +254,9 @@ class HoldController extends ChangeNotifier {
       salesChannelId: heldSalesChannel(d),
       salesId: held.salesId,
       salesName: held.salesName,
+      activityItemId: activity.id,
+      activityItemLabel: activity.label,
+      removedChargeIds: cart.removedChargeIds,
       headerDiscount: percent > 0 ? 0 : bill.amount ?? 0,
       headerDiscountPercent: percent > 0 ? percent : null,
       lines: lines ?? cart.inputLines.toList(),
@@ -310,6 +319,9 @@ class HoldController extends ChangeNotifier {
     salesChannelId: draft.salesChannelId,
     salesId: draft.salesId,
     salesName: draft.salesName,
+    activityItemId: draft.activityItemId,
+    activityItemLabel: draft.activityItemLabel,
+    removedChargeIds: draft.removedChargeIds,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -342,7 +354,7 @@ class HoldController extends ChangeNotifier {
         .firstOrNull;
     if (stored == null) return MergeOutcome.sourceMissing;
 
-    final sourceLines = _fresh(stored.lines);
+    final sourceLines = withCurrentSerials(stored.lines);
     // One IMEI in both baskets would be one phone sold twice: the merge is refused, naming it.
     final conflicts = basketSerialConflicts(
       serialView(cart.inputLines.toList()),
@@ -380,12 +392,15 @@ class HoldController extends ChangeNotifier {
       cart.evaluate(joined.lines, promotionHeader).lines,
       joined.lines,
     );
+    // A charge one basket removed and the other still bills is billed.
+    final removals = pendingRemovals(merged.header.removedChargeIds, lines);
     final target = _entry(
       resumed?.id ?? newHeldOrderId(),
       merged.header.copyWith(
         label: resumed?.label ?? _timeLabel(),
         lines: lines,
         promotionHeader: promotionHeader,
+        removedChargeIds: removals,
       ),
     );
 
@@ -401,8 +416,16 @@ class HoldController extends ChangeNotifier {
       return MergeOutcome.notStored;
     }
 
-    cart.setLines(lines, promotionHeader: promotionHeader);
+    cart.setLines(
+      lines,
+      promotionHeader: promotionHeader,
+      removedChargeIds: removals,
+    );
     final header = merged.header;
+    final activity = activityFromHeld(
+      header.activityItemId,
+      header.activityItemLabel,
+    );
     if ((header.customerId ?? '') != detail.detail.customerId) {
       // Not awaited: the name is for the row, and the basket is usable without it.
       unawaited(
@@ -421,6 +444,8 @@ class HoldController extends ChangeNotifier {
             // The kept basket's salesperson ([mergeHeldHeader]): the till's own.
             salesId: header.salesId ?? '',
             salesName: header.salesName,
+            activityItemId: activity.id,
+            activityItemLabel: activity.label,
           ),
         ),
       );
@@ -430,7 +455,8 @@ class HoldController extends ChangeNotifier {
         ..setTableNumber(header.tableNumber ?? '')
         ..setQueueNumber(header.queueNumber ?? '')
         ..setSalesChannel(header.salesChannelId ?? '')
-        ..setSales(header.salesId, header.salesName);
+        ..setSales(header.salesId, header.salesName)
+        ..setActivityItem(activity.id, activity.label);
     }
     _resumed = saved;
     await refresh();
@@ -510,9 +536,26 @@ class HoldController extends ChangeNotifier {
     final named = newLabel.trim();
     final newHeld = heldSales(detail.detail);
     // A basket that exists keeps its own channel, and the moved lines are priced on it once it is
-    // on the till; a new one carries on on the till's.
+    // on the till; a new one carries on on the till's. Neither takes the till's activity item: it
+    // stays with the sale on the till, since one item would otherwise be on two baskets. Unless
+    // charges of that item move into a basket that names none: it has to say whose they are.
+    final item = detail.detail.activityItemId;
+    final visit = item.isNotEmpty && hasVisitCharges(picked, item)
+        ? heldActivityItem(detail.detail)
+        : (id: null, label: null);
+    // The removed charges stay with the till's basket, and leave with its last line.
+    final removals = remaining.isEmpty
+        ? cart.removedChargeIds
+        : const <String>[];
     final target = existing != null
-        ? existing.copyWith(lines: moved, promotionHeader: headers.target)
+        ? _withVisit(existing, visit).copyWith(
+            lines: moved,
+            promotionHeader: headers.target,
+            removedChargeIds: pendingRemovals([
+              ...existing.removedChargeIds,
+              ...removals,
+            ], moved),
+          )
         : _entry(
             newHeldOrderId(),
             HeldOrderDraft(
@@ -522,6 +565,9 @@ class HoldController extends ChangeNotifier {
               salesId: newHeld.salesId,
               salesName: newHeld.salesName,
               salesChannelId: heldSalesChannel(detail.detail),
+              activityItemId: visit.id,
+              activityItemLabel: visit.label,
+              removedChargeIds: removals,
               headerDiscount: 0,
               lines: moved,
               promotionHeader: headers.target,
@@ -610,15 +656,15 @@ class HoldController extends ChangeNotifier {
   /// reason a cashier loses a sale they were halfway through. When it cannot be parked nothing is
   /// changed.
   Future<ResumeOutcome> resume(HeldOrder order) async {
-    if (cart.lines.isNotEmpty &&
-        !await _saveCurrent(_resumed?.label ?? _timeLabel())) {
+    if (cart.lines.isNotEmpty && !await _saveCurrent(defaultLabel)) {
       return ResumeOutcome.currentNotStored;
     }
     // The promotions are worked out again for the hour the basket is resumed at.
     cart.replaceAll(
-      _fresh(order.lines),
+      withCurrentSerials(order.lines),
       billDiscount: heldBillDiscount(order),
       promotionHeader: order.promotionHeader,
+      removedChargeIds: order.removedChargeIds,
     );
     // Not awaited: the name is for the row, and the basket is usable without it.
     detail.restore(heldTransactionDetail(order));
@@ -632,23 +678,37 @@ class HoldController extends ChangeNotifier {
 /// The sale detail [order] was held with, as resuming it puts it back: with the pricing it was
 /// held with, since offline the customer cannot be read again and the basket must not fall back
 /// to Umum prices. Its bill, printed without resuming it, is priced from the same.
-TransactionDetail heldTransactionDetail(HeldOrder order) => TransactionDetail(
-  customerId: order.customerId ?? '',
-  customerPriceCategoryId: order.customerPriceCategoryId ?? '',
-  customerDiscountCategoryId: order.customerDiscountCategoryId ?? '',
-  customerDiscountFormula: order.customerDiscountFormula,
-  customerName: order.customerName,
-  customerMemo: order.customerMemo ?? '',
-  tableNumber: order.tableNumber ?? '',
-  queueNumber: order.queueNumber ?? '',
-  // A basket held before channels has none: it reads as the outlet's default.
-  salesChannelId: order.salesChannelId ?? '',
-  // Held before salespeople, or without one: none.
-  salesId: order.salesId ?? '',
-  salesName: order.salesId != null && order.salesId!.isNotEmpty
-      ? order.salesName
-      : null,
-);
+TransactionDetail heldTransactionDetail(HeldOrder order) {
+  final activity = activityFromHeld(
+    order.activityItemId,
+    order.activityItemLabel,
+  );
+  return TransactionDetail(
+    customerId: order.customerId ?? '',
+    customerPriceCategoryId: order.customerPriceCategoryId ?? '',
+    customerDiscountCategoryId: order.customerDiscountCategoryId ?? '',
+    customerDiscountFormula: order.customerDiscountFormula,
+    customerName: order.customerName,
+    customerMemo: order.customerMemo ?? '',
+    tableNumber: order.tableNumber ?? '',
+    queueNumber: order.queueNumber ?? '',
+    // A basket held before channels has none: it reads as the outlet's default.
+    salesChannelId: order.salesChannelId ?? '',
+    // Held before salespeople, or without one: none.
+    salesId: order.salesId ?? '',
+    salesName: order.salesId != null && order.salesId!.isNotEmpty
+        ? order.salesName
+        : null,
+    activityItemId: activity.id,
+    activityItemLabel: activity.label,
+  );
+}
+
+/// [order] paid for [visit], unless it already names one.
+HeldOrder _withVisit(HeldOrder order, ({String? id, String? label}) visit) =>
+    (order.activityItemId ?? '').isNotEmpty
+    ? order
+    : order.copyWith(activityItemId: visit.id, activityItemLabel: visit.label);
 
 String? _orNull(String text) {
   final trimmed = text.trim();

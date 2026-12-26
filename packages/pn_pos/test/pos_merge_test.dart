@@ -914,4 +914,35 @@ void main() {
       });
     });
   });
+
+  // Oracle: pos-merge.test.ts "the activity item of a merged basket".
+  group('the activity item of a merged basket', () {
+    test(
+        'keeps the target item, and takes the source item only when the target has none',
+        () {
+      final from = source()
+          .copyWith(activityItemId: 'ai_s', activityItemLabel: 'Source');
+      final both = mergeHeldHeader(
+        target().copyWith(activityItemId: 'ai_t', activityItemLabel: 'Target'),
+        from,
+      ).header;
+      expect(both.activityItemId, 'ai_t');
+      expect(both.activityItemLabel, 'Target');
+
+      final filled = mergeHeldHeader(target(), from).header;
+      expect(filled.activityItemId, 'ai_s');
+      expect(filled.activityItemLabel, 'Source');
+
+      expect(mergeHeldHeader(target(), source()).header.activityItemId, isNull);
+    });
+
+    test('a target item without a label does not borrow the source label', () {
+      final header = mergeHeldHeader(
+        target().copyWith(activityItemId: 'ai_t'),
+        source().copyWith(activityItemId: 'ai_s', activityItemLabel: 'Source'),
+      ).header;
+      expect(header.activityItemId, 'ai_t');
+      expect(header.activityItemLabel, isNull);
+    });
+  });
 }

@@ -92,6 +92,7 @@ Map<String, Object?> sale({
   String? queueNumber,
   String? notes,
   bool invoice = true,
+  Map<String, Object?>? activityItem,
 }) => {
   'id': 'x1',
   'number': 'POS-0001',
@@ -113,6 +114,7 @@ Map<String, Object?> sale({
   'table_number': ?tableNumber,
   'queue_number': ?queueNumber,
   'notes': ?notes,
+  'activity_item': ?activityItem,
   if (invoice)
     'invoice': {
       'items': items ?? [line('i1', name: 'Kopi Susu', quantity: 2)],
@@ -288,23 +290,24 @@ void main() {
       expect(find.text(money(12000)), findsWidgets);
     });
 
-    testWidgets('shows a fractional quantity as it is, not as 1.5.0', (
-      tester,
-    ) async {
-      final http = RoutedHttp()
-        ..respond(
-          salePath,
-          ok(
-            sale(
-              items: [line('i1', name: 'Gula', quantity: 1.5, price: 10000)],
+    testWidgets(
+      'shows a fractional quantity with a comma, as the receipt does',
+      (tester) async {
+        final http = RoutedHttp()
+          ..respond(
+            salePath,
+            ok(
+              sale(
+                items: [line('i1', name: 'Gula', quantity: 1.5, price: 10000)],
+              ),
             ),
-          ),
-        );
+          );
 
-      await openSheet(tester, http);
+        await openSheet(tester, http);
 
-      expect(find.textContaining('1.5 x ${money(10000)}'), findsOneWidget);
-    });
+        expect(find.textContaining('1,5 x ${money(10000)}'), findsOneWidget);
+      },
+    );
 
     testWidgets('shows a whole quantity the server sent as 2.0 as 2', (
       tester,
@@ -389,6 +392,31 @@ void main() {
       expect(find.text(l10n.posTableNumber), findsNothing);
       expect(find.text(l10n.posQueueNumber), findsNothing);
       expect(find.text(l10n.saleDetailNotes), findsNothing);
+      expect(find.text(l10n.visit), findsNothing);
+    });
+
+    testWidgets('names the visit the sale paid for', (tester) async {
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              activityItem: {
+                'id': 'act_1',
+                'type_name': 'Servis',
+                'activity_date': '2026-09-20',
+                'time': '09:00',
+                'staff_name': 'Ayu',
+              },
+            ),
+          ),
+        );
+
+      await openSheet(tester, http, size: const Size(360, 800), textScale: 1.6);
+
+      expect(find.text(l10n.visit), findsOneWidget);
+      expect(find.text('Servis · 20/09/2026 · 09.00 · Ayu'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('shows the table, the queue number and the note when there '

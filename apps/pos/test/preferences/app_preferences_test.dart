@@ -5,6 +5,8 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/native/preferences_fake.dart';
@@ -117,6 +119,44 @@ void main() {
       await view.load();
 
       expect(view.value, ProductViewMode.list);
+    });
+  });
+
+  group('booking sound preferences', () {
+    test('ring the bell out loud until the cashier picks otherwise', () {
+      final port = FakePreferences();
+
+      expect(bookingSoundPreference(port).value, BookingSound.audible);
+      expect(bookingTonePreference(port).value, BookingTone.bell);
+      expect(bookingVolumePreference(port).value, BookingVolume.high);
+    });
+
+    test('are stored apart from each other', () async {
+      final port = FakePreferences();
+
+      await bookingSoundPreference(port).select(BookingSound.muted);
+      await bookingTonePreference(port).select(BookingTone.soft);
+      await bookingVolumePreference(port).select(BookingVolume.low);
+
+      expect(port.values, {
+        'booking_sound': 'muted',
+        'booking_tone': 'soft',
+        'booking_volume': 'low',
+      });
+    });
+
+    test('every tone is a file that ships with the app', () {
+      for (final tone in BookingTone.values) {
+        expect(File(tone.asset).existsSync(), isTrue, reason: tone.asset);
+      }
+    });
+
+    test('a louder step is louder, and none is silent or past full', () {
+      final levels = [for (final step in BookingVolume.values) step.level];
+
+      expect(levels, [...levels]..sort());
+      expect(levels.first, greaterThan(0));
+      expect(levels.last, 1);
     });
   });
 }

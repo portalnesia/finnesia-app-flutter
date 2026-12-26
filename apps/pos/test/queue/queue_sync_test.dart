@@ -965,6 +965,42 @@ void main() {
       expect(r.sync.failedCount, 0);
     });
 
+    test('a queued sale carries its activity item, and the link the server did '
+        'not make is noted', () async {
+      final warnings = FakeSerialWarningStore();
+      final r = rig(session: await signedIn(), serialWarnings: warnings);
+      addTearDown(r.sync.dispose);
+      await r.queue.enqueue(
+        entry(ref: 'REF-1').copyWith.payload(activityItemId: 'ai_1'),
+      );
+      final sale = jsonDecode(saleJson) as Map<String, dynamic>;
+      r.transport
+        ..respond(shiftAnswer())
+        ..respond(
+          json(
+            200,
+            jsonEncode({
+              'data': {
+                ...sale,
+                'activity_link_warning': 'activity_item_closed',
+              },
+            }),
+          ),
+        );
+
+      await r.sync.sync();
+
+      final sent =
+          jsonDecode(r.transport.requests.last.body!) as Map<String, dynamic>;
+      expect(sent['activity_item_id'], 'ai_1');
+      expect(sent['from_queue'], isTrue);
+      expect(await r.queue.readAll(), isEmpty);
+      final noted = (await warnings.readAll('comp_1')).single;
+      expect(noted.activityLinkWarning, 'activity_item_closed');
+      expect(noted.warnings, isEmpty);
+      expect(r.sync.failedCount, 0);
+    });
+
     test('a pass that sent a sale tells the till', () async {
       final r = rig(session: await signedIn());
       addTearDown(r.sync.dispose);

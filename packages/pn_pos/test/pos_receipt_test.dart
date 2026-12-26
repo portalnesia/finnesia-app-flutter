@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
@@ -98,6 +99,8 @@ SalesInvoicePromotion trail({
     );
 
 void main() {
+  setUpAll(initializePosNumberFormat);
+
   // Port of `describe('posReceiptLines - promotions and starting discount')`.
   group('posReceiptLines - promotions and starting discount', () {
     test('names every promotion, in its order, with what it took off', () {

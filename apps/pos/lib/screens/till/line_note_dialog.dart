@@ -90,6 +90,9 @@ class LineNoteResult {
 /// follows the bill's. Tapping it opens the picker and the dialog stays open behind
 /// it, so a note half typed is not lost to a salesperson. Saving applies note and
 /// salesperson together; cancelling applies neither.
+///
+/// With [noteLockedReason] the note can be read but not changed (a line a worker billed), and the
+/// reason stands under it; the salesperson stays open.
 Future<LineNoteResult?> showLineNoteDialog(
   BuildContext context, {
   required String productName,
@@ -98,6 +101,7 @@ Future<LineNoteResult?> showLineNoteDialog(
   SalesPickerController? salesPicker,
   ({String? id, String? name})? currentLineSales,
   ({String? id, String? name})? billSales,
+  String? noteLockedReason,
 }) => showDialog<LineNoteResult>(
   context: context,
   builder: (context) => _LineNoteDialog(
@@ -107,6 +111,7 @@ Future<LineNoteResult?> showLineNoteDialog(
     salesPicker: salesPicker,
     currentLineSales: currentLineSales,
     billSales: billSales,
+    noteLockedReason: noteLockedReason,
   ),
 );
 
@@ -118,6 +123,7 @@ class _LineNoteDialog extends StatefulWidget {
     this.salesPicker,
     this.currentLineSales,
     this.billSales,
+    this.noteLockedReason,
   });
 
   final String productName;
@@ -126,6 +132,7 @@ class _LineNoteDialog extends StatefulWidget {
   final SalesPickerController? salesPicker;
   final ({String? id, String? name})? currentLineSales;
   final ({String? id, String? name})? billSales;
+  final String? noteLockedReason;
 
   @override
   State<_LineNoteDialog> createState() => _LineNoteDialogState();
@@ -205,7 +212,8 @@ class _LineNoteDialogState extends State<_LineNoteDialog> {
           TextField(
             key: const Key('line-note-field'),
             controller: _note,
-            autofocus: true,
+            autofocus: widget.noteLockedReason == null,
+            readOnly: widget.noteLockedReason != null,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             // The limit the checkout takes; the server rejects a longer note.
@@ -216,7 +224,11 @@ class _LineNoteDialogState extends State<_LineNoteDialog> {
             decoration: InputDecoration(
               labelText: l10n.tillLineNoteLabel,
               hintText: l10n.tillLineNoteHint,
-              helperText: widget.productName,
+              helperText: switch (widget.noteLockedReason) {
+                null => widget.productName,
+                final reason => '${widget.productName}\n$reason',
+              },
+              helperMaxLines: 4,
             ),
             onSubmitted: (_) => _save(),
           ),

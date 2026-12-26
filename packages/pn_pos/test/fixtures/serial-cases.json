@@ -458,7 +458,7 @@
         { "number": "LOT-2412", "kind": "BATCH", "quantity": 2, "expiry_date": "2027-12-31", "note": null },
         { "number": "LOT-2501", "kind": "BATCH", "quantity": 1.5, "expiry_date": null, "note": null }
       ],
-      "expect": ["  No. Produksi: LOT-2412 x2 (ED 31-12-2027)", "  No. Produksi: LOT-2501 x1.5"]
+      "expect": ["  No. Produksi: LOT-2412 x2 (ED 31-12-2027)", "  No. Produksi: LOT-2501 x1,5"]
     },
     {
       "name": "a row wider than the paper wraps under its indent",
@@ -620,7 +620,7 @@
         { "number": "LOT-1", "kind": "BATCH", "quantity": 1.5, "expiry_date": null, "note": null, "product_id": "p-drug", "product_name": "Paracetamol" },
         { "number": "A3", "kind": "UNIQUE", "quantity": 1, "expiry_date": null, "note": null, "product_id": "p-phone", "product_name": "Samsung A15" }
       ],
-      "expect": ["  Komponen: Samsung A15", "    SN: A1", "    SN: A2", "  Komponen: Paracetamol", "    No. Produksi: LOT-1 x1.5", "  Komponen: Samsung A15", "    SN: A3"]
+      "expect": ["  Komponen: Samsung A15", "    SN: A1", "    SN: A2", "  Komponen: Paracetamol", "    No. Produksi: LOT-1 x1,5", "  Komponen: Samsung A15", "    SN: A3"]
     },
     {
       "name": "bundle 32: a number wider than the paper is cut under the deeper indent, never lost",

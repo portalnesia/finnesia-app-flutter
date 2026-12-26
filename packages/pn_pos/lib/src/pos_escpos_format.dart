@@ -282,7 +282,7 @@ List<Uint8List> _lineAmountRows(
 ]) =>
     [
       cmdLineColumns(
-        '$indent${jsNumber(line.quantity)} x ${formatCurrency(line.price)}',
+        '$indent${formatCount(line.quantity)} x ${formatCurrency(line.price)}',
         formatCurrency(line.gross),
         columns,
       ),
@@ -771,7 +771,7 @@ Uint8List formatCategoryTicketEscPos(
   } else {
     for (final line in lines) {
       ops.add(
-          cmdLineColumns(line.name, 'x${jsNumber(line.quantity)}', columns));
+          cmdLineColumns(line.name, 'x${formatCount(line.quantity)}', columns));
       final note = line.note;
       if (note != null) {
         ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
@@ -979,7 +979,7 @@ Uint8List formatShiftReportEscPos(
     for (final line in summary.productSales) {
       ops.add(cmdText(line.productName));
       ops.add(cmdLineColumns(
-          '${jsNumber(line.quantity)} x ${formatCurrency(line.unitPrice)}',
+          '${formatCount(line.quantity)} x ${formatCurrency(line.unitPrice)}',
           formatCurrency(line.total),
           columns));
     }

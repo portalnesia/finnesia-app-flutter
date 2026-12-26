@@ -160,6 +160,21 @@ abstract class CartMenuChoice with _$CartMenuChoice {
       _$CartMenuChoiceFromJson(json);
 }
 
+/// Ties a line to the charge a worker wrote for a visit; the rules it lives by are in
+/// `pos_visit_charge.dart`. JSON because a held basket keeps it.
+@freezed
+abstract class CartCharge with _$CartCharge {
+  const factory CartCharge({
+    required String id,
+
+    /// The activity item the charge belongs to.
+    @JsonKey(name: 'item_id') required String itemId,
+  }) = _CartCharge;
+
+  factory CartCharge.fromJson(Map<String, dynamic> json) =>
+      _$CartChargeFromJson(json);
+}
+
 /// One row of the cart the cashier is building.
 ///
 /// Ported from `CartLine` in `finnesia-monorepo/packages/shared/src/pos/pos-cart.ts`.
@@ -230,6 +245,9 @@ abstract class CartLine with _$CartLine {
 
     /// The text choices of a menu. Null when none was picked.
     List<CartMenuChoice>? menuChoices,
+
+    /// Set on a line a worker charged for a visit. Null on every other line.
+    CartCharge? charge,
   }) = _CartLine;
 }
 
@@ -308,12 +326,14 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
   // order ("tidak pedas"); folding a plain tap into it would hand the kitchen the wrong
   // dish. The same goes for a line with its own salesperson: a plain tap belongs to the
   // bill's, so it opens a line instead. `''` counts as no salesperson (JS falsy). An add-on
-  // belongs to its menu, and a menu with add-ons or text choices is not the plain one tapped.
+  // belongs to its menu, and a menu with add-ons or text choices is not the plain one tapped. A
+  // line charged by a worker is billed as they wrote it.
   final withAddons = addonsByMenu(lines);
   final existing = lines
       .where(
         (l) =>
             l.product.id == product.id &&
+            l.charge == null &&
             !isAddonLine(l) &&
             (l.menuChoices ?? const []).isEmpty &&
             !withAddons.containsKey(l.id) &&
@@ -372,11 +392,11 @@ CartLine _withQty(CartLine line, num qty) {
   if (line.product.serialTracking == SerialTracking.unique) {
     return line.copyWith(qty: max(qty, serials.length));
   }
-  return line.copyWith(qty: qty, serials: _trimSerials(serials, qty));
+  return line.copyWith(qty: qty, serials: trimSerials(serials, qty));
 }
 
-// The lots that still fit [qty] units, taken away from the last one back.
-List<CartSerial> _trimSerials(List<CartSerial> serials, num qty) {
+/// The lots that still fit [qty] units, taken away from the last one back.
+List<CartSerial> trimSerials(List<CartSerial> serials, num qty) {
   var over = serialsFilled(serials) - qty;
   if (over <= 0) return serials;
   final out = [...serials];
@@ -394,7 +414,8 @@ List<CartSerial> _trimSerials(List<CartSerial> serials, num qty) {
 /// Puts the numbers chosen in the number dialog on a line, replacing what it had. On a UNIQUE line
 /// an IMEI is a unit: one removed takes its unit with it (the quantity stepper is off for such a
 /// line, so this is how a phone leaves the cart), and the line goes with its last unit. The line
-/// never has fewer units than IMEIs. A BATCH line keeps its quantity. Neither input is changed.
+/// never has fewer units than IMEIs. A BATCH line keeps its quantity, and so does a line charged by
+/// a worker, whose units are not the numbers' to change. Neither input is changed.
 List<CartLine> setLineSerials(
   List<CartLine> lines,
   String lineId,
@@ -407,7 +428,7 @@ List<CartLine> setLineSerials(
       continue;
     }
     var qty = l.qty;
-    if (l.product.serialTracking == SerialTracking.unique) {
+    if (l.product.serialTracking == SerialTracking.unique && l.charge == null) {
       final kept = {for (final s in serials) serialKey(s.number)};
       final removed = (l.serials ?? const <CartSerial>[])
           .where((s) => !kept.contains(serialKey(s.number)))

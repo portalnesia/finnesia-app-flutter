@@ -272,6 +272,7 @@ List<CartLine> addMenuToCart(
         .where(
           (l) =>
               !isAddonLine(l) &&
+              l.charge == null &&
               l.product.id == product.id &&
               !_filled(l.note) &&
               !_filled(l.salesId) &&

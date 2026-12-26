@@ -16,6 +16,7 @@ import 'package:pn_types/src/pos_serial.dart' show SerialTracking;
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/serial_warnings.dart' show formatSerialCount;
 import 'package:pos/till/menu_options.dart' show menuChoiceText;
 
 /// One cart line with a stepper for how many of its units are picked, and "All".
@@ -29,6 +30,9 @@ import 'package:pos/till/menu_options.dart' show menuChoiceText;
 ///
 /// A line with IMEIs lists them under the stepper when [onSerialToggle] is given, so the cashier
 /// says which phones go ([pickedSerials] are the ticked ones, [serialPickLabel] heads the list).
+///
+/// A line charged by a worker goes whole (`normalizeSelection`): its stepper goes from none to all,
+/// and its IMEIs are not picked one by one.
 class LineQtyPicker extends StatelessWidget {
   const LineQtyPicker({
     super.key,
@@ -61,6 +65,7 @@ class LineQtyPicker extends StatelessWidget {
     final pn = context.pn;
     final name = line.product.name;
     final id = line.id;
+    final whole = line.charge != null;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -77,6 +82,11 @@ class LineQtyPicker extends StatelessWidget {
                 '${l10n.posNote}: ${line.note}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+              ),
+            if (whole)
+              Text(
+                l10n.chargeSplitWhole,
                 style: theme.bodySmall!.copyWith(color: pn.inkMuted),
               ),
             // The price the line is sold at, a customer's or a channel's included.
@@ -107,12 +117,14 @@ class LineQtyPicker extends StatelessWidget {
                   key: Key('$keyPrefix-minus-$id'),
                   tooltip: l10n.tillSplitBillDecrease(name),
                   icon: const Icon(Icons.remove),
-                  onPressed: qty <= 0 ? null : () => onChanged(qty - 1),
+                  onPressed: qty <= 0
+                      ? null
+                      : () => onChanged(whole ? 0 : qty - 1),
                 ),
                 SizedBox(
                   width: 44,
                   child: Text(
-                    '$qty',
+                    formatSerialCount(qty),
                     key: Key('$keyPrefix-qty-$id'),
                     textAlign: TextAlign.center,
                     style: theme.titleMedium,
@@ -122,7 +134,9 @@ class LineQtyPicker extends StatelessWidget {
                   key: Key('$keyPrefix-plus-$id'),
                   tooltip: l10n.tillSplitBillIncrease(name),
                   icon: const Icon(Icons.add),
-                  onPressed: qty >= line.qty ? null : () => onChanged(qty + 1),
+                  onPressed: qty >= line.qty
+                      ? null
+                      : () => onChanged(whole ? line.qty : qty + 1),
                 ),
                 const SizedBox(width: 8),
                 Semantics(
@@ -140,7 +154,7 @@ class LineQtyPicker extends StatelessWidget {
                 ),
               ],
             ),
-            if (onSerialToggle != null && lineHasImeis(line))
+            if (onSerialToggle != null && !whole && lineHasImeis(line))
               _ImeiPicks(
                 keyPrefix: keyPrefix,
                 line: line,

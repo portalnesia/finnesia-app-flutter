@@ -2154,4 +2154,139 @@ void main() {
       expect(plan.remainingLines.single.serials!.single.number, 'IMEI-2');
     });
   });
+
+  group('the charges of a visit', () {
+    CartLine charge(String id, {num qty = 1, String item = 'item_a'}) =>
+        CartLine(
+          id: 'fresh_$id',
+          product: product('p_$id'),
+          qty: qty,
+          charge: CartCharge(id: id, itemId: item),
+        );
+    CartController withCharges(List<CartLine> lines) =>
+        CartController(analytics: FakeAnalytics())
+          ..placeVisitCharges('item_a', lines);
+    List<String?> charges(CartController cart) => [
+      for (final l in cart.lines) l.charge?.id,
+    ];
+
+    test(
+      'keep the quantity the worker wrote, and a tap opens its own line',
+      () {
+        final cart = withCharges([charge('c1', qty: 1.5)])
+          ..add(product('p_c1'));
+
+        expect([for (final l in cart.lines) l.qty], [1.5, 1]);
+        expect(charges(cart), ['c1', null]);
+      },
+    );
+
+    test('picked again are refreshed, the other lines and their discount '
+        'untouched', () {
+      final cart = withCharges([charge('c1'), charge('c2')])..add(product('x'));
+      cart.setLineDiscount(cart.lines.first.id, const CartDiscountPercent(10));
+
+      cart.placeVisitCharges('item_a', [charge('c1', qty: 2), charge('c3')]);
+
+      expect(charges(cart), ['c1', null, 'c3']);
+      expect(cart.lines.first.qty, 2);
+      expect(cart.lines.first.discountPercent, 10);
+    });
+
+    test('a removed one is named for the checkout, and undo takes that '
+        'back', () {
+      final cart = withCharges([charge('c1'), charge('c2')]);
+
+      cart.remove(cart.lines.first.id);
+      expect(cart.removedChargeIds, ['c1']);
+
+      cart.undoRemove();
+      expect(charges(cart), ['c1', 'c2']);
+      expect(cart.removedChargeIds, isEmpty);
+    });
+
+    test('undo never folds a charge with a line rung up meanwhile', () {
+      final cart = withCharges([charge('c1', qty: 2)]);
+      cart
+        ..remove(cart.lines.single.id)
+        ..add(product('p_c1'))
+        ..undoRemove();
+
+      expect(
+        [for (final l in cart.lines) (l.qty, l.charge?.id)],
+        [(2, 'c1'), (1, null)],
+      );
+
+      // Nor an ordinary line with the charge of the same product.
+      final other = CartController(analytics: FakeAnalytics())
+        ..add(product('p_c1'));
+      other
+        ..remove(other.lines.single.id)
+        ..placeVisitCharges('item_b', [charge('c1', qty: 2, item: 'item_b')])
+        ..undoRemove();
+      expect(charges(other), ['c1']);
+    });
+
+    test('emptying the cart and releasing the visit delete nothing', () {
+      final cart = withCharges([charge('c1'), charge('c2')]);
+      cart.remove(cart.lines.first.id);
+      cart.clear();
+      expect(cart.removedChargeIds, isEmpty);
+
+      final other = withCharges([charge('c1'), charge('c2')])
+        ..add(product('x'));
+      other.remove(other.lines.first.id);
+      expect(other.releaseVisitCharges('item_a'), isTrue);
+      expect(charges(other), [null]);
+      other.forgetRemovedCharges();
+      expect(other.removedChargeIds, isEmpty);
+      expect(other.releaseVisitCharges('item_a'), isFalse);
+      // The undo of a line that belonged to the released visit is gone with it.
+      expect(other.canUndoRemove, isFalse);
+    });
+
+    test('the paid part of a split bill takes the removals with it', () {
+      final cart = withCharges([charge('c1'), charge('c2'), charge('c3')]);
+      cart.remove(cart.lines.first.id);
+      cart.applyPaidPart(cart.planPart({cart.lines.first.id: 1}));
+
+      expect(charges(cart), ['c3']);
+      expect(cart.removedChargeIds, isEmpty);
+    });
+
+    test('one charge is one part, whatever its quantity', () {
+      final cart = withCharges([charge('c1', qty: 3)]);
+      expect(cart.canSplit, isFalse);
+      cart.placeVisitCharges('item_a', [charge('c1', qty: 0.5), charge('c2')]);
+      expect(cart.canSplit, isTrue);
+    });
+
+    test('are priced for the customer, and their lots are filled in', () {
+      final cart = CartController(analytics: FakeAnalytics())
+        ..serialSource = CartSerialSource(
+          numbers: () => const [
+            POSSerialNumber(
+              serialNumberId: 'sn1',
+              productId: 'lot',
+              number: 'LOT-1',
+              quantity: 9,
+            ),
+          ],
+          taken: () => const [],
+          today: () => '2026-12-25',
+        );
+      cart.placeVisitCharges('item_a', [
+        CartLine(
+          id: 'l',
+          product: product('lot')
+              .copyWith(serialTracking: SerialTracking.batch),
+          qty: 1.5,
+          charge: const CartCharge(id: 'c1', itemId: 'item_a'),
+        ),
+      ]);
+
+      expect(cart.lines.single.serials?.single.number, 'LOT-1');
+      expect(cart.lines.single.serials?.single.quantity, 1.5);
+    });
+  });
 }

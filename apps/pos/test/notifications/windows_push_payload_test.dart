@@ -19,6 +19,17 @@ void main() {
       expect(message!.data, {'notification_id': 'n_42', 'company_id': 'c_1'});
     });
 
+    test('keeps the type of a booking, which the till reads its list for', () {
+      final message = parseWindowsPushLaunchArguments(
+        '{"notification_id":"n_42","type":"booking.till"}',
+      );
+
+      expect(message?.data, {
+        'notification_id': 'n_42',
+        'type': 'booking.till',
+      });
+    });
+
     test('ignores an absent or blank notification id', () {
       expect(parseWindowsPushLaunchArguments('{"company_id":"c_1"}'), isNull);
       expect(

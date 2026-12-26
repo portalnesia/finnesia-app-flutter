@@ -69,6 +69,10 @@ String formatCurrency(num? value) {
   return '$posCurrencyPrefix${_formatter.format(value)}';
 }
 
+/// A quantity, grouped and with a decimal comma: `1.200`, `0,5`. The till, the receipt, the kitchen
+/// ticket and the shift report write a count the way the amounts beside it are written.
+String formatCount(num value) => _formatter.format(value);
+
 /// Signed currency — used for report balances that can be negative.
 ///
 /// The sign comes from `value < 0`, and the magnitude from `value.abs()`, exactly as in the

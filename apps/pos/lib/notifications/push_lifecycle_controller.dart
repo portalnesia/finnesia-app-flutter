@@ -16,6 +16,7 @@ import 'package:pn_types/src/native/push_messaging_port.dart';
 import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/device/device_identity.dart';
+import 'package:pos/notifications/booking_push.dart';
 import 'package:pos/notifications/push_debug_log.dart';
 import 'package:pos/session/session_holder.dart';
 
@@ -28,6 +29,7 @@ class PushLifecycleController {
     required this.store,
     required this.deviceInfo,
     required this.locale,
+    this.onBookingPush,
   });
 
   final ApiClient client;
@@ -36,6 +38,9 @@ class PushLifecycleController {
   final StorePort store;
   final DeviceInfoPort deviceInfo;
   final String Function() locale;
+
+  /// A push about an online booking arrived while the app is in front, where it shows nothing.
+  final void Function()? onBookingPush;
 
   final authorizationStatus = ValueNotifier(
     PushAuthorizationStatus.notDetermined,
@@ -47,6 +52,7 @@ class PushLifecycleController {
 
   StreamSubscription<String>? _tokenSubscription;
   StreamSubscription<PushMessage>? _openedSubscription;
+  StreamSubscription<PushMessage>? _foregroundSubscription;
   void Function()? _unsubscribeSession;
   Future<void>? _startTask;
   Future<void> _registrationQueue = Future<void>.value();
@@ -91,6 +97,14 @@ class PushLifecycleController {
       _receiveOpen,
       onError: (Object _) {
         // Tap delivery is best-effort; a stream error must not close the till.
+      },
+    );
+    _foregroundSubscription = messaging.foregroundMessages.listen(
+      (message) {
+        if (isBookingPush(message.data['type'])) onBookingPush?.call();
+      },
+      onError: (Object _) {
+        // The realtime socket tells the same thing; this is the second way to hear it.
       },
     );
     _unsubscribeSession = session.subscribe(_sessionChanged);
@@ -330,6 +344,7 @@ class PushLifecycleController {
     _unsubscribeSession?.call();
     unawaited(_tokenSubscription?.cancel() ?? Future<void>.value());
     unawaited(_openedSubscription?.cancel() ?? Future<void>.value());
+    unawaited(_foregroundSubscription?.cancel() ?? Future<void>.value());
     unawaited(_openedMessages.close());
     authorizationStatus.dispose();
   }

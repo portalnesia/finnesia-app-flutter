@@ -5,6 +5,8 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_types/src/master_data.dart';
@@ -12,8 +14,10 @@ import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/till/customer_attribute_fields.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
+import 'package:pos/till/customer_attributes_form.dart';
 import 'package:pos/till/quick_create.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
@@ -212,9 +216,11 @@ class _Results extends StatelessWidget {
         itemBuilder: (context, index) {
           final row = data[index];
           final isCurrent = row.customerId == controller.detail.customerId;
+          final code = controller.codeOf(row.customerId);
           return ListTile(
             key: ValueKey('customer-${row.customerId}'),
             title: Text(row.customerName ?? ''),
+            subtitle: code == null ? null : Text(code),
             selected: isCurrent,
             trailing: isCurrent ? const Icon(Icons.check) : null,
             onTap: () => onPick(row),
@@ -225,9 +231,9 @@ class _Results extends StatelessWidget {
   }
 }
 
-/// Adding a customer without leaving the till: the three things a cashier can ask across the
-/// counter (`POST /pos/customers`). Terms, accounts and addresses stay on the contact page, where
-/// the people who manage them work.
+/// Adding a customer without leaving the till: the things a cashier can ask across the counter,
+/// plus the required contact attributes (`POST /pos/customers`). Terms, accounts and addresses
+/// stay on the contact page, where the people who manage them work.
 ///
 /// Drawn in place of the list, inside the same dialog: the customer is picked the moment it is
 /// saved, so there is nothing to come back to.
@@ -348,6 +354,7 @@ class _NewCustomerState extends State<_NewCustomer> {
                   ),
                   onChanged: form.setEmail,
                 ),
+                CustomerAttributeFields(form: form.attributes),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -390,9 +397,14 @@ class _NewCustomerState extends State<_NewCustomer> {
 /// The create itself is [TransactionDetailController.create]: it offers the customer at the top of
 /// the list, which this form cannot do.
 class _NewCustomerController extends ChangeNotifier {
-  _NewCustomerController(this._detail) : name = _detail.search.trim();
+  _NewCustomerController(this._detail) : name = _detail.search.trim() {
+    unawaited(attributes.load());
+  }
 
   final TransactionDetailController _detail;
+
+  /// Read each time the form opens, so a changed template is asked at once.
+  late final attributes = CustomerAttributesForm(_detail.client);
 
   String name;
   String phone = '';
@@ -438,17 +450,26 @@ class _NewCustomerController extends ChangeNotifier {
     // A second press while one is out gets the same answer and sends nothing (QuickCreateRunner).
     isSaving = true;
     problem = null;
+    if (!attributes.check()) {
+      showErrors = true;
+      isSaving = false;
+      notifyListeners();
+      return const QuickCreateInvalid<Contact>();
+    }
     notifyListeners();
     final outcome = await _detail.create(
       name: name,
       phone: phone,
       email: email,
+      attributes: attributes.payload,
+      attributeFields: attributes.paths,
     );
     // The dialog closes on a customer, and a closed dialog has disposed this.
     if (_disposed) return outcome;
     isSaving = false;
     if (outcome is QuickCreateInvalid<Contact>) showErrors = true;
     problem = submitProblemOf(outcome);
+    attributes.showRefused(problem?.fieldErrors ?? const {});
     notifyListeners();
     return outcome;
   }
@@ -456,6 +477,7 @@ class _NewCustomerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    attributes.dispose();
     super.dispose();
   }
 }

@@ -15,6 +15,7 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_pos/src/pos_promotion_offer.dart';
 import 'package:pn_pos/src/pos_serial.dart';
+import 'package:pn_pos/src/pos_visit_charge.dart';
 import 'package:pn_types/src/pos_serial.dart' show SerialTracking;
 import 'package:pn_pos/src/pos_escpos_format.dart' show receiptDiscountRowLabel;
 import 'package:pn_pos/src/pos_receipt.dart';
@@ -28,6 +29,7 @@ import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/receipt.dart' show receiptLabels;
 import 'package:pos/screens/common/category_ticket_buttons.dart';
+import 'package:pos/screens/common/item_count.dart';
 import 'package:pos/screens/common/serial_warnings.dart' show formatSerialCount;
 import 'package:pos/screens/till/discount_input.dart';
 import 'package:pos/screens/till/line_discount_dialog.dart';
@@ -35,10 +37,12 @@ import 'package:pos/screens/till/line_note_dialog.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/sales_picker_sheet.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
+import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/menu_options.dart' show menuChoiceText;
 import 'package:pos/till/sales_picker_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
+import 'package:pos/till/visit_billing.dart';
 
 /// The item count, and beside it the basket's sales channel when it is not the outlet's default
 /// ([CartController.salesChannelName] is empty then). The count never gives way: the channel is
@@ -137,6 +141,7 @@ class CartPane extends StatelessWidget {
     this.payBlockedReason,
     this.salesOn,
     this.salesPicker,
+    this.visits,
   });
 
   final CartController cart;
@@ -150,6 +155,10 @@ class CartPane extends StatelessWidget {
   /// Where a line's salesperson is searched. Null: the note dialog's sales field
   /// cannot be opened.
   final SalesPickerController? salesPicker;
+
+  /// Today's visits, for the detail sheet. The marker of a visit already on the sale is drawn
+  /// with or without it.
+  final ActivityItemsController? visits;
 
   /// Serial and production numbers (add-on on): a numbered line shows its numbers and opens the
   /// number dialog through [CartSerialSupport.onOpen]; an IMEI line's quantity follows its IMEIs.
@@ -220,7 +229,7 @@ class CartPane extends StatelessWidget {
                 children: [
                   Expanded(
                     child: ItemCountWithChannel(
-                      count: l10n.tillItemCount(cart.itemCount.toInt()),
+                      count: itemCountText(l10n, cart.itemCount),
                       style: theme.titleMedium,
                       channelName: cart.salesChannelName,
                       markKey: const Key('cart-sales-channel'),
@@ -235,6 +244,30 @@ class CartPane extends StatelessWidget {
                 ],
               ),
             ),
+            if (detail.detail.activityItemId.isNotEmpty)
+              _VisitMarker(
+                key: const Key('cart-visit'),
+                text: switch (detail.detail.activityItemLabel) {
+                  null => l10n.visitChosen,
+                  final label => l10n.visitBilledTo(label),
+                },
+                removeKey: const Key('cart-visit-remove'),
+                removeLabel: l10n.visitRemove,
+                onRemove: () => _release(context, detail.detail.activityItemId),
+              ),
+            // A merged sale can hold the charges of visits it does not name (a family paying
+            // together). The cashier may not remove those lines, so each visit goes whole.
+            for (final other in foreignVisitCharges(
+              lines,
+              detail.detail.activityItemId,
+            ))
+              _VisitMarker(
+                key: Key('other-visit-${other.itemId}'),
+                text: l10n.visitChargesOther(other.count),
+                removeKey: Key('other-visit-remove-${other.itemId}'),
+                removeLabel: l10n.visitChargesOtherRemove,
+                onRemove: () => _release(context, other.itemId),
+              ),
             TransactionDetailRow(
               detail: detail.detail,
               // The note is folded into the customer's parentheses for the company's nominated
@@ -250,6 +283,7 @@ class CartPane extends StatelessWidget {
                 permissions: permissions,
                 salesOn: salesOn,
                 salesPicker: salesPicker,
+                visits: visits,
               ),
             ),
             Expanded(
@@ -308,14 +342,16 @@ class CartPane extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
+                        Text(l10n.tillTotal, style: theme.titleSmall),
+                        const SizedBox(width: 12),
+                        // Bounded, so a large total at a large text size shrinks to fit.
                         Expanded(
-                          child: Text(l10n.tillTotal, style: theme.titleSmall),
-                        ),
-                        MoneyText(
-                          key: const Key('cart-total'),
-                          formatCurrency(cart.payable),
-                          style: theme.headlineSmall!.copyWith(
-                            fontWeight: FontWeight.w700,
+                          child: MoneyText(
+                            key: const Key('cart-total'),
+                            formatCurrency(cart.payable),
+                            style: theme.headlineSmall!.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -358,6 +394,11 @@ class CartPane extends StatelessWidget {
         );
       },
     );
+  }
+
+  void _release(BuildContext context, String itemId) {
+    if (!releaseVisit(cart, detail, itemId)) return;
+    showTopNotice(context, message: L10n.of(context).visitChargesReleased);
   }
 
   Future<void> _confirmClear(BuildContext context) async {
@@ -574,6 +615,42 @@ class _Empty extends StatelessWidget {
   }
 }
 
+/// Which visit the sale is paid for, with a way to take it off: the customer it brought stays.
+class _VisitMarker extends StatelessWidget {
+  const _VisitMarker({
+    super.key,
+    required this.text,
+    required this.removeKey,
+    required this.removeLabel,
+    required this.onRemove,
+  });
+
+  final String text;
+  final Key removeKey;
+  final String removeLabel;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+          ),
+          IconButton(
+            key: removeKey,
+            onPressed: onRemove,
+            tooltip: removeLabel,
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Whether the customer on the sale is the company's nominated walk-in.
 ///
 /// Compared by id against the preference the till was given, not by name: the name is a label a
@@ -640,8 +717,18 @@ class CartLineTile extends StatelessWidget {
     // An IMEI is a unit: the quantity follows the IMEIs, and minus only takes off a unit that has
     // none. A bundle's stepper stays free; its components carry the numbers.
     final numbered = serial != null;
-    final imeiLocked =
+    final unique =
         numbered && productTracking(line.product) == SerialTracking.unique;
+    // The units of a line a worker charged are theirs, whatever numbers it holds.
+    final charge = line.charge;
+    final imeiLocked = unique && charge == null;
+    final lockedReason =
+        chargeLocked(line, mayEdit: permissions.canEditVisitCharge)
+        ? l10n.chargeLocked
+        : null;
+    final locked = lockedReason != null;
+    // The mark names the worker, so the salesperson is not named twice.
+    final worker = charge == null ? '' : line.salesName ?? '';
     final filled = serialsFilled(line.serials);
     final numberRows = numbered ? serialNumberRows(line) : const <SerialRow>[];
 
@@ -661,6 +748,26 @@ class CartLineTile extends StatelessWidget {
                 MoneyText(formatCurrency(total), style: theme.titleSmall),
               ],
             ),
+            if (charge != null)
+              Row(
+                key: Key('charge-mark-${line.id}'),
+                children: [
+                  Icon(
+                    Icons.event_available_outlined,
+                    size: 14,
+                    color: pn.inkMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      worker.isEmpty
+                          ? l10n.chargeFromVisit
+                          : l10n.chargeFrom(worker),
+                      style: muted,
+                    ),
+                  ),
+                ],
+              ),
             if (line.note != null)
               Text(
                 '${l10n.posNote}: ${line.note}',
@@ -668,7 +775,10 @@ class CartLineTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: muted,
               ),
-            if ((salesOn?.value ?? false) && (line.salesId ?? '').isNotEmpty)
+            if (lockedReason != null) Text(lockedReason, style: muted),
+            if ((salesOn?.value ?? false) &&
+                (line.salesId ?? '').isNotEmpty &&
+                worker.isEmpty)
               Text(
                 l10n.lineSalesName(line.salesName ?? ''),
                 maxLines: 1,
@@ -691,7 +801,7 @@ class CartLineTile extends StatelessWidget {
             if (menuOptions case final options? when options.canEdit(line))
               _MenuOptionsButton(
                 line: line,
-                onOpen: () => options.onEdit(line.id),
+                onOpen: locked ? null : () => options.onEdit(line.id),
               ),
             // The numbers of the line, one tap from the number dialog: the whole row is the
             // target, as tall as the buttons below it.
@@ -704,16 +814,18 @@ class CartLineTile extends StatelessWidget {
               children: [
                 Expanded(child: Text(formatCurrency(price), style: muted)),
                 IconButton(
-                  tooltip: l10n.tillQtyLess(name),
+                  tooltip: lockedReason ?? l10n.tillQtyLess(name),
                   icon: const Icon(Icons.remove),
-                  onPressed: imeiLocked && line.qty <= filled
+                  // Half a unit has no whole unit to take off.
+                  onPressed:
+                      locked || line.qty < 1 || (unique && line.qty <= filled)
                       ? null
                       : () => cart.setQty(line.id, line.qty - 1),
                 ),
                 SizedBox(
                   width: 36,
                   child: Text(
-                    '${line.qty}',
+                    formatSerialCount(line.qty),
                     textAlign: TextAlign.center,
                     style: theme.titleMedium,
                   ),
@@ -721,11 +833,13 @@ class CartLineTile extends StatelessWidget {
                 // Locked, not hidden, and the tooltip says how to add one: a disabled button
                 // with no word is a control that looks broken.
                 IconButton(
-                  tooltip: imeiLocked
-                      ? l10n.serialStepperLocked(name)
-                      : l10n.tillQtyMore(name),
+                  tooltip:
+                      lockedReason ??
+                      (imeiLocked
+                          ? l10n.serialStepperLocked(name)
+                          : l10n.tillQtyMore(name)),
                   icon: const Icon(Icons.add),
-                  onPressed: imeiLocked
+                  onPressed: locked || imeiLocked
                       ? null
                       : () => cart.setQty(line.id, line.qty + 1),
                 ),
@@ -735,6 +849,7 @@ class CartLineTile extends StatelessWidget {
                   salesOn: salesOn,
                   salesPicker: salesPicker,
                   billSales: billSales,
+                  lockedReason: lockedReason,
                 ),
                 _DiscountButton(
                   line: line,
@@ -742,9 +857,11 @@ class CartLineTile extends StatelessWidget {
                   permissions: permissions,
                 ),
                 IconButton(
-                  tooltip: l10n.tillRemoveLine(name),
+                  tooltip: lockedReason ?? l10n.tillRemoveLine(name),
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => removeWithUndo(context, cart, line),
+                  onPressed: locked
+                      ? null
+                      : () => removeWithUndo(context, cart, line),
                 ),
               ],
             ),
@@ -880,13 +997,16 @@ class _MenuOptionsButton extends StatelessWidget {
   const _MenuOptionsButton({required this.line, required this.onOpen});
 
   final CartLine line;
-  final VoidCallback onOpen;
+
+  /// Null while the line is a worker's: the reason stands on the line.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return Semantics(
       button: true,
+      enabled: onOpen != null,
       label: l10n.menuOptionsEdit(line.product.name),
       excludeSemantics: true,
       child: InkWell(
@@ -902,7 +1022,9 @@ class _MenuOptionsButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
+                    color: onOpen == null
+                        ? Theme.of(context).disabledColor
+                        : Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1186,6 +1308,7 @@ class _NoteButton extends StatelessWidget {
     this.salesOn,
     this.salesPicker,
     this.billSales,
+    this.lockedReason,
   });
 
   final CartLine line;
@@ -1193,6 +1316,9 @@ class _NoteButton extends StatelessWidget {
   final ValueListenable<bool>? salesOn;
   final SalesPickerController? salesPicker;
   final ({String? id, String? name})? billSales;
+
+  /// Why the note may not be changed (a worker billed the line); null when it may.
+  final String? lockedReason;
 
   Future<void> _edit(BuildContext context) async {
     final result = await showLineNoteDialog(
@@ -1203,11 +1329,12 @@ class _NoteButton extends StatelessWidget {
       salesPicker: salesPicker,
       currentLineSales: (id: line.salesId, name: line.salesName),
       billSales: billSales,
+      noteLockedReason: lockedReason,
     );
     if (result == null) return;
     // Note and salesperson through the same line update the note has always taken, so
     // saving one never rebuilds the basket behind the other (`optimization.md` §6.3).
-    cart.setLineNote(line.id, result.note);
+    if (lockedReason == null) cart.setLineNote(line.id, result.note);
     switch (result.sales) {
       case LineSalesUnchanged():
         break;
@@ -1232,13 +1359,15 @@ class _NoteButton extends StatelessWidget {
         : on
         ? l10n.lineNoteAndSalesFor(line.product.name)
         : l10n.tillLineNoteFor(line.product.name);
+    // While the add-on is on it still opens for the salesperson; only the note is closed there.
+    final closed = lockedReason != null && !on;
     return CartMark(
       shown: filled,
       child: IconButton(
         key: Key('line-note-${line.id}'),
-        tooltip: tooltip,
+        tooltip: closed ? lockedReason : tooltip,
         icon: const Icon(Icons.edit_note_outlined),
-        onPressed: () => _edit(context),
+        onPressed: closed ? null : () => _edit(context),
       ),
     );
   }

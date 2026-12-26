@@ -60,6 +60,15 @@ abstract class HeldOrder with _$HeldOrder {
     /// channel, which is also how a basket held before channels reads.
     String? salesChannelId,
 
+    /// The activity item the basket is paid for, and the text the cart shows for it. Null on a
+    /// basket without one, or held before activity items.
+    String? activityItemId,
+    String? activityItemLabel,
+
+    /// Visit charges the cashier removed (`pos.visit_charge.update`); the checkout deletes them.
+    /// Empty on a basket without any, or held before charges.
+    @Default(<String>[]) List<String> removedChargeIds,
+
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
 
@@ -114,6 +123,15 @@ abstract class HeldOrderDraft with _$HeldOrderDraft {
 
     /// The picked sales channel; see [HeldOrder.salesChannelId].
     String? salesChannelId,
+
+    /// The activity item the basket is paid for, and the text the cart shows for it. Null on a
+    /// basket without one, or held before activity items.
+    String? activityItemId,
+    String? activityItemLabel,
+
+    /// Visit charges the cashier removed (`pos.visit_charge.update`); the checkout deletes them.
+    /// Empty on a basket without any, or held before charges.
+    @Default(<String>[]) List<String> removedChargeIds,
 
     /// Flat bill discount. Baskets held before the percent option only have this field.
     required num headerDiscount,
@@ -239,6 +257,9 @@ Future<HeldOrder> holdOrder(
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     salesChannelId: draft.salesChannelId,
+    activityItemId: draft.activityItemId,
+    activityItemLabel: draft.activityItemLabel,
+    removedChargeIds: draft.removedChargeIds,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,
@@ -311,6 +332,9 @@ Future<HeldOrder?> updateHeldOrder(
     tableNumber: draft.tableNumber,
     queueNumber: draft.queueNumber,
     salesChannelId: draft.salesChannelId,
+    activityItemId: draft.activityItemId,
+    activityItemLabel: draft.activityItemLabel,
+    removedChargeIds: draft.removedChargeIds,
     headerDiscount: draft.headerDiscount,
     headerDiscountPercent: draft.headerDiscountPercent,
     lines: draft.lines,

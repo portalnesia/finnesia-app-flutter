@@ -33,7 +33,14 @@ mixin _$SerialWarningEntry {
   /// The goods' name of each item, in item order: a warning names its line by place.
   @JsonKey(name: 'item_names')
   List<String> get itemNames;
+
+  /// Empty when only the activity link was dropped.
   List<POSSerialWarning> get warnings;
+
+  /// The error key of the activity link the server did not make; null when it made it or there
+  /// was none to make.
+  @JsonKey(name: 'activity_link_warning')
+  String? get activityLinkWarning;
 
   /// Create a copy of SerialWarningEntry
   /// with the given fields replaced by the non-null parameter values.
@@ -65,7 +72,9 @@ mixin _$SerialWarningEntry {
             const DeepCollectionEquality()
                 .equals(other.itemNames, _this.itemNames) &&
             const DeepCollectionEquality()
-                .equals(other.warnings, _this.warnings));
+                .equals(other.warnings, _this.warnings) &&
+            (identical(other.activityLinkWarning, _this.activityLinkWarning) ||
+                other.activityLinkWarning == _this.activityLinkWarning));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -80,13 +89,14 @@ mixin _$SerialWarningEntry {
         _this.saleNumber,
         _this.paidAt,
         const DeepCollectionEquality().hash(_this.itemNames),
-        const DeepCollectionEquality().hash(_this.warnings));
+        const DeepCollectionEquality().hash(_this.warnings),
+        _this.activityLinkWarning);
   }
 
   @override
   String toString() {
     final _this = this as SerialWarningEntry;
-    return 'SerialWarningEntry(companyId: ${_this.companyId}, clientRef: ${_this.clientRef}, saleId: ${_this.saleId}, saleNumber: ${_this.saleNumber}, paidAt: ${_this.paidAt}, itemNames: ${_this.itemNames}, warnings: ${_this.warnings})';
+    return 'SerialWarningEntry(companyId: ${_this.companyId}, clientRef: ${_this.clientRef}, saleId: ${_this.saleId}, saleNumber: ${_this.saleNumber}, paidAt: ${_this.paidAt}, itemNames: ${_this.itemNames}, warnings: ${_this.warnings}, activityLinkWarning: ${_this.activityLinkWarning})';
   }
 }
 
@@ -103,7 +113,8 @@ abstract mixin class $SerialWarningEntryCopyWith<$Res> {
       @JsonKey(name: 'sale_number') String? saleNumber,
       @JsonKey(name: 'paid_at') String paidAt,
       @JsonKey(name: 'item_names') List<String> itemNames,
-      List<POSSerialWarning> warnings});
+      List<POSSerialWarning> warnings,
+      @JsonKey(name: 'activity_link_warning') String? activityLinkWarning});
 }
 
 /// @nodoc
@@ -126,6 +137,7 @@ class _$SerialWarningEntryCopyWithImpl<$Res>
     Object? paidAt = null,
     Object? itemNames = null,
     Object? warnings = null,
+    Object? activityLinkWarning = freezed,
   }) {
     return _then(SerialWarningEntry(
       companyId: null == companyId
@@ -156,6 +168,10 @@ class _$SerialWarningEntryCopyWithImpl<$Res>
           ? _self.warnings
           : warnings // ignore: cast_nullable_to_non_nullable
               as List<POSSerialWarning>,
+      activityLinkWarning: freezed == activityLinkWarning
+          ? _self.activityLinkWarning
+          : activityLinkWarning // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -260,15 +276,24 @@ extension SerialWarningEntryPatterns on SerialWarningEntry {
             @JsonKey(name: 'sale_number') String? saleNumber,
             @JsonKey(name: 'paid_at') String paidAt,
             @JsonKey(name: 'item_names') List<String> itemNames,
-            List<POSSerialWarning> warnings)?
+            List<POSSerialWarning> warnings,
+            @JsonKey(name: 'activity_link_warning')
+            String? activityLinkWarning)?
         $default, {
     required TResult orElse(),
   }) {
     final _that = this;
     switch (_that) {
       case _SerialWarningEntry() when $default != null:
-        return $default(_that.companyId, _that.clientRef, _that.saleId,
-            _that.saleNumber, _that.paidAt, _that.itemNames, _that.warnings);
+        return $default(
+            _that.companyId,
+            _that.clientRef,
+            _that.saleId,
+            _that.saleNumber,
+            _that.paidAt,
+            _that.itemNames,
+            _that.warnings,
+            _that.activityLinkWarning);
       case _:
         return orElse();
     }
@@ -296,14 +321,22 @@ extension SerialWarningEntryPatterns on SerialWarningEntry {
             @JsonKey(name: 'sale_number') String? saleNumber,
             @JsonKey(name: 'paid_at') String paidAt,
             @JsonKey(name: 'item_names') List<String> itemNames,
-            List<POSSerialWarning> warnings)
+            List<POSSerialWarning> warnings,
+            @JsonKey(name: 'activity_link_warning') String? activityLinkWarning)
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _SerialWarningEntry():
-        return $default(_that.companyId, _that.clientRef, _that.saleId,
-            _that.saleNumber, _that.paidAt, _that.itemNames, _that.warnings);
+        return $default(
+            _that.companyId,
+            _that.clientRef,
+            _that.saleId,
+            _that.saleNumber,
+            _that.paidAt,
+            _that.itemNames,
+            _that.warnings,
+            _that.activityLinkWarning);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -330,14 +363,23 @@ extension SerialWarningEntryPatterns on SerialWarningEntry {
             @JsonKey(name: 'sale_number') String? saleNumber,
             @JsonKey(name: 'paid_at') String paidAt,
             @JsonKey(name: 'item_names') List<String> itemNames,
-            List<POSSerialWarning> warnings)?
+            List<POSSerialWarning> warnings,
+            @JsonKey(name: 'activity_link_warning')
+            String? activityLinkWarning)?
         $default,
   ) {
     final _that = this;
     switch (_that) {
       case _SerialWarningEntry() when $default != null:
-        return $default(_that.companyId, _that.clientRef, _that.saleId,
-            _that.saleNumber, _that.paidAt, _that.itemNames, _that.warnings);
+        return $default(
+            _that.companyId,
+            _that.clientRef,
+            _that.saleId,
+            _that.saleNumber,
+            _that.paidAt,
+            _that.itemNames,
+            _that.warnings,
+            _that.activityLinkWarning);
       case _:
         return null;
     }
@@ -355,7 +397,8 @@ class _SerialWarningEntry implements SerialWarningEntry {
       @JsonKey(name: 'sale_number') this.saleNumber,
       @JsonKey(name: 'paid_at') required this.paidAt,
       @JsonKey(name: 'item_names') List<String> itemNames = const <String>[],
-      required List<POSSerialWarning> warnings})
+      required List<POSSerialWarning> warnings,
+      @JsonKey(name: 'activity_link_warning') this.activityLinkWarning})
       : _itemNames = itemNames,
         _warnings = warnings;
   factory _SerialWarningEntry.fromJson(Map<String, dynamic> json) =>
@@ -393,13 +436,22 @@ class _SerialWarningEntry implements SerialWarningEntry {
     return EqualUnmodifiableListView(_itemNames);
   }
 
+  /// Empty when only the activity link was dropped.
   final List<POSSerialWarning> _warnings;
+
+  /// Empty when only the activity link was dropped.
   @override
   List<POSSerialWarning> get warnings {
     if (_warnings is EqualUnmodifiableListView) return _warnings;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(_warnings);
   }
+
+  /// The error key of the activity link the server did not make; null when it made it or there
+  /// was none to make.
+  @override
+  @JsonKey(name: 'activity_link_warning')
+  final String? activityLinkWarning;
 
   /// Create a copy of SerialWarningEntry
   /// with the given fields replaced by the non-null parameter values.
@@ -431,7 +483,9 @@ class _SerialWarningEntry implements SerialWarningEntry {
             (identical(other.paidAt, paidAt) || other.paidAt == paidAt) &&
             const DeepCollectionEquality()
                 .equals(other.itemNames, _itemNames) &&
-            const DeepCollectionEquality().equals(other.warnings, _warnings));
+            const DeepCollectionEquality().equals(other.warnings, _warnings) &&
+            (identical(other.activityLinkWarning, activityLinkWarning) ||
+                other.activityLinkWarning == activityLinkWarning));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -445,12 +499,13 @@ class _SerialWarningEntry implements SerialWarningEntry {
         saleNumber,
         paidAt,
         const DeepCollectionEquality().hash(_itemNames),
-        const DeepCollectionEquality().hash(_warnings));
+        const DeepCollectionEquality().hash(_warnings),
+        activityLinkWarning);
   }
 
   @override
   String toString() {
-    return 'SerialWarningEntry(companyId: $companyId, clientRef: $clientRef, saleId: $saleId, saleNumber: $saleNumber, paidAt: $paidAt, itemNames: $itemNames, warnings: $warnings)';
+    return 'SerialWarningEntry(companyId: $companyId, clientRef: $clientRef, saleId: $saleId, saleNumber: $saleNumber, paidAt: $paidAt, itemNames: $itemNames, warnings: $warnings, activityLinkWarning: $activityLinkWarning)';
   }
 }
 
@@ -469,7 +524,8 @@ abstract mixin class _$SerialWarningEntryCopyWith<$Res>
       @JsonKey(name: 'sale_number') String? saleNumber,
       @JsonKey(name: 'paid_at') String paidAt,
       @JsonKey(name: 'item_names') List<String> itemNames,
-      List<POSSerialWarning> warnings});
+      List<POSSerialWarning> warnings,
+      @JsonKey(name: 'activity_link_warning') String? activityLinkWarning});
 }
 
 /// @nodoc
@@ -492,6 +548,7 @@ class __$SerialWarningEntryCopyWithImpl<$Res>
     Object? paidAt = null,
     Object? itemNames = null,
     Object? warnings = null,
+    Object? activityLinkWarning = freezed,
   }) {
     return _then(_SerialWarningEntry(
       companyId: null == companyId
@@ -522,6 +579,10 @@ class __$SerialWarningEntryCopyWithImpl<$Res>
           ? _self._warnings
           : warnings // ignore: cast_nullable_to_non_nullable
               as List<POSSerialWarning>,
+      activityLinkWarning: freezed == activityLinkWarning
+          ? _self.activityLinkWarning
+          : activityLinkWarning // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }

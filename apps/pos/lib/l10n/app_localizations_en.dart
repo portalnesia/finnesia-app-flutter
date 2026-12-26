@@ -129,6 +129,11 @@ class L10nEn extends L10n {
       'Could not look that product up. Check the connection and try again.';
 
   @override
+  String tillItemCountDecimal(String count) {
+    return '$count items';
+  }
+
+  @override
   String tillItemCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2721,6 +2726,247 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get queueActivityNotLinked =>
+      'The offline sale was posted, but it was not linked to its visit. Link it on the web.';
+
+  @override
+  String get queueActivityNotLinkedCancelled =>
+      'The sale is recorded without the link: the visit was cancelled. Check it on the web.';
+
+  @override
+  String get queueActivityNotLinkedNotConfirmed =>
+      'The sale is recorded without the link: the reservation is not confirmed yet. Confirm it, then link the sale on the web.';
+
+  @override
+  String get queueActivityNotLinkedNotFound =>
+      'The sale is recorded without the link: the visit was not found. Check it on the web.';
+
+  @override
+  String get queueActivityNotLinkedRefused =>
+      'The sale is recorded without the link: that visit cannot be linked. Check it on the web.';
+
+  @override
+  String get visit => 'Visit';
+
+  @override
+  String visitCount(int count) {
+    return 'Visit ($count)';
+  }
+
+  @override
+  String get visitsTitle => 'Today\'s visits';
+
+  @override
+  String get visitSearch => 'Search customer name or code, or staff';
+
+  @override
+  String get visitNoCustomer => 'No customer';
+
+  @override
+  String get visitNoTime => 'No time';
+
+  @override
+  String get visitBilled => 'Paid';
+
+  @override
+  String visitCharges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unpaid charges',
+      one: '1 unpaid charge',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitReading => 'Loading the visit charges...';
+
+  @override
+  String get visitChargesLoadFailed =>
+      'The charges of this visit couldn\'t be loaded. Check the connection, then choose it again.';
+
+  @override
+  String visitChargesUnavailable(String products) {
+    return '$products can\'t be sold at this outlet, so it isn\'t on the sale. The charge stays unpaid.';
+  }
+
+  @override
+  String visitChargesInQueue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count charges are not billed again: a sale still waiting to be sent already covers them.',
+      one: '1 charge is not billed again: a sale still waiting to be sent already covers it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String visitChargesInHeld(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count charges were not added because they are already in held sales: $names.',
+      one:
+          '1 charge was not added because it is already in a held sale: $names.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String visitCartHeld(String name) {
+    return 'The previous cart is held as $name.';
+  }
+
+  @override
+  String get visitCartNotHeld =>
+      'The cart on screen couldn\'t be held, so the visit was not opened. The cart is still on screen.';
+
+  @override
+  String visitHeldOpened(String name) {
+    return 'The charges of this visit are already in the held sale $name, so that sale was opened.';
+  }
+
+  @override
+  String get visitChargesReleased =>
+      'The visit charges were taken off the sale and stay unpaid.';
+
+  @override
+  String visitChargesOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count charges from another visit on this sale',
+      one: '1 charge from another visit on this sale',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitChargesOtherRemove =>
+      'Take the charges of the other visit off this sale';
+
+  @override
+  String visitChargeWarning(String reason) {
+    return 'The offline sale was posted, but some visit charges need checking: $reason';
+  }
+
+  @override
+  String chargeFrom(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get chargeFromVisit => 'From the visit';
+
+  @override
+  String get chargeLocked =>
+      'Filled in by staff. You cannot change the quantity or note, or remove it.';
+
+  @override
+  String get chargeSplitWhole => 'Paid whole, not split by quantity.';
+
+  @override
+  String get visitsEmpty => 'No visits today.';
+
+  @override
+  String get visitsNoMatch => 'No visit matches the search.';
+
+  @override
+  String get visitsLoadFailed =>
+      'The visit list couldn\'t be loaded. Check the connection, then try again.';
+
+  @override
+  String get visitChoose => 'Choose a visit';
+
+  @override
+  String get visitChosen => 'Visit chosen';
+
+  @override
+  String get visitRemove => 'Remove the visit from this sale';
+
+  @override
+  String visitBilledTo(String label) {
+    return 'Billed to visit: $label';
+  }
+
+  @override
+  String get visitStatusPlanned => 'Planned';
+
+  @override
+  String get visitStatusRunning => 'In progress';
+
+  @override
+  String get visitStatusDone => 'Done';
+
+  @override
+  String get visitStatusNoShow => 'No-show';
+
+  @override
+  String get attributesTitle => 'Additional Attributes';
+
+  @override
+  String attributeRequiredLabel(String label) {
+    return '$label (required)';
+  }
+
+  @override
+  String get attributeRequired => 'This field is required.';
+
+  @override
+  String get attributeSelectPlaceholder => 'Choose one';
+
+  @override
+  String get attributeOtherOption => 'Other';
+
+  @override
+  String get attributeOtherPlaceholder => 'Write another answer';
+
+  @override
+  String get attributeAddRow => 'Add row';
+
+  @override
+  String get attributeRemoveRow => 'Remove row';
+
+  @override
+  String get attributeCatalogPlaceholder => 'Search, then choose';
+
+  @override
+  String get attributeCatalogSearch => 'Search by code or name';
+
+  @override
+  String get attributeCatalogEmpty => 'Nothing matches.';
+
+  @override
+  String get attributeCatalogFailed =>
+      'The list couldn\'t be loaded. Check the connection, then try again.';
+
+  @override
+  String get attributeFileOnWeb =>
+      'Add this customer on the web: this field needs a file attached.';
+
+  @override
+  String get shiftFormWebOnly => 'Fill this in on the web.';
+
+  @override
+  String get shiftFormOptional => 'You can leave this form empty.';
+
+  @override
+  String get shiftFormsLoadFailed =>
+      'The shift forms couldn\'t be loaded. Check the connection, then try again.';
+
+  @override
+  String shiftFormsCheck(String names) {
+    return 'Check your answers in $names.';
+  }
+
+  @override
+  String get commonClear => 'Clear';
+
+  @override
   String ticketForMenu(String menu) {
     return 'for $menu';
   }
@@ -2812,4 +3058,153 @@ class L10nEn extends L10n {
   String addonDiscountEdit(String label, String name) {
     return '$label for $name';
   }
+
+  @override
+  String get bookingButton => 'Bookings';
+
+  @override
+  String bookingButtonCount(int count) {
+    return 'Bookings ($count)';
+  }
+
+  @override
+  String get bookingInboxTitle => 'Incoming bookings';
+
+  @override
+  String bookingWaitingSection(int count) {
+    return 'Waiting for an answer ($count)';
+  }
+
+  @override
+  String get bookingConfirmedSection => 'Just confirmed automatically';
+
+  @override
+  String get bookingEmpty => 'No new bookings';
+
+  @override
+  String get bookingEmptyDesc =>
+      'Online bookings show up here as they come in.';
+
+  @override
+  String bookingMoreWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more bookings are',
+      one: '1 more booking is',
+    );
+    return '$_temp0 waiting. Answer the ones shown first and the rest will appear.';
+  }
+
+  @override
+  String get bookingViewOnly =>
+      'Your account can only view these bookings. Ask a colleague with the right to confirm or reject them.';
+
+  @override
+  String get bookingOverdue => 'The time has passed without an answer';
+
+  @override
+  String bookingStaff(String name) {
+    return 'Staff: $name';
+  }
+
+  @override
+  String bookingStaffAssigned(String name) {
+    return 'Staff: $name (picked by the system)';
+  }
+
+  @override
+  String bookingNote(String note) {
+    return 'Note: $note';
+  }
+
+  @override
+  String get bookingConfirm => 'Confirm';
+
+  @override
+  String get bookingReject => 'Reject';
+
+  @override
+  String bookingConfirmed(String name) {
+    return 'Booking of $name confirmed.';
+  }
+
+  @override
+  String bookingRejected(String name) {
+    return 'Booking of $name rejected.';
+  }
+
+  @override
+  String get bookingAnswerNoReply =>
+      'The server has not answered, so the result is not certain. Check the connection, then see whether this booking is still waiting.';
+
+  @override
+  String bookingRejectTitle(String name) {
+    return 'Reject the booking of $name';
+  }
+
+  @override
+  String get bookingRejectDesc =>
+      'A rejected booking becomes cancelled. The reason stays on the schedule and is not sent to the customer.';
+
+  @override
+  String get bookingRejectReason => 'Reason (required)';
+
+  @override
+  String get bookingRejectReasonHint => 'e.g. the staff is fully booked';
+
+  @override
+  String get bookingRejectReasonRequired =>
+      'Write why this booking is rejected.';
+
+  @override
+  String bookingArrived(String detail) {
+    return 'New booking: $detail';
+  }
+
+  @override
+  String bookingArrivedCount(int count) {
+    return '$count new bookings came in';
+  }
+
+  @override
+  String get bookingArrivedView => 'View';
+
+  @override
+  String get bookingSoundTitle => 'Sound for incoming bookings';
+
+  @override
+  String get bookingSoundHelp =>
+      'Plays once for each new booking on this device.';
+
+  @override
+  String get bookingSoundTone => 'Sound';
+
+  @override
+  String get bookingSoundToneBell => 'Bell';
+
+  @override
+  String get bookingSoundToneMarimba => 'Marimba';
+
+  @override
+  String get bookingSoundToneSoft => 'Soft';
+
+  @override
+  String get bookingSoundVolume => 'Volume';
+
+  @override
+  String get bookingSoundVolumeLow => 'Low';
+
+  @override
+  String get bookingSoundVolumeMedium => 'Medium';
+
+  @override
+  String get bookingSoundVolumeHigh => 'High';
+
+  @override
+  String get bookingSoundTry => 'Try the sound';
+
+  @override
+  String get bookingSoundFailed =>
+      'The sound could not be played. Check this device\'s speaker, then try again.';
 }

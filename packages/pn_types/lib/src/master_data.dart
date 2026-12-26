@@ -41,6 +41,9 @@ abstract class Contact with _$Contact {
     required String id,
     required String name,
 
+    /// The customer's number at the company; null on a contact without one.
+    String? code,
+
     /// A type this build does not know reads as `null`, like `ProductType`.
     @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
     ContactType? type,
@@ -58,6 +61,13 @@ abstract class Contact with _$Contact {
     /// Whether the contact may still be picked. Absent reads true: a cached or older
     /// record without the flag must not hide a person the server still offers.
     @JsonKey(name: 'is_active') @Default(true) bool isActive,
+
+    /// `YYYY-MM-DD`.
+    @JsonKey(name: 'birth_date') String? birthDate,
+
+    /// The wire value (`male`, `female`); the till only shows it.
+    String? gender,
+    @JsonKey(name: 'identity_number') String? identityNumber,
   }) = _Contact;
 
   factory Contact.fromJson(Map<String, dynamic> json) =>

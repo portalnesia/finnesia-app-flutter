@@ -21,8 +21,10 @@ import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
 import 'package:pos/screens/common/screen_header.dart';
+import 'package:pos/screens/shift/shift_forms_section.dart';
 import 'package:pos/screens/shift/shift_panes.dart';
 import 'package:pos/shift/close_shift_controller.dart';
+import 'package:pos/shift/shift_forms_controller.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
 
@@ -120,21 +122,33 @@ class _CloseForm extends StatefulWidget {
 
 class _CloseFormState extends State<_CloseForm> {
   CloseShiftController? _controller;
+  ShiftFormsController? _forms;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller ??= CloseShiftController(
-      client: AppScope.of(context).client,
+    if (_controller != null) return;
+    final services = AppScope.of(context);
+    final forms = ShiftFormsController(
+      services.client,
+      ShiftStage.close,
+      isOverride: widget.isOverride,
+    );
+    _forms = forms;
+    _controller = CloseShiftController(
+      client: services.client,
       summary: widget.summary,
       isOverride: widget.isOverride,
-      analytics: AppScope.of(context).analytics,
+      analytics: services.analytics,
+      forms: forms,
     );
+    forms.load();
   }
 
   @override
   void dispose() {
     _controller?.dispose();
+    _forms?.dispose();
     super.dispose();
   }
 
@@ -166,7 +180,16 @@ class _CloseFormState extends State<_CloseForm> {
     final l10n = L10n.of(context);
     final controller = _controller!;
     final figures = _figures(l10n);
-    final counting = _counting(l10n, controller);
+    final forms = _forms!;
+    final counting = [
+      ..._counting(l10n, controller),
+      ListenableBuilder(
+        listenable: controller,
+        builder: (context, child) =>
+            AbsorbPointer(absorbing: controller.isClosing, child: child),
+        child: ShiftFormsSection(forms: forms),
+      ),
+    ];
 
     // Side by side when there is room: the figures stay in view while the drawer is counted, which
     // is the point of having them on this screen. One column on a narrow one.
@@ -188,25 +211,18 @@ class _CloseFormState extends State<_CloseForm> {
                       ),
                     ),
                     VerticalDivider(width: 1, color: context.pn.border),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
-                        children: counting,
-                      ),
-                    ),
+                    Expanded(child: _Scrolled(children: counting)),
                   ],
                 )
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [...figures, ...counting],
-                ),
+              : _Scrolled(children: [...figures, ...counting]),
         ),
         ListenableBuilder(
-          listenable: controller,
+          listenable: Listenable.merge([controller, forms]),
           builder: (context, _) => _CloseBar(
             // Pressable before the note is written: pressing is what turns the note's reason into
             // an error on the field.
-            enabled: !controller.isClosing,
+            enabled: !controller.isClosing && forms.isReady,
+            forms: forms,
             isClosing: controller.isClosing,
             problem: controller.problem,
             onClose: _close,
@@ -282,6 +298,23 @@ class _CloseFormState extends State<_CloseForm> {
   ];
 }
 
+/// The column that is filled in. Not a [ListView]: the keypad holds the amount itself and the note
+/// its own text, and a lazy list drops both once a long form pushes them out of view.
+class _Scrolled extends StatelessWidget {
+  const _Scrolled({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
 /// The note, with the reason it is needed written beside it: a field the close needs has to say
 /// so, or the cashier is left guessing what is wrong with a drawer they have just counted. After a
 /// close that was stopped for it, the same reason is the field's error.
@@ -330,11 +363,13 @@ class _CloseBar extends StatelessWidget {
     required this.enabled,
     required this.isClosing,
     required this.problem,
+    required this.forms,
     required this.onClose,
   });
 
   final bool enabled;
   final bool isClosing;
+  final ShiftFormsController forms;
   final SubmitProblem? problem;
   final VoidCallback onClose;
 
@@ -355,6 +390,7 @@ class _CloseBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ShiftFormsProblem(forms: forms),
             if (shown != null) ...[
               Semantics(
                 liveRegion: true,

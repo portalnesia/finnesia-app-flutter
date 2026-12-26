@@ -7,7 +7,9 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/master_data.dart';
+import 'package:pn_types/src/pos.dart' show POSActivityItem;
 
+import 'js_compat.dart' show orAbsent;
 import 'pos_promotion.dart' show CartPricing, PricingCustomer;
 
 part 'pos_transaction_detail.freezed.dart';
@@ -68,6 +70,11 @@ abstract class TransactionDetail with _$TransactionDetail {
     /// summary row names them without a second read.
     @Default('') String salesId,
     String? salesName,
+
+    /// The activity item the sale is paid for; `''` is none. [activityItemLabel] is the text the
+    /// cart shows for it, null when only the id is known.
+    @Default('') String activityItemId,
+    String? activityItemLabel,
   }) = _TransactionDetail;
 
   const TransactionDetail._();
@@ -168,6 +175,72 @@ abstract class TransactionDetail with _$TransactionDetail {
         customerDiscountCategoryId: picked.customerDiscountCategoryId,
         customerDiscountFormula: picked.customerDiscountFormula,
       );
+
+  /// Puts an activity item on the sale: its customer replaces the one on the sale (the default
+  /// customer included, with the pricing that came with it), and its salesperson is taken while
+  /// Komisi Sales is on ([salesOn]). An item that names no customer leaves the sale's own.
+  ///
+  /// The new customer prices as Umum until their contact is read: the item does not carry it.
+  TransactionDetail withActivityItem(
+    ActivityItemForSale item, {
+    required bool salesOn,
+  }) {
+    var next = copyWith(
+      activityItemId: item.itemId,
+      activityItemLabel: item.label,
+    );
+    if (item.customer case final customer?) {
+      next = next.withCustomerOf(
+        TransactionDetail(
+          customerId: customer.id,
+          customerName: customer.name,
+        ),
+      );
+    }
+    if (item.sales case final sales? when salesOn) {
+      next = next.copyWith(salesId: sales.id, salesName: sales.name);
+    }
+    return next;
+  }
+
+  /// Takes the activity item off the sale; the customer and salesperson it brought stay.
+  TransactionDetail withoutActivityItem() =>
+      copyWith(activityItemId: '', activityItemLabel: null);
+}
+
+/// What the till takes from an activity item it was picked from. Ported from
+/// `ActivityItemForSale` in `pos-transaction-detail.ts`.
+@freezed
+abstract class ActivityItemForSale with _$ActivityItemForSale {
+  const factory ActivityItemForSale({
+    required String itemId,
+
+    /// Type, date and time in one line, already in the cashier's language.
+    required String label,
+    ({String id, String name})? customer,
+    ({String id, String? name})? sales,
+  }) = _ActivityItemForSale;
+
+  /// [row] of the picker. The caller words the date and time, since this package has no locale;
+  /// an empty or absent part leaves the label.
+  factory ActivityItemForSale.of(
+    POSActivityItem row, {
+    required String dateText,
+    String? timeText,
+  }) {
+    final customer = row.customer;
+    final sales = row.sales;
+    return ActivityItemForSale(
+      itemId: row.id,
+      label: [
+        for (final part in [row.typeName, dateText, timeText])
+          if (part != null && part.isNotEmpty) part,
+      ].join(' · '),
+      customer:
+          customer == null ? null : (id: customer.id, name: customer.name),
+      sales: sales == null ? null : (id: sales.id, name: sales.name),
+    );
+  }
 }
 
 /// The channel the cart is priced and sold on: the one picked, else the outlet's default from
@@ -217,6 +290,21 @@ String? heldSalesChannel(TransactionDetail detail) =>
     salesName: (name == null || name.isEmpty) ? null : name,
   );
 }
+
+/// The activity item in the shape a held basket stores it: only while one is on the sale, with
+/// the label left out when it is not known. Ported from `heldActivityItem`.
+({String? id, String? label}) heldActivityItem(TransactionDetail detail) {
+  if (detail.activityItemId.isEmpty) return (id: null, label: null);
+  return (
+    id: detail.activityItemId,
+    label: orAbsent(detail.activityItemLabel),
+  );
+}
+
+/// What a resumed basket puts back on the sale; a basket held before activity items has none, and
+/// a label with no id is no item. Ported from `activityFromHeld`.
+({String id, String? label}) activityFromHeld(String? id, String? label) =>
+    id == null || id.isEmpty ? (id: '', label: null) : (id: id, label: label);
 
 /// Whether the transaction detail shows the channel picker, and whether the cashier may change
 /// it: shown only with customer pricing on and more than one channel to choose from; locked on

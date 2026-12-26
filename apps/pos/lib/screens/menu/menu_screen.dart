@@ -25,6 +25,7 @@ import 'package:pos/notifications/notification_inbox_controller.dart';
 import 'package:pos/native/http/active.dart';
 import 'package:pos/screens/common/pickers.dart';
 import 'package:pos/screens/common/screen_header.dart';
+import 'package:pos/screens/menu/booking_sound_card.dart';
 import 'package:pos/screens/menu/inspector_screen.dart';
 import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/screens/menu/printer_card.dart';
@@ -148,6 +149,20 @@ class _MenuScreenState extends State<MenuScreen> {
                       const SizedBox(height: 12),
                       const _Card(child: PrinterCard()),
                       const SizedBox(height: 12),
+                      // Only where bookings come in: elsewhere it is a setting for a sound
+                      // nobody will ever hear.
+                      if (services.bookingChime case final chime?)
+                        ListenableBuilder(
+                          listenable: services.bookingInbox,
+                          builder: (context, _) => services.bookingInbox.enabled
+                              ? Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _Card(
+                                    child: BookingSoundCard(chime: chime),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       _QueueCard(sync: services.queueSync),
                       const SizedBox(height: 12),
                       _ChoiceCard(
@@ -649,28 +664,15 @@ class _VersionLineState extends State<_VersionLine> {
           onTap: _onTap,
           child: SizedBox(
             height: PnTouch.min,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Drawn here only so this store release keeps the glyph: a release keeps just
-                // the icon glyphs it draws, and the clinic till's visit button that needs this
-                // one arrives in a Shorebird patch (plan rekam-medis, SPEC-FLUTTER §3). Remove
-                // it once that button is released.
-                Icon(
-                  Icons.event_available_outlined,
-                  size: 12,
-                  color: context.pn.inkMuted,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  known == null
-                      ? l10n.menuVersionUnknown
-                      : l10n.menuVersion(known.version, known.build),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall!
-                      .copyWith(color: context.pn.inkMuted),
-                ),
-              ],
+            child: Center(
+              child: Text(
+                known == null
+                    ? l10n.menuVersionUnknown
+                    : l10n.menuVersion(known.version, known.build),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: context.pn.inkMuted),
+              ),
             ),
           ),
         );

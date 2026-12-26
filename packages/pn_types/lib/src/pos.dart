@@ -13,6 +13,7 @@ import 'addon.dart';
 import 'category.dart';
 import 'pos_promotion.dart';
 import 'pos_serial.dart';
+import 'product.dart';
 
 part 'pos.freezed.dart';
 part 'pos.g.dart';
@@ -313,10 +314,153 @@ abstract class POSSale with _$POSSale {
     /// off). Null when none were.
     @JsonKey(name: 'serial_warnings', includeIfNull: false)
     List<POSSerialWarning>? serialWarnings,
+
+    /// The activity item the sale was paid for. Only the single-sale endpoint answers it.
+    @JsonKey(name: 'activity_item', includeIfNull: false)
+    POSSaleActivityItem? activityItem,
+
+    /// Why the server took the sale without linking it to its activity item (an error key).
+    /// Null when there was no link to make, or it was made.
+    @JsonKey(name: 'activity_link_warning', includeIfNull: false)
+    String? activityLinkWarning,
   }) = _POSSale;
 
   factory POSSale.fromJson(Map<String, dynamic> json) =>
       _$POSSaleFromJson(json);
+}
+
+/// The activity item a sale was paid for, as the sale detail names it.
+@freezed
+abstract class POSSaleActivityItem with _$POSSaleActivityItem {
+  const factory POSSaleActivityItem({
+    required String id,
+    @JsonKey(name: 'type_name') required String typeName,
+
+    /// `YYYY-MM-DD`.
+    @JsonKey(name: 'activity_date') required String activityDate,
+
+    /// `HH:MM`, null when the item was planned without a time.
+    String? time,
+    @JsonKey(name: 'staff_name') @Default('') String staffName,
+  }) = _POSSaleActivityItem;
+
+  factory POSSaleActivityItem.fromJson(Map<String, dynamic> json) =>
+      _$POSSaleActivityItemFromJson(json);
+}
+
+/// Where an activity item stands. `requested` and `cancelled` are never offered to a till: the
+/// checkout refuses to link them.
+@JsonEnum(valueField: 'wire')
+enum POSActivityItemStatus {
+  planned('planned'),
+  running('running'),
+  done('done'),
+  noShow('no_show');
+
+  const POSActivityItemStatus(this.wire);
+
+  final String wire;
+}
+
+/// The customer of an activity item, as the till's picker shows them.
+@freezed
+abstract class POSActivityCustomer with _$POSActivityCustomer {
+  const factory POSActivityCustomer({
+    required String id,
+    String? code,
+    required String name,
+  }) = _POSActivityCustomer;
+
+  factory POSActivityCustomer.fromJson(Map<String, dynamic> json) =>
+      _$POSActivityCustomerFromJson(json);
+}
+
+/// One activity item of a day, as a cashier sees it (`GET /pos/activity-items`).
+///
+/// `POSActivityItem` in `apps/api/internal/dto/pos_activity_item.go`. It carries no note, address
+/// or form answer: the cashier holds no role of the activity type.
+@freezed
+abstract class POSActivityItem with _$POSActivityItem {
+  const POSActivityItem._();
+
+  const factory POSActivityItem({
+    required String id,
+    @JsonKey(name: 'type_name') required String typeName,
+
+    /// `YYYY-MM-DD`.
+    @JsonKey(name: 'activity_date') required String activityDate,
+
+    /// `HH:MM`, null when the item was planned without a time.
+    String? time,
+
+    /// A status this build does not know reads as `null`.
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+    POSActivityItemStatus? status,
+    POSActivityCustomer? customer,
+    NamedRef? sales,
+    @JsonKey(name: 'staff_name') @Default('') String staffName,
+
+    /// The sales linked to the item, voided ones left out.
+    @JsonKey(name: 'sale_count') @Default(0) int saleCount,
+
+    /// The lines its workers billed that nobody has paid. 0 from a server without them.
+    @JsonKey(name: 'charge_count') @Default(0) int chargeCount,
+
+    /// The server's own answer; null from one that only counts sales. Read [isPaid].
+    bool? paid,
+  }) = _POSActivityItem;
+
+  /// Whether nothing is left to pay on the item.
+  bool get isPaid => paid ?? saleCount > 0;
+
+  factory POSActivityItem.fromJson(Map<String, dynamic> json) =>
+      _$POSActivityItemFromJson(json);
+}
+
+/// One line a worker billed on an activity item, not paid yet.
+@freezed
+abstract class POSVisitLine with _$POSVisitLine {
+  @JsonSerializable(explicitToJson: true)
+  const factory POSVisitLine({
+    @JsonKey(name: 'charge_id') required String chargeId,
+
+    /// As the till's own catalogue lists it for the outlet.
+    required Product product,
+
+    /// As the worker wrote it, fractions included.
+    required num quantity,
+    String? note,
+    NamedRef? sales,
+  }) = _POSVisitLine;
+
+  factory POSVisitLine.fromJson(Map<String, dynamic> json) =>
+      _$POSVisitLineFromJson(json);
+}
+
+/// A billed line this outlet cannot sell now: it stays unpaid, and the cashier is told its name.
+@freezed
+abstract class POSVisitUnavailable with _$POSVisitUnavailable {
+  const factory POSVisitUnavailable({
+    @JsonKey(name: 'charge_id') required String chargeId,
+    @JsonKey(name: 'product_name') @Default('') String productName,
+  }) = _POSVisitUnavailable;
+
+  factory POSVisitUnavailable.fromJson(Map<String, dynamic> json) =>
+      _$POSVisitUnavailableFromJson(json);
+}
+
+/// One activity item with what is left to pay on it (`GET /pos/activity-items/:id`).
+@freezed
+abstract class POSActivityItemCharges with _$POSActivityItemCharges {
+  @JsonSerializable(explicitToJson: true)
+  const factory POSActivityItemCharges({
+    required POSActivityItem item,
+    @Default(<POSVisitLine>[]) List<POSVisitLine> lines,
+    @Default(<POSVisitUnavailable>[]) List<POSVisitUnavailable> unavailable,
+  }) = _POSActivityItemCharges;
+
+  factory POSActivityItemCharges.fromJson(Map<String, dynamic> json) =>
+      _$POSActivityItemChargesFromJson(json);
 }
 
 /// One line of the checkout payload.
@@ -382,6 +526,9 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
 
     /// The text choices of a menu, at most 30.
     @JsonKey(name: 'menu_choices') List<MenuChoice>? menuChoices,
+
+    /// The worker's bill this line pays. Absent on a line the cashier rang up.
+    @JsonKey(name: 'activity_charge_id') String? activityChargeId,
   }) = _POSCheckoutItemDTO;
 
   factory POSCheckoutItemDTO.fromJson(Map<String, dynamic> json) =>
@@ -432,6 +579,12 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     /// while the add-on is off, so the till leaves the key off then.
     @JsonKey(name: 'sales_id') String? salesId,
 
+    /// The activity item the sale is paid for; the server links the sale to it. Absent: none.
+    @JsonKey(name: 'activity_item_id') String? activityItemId,
+
+    /// The workers' bills a cashier with the right took off the sale for good. Absent: none.
+    @JsonKey(name: 'removed_charge_ids') List<String>? removedChargeIds,
+
     /// The transaction promotions, in order; the server works out their amounts.
     List<POSAppliedPromotionInput>? promotions,
 
@@ -440,9 +593,10 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
     @JsonKey(name: 'discount_overrides')
     List<POSDiscountOverride>? discountOverrides,
 
-    /// True only when the offline queue sends the sale again and a line carries numbers: the
-    /// money is taken, so a number the server cannot take is dropped and reported instead of
-    /// refusing the sale. Null (never false) otherwise, so the key stays off the wire.
+    /// True only when the offline queue sends the sale again and it carries something the server
+    /// may drop (numbers, a salesperson, an activity item or its bills): the money is taken, so what the server
+    /// cannot take is dropped and reported instead of refusing the sale. Null (never false)
+    /// otherwise, so the key stays off the wire.
     @JsonKey(name: 'from_queue') bool? fromQueue,
   }) = _POSCheckoutDTO;
 
@@ -535,8 +689,8 @@ abstract class POSTenderDTO with _$POSTenderDTO {
 
 /// What `POST /pos/customers` takes: the customer a cashier adds from the till.
 ///
-/// `POSQuickCustomerDTO` in the server (`dto/pos.go`): who they are and how to reach them, the
-/// three things a cashier can ask across the counter. Terms, accounts and addresses stay on the
+/// `POSQuickCustomerDTO` in the server (`dto/pos.go`): who they are, how to reach them, and the
+/// contact attributes the company made required. Terms, accounts and addresses stay on the
 /// contact page. Empty fields are left out, not sent as `null`: the server validates them
 /// `omitempty`.
 @freezed
@@ -546,6 +700,10 @@ abstract class POSQuickCustomerDTO with _$POSQuickCustomerDTO {
     required String name,
     String? phone,
     String? email,
+
+    /// The answers to the company's contact attributes by field key
+    /// (`formEntryPayload` in `pn_pos`). Null when none were asked or given.
+    Map<String, Object?>? attributes,
   }) = _POSQuickCustomerDTO;
 
   factory POSQuickCustomerDTO.fromJson(Map<String, dynamic> json) =>

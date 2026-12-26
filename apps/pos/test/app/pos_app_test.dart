@@ -16,6 +16,7 @@ import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/native_update_fake.dart';
 import 'package:pn_types/src/native/native_update_port.dart';
+import 'package:pn_types/src/native/realtime_socket_fake.dart';
 import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_types/src/native/updater_fake.dart';
 import 'package:pn_types/src/native/updater_port.dart';
@@ -35,6 +36,7 @@ import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/session/session_holder.dart';
 
 import '../support/boot_rig.dart';
+import '../support/routed_http.dart';
 
 /// A sale Q6's queue sync has to drain, typed by [paired]'s cashier below.
 PendingSale pendingSale() => PendingSale(
@@ -119,10 +121,11 @@ Widget _till(BuildContext _) => const Text('till screen');
 
 PosApp appOver(
   Rig rig, {
+  Future<BootResult> Function()? boot,
   UpdaterPort? updater,
   NativeUpdatePort? nativeUpdate,
 }) => PosApp(
-  boot: rig.boot,
+  boot: boot ?? rig.boot,
   language: rig.language,
   theme: rig.theme,
   screens: _screens,
@@ -260,6 +263,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(await rig.pendingSaleStore.readAll(), isEmpty);
+    });
+  });
+
+  group('the realtime socket', () {
+    testWidgets('opens at launch, and is closed only while the app is behind', (
+      tester,
+    ) async {
+      final sockets = FakeRealtimeSockets();
+      final http = RoutedHttp()..respond(profilePath, profileResponse());
+      for (var i = 0; i < 2; i++) {
+        http
+          ..respond(
+            '/api/v1/realtime/ticket',
+            ok({'ticket': 't$i', 'expires_in': 30}),
+          )
+          ..respond(
+            '/api/v1/pos/booking-inbox',
+            ok({'enabled': false, 'items': null, 'waiting_count': 0}),
+          );
+      }
+      final rig = Rig(storedSession(paired))..realtimeSocket = sockets;
+      await tester.pumpWidget(
+        appOver(rig, boot: () => rig.bootWith(http: http)),
+      );
+      await tester.pumpAndSettle();
+      expect(sockets.sockets, hasLength(1));
+
+      // Android's way out goes through these; losing the focus alone keeps the socket.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pumpAndSettle();
+      expect(sockets.sockets.single.closedByApp, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      expect(sockets.sockets.single.closedByApp, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(sockets.sockets, hasLength(2));
+      expect(sockets.sockets.last.closedByApp, isFalse);
+
+      await tester.pumpWidget(const SizedBox());
+      expect(sockets.sockets.last.closedByApp, isTrue);
     });
   });
 

@@ -7,7 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:pn_pos/src/format.dart' show posNumberLocale;
+import 'package:pn_pos/src/format.dart' show formatCount, posNumberLocale;
 import 'package:pn_pos/src/pos_serial_warning.dart';
 import 'package:pn_pos/src/pos_serial_warning_store.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
@@ -40,13 +40,12 @@ class SerialWarningsScope extends InheritedWidget {
 
 // The till's number locale, as `discount_input.dart` reads it: the web's `formatCount` writes in
 // the company's number locale (`id-ID` by default), not in the cashier's language.
-final _count = NumberFormat.decimalPattern(posNumberLocale);
 final _countInput = NumberFormat.decimalPattern(posNumberLocale)
   ..turnOffGrouping();
 
 /// A quantity in a sentence about serial or production numbers (`formatCount` of the web):
 /// `1,5`, `1.200`.
-String formatSerialCount(num value) => _count.format(value);
+String formatSerialCount(num value) => formatCount(value);
 
 /// A quantity put in a field the cashier types into: the decimal comma without thousands
 /// separators, so the field reads back what it shows (`1200`, `2,5`).

@@ -16,6 +16,7 @@ import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/item_count.dart';
 import 'package:pos/screens/common/category_ticket_buttons.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/till/hold_controller.dart';
@@ -227,7 +228,7 @@ class _HeldRow extends StatelessWidget {
           children: [
             Text(order.label, style: theme.titleMedium),
             Text(
-              '${l10n.tillItemCount(pieces.toInt())} · ${formatCurrency(total)}',
+              '${itemCountText(l10n, pieces)} · ${formatCurrency(total)}',
               style: theme.bodyMedium,
             ),
             Text(

@@ -25,6 +25,7 @@ import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_pos/src/pos_visit_charge.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -262,6 +263,12 @@ class CartController extends ChangeNotifier {
   CartPromotionHeader get promotionHeader => _header;
 
   bool get canUndoRemove => _removed != null;
+
+  /// The visit charges the cashier removed from this basket (`pos.visit_charge.update`): the
+  /// checkout deletes them. Emptying the basket or taking the visit off it deletes nothing, so
+  /// both forget these.
+  List<String> get removedChargeIds => _removedChargeIds;
+  List<String> _removedChargeIds = const [];
 
   BillDiscount _billDiscount = const BillDiscount();
 
@@ -547,8 +554,9 @@ class CartController extends ChangeNotifier {
     );
   }
 
-  /// A split bill needs two units or more to have two parts: one piece cannot be shared.
-  bool get canSplit => itemCount >= 2;
+  /// A split bill needs two units or more to have two parts: one piece cannot be shared, and
+  /// neither can a visit charge ([canSplitCart]).
+  bool get canSplit => canSplitCart(_lines);
 
   /// One part of a split bill was paid: the cart keeps only what is left, and the bill discount
   /// that is left with it.
@@ -559,6 +567,8 @@ class CartController extends ChangeNotifier {
     _entered = List.of(plan.remainingLines);
     _billDiscount = pos_cart.setBillDiscount(plan.remainingDiscount);
     _removed = null;
+    // The part that was paid deleted them; the next one must not name them again.
+    _removedChargeIds = const [];
     _changed();
   }
 
@@ -573,16 +583,59 @@ class CartController extends ChangeNotifier {
   ///
   /// [promotionHeader] replaces the basket's promotion state when given (a merge joins both, a
   /// move keeps what is about the lines that stay). The bill discount stays as entered; what it
-  /// comes to on the new lines is worked out with them ([summary]).
-  void setLines(List<CartLine> lines, {CartPromotionHeader? promotionHeader}) {
+  /// comes to on the new lines is worked out with them ([summary]). [removedChargeIds] replaces the
+  /// basket's own when given.
+  void setLines(
+    List<CartLine> lines, {
+    CartPromotionHeader? promotionHeader,
+    List<String>? removedChargeIds,
+  }) {
     _entered = List.of(lines);
     if (promotionHeader != null) _header = promotionHeader;
+    if (removedChargeIds != null) _removedChargeIds = removedChargeIds;
     if (_entered.isEmpty) {
       _billDiscount = const BillDiscount();
       _header = const CartPromotionHeader();
+      _removedChargeIds = const [];
     }
     _removed = null;
     _changed();
+  }
+
+  /// Puts the charges of the visit [itemId] on the basket as the worker has them now ([fresh], from
+  /// `visitChargeLines`): the ones already there are brought up to date, the rest of the basket
+  /// stays ([refreshVisitCharges]). Production numbers fill in as for a tap. What the cashier had
+  /// removed is no longer deleted: it is billed again, or stays unpaid.
+  void placeVisitCharges(String itemId, List<CartLine> fresh) {
+    final before = _entered;
+    _entered = _filled(
+      before,
+      refreshVisitCharges(before, itemId, [
+        for (final line in fresh)
+          line.copyWith(product: _ownProduct(line.product)),
+      ]),
+    );
+    _removedChargeIds = const [];
+    // Undoing an older removal could put a charge back that is on the basket again.
+    _removed = null;
+    _changed();
+  }
+
+  /// Takes the charges of the visit [itemId] off the basket; they stay unpaid. Answers whether there
+  /// were any.
+  bool releaseVisitCharges(String itemId) {
+    if (_removed?.lines.first.charge?.itemId == itemId) _removed = null;
+    if (!hasVisitCharges(_entered, itemId)) return false;
+    _entered = withoutVisitCharges(_entered, itemId);
+    _changed();
+    return true;
+  }
+
+  /// The visit whose charges were removed is off the sale: they stay unpaid instead.
+  void forgetRemovedCharges() {
+    if (_removedChargeIds.isEmpty) return;
+    _removedChargeIds = const [];
+    notifyListeners();
   }
 
   void setBillDiscount(BillDiscount discount) {
@@ -599,8 +652,10 @@ class CartController extends ChangeNotifier {
     List<CartLine> lines, {
     BillDiscount billDiscount = const BillDiscount(),
     CartPromotionHeader promotionHeader = const CartPromotionHeader(),
+    List<String> removedChargeIds = const [],
   }) {
     _billDiscount = pos_cart.setBillDiscount(billDiscount);
+    _removedChargeIds = removedChargeIds;
     final ids = <String, String>{};
     _entered = [
       for (final line in lines)
@@ -809,7 +864,9 @@ class CartController extends ChangeNotifier {
       lines: [menus[index], ...addonsOf(_entered, lineId)],
       menusBefore: index,
     );
-    _entered = removeLine(_entered, lineId);
+    final before = _entered;
+    _entered = removeLine(before, lineId);
+    _removedChargeIds = removedCharges(_removedChargeIds, before, _entered);
     _changed();
     unawaited(_analytics.logEvent('tenant_item_removed_from_cart'));
   }
@@ -825,12 +882,15 @@ class CartController extends ChangeNotifier {
     final [menu, ...addons] = removed.lines;
 
     // Only a line that carries the same note and the same picks: either one makes it a specific
-    // order, and folding it into another would hand the kitchen the wrong dish.
+    // order, and folding it into another would hand the kitchen the wrong dish. A visit charge is a
+    // line of its own, so it neither joins nor is joined.
     final picks = menuConfigKey(menu, addons);
     final held = addonsByMenu(before);
     final same = menus
         .where(
           (line) =>
+              line.charge == null &&
+              menu.charge == null &&
               line.product.id == menu.product.id &&
               line.note == menu.note &&
               menuConfigKey(line, held[line.id] ?? const []) == picks,
@@ -850,6 +910,7 @@ class CartController extends ChangeNotifier {
           : before.length;
       _entered = [...before.take(at), ...removed.lines, ...before.skip(at)];
     }
+    _removedChargeIds = pendingRemovals(_removedChargeIds, _entered);
     _changed();
   }
 
@@ -858,6 +919,7 @@ class CartController extends ChangeNotifier {
     final hadLines = _entered.isNotEmpty;
     if (!hadLines &&
         _billDiscount == const BillDiscount() &&
+        _removedChargeIds.isEmpty &&
         _header == const CartPromotionHeader()) {
       return;
     }
@@ -865,6 +927,7 @@ class CartController extends ChangeNotifier {
     _billDiscount = const BillDiscount();
     _header = const CartPromotionHeader();
     _removed = null;
+    _removedChargeIds = const [];
     _changed();
     if (hadLines) unawaited(_analytics.logEvent('tenant_cart_cleared'));
   }

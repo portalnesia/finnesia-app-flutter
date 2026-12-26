@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_visit_charge.dart';
 import 'package:pn_pos/src/pos_pending_sale_fake.dart';
 import 'package:pn_pos/src/pos_pending_sale_store.dart';
 import 'package:pn_pos/src/pos_pending_sale_sync.dart';
@@ -113,6 +114,9 @@ PendingSale sale({
   int attempts = 0,
   String? salesId,
   String? lineSalesId,
+  String? activityItemId,
+  String? lineChargeId,
+  List<String>? removedChargeIds,
 }) =>
     PendingSale(
       clientRef: clientRef,
@@ -135,6 +139,7 @@ PendingSale sale({
             quantity: 1,
             price: 1000,
             salesId: lineSalesId,
+            activityChargeId: lineChargeId,
           ),
         ],
         payments: const [POSTenderDTO(method: 'CASH', amount: 1000)],
@@ -144,6 +149,8 @@ PendingSale sale({
         queueNumber: queueNumber,
         notes: notes,
         salesId: salesId,
+        activityItemId: activityItemId,
+        removedChargeIds: removedChargeIds,
       ),
       receipt: receipt(),
     );
@@ -395,6 +402,62 @@ void main() {
       expect(plain.toJson().containsKey('sales_id'), isFalse);
       expect(plain.toJson().containsKey('from_queue'), isFalse);
       expect(plain.fromQueue, isNull);
+    });
+
+    // Oracle: use-pos-sync.test.ts "forwards the activity item" and its negative.
+    test('a queued sale sends its activity item and from_queue', () {
+      final linked = toCheckoutPayload(sale(activityItemId: 'ai_1'));
+      expect(linked.activityItemId, 'ai_1');
+      expect(linked.fromQueue, isTrue);
+
+      for (final none in [null, '']) {
+        final json = toCheckoutPayload(sale(activityItemId: none)).toJson();
+        expect(json.containsKey('activity_item_id'), isFalse);
+        expect(json.containsKey('from_queue'), isFalse);
+      }
+    });
+
+    // Another till may have taken the charge meanwhile: the money is in the drawer, so the server
+    // keeps the sale and says what it could not mark paid.
+    test('a queued sale that pays or removes visit charges says from_queue',
+        () {
+      PendingSale stored(PendingSale entry) => PendingSale.fromJson(
+            jsonDecode(jsonEncode(entry.toJson())) as Map<String, dynamic>,
+          );
+      final paid = toCheckoutPayload(stored(sale(lineChargeId: 'ch_1')));
+      expect(paid.items.single.activityChargeId, 'ch_1');
+      expect(paid.fromQueue, isTrue);
+
+      final removed =
+          toCheckoutPayload(stored(sale(removedChargeIds: ['ch_2'])));
+      expect(removed.removedChargeIds, ['ch_2']);
+      expect(removed.fromQueue, isTrue);
+
+      expect(
+        toCheckoutPayload(sale(removedChargeIds: const [])).fromQueue,
+        isNull,
+      );
+    });
+
+    test('an entry queued before activity items replays without one', () {
+      final json =
+          jsonDecode(jsonEncode(sale().toJson())) as Map<String, dynamic>;
+      expect(
+        (json['payload'] as Map<String, dynamic>)
+            .containsKey('activity_item_id'),
+        isFalse,
+      );
+      final out = toCheckoutPayload(PendingSale.fromJson(json)).toJson();
+      expect(out.containsKey('activity_item_id'), isFalse);
+      expect(out.containsKey('from_queue'), isFalse);
+    });
+
+    test('keeps the activity item through the store and the replay', () {
+      final read = PendingSale.fromJson(
+        jsonDecode(jsonEncode(sale(activityItemId: 'ai_1').toJson()))
+            as Map<String, dynamic>,
+      );
+      expect(toCheckoutPayload(read).toJson()['activity_item_id'], 'ai_1');
     });
   });
 
@@ -1257,6 +1320,7 @@ void main() {
       String salesChannelId = '',
       String? salesId,
       bool salesCommission = false,
+      String? activityItemId,
     }) =>
         buildPendingSale(
           transactionPromotions: transactionPromotions,
@@ -1282,7 +1346,48 @@ void main() {
           salesChannelId: salesChannelId,
           salesId: salesId,
           salesCommission: salesCommission,
+          activityItemId: activityItemId,
         );
+
+    test('queues the charge of each line and the removed ones', () {
+      final entry = buildPendingSale(
+        clientRef: 'REF',
+        companyId: 'comp_1',
+        outletId: 'out_1',
+        cashierId: 'user_1',
+        shiftId: null,
+        transactionDate: '2026-12-25',
+        lines: [
+          for (final l in lines())
+            l.copyWith(
+              charge: CartCharge(id: 'ch_${l.id}', itemId: 'ai_1'),
+            ),
+        ],
+        payments: const [POSTenderDTO(method: 'CASH', amount: 100000)],
+        discountAmount: 0,
+        removedChargeIds: const ['ch_x'],
+      );
+      expect(
+        [for (final i in entry.payload.items) i.activityChargeId],
+        [for (final l in lines()) 'ch_${l.id}'],
+      );
+      expect(entry.payload.removedChargeIds, ['ch_x']);
+      expect(queuedChargeIds([entry]), {
+        'ch_x',
+        for (final l in lines()) 'ch_${l.id}',
+      });
+    });
+
+    test('queues the activity item of the sale, none when it has none', () {
+      expect(build(activityItemId: 'ai_1').payload.activityItemId, 'ai_1');
+      expect(
+        build(activityItemId: '')
+            .payload
+            .toJson()
+            .containsKey('activity_item_id'),
+        isFalse,
+      );
+    });
 
     test('queues the salesperson when the add-on is on, none when it is off',
         () {
@@ -2012,6 +2117,46 @@ void main() {
         );
         expect(await warnings.readAll('comp_1'), isEmpty);
         expect(warnings.puts, 0);
+      });
+
+      // Oracle: use-pos-sync.test.ts "reports a sale taken without its activity item". The web
+      // says it in a toast; here it stays until the cashier dismisses it, like dropped numbers.
+      test('keeps why the server took the sale without its activity item',
+          () async {
+        final store = FakePendingSaleStore();
+        final warnings = FakeSerialWarningStore();
+        await store.enqueue(sale(activityItemId: 'ai_1'));
+        await syncQueue(
+          store,
+          send: (_) async => SendSucceeded(
+            answer.copyWith(
+              serialWarnings: null,
+              activityLinkWarning: 'activity_item_closed',
+            ),
+          ),
+          serialWarnings: warnings,
+        );
+        expect(await store.count(), 0);
+        final kept = (await warnings.readAll('comp_1')).single;
+        expect(kept.activityLinkWarning, 'activity_item_closed');
+        expect(kept.saleNumber, 'POS/0009');
+        expect(kept.warnings, isEmpty);
+      });
+
+      test('keeps nothing for a sale linked to its activity item', () async {
+        for (final none in [null, '']) {
+          final store = FakePendingSaleStore();
+          final warnings = FakeSerialWarningStore();
+          await store.enqueue(sale(activityItemId: 'ai_1'));
+          await syncQueue(
+            store,
+            send: (_) async => SendSucceeded(
+              answer.copyWith(serialWarnings: null, activityLinkWarning: none),
+            ),
+            serialWarnings: warnings,
+          );
+          expect(warnings.puts, 0);
+        }
       });
     });
   });

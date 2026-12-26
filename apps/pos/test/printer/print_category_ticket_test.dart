@@ -11,6 +11,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_cart.dart';
@@ -100,6 +101,9 @@ Future<List<String>> ticketRows(CategoryGroup group, L10n l10n) async {
 }
 
 void main() {
+  // A ticket writes its quantities as the receipt does; the app loads this at boot.
+  setUpAll(initializePosNumberFormat);
+
   _menusWithAddons();
   _logo();
 }

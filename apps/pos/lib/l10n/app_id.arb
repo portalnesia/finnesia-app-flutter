@@ -53,6 +53,14 @@
   "tillTotal": "Total",
   "tillUndo": "Urungkan",
   "tillLookupFailed": "Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.",
+  "tillItemCountDecimal": "{count} item",
+  "@tillItemCountDecimal": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "tillItemCount": "{count, plural, =1{1 item} other{{count} item}}",
   "@tillItemCount": {
     "placeholders": {
@@ -1659,6 +1667,158 @@
       }
     }
   },
+  "queueActivityNotLinked": "Penjualan offline sudah masuk, tetapi tidak tertaut ke kunjungannya. Tautkan lewat web.",
+  "queueActivityNotLinkedCancelled": "Penjualan sudah tercatat tanpa tautan: kunjungannya sudah dibatalkan. Periksa kunjungan itu lewat web.",
+  "queueActivityNotLinkedNotConfirmed": "Penjualan sudah tercatat tanpa tautan: reservasinya belum dikonfirmasi. Konfirmasi lalu tautkan lewat web.",
+  "queueActivityNotLinkedNotFound": "Penjualan sudah tercatat tanpa tautan: kunjungannya tidak ditemukan. Periksa lewat web.",
+  "queueActivityNotLinkedRefused": "Penjualan sudah tercatat tanpa tautan: kunjungan itu tidak bisa ditautkan. Periksa lewat web.",
+  "visit": "Kunjungan",
+  "visitCount": "Kunjungan ({count})",
+  "@visitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitsTitle": "Kunjungan hari ini",
+  "visitSearch": "Cari nama atau kode pelanggan, atau petugas",
+  "visitNoCustomer": "Tanpa pelanggan",
+  "visitNoTime": "Tanpa jam",
+  "visitBilled": "Sudah dibayar",
+  "visitCharges": "{count, plural, =1{1 tagihan belum dibayar} other{{count} tagihan belum dibayar}}",
+  "@visitCharges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitReading": "Memuat tagihan kunjungan...",
+  "visitChargesLoadFailed": "Tagihan kunjungan ini belum bisa dimuat. Periksa koneksi, lalu pilih lagi.",
+  "visitChargesUnavailable": "{products} tidak bisa dijual di outlet ini, jadi tidak masuk nota. Tagihannya tetap belum dibayar.",
+  "@visitChargesUnavailable": {
+    "placeholders": {
+      "products": {
+        "type": "String"
+      }
+    }
+  },
+  "visitChargesInQueue": "{count} tagihan tidak ditagih lagi karena sudah diproses di penjualan yang masih menunggu dikirim.",
+  "@visitChargesInQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitChargesInHeld": "{count} tagihan tidak ditambahkan karena sudah ada di nota tertahan: {names}.",
+  "@visitChargesInHeld": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "visitCartHeld": "Keranjang sebelumnya ditahan sebagai {name}.",
+  "@visitCartHeld": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "visitCartNotHeld": "Keranjang yang sedang tampil belum bisa ditahan, jadi kunjungan tidak dibuka. Isinya tetap di layar.",
+  "visitHeldOpened": "Tagihan kunjungan ini sudah ada di nota tertahan {name}, jadi nota itu yang dibuka.",
+  "@visitHeldOpened": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "visitChargesReleased": "Tagihan kunjungan dilepas dari nota dan tetap belum dibayar.",
+  "visitChargesOther": "{count, plural, =1{1 tagihan dari kunjungan lain di nota ini} other{{count} tagihan dari kunjungan lain di nota ini}}",
+  "@visitChargesOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitChargesOtherRemove": "Lepas tagihan kunjungan lain dari nota ini",
+  "visitChargeWarning": "Penjualan offline sudah masuk, tetapi ada tagihan kunjungan yang perlu dicek: {reason}",
+  "@visitChargeWarning": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeFrom": "Dari {name}",
+  "@chargeFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeFromVisit": "Dari kunjungan",
+  "chargeLocked": "Diisi petugas. Jumlah, catatan, dan hapus terkunci untuk Anda.",
+  "chargeSplitWhole": "Dibayar utuh, tidak dibagi per jumlah.",
+  "visitsEmpty": "Belum ada kunjungan hari ini.",
+  "visitsNoMatch": "Tidak ada kunjungan yang cocok dengan pencarian.",
+  "visitsLoadFailed": "Daftar kunjungan belum bisa dimuat. Periksa koneksi, lalu coba lagi.",
+  "visitChoose": "Pilih kunjungan",
+  "visitChosen": "Kunjungan dipilih",
+  "visitRemove": "Lepas kunjungan dari nota ini",
+  "visitBilledTo": "Ditagihkan ke kunjungan: {label}",
+  "@visitBilledTo": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "visitStatusPlanned": "Rencana",
+  "visitStatusRunning": "Berjalan",
+  "visitStatusDone": "Selesai",
+  "visitStatusNoShow": "Tidak datang",
+  "attributesTitle": "Atribut Tambahan",
+  "attributeRequiredLabel": "{label} (wajib)",
+  "@attributeRequiredLabel": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "attributeRequired": "Isian ini wajib diisi.",
+  "attributeSelectPlaceholder": "Pilih salah satu",
+  "attributeOtherOption": "Lainnya",
+  "attributeOtherPlaceholder": "Tulis jawaban lain",
+  "attributeAddRow": "Tambah baris",
+  "attributeRemoveRow": "Hapus baris",
+  "attributeCatalogPlaceholder": "Cari lalu pilih",
+  "attributeCatalogSearch": "Cari kode atau nama",
+  "attributeCatalogEmpty": "Tidak ada yang cocok.",
+  "attributeCatalogFailed": "Daftar belum bisa dimuat. Periksa koneksi, lalu coba lagi.",
+  "attributeFileOnWeb": "Tambah pelanggan ini lewat web: isian ini wajib melampirkan file.",
+  "shiftFormWebOnly": "Isi lewat web.",
+  "shiftFormOptional": "Formulir ini boleh dikosongkan.",
+  "shiftFormsLoadFailed": "Formulir shift belum bisa dimuat. Periksa koneksi, lalu coba lagi.",
+  "shiftFormsCheck": "Periksa lagi isian di {names}.",
+  "@shiftFormsCheck": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "commonClear": "Kosongkan",
   "ticketForMenu": "untuk {menu}",
   "@ticketForMenu": {
     "placeholders": {
@@ -1799,5 +1959,120 @@
         "type": "String"
       }
     }
-  }
+  },
+  "bookingButton": "Booking",
+  "bookingButtonCount": "Booking ({count})",
+  "@bookingButtonCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingInboxTitle": "Booking masuk",
+  "bookingWaitingSection": "Menunggu jawaban ({count})",
+  "@bookingWaitingSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingConfirmedSection": "Baru terkonfirmasi otomatis",
+  "bookingEmpty": "Belum ada booking baru",
+  "bookingEmptyDesc": "Booking online yang masuk akan muncul di sini.",
+  "bookingMoreWaiting": "Masih ada {count} booking lain yang menunggu. Jawab yang tampil dulu, sisanya akan menyusul muncul.",
+  "@bookingMoreWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingViewOnly": "Akun Anda hanya bisa melihat booking ini. Untuk mengonfirmasi atau menolaknya, minta rekan yang berhak.",
+  "bookingOverdue": "Jamnya sudah lewat, belum dijawab",
+  "bookingStaff": "Petugas: {name}",
+  "@bookingStaff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingStaffAssigned": "Petugas: {name} (dipilihkan sistem)",
+  "@bookingStaffAssigned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingNote": "Catatan: {note}",
+  "@bookingNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingConfirm": "Konfirmasi",
+  "bookingReject": "Tolak",
+  "bookingConfirmed": "Booking {name} dikonfirmasi.",
+  "@bookingConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingRejected": "Booking {name} ditolak.",
+  "@bookingRejected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingAnswerNoReply": "Server belum menjawab, jadi hasilnya belum pasti. Periksa koneksi, lalu lihat lagi apakah booking ini masih menunggu.",
+  "bookingRejectTitle": "Tolak booking {name}",
+  "@bookingRejectTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingRejectDesc": "Booking yang ditolak menjadi dibatalkan. Alasannya tersimpan di jadwal dan tidak dikirim ke pelanggan.",
+  "bookingRejectReason": "Alasan (wajib)",
+  "bookingRejectReasonHint": "misal: jadwal petugas penuh",
+  "bookingRejectReasonRequired": "Tulis alasan menolak booking ini.",
+  "bookingArrived": "Booking baru: {detail}",
+  "@bookingArrived": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingArrivedCount": "{count} booking baru masuk",
+  "@bookingArrivedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingArrivedView": "Lihat",
+  "bookingSoundTitle": "Nada booking masuk",
+  "bookingSoundHelp": "Berbunyi sekali untuk setiap booking baru di perangkat ini.",
+  "bookingSoundTone": "Pilihan nada",
+  "bookingSoundToneBell": "Lonceng",
+  "bookingSoundToneMarimba": "Marimba",
+  "bookingSoundToneSoft": "Lembut",
+  "bookingSoundVolume": "Volume",
+  "bookingSoundVolumeLow": "Pelan",
+  "bookingSoundVolumeMedium": "Sedang",
+  "bookingSoundVolumeHigh": "Keras",
+  "bookingSoundTry": "Coba nada",
+  "bookingSoundFailed": "Nada tidak bisa diputar. Periksa pengeras suara perangkat ini, lalu coba lagi."
 }

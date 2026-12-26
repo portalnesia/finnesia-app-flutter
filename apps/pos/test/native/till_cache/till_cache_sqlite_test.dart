@@ -62,6 +62,7 @@ TillCache everything(DateTime savedAt) => TillCache(
   ),
   salesCommission: TillCachePart(value: true, savedAt: savedAt),
   salesPeople: TillCachePart(value: const [sari], savedAt: savedAt),
+  activitySchedule: TillCachePart(value: true, savedAt: savedAt),
   receiptLogo: TillCachePart(value: logo, savedAt: savedAt),
 );
 
@@ -125,7 +126,7 @@ void main() {
     );
     expect(read.products, everything(at).products);
     // One row per part, not one per write.
-    expect(await db.query('till_cache'), hasLength(9));
+    expect(await db.query('till_cache'), hasLength(10));
   });
 
   test('clearAll removes every company', () async {

@@ -44,6 +44,8 @@ POSCheckoutDTO build({
   String salesChannelId = '',
   String? salesId,
   bool salesCommission = false,
+  String? activityItemId,
+  List<String> removedChargeIds = const [],
 }) =>
     buildCheckoutPayload(
       shiftId: shiftId,
@@ -60,6 +62,8 @@ POSCheckoutDTO build({
       salesChannelId: salesChannelId,
       salesId: salesId,
       salesCommission: salesCommission,
+      activityItemId: activityItemId,
+      removedChargeIds: removedChargeIds,
     );
 
 POSCheckoutDTO buildWithTaxSettings({
@@ -110,6 +114,29 @@ void main() {
       expect(items[0].discountAmount, isNull);
       expect(items[1].discountAmount, 2000);
       expect(items[1].discountPercent, isNull);
+    });
+
+    // Oracle: pos-transaction-detail.test.ts "sends the item with the checkout only while one is
+    // on the sale".
+    test('sends the activity item only while one is on the sale', () {
+      expect(
+        build(activityItemId: 'ai_1').toJson()['activity_item_id'],
+        'ai_1',
+      );
+      for (final none in [null, '']) {
+        expect(
+          build(activityItemId: none).toJson().containsKey('activity_item_id'),
+          isFalse,
+        );
+      }
+    });
+
+    test('sends the removed visit charges only when there are any', () {
+      expect(
+        build(removedChargeIds: ['ch_1']).toJson()['removed_charge_ids'],
+        ['ch_1'],
+      );
+      expect(build().toJson().containsKey('removed_charge_ids'), isFalse);
     });
 
     test('sends the sales channel only when the cart has one', () {

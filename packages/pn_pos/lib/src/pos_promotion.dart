@@ -809,6 +809,7 @@ POSCheckoutItemDTO posCheckoutItem(
     serialNumbers: serials
         ? bundleCheckoutPayload(line) ?? serialCheckoutPayload(line)
         : null,
+    activityChargeId: line.charge?.id,
   );
   if (!sendsDiscountParts(line)) {
     final formula = line.discountFormula;

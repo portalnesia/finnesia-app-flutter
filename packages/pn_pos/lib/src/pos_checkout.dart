@@ -82,6 +82,13 @@ POSCheckoutDTO buildCheckoutPayload({
   /// Whether the sales commission add-on is on at this till. False sends no `sales_id`
   /// on the header or any line; see `posCheckoutItem`.
   bool salesCommission = false,
+
+  /// The activity item on the sale (`TransactionDetail.activityItemId`); null or `''` sends no
+  /// key, as a sale without one always did.
+  String? activityItemId,
+
+  /// The visit charges the cashier removed (`CartController.removedChargeIds`); none sends no key.
+  List<String> removedChargeIds = const [],
 }) {
   final hasPercent = discountPercent > 0;
   final header = posCheckoutHeader(
@@ -103,6 +110,8 @@ POSCheckoutDTO buildCheckoutPayload({
     notes: orAbsent(notes.trim()),
     salesChannelId: orAbsent(salesChannelId),
     salesId: salesCommission ? orAbsent(salesId) : null,
+    activityItemId: orAbsent(activityItemId),
+    removedChargeIds: removedChargeIds.isEmpty ? null : removedChargeIds,
     // A plain line goes exactly as before; a priced or promoted one by its parts, an add-on with
     // the line of its menu.
     items: posCheckoutItems(

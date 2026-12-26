@@ -59,6 +59,10 @@ abstract class TillCache with _$TillCache {
     /// The sales picker's first page: no search, filtered offline like [customers].
     TillCachePart<List<Contact>>? salesPeople,
 
+    /// Whether the activity schedule add-on was on when last read, as [salesCommission]: a till
+    /// opened offline keeps its visits button.
+    TillCachePart<bool>? activitySchedule,
+
     /// The receipt logo as the server last answered it, for one paper width
     /// (`pickReceiptLogo`). A kept null is the server saying there is no logo, which replaces a
     /// logo kept before; an absent part is "never read".
@@ -75,6 +79,7 @@ abstract class TillCache with _$TillCache {
         preferences: parts.preferences ?? preferences,
         salesCommission: parts.salesCommission ?? salesCommission,
         salesPeople: parts.salesPeople ?? salesPeople,
+        activitySchedule: parts.activitySchedule ?? activitySchedule,
         receiptLogo: parts.receiptLogo ?? receiptLogo,
       );
 
@@ -87,6 +92,7 @@ abstract class TillCache with _$TillCache {
       preferences == null &&
       salesCommission == null &&
       salesPeople == null &&
+      activitySchedule == null &&
       receiptLogo == null;
 }
 
@@ -210,13 +216,14 @@ bool _matches(Product product, String wanted) {
       _contains(product.barcode, wanted);
 }
 
-/// The kept customers whose name, phone or email holds [query], ignoring case.
+/// The kept contacts whose name, code, phone or email holds [query], ignoring case.
 List<Contact> filterCachedContacts(List<Contact> contacts, String query) {
   final wanted = query.trim().toLowerCase();
   if (wanted.isEmpty) return List.of(contacts);
   return [
     for (final contact in contacts)
       if (_contains(contact.name, wanted) ||
+          _contains(contact.code, wanted) ||
           _contains(contact.phone, wanted) ||
           _contains(contact.email, wanted))
         contact,

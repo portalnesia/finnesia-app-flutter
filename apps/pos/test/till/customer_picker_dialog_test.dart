@@ -73,6 +73,7 @@ Future<FakeApiTransport> openNewCustomer(WidgetTester tester) async {
   );
   await tester.tap(find.byKey(const Key('open-picker')));
   await tester.pumpAndSettle();
+  transport.respond(_ok(null));
   await tester.tap(find.byKey(const Key('add-customer')));
   await tester.pumpAndSettle();
   return transport;
@@ -270,6 +271,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('open-picker')));
     await tester.pumpAndSettle();
+    transport.respond(_ok(null));
     await tester.tap(find.byKey(const Key('add-customer')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('new-customer-name')), 'Sari');

@@ -9,6 +9,7 @@ part of 'master_data.dart';
 _Contact _$ContactFromJson(Map<String, dynamic> json) => _Contact(
   id: json['id'] as String,
   name: json['name'] as String,
+  code: json['code'] as String?,
   type: $enumDecodeNullable(
     _$ContactTypeEnumMap,
     json['type'],
@@ -21,11 +22,15 @@ _Contact _$ContactFromJson(Map<String, dynamic> json) => _Contact(
   discountCategoryId: json['discount_category_id'] as String?,
   defaultDiscountFormula: json['default_discount_formula'] as String?,
   isActive: json['is_active'] as bool? ?? true,
+  birthDate: json['birth_date'] as String?,
+  gender: json['gender'] as String?,
+  identityNumber: json['identity_number'] as String?,
 );
 
 Map<String, dynamic> _$ContactToJson(_Contact instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
+  'code': instance.code,
   'type': _$ContactTypeEnumMap[instance.type],
   'company_name': instance.companyName,
   'email': instance.email,
@@ -34,6 +39,9 @@ Map<String, dynamic> _$ContactToJson(_Contact instance) => <String, dynamic>{
   'discount_category_id': instance.discountCategoryId,
   'default_discount_formula': instance.defaultDiscountFormula,
   'is_active': instance.isActive,
+  'birth_date': instance.birthDate,
+  'gender': instance.gender,
+  'identity_number': instance.identityNumber,
 };
 
 const _$ContactTypeEnumMap = {

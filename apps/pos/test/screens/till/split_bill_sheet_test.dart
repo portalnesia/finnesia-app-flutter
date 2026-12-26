@@ -93,6 +93,30 @@ void main() {
       expect(textOf(tester, 'split-total'), 'Rp 60.000');
     });
 
+    testWidgets('a line a worker billed goes from none to all of it', (
+      tester,
+    ) async {
+      await show(tester, [
+        line('a', 10000, 1.5).copyWith(
+          charge: const CartCharge(id: 'ch', itemId: 'act'),
+        ),
+        line('b', 5000, 1),
+      ]);
+      expect(
+        find.text('Dibayar utuh, tidak dibagi per jumlah.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(key('split-plus-a'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-a'), '1,5');
+      expect(textOf(tester, 'split-total'), 'Rp 15.000');
+
+      await tester.tap(key('split-minus-a'));
+      await tester.pump();
+      expect(textOf(tester, 'split-qty-a'), '0');
+    });
+
     testWidgets('every line with its name, its note and its unit price', (
       tester,
     ) async {

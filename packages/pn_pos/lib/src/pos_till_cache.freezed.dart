@@ -346,6 +346,10 @@ mixin _$TillCache {
   /// The sales picker's first page: no search, filtered offline like [customers].
   TillCachePart<List<Contact>>? get salesPeople;
 
+  /// Whether the activity schedule add-on was on when last read, as [salesCommission]: a till
+  /// opened offline keeps its visits button.
+  TillCachePart<bool>? get activitySchedule;
+
   /// The receipt logo as the server last answered it, for one paper width
   /// (`pickReceiptLogo`). A kept null is the server saying there is no logo, which replaces a
   /// logo kept before; an absent part is "never read".
@@ -380,6 +384,8 @@ mixin _$TillCache {
                 other.salesCommission == _this.salesCommission) &&
             (identical(other.salesPeople, _this.salesPeople) ||
                 other.salesPeople == _this.salesPeople) &&
+            (identical(other.activitySchedule, _this.activitySchedule) ||
+                other.activitySchedule == _this.activitySchedule) &&
             (identical(other.receiptLogo, _this.receiptLogo) ||
                 other.receiptLogo == _this.receiptLogo));
   }
@@ -397,13 +403,14 @@ mixin _$TillCache {
         _this.preferences,
         _this.salesCommission,
         _this.salesPeople,
+        _this.activitySchedule,
         _this.receiptLogo);
   }
 
   @override
   String toString() {
     final _this = this as TillCache;
-    return 'TillCache(categories: ${_this.categories}, products: ${_this.products}, stock: ${_this.stock}, customers: ${_this.customers}, defaultCustomer: ${_this.defaultCustomer}, preferences: ${_this.preferences}, salesCommission: ${_this.salesCommission}, salesPeople: ${_this.salesPeople}, receiptLogo: ${_this.receiptLogo})';
+    return 'TillCache(categories: ${_this.categories}, products: ${_this.products}, stock: ${_this.stock}, customers: ${_this.customers}, defaultCustomer: ${_this.defaultCustomer}, preferences: ${_this.preferences}, salesCommission: ${_this.salesCommission}, salesPeople: ${_this.salesPeople}, activitySchedule: ${_this.activitySchedule}, receiptLogo: ${_this.receiptLogo})';
   }
 }
 
@@ -421,6 +428,7 @@ abstract mixin class $TillCacheCopyWith<$Res> {
       TillCachePart<POSPreferences>? preferences,
       TillCachePart<bool>? salesCommission,
       TillCachePart<List<Contact>>? salesPeople,
+      TillCachePart<bool>? activitySchedule,
       TillCachePart<POSReceiptLogo?>? receiptLogo});
 
   $TillCachePartCopyWith<List<Category>, $Res>? get categories;
@@ -431,6 +439,7 @@ abstract mixin class $TillCacheCopyWith<$Res> {
   $TillCachePartCopyWith<POSPreferences, $Res>? get preferences;
   $TillCachePartCopyWith<bool, $Res>? get salesCommission;
   $TillCachePartCopyWith<List<Contact>, $Res>? get salesPeople;
+  $TillCachePartCopyWith<bool, $Res>? get activitySchedule;
   $TillCachePartCopyWith<POSReceiptLogo?, $Res>? get receiptLogo;
 }
 
@@ -454,6 +463,7 @@ class _$TillCacheCopyWithImpl<$Res> implements $TillCacheCopyWith<$Res> {
     Object? preferences = freezed,
     Object? salesCommission = freezed,
     Object? salesPeople = freezed,
+    Object? activitySchedule = freezed,
     Object? receiptLogo = freezed,
   }) {
     return _then(TillCache(
@@ -489,6 +499,10 @@ class _$TillCacheCopyWithImpl<$Res> implements $TillCacheCopyWith<$Res> {
           ? _self.salesPeople
           : salesPeople // ignore: cast_nullable_to_non_nullable
               as TillCachePart<List<Contact>>?,
+      activitySchedule: freezed == activitySchedule
+          ? _self.activitySchedule
+          : activitySchedule // ignore: cast_nullable_to_non_nullable
+              as TillCachePart<bool>?,
       receiptLogo: freezed == receiptLogo
           ? _self.receiptLogo
           : receiptLogo // ignore: cast_nullable_to_non_nullable
@@ -612,6 +626,20 @@ class _$TillCacheCopyWithImpl<$Res> implements $TillCacheCopyWith<$Res> {
     return $TillCachePartCopyWith<List<Contact>, $Res>(_self.salesPeople!,
         (value) {
       return _then(_self.copyWith(salesPeople: value));
+    });
+  }
+
+  /// Create a copy of TillCache
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TillCachePartCopyWith<bool, $Res>? get activitySchedule {
+    if (_self.activitySchedule == null) {
+      return null;
+    }
+
+    return $TillCachePartCopyWith<bool, $Res>(_self.activitySchedule!, (value) {
+      return _then(_self.copyWith(activitySchedule: value));
     });
   }
 
@@ -733,6 +761,7 @@ extension TillCachePatterns on TillCache {
             TillCachePart<POSPreferences>? preferences,
             TillCachePart<bool>? salesCommission,
             TillCachePart<List<Contact>>? salesPeople,
+            TillCachePart<bool>? activitySchedule,
             TillCachePart<POSReceiptLogo?>? receiptLogo)?
         $default, {
     required TResult orElse(),
@@ -749,6 +778,7 @@ extension TillCachePatterns on TillCache {
             _that.preferences,
             _that.salesCommission,
             _that.salesPeople,
+            _that.activitySchedule,
             _that.receiptLogo);
       case _:
         return orElse();
@@ -779,6 +809,7 @@ extension TillCachePatterns on TillCache {
             TillCachePart<POSPreferences>? preferences,
             TillCachePart<bool>? salesCommission,
             TillCachePart<List<Contact>>? salesPeople,
+            TillCachePart<bool>? activitySchedule,
             TillCachePart<POSReceiptLogo?>? receiptLogo)
         $default,
   ) {
@@ -794,6 +825,7 @@ extension TillCachePatterns on TillCache {
             _that.preferences,
             _that.salesCommission,
             _that.salesPeople,
+            _that.activitySchedule,
             _that.receiptLogo);
       case _:
         throw StateError('Unexpected subclass');
@@ -823,6 +855,7 @@ extension TillCachePatterns on TillCache {
             TillCachePart<POSPreferences>? preferences,
             TillCachePart<bool>? salesCommission,
             TillCachePart<List<Contact>>? salesPeople,
+            TillCachePart<bool>? activitySchedule,
             TillCachePart<POSReceiptLogo?>? receiptLogo)?
         $default,
   ) {
@@ -838,6 +871,7 @@ extension TillCachePatterns on TillCache {
             _that.preferences,
             _that.salesCommission,
             _that.salesPeople,
+            _that.activitySchedule,
             _that.receiptLogo);
       case _:
         return null;
@@ -857,6 +891,7 @@ class _TillCache extends TillCache {
       this.preferences,
       this.salesCommission,
       this.salesPeople,
+      this.activitySchedule,
       this.receiptLogo})
       : super._();
 
@@ -886,6 +921,11 @@ class _TillCache extends TillCache {
   /// The sales picker's first page: no search, filtered offline like [customers].
   @override
   final TillCachePart<List<Contact>>? salesPeople;
+
+  /// Whether the activity schedule add-on was on when last read, as [salesCommission]: a till
+  /// opened offline keeps its visits button.
+  @override
+  final TillCachePart<bool>? activitySchedule;
 
   /// The receipt logo as the server last answered it, for one paper width
   /// (`pickReceiptLogo`). A kept null is the server saying there is no logo, which replaces a
@@ -921,6 +961,8 @@ class _TillCache extends TillCache {
                 other.salesCommission == salesCommission) &&
             (identical(other.salesPeople, salesPeople) ||
                 other.salesPeople == salesPeople) &&
+            (identical(other.activitySchedule, activitySchedule) ||
+                other.activitySchedule == activitySchedule) &&
             (identical(other.receiptLogo, receiptLogo) ||
                 other.receiptLogo == receiptLogo));
   }
@@ -937,12 +979,13 @@ class _TillCache extends TillCache {
         preferences,
         salesCommission,
         salesPeople,
+        activitySchedule,
         receiptLogo);
   }
 
   @override
   String toString() {
-    return 'TillCache(categories: $categories, products: $products, stock: $stock, customers: $customers, defaultCustomer: $defaultCustomer, preferences: $preferences, salesCommission: $salesCommission, salesPeople: $salesPeople, receiptLogo: $receiptLogo)';
+    return 'TillCache(categories: $categories, products: $products, stock: $stock, customers: $customers, defaultCustomer: $defaultCustomer, preferences: $preferences, salesCommission: $salesCommission, salesPeople: $salesPeople, activitySchedule: $activitySchedule, receiptLogo: $receiptLogo)';
   }
 }
 
@@ -963,6 +1006,7 @@ abstract mixin class _$TillCacheCopyWith<$Res>
       TillCachePart<POSPreferences>? preferences,
       TillCachePart<bool>? salesCommission,
       TillCachePart<List<Contact>>? salesPeople,
+      TillCachePart<bool>? activitySchedule,
       TillCachePart<POSReceiptLogo?>? receiptLogo});
 
   @override
@@ -981,6 +1025,8 @@ abstract mixin class _$TillCacheCopyWith<$Res>
   $TillCachePartCopyWith<bool, $Res>? get salesCommission;
   @override
   $TillCachePartCopyWith<List<Contact>, $Res>? get salesPeople;
+  @override
+  $TillCachePartCopyWith<bool, $Res>? get activitySchedule;
   @override
   $TillCachePartCopyWith<POSReceiptLogo?, $Res>? get receiptLogo;
 }
@@ -1005,6 +1051,7 @@ class __$TillCacheCopyWithImpl<$Res> implements _$TillCacheCopyWith<$Res> {
     Object? preferences = freezed,
     Object? salesCommission = freezed,
     Object? salesPeople = freezed,
+    Object? activitySchedule = freezed,
     Object? receiptLogo = freezed,
   }) {
     return _then(_TillCache(
@@ -1040,6 +1087,10 @@ class __$TillCacheCopyWithImpl<$Res> implements _$TillCacheCopyWith<$Res> {
           ? _self.salesPeople
           : salesPeople // ignore: cast_nullable_to_non_nullable
               as TillCachePart<List<Contact>>?,
+      activitySchedule: freezed == activitySchedule
+          ? _self.activitySchedule
+          : activitySchedule // ignore: cast_nullable_to_non_nullable
+              as TillCachePart<bool>?,
       receiptLogo: freezed == receiptLogo
           ? _self.receiptLogo
           : receiptLogo // ignore: cast_nullable_to_non_nullable
@@ -1163,6 +1214,20 @@ class __$TillCacheCopyWithImpl<$Res> implements _$TillCacheCopyWith<$Res> {
     return $TillCachePartCopyWith<List<Contact>, $Res>(_self.salesPeople!,
         (value) {
       return _then(_self.copyWith(salesPeople: value));
+    });
+  }
+
+  /// Create a copy of TillCache
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TillCachePartCopyWith<bool, $Res>? get activitySchedule {
+    if (_self.activitySchedule == null) {
+      return null;
+    }
+
+    return $TillCachePartCopyWith<bool, $Res>(_self.activitySchedule!, (value) {
+      return _then(_self.copyWith(activitySchedule: value));
     });
   }
 

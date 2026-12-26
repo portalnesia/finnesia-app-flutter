@@ -100,6 +100,33 @@ Future<void> pumpGate(
 
 Finder get openButton => find.widgetWithText(FilledButton, 'Buka shift');
 
+/// A form of the shift: `suhu` (text, required), and a photo and a
+/// drawing the till cannot take.
+Map<String, Object?> checklist({
+  bool required = true,
+  Map<String, String> off = const {},
+}) => {
+  'template_id': 't1',
+  'version_id': 'v1',
+  'name': 'Checklist toko',
+  'required': required,
+  'can_fill': true,
+  'fields_off': off,
+  'fields': [
+    {'key': 'suhu', 'label': 'Suhu', 'type': 'text', 'required': true},
+    {'key': 'foto', 'label': 'Foto', 'type': 'file', 'required': true},
+    {'key': 'denah', 'label': 'Denah', 'type': 'diagram', 'required': true},
+  ],
+};
+
+Finder get suhu => find.byKey(const Key('attribute-values.suhu'));
+
+Future<void> typeSuhu(WidgetTester tester, String text) async {
+  await tester.ensureVisible(suhu);
+  await tester.enterText(suhu, text);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('while it finds out', () {
     testWidgets('says it is loading, and shows no till yet', (tester) async {
@@ -289,6 +316,7 @@ void main() {
         'outlet_id': 'out_1',
         'opening_cash': 500,
         'supports_unit_discount': true,
+        'forms_supported': true,
       });
       // The cashier just opened it, so there is no "continue this shift?" to answer.
       expect(find.text('the till'), findsOneWidget);
@@ -444,6 +472,95 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('the till'), findsOneWidget);
     });
+  });
+
+  group('the forms of opening a shift', () {
+    testWidgets('a required one holds the opening, and goes with it once '
+        'filled', (tester) async {
+      final http = RoutedHttp()..respond(shiftFormsPath, ok([checklist()]));
+      backend(http);
+      await pumpGate(tester, signedInRig(), http);
+      expect(
+        http.calls.map((c) => c.path),
+        contains('$shiftFormsPath?stage=open'),
+      );
+
+      await tester.ensureVisible(openButton);
+      await tester.tap(openButton);
+      await tester.pumpAndSettle();
+      expect(http.count(openPath), 0);
+      expect(find.text('Isian ini wajib diisi.'), findsOneWidget);
+      expect(
+        find.text('Periksa lagi isian di Checklist toko.'),
+        findsOneWidget,
+      );
+
+      await typeSuhu(tester, '4');
+      http.respond(openPath, ok(shiftBody()));
+      backend(http, shift: shiftBody());
+      await tester.ensureVisible(openButton);
+      await tester.tap(openButton);
+      await tester.pumpAndSettle();
+
+      final sent = jsonDecode(
+        http.calls.singleWhere((c) => c.path == openPath).body!,
+      ) as Map<String, Object?>;
+      expect(sent['forms_supported'], isTrue);
+      expect(sent['forms'], [
+        {
+          'template_id': 't1',
+          'version_id': 'v1',
+          'values': {'suhu': '4'},
+        },
+      ]);
+      expect(find.text('the till'), findsOneWidget);
+    });
+
+    testWidgets('a refusal of an answer stands under it', (tester) async {
+      final http = RoutedHttp()..respond(shiftFormsPath, ok([checklist()]));
+      backend(http);
+      await pumpGate(tester, signedInRig(), http);
+      await typeSuhu(tester, 'panas');
+      http.respond(
+        openPath,
+        TransportResponse(
+          status: 422,
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({
+            'error': {
+              'message': 'Ditolak',
+              'details': [
+                {'field': 'forms.0.values.suhu', 'message': 'Isi angka'},
+              ],
+            },
+          }),
+        ),
+      );
+
+      http.respond(shiftFormsPath, ok([checklist()]));
+      await tester.ensureVisible(openButton);
+      await tester.tap(openButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(of: suhu, matching: find.text('Isi angka')),
+        findsOneWidget,
+      );
+      expect(find.text('Ditolak'), findsNothing);
+      expect(find.text('panas'), findsOneWidget);
+    });
+
+    for (final size in const [Size(360, 740), Size(800, 1280)]) {
+      testWidgets('fits ${size.width.toInt()} dp at text 1.3x', (tester) async {
+        final http = RoutedHttp()..respond(shiftFormsPath, ok([checklist()]));
+        backend(http);
+        await pumpGate(tester, signedInRig(), http, size: size, textScale: 1.3);
+        await tester.ensureVisible(openButton);
+        await tester.tap(openButton);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('when a shift is already open', () {

@@ -63,6 +63,7 @@ String _redactAuthorization(String value) {
 // in for a login: the poll and the refresh answer with `session_token` and
 // `session_refresh_token` (a screenshot of that is the leak §14.1 exists to prevent), and whoever
 // holds a login's `request_id` (or the `login_url` that carries it) can collect its session.
+// `ticket` opens the cashier's realtime socket.
 const _credentialFields = {
   'password',
   'token',
@@ -71,6 +72,7 @@ const _credentialFields = {
   'session_refresh_token',
   'request_id',
   'login_url',
+  'ticket',
 };
 
 // Deeper than any body this API sends. It is a guard, not a limit anyone will meet: a structure

@@ -263,9 +263,21 @@ class _PendingSaleRow extends StatelessWidget {
   }
 }
 
-/// A sale the server took, without some of its numbers: sent, so neither pending nor failed, but
-/// the cashier is told which numbers went and why until they close the note. Nothing to confirm:
-/// closing it only forgets the note, the sale stays as it was posted.
+/// What did not go with the visit of a sale the server took. A link it dropped is named by its error
+/// key; a charge it could not mark paid, by a sentence of its own (`activityWarningText`).
+String _notLinked(L10n l10n, String key) => switch (key) {
+  final sentence when !RegExp(r'^\w*$').hasMatch(sentence) =>
+    l10n.visitChargeWarning(sentence),
+  'pos_activity_item_cancelled' => l10n.queueActivityNotLinkedCancelled,
+  'pos_activity_item_not_confirmed' => l10n.queueActivityNotLinkedNotConfirmed,
+  'pos_activity_item_not_found' => l10n.queueActivityNotLinkedNotFound,
+  'pos_activity_item_link_refused' => l10n.queueActivityNotLinkedRefused,
+  _ => l10n.queueActivityNotLinked,
+};
+
+/// A sale the server took, without some of its numbers or its visit: sent, so neither pending nor
+/// failed, but the cashier is told what went and why until they close the note. Nothing to
+/// confirm: closing it only forgets the note, the sale stays as it was posted.
 class _WarnedSaleRow extends StatelessWidget {
   const _WarnedSaleRow({required this.entry, required this.onDismiss});
 
@@ -290,12 +302,19 @@ class _WarnedSaleRow extends StatelessWidget {
           children: [
             Text(l10n.serialWarnedSale(number), style: theme.bodyLarge),
             const SizedBox(height: 4),
-            Text(
-              l10n.serialWarnedStatus,
-              style: theme.bodyMedium!.copyWith(color: pn.errorText),
-            ),
-            const SizedBox(height: 4),
-            SerialWarningRows(entry: entry),
+            if (entry.warnings.isNotEmpty) ...[
+              Text(
+                l10n.serialWarnedStatus,
+                style: theme.bodyMedium!.copyWith(color: pn.errorText),
+              ),
+              const SizedBox(height: 4),
+              SerialWarningRows(entry: entry),
+            ],
+            if (entry.activityLinkWarning case final key?)
+              Text(
+                _notLinked(l10n, key),
+                style: theme.bodyMedium!.copyWith(color: pn.errorText),
+              ),
             Align(
               alignment: Alignment.centerRight,
               child: SizedBox(

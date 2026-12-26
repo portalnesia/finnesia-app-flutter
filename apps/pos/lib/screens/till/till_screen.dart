@@ -28,7 +28,9 @@ import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_variant.dart';
 import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/api/api_error.dart';
+import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
+import 'package:pn_types/src/api/endpoints/features.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/endpoints/products.dart';
 import 'package:pn_types/src/api/transport.dart';
@@ -42,17 +44,22 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/status_strip.dart';
 import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/app/app_scope.dart';
+import 'package:pos/booking/booking_chime.dart';
 import 'package:pos/bootstrap.dart';
 import 'package:pos/checkout/checkout_service.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/printer/print_receipt.dart'
     show printBill, readCachedOutletName;
+import 'package:pos/screens/common/item_count.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/serial_warnings.dart' show formatSerialCount;
 import 'package:pos/screens/payment/done_screen.dart';
 import 'package:pos/screens/payment/payment_screen.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
+import 'package:pn_types/src/company_feature.dart';
+import 'package:pos/screens/till/activity_picker_sheet.dart';
+import 'package:pos/screens/till/booking_inbox_sheet.dart';
 import 'package:pos/screens/till/cart_pane.dart';
 import 'package:pos/screens/till/held_orders_sheet.dart';
 import 'package:pos/screens/till/hold_dialogs.dart';
@@ -65,6 +72,7 @@ import 'package:pos/screens/till/quick_product_sheet.dart';
 import 'package:pos/screens/till/serial_number_sheet.dart';
 import 'package:pos/screens/till/split_bill_sheet.dart';
 import 'package:pos/queue/queue_sync.dart';
+import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/cart_parking.dart';
 import 'package:pos/till/catalog_controller.dart';
@@ -80,6 +88,7 @@ import 'package:pos/till/serial_sync.dart';
 import 'package:pos/till/till_copy.dart';
 import 'package:pos/till/till_refresh.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
+import 'package:pos/till/visit_billing.dart';
 import 'package:pos/session/profile.dart';
 import 'package:pos/state/loadable.dart' show Ready, isServerOrNetworkFailure;
 import 'package:intl/intl.dart' show DateFormat;
@@ -134,6 +143,14 @@ class _TillScreenState extends State<TillScreen> {
   TillRefresh? _tillRefresh;
   SalesCommissionFeature? _salesFeature;
   SalesPickerController? _salesPicker;
+  ActivityItemsController? _visits;
+  Future<List<CompanyFeature>>? _featuresRead;
+
+  /// One request for the add-ons when several parts ask for them at the same moment.
+  Future<List<CompanyFeature>> _companyFeatures(ApiClient client) =>
+      _featuresRead ??= FeaturesApi.company
+          .call(client)
+          .whenComplete(() => _featuresRead = null);
   Timer? _minute;
 
   /// The company's POS settings in use: the gate's, until a refresh reads them again.
@@ -191,10 +208,21 @@ class _TillScreenState extends State<TillScreen> {
     final salesFeature = SalesCommissionFeature(
       api: services.client,
       copy: copy,
+      load: () => _companyFeatures(services.client),
     );
     _salesFeature = salesFeature;
     _salesPicker = SalesPickerController(client: services.client, copy: copy);
     unawaited(salesFeature.read(now: DateTime.now()));
+    final visits = ActivityItemsController(
+      api: services.client,
+      outletId: outletId,
+      copy: copy,
+      loadFeatures: () => _companyFeatures(services.client),
+      now: _deviceNow,
+      changes: services.visitsChanged,
+    );
+    _visits = visits;
+    unawaited(visits.refresh());
     final cart = CartController(
       analytics: services.analytics,
       preferences: _preferences,
@@ -286,6 +314,13 @@ class _TillScreenState extends State<TillScreen> {
     );
     // Not awaited: the count shows when it arrives, and a bug it rethrows stays loud.
     _hold!.refresh();
+    visits.billing = VisitBilling(
+      cart: _cart!,
+      detail: _detail!,
+      hold: _hold!,
+      queue: services.pendingSaleStore,
+      onPlaced: () => unawaited(_attachUnknownBundles()),
+    );
 
     // Sales the queue sent (here or later) left the stock, and their numbers with it.
     _queueSync = services.queueSync..salesSent.addListener(_onSalesSent);
@@ -299,6 +334,43 @@ class _TillScreenState extends State<TillScreen> {
     });
     // The shift gate parks the basket through this when the shift turns out to be gone.
     _cartParking = services.cartParking..attach(_parkCart);
+    _bookingChime = services.bookingChime?..addListener(_onBookingArrived);
+  }
+
+  BookingChime? _bookingChime;
+
+  /// Names what the sound was about, or stands in for it on a muted device. Over whatever screen
+  /// is in front: the cashier may be in the menu or taking a payment.
+  void _onBookingArrived() {
+    if (!mounted) return;
+    final arrived = _bookingChime!.arrived;
+    final l10n = L10n.of(context);
+    showTopNotice(
+      context,
+      message: arrived.length == 1
+          ? l10n.bookingArrived(
+              '${arrived.single.typeName}, ${bookingWhenText(arrived.single)}',
+            )
+          : l10n.bookingArrivedCount(arrived.length),
+      actionLabel: l10n.bookingArrivedView,
+      onAction: _openBookings,
+    );
+  }
+
+  bool _bookingsOpen = false;
+
+  /// Once: the notice of a new booking can be tapped while the list is already open.
+  Future<void> _openBookings() async {
+    if (!mounted || _bookingsOpen) return;
+    _bookingsOpen = true;
+    try {
+      await showBookingInboxSheet(
+        context,
+        inbox: AppScope.of(context).bookingInbox,
+      );
+    } finally {
+      _bookingsOpen = false;
+    }
   }
 
   CartParking? _cartParking;
@@ -353,6 +425,10 @@ class _TillScreenState extends State<TillScreen> {
       // So does the receipt logo, which is not a part the cashier is told about: a ticket without
       // it still prints.
       unawaited(services.receiptLogo.refresh());
+      // Nor the visit count: a read that fails keeps what the button shows.
+      unawaited(_visits?.refresh());
+      // Nor the online bookings, for the same reason.
+      services.refreshBookings();
       // The settings first, then the customers: a new default customer is the one read.
       final settings = _readPart(() async {
         final next = await PosApi.settingsGet(client);
@@ -469,6 +545,7 @@ class _TillScreenState extends State<TillScreen> {
   /// Sales went out from the queue: their stock and their numbers left the outlet.
   void _onSalesSent() {
     _refreshSerials();
+    unawaited(_visits?.refreshCount());
     unawaited(_catalog?.refreshStock());
   }
 
@@ -622,6 +699,7 @@ class _TillScreenState extends State<TillScreen> {
     final refresh = _tillRefresh;
     if (refresh != null) scheduleMicrotask(() => refresh.detach(_refreshAll));
     _cartParking?.detach(_parkCart);
+    _bookingChime?.removeListener(_onBookingArrived);
     _copy?.close();
     _pricingSync?.dispose();
     _queueSync?.salesSent.removeListener(_onSalesSent);
@@ -632,6 +710,7 @@ class _TillScreenState extends State<TillScreen> {
     _access?.removeListener(_applyAccess);
     _access?.dispose();
     _salesPicker?.dispose();
+    _visits?.dispose();
     _salesFeature?.dispose();
     _search.dispose();
     _hold?.dispose();
@@ -819,7 +898,7 @@ class _TillScreenState extends State<TillScreen> {
     final l10n = L10n.of(context);
     final message = switch (result.outcome) {
       MoveOutcome.moved => l10n.tillMoveLinesDone(
-        result.pieces.toInt().toString(),
+        formatSerialCount(result.pieces),
         result.targetLabel,
       ),
       MoveOutcome.targetMissing => l10n.tillMoveLinesTargetMissing,
@@ -965,6 +1044,7 @@ class _TillScreenState extends State<TillScreen> {
           .where(
             (l) =>
                 l.product.id == product.id &&
+                l.charge == null &&
                 !isAddonLine(l) &&
                 (l.note ?? '').isEmpty,
           )
@@ -1001,6 +1081,32 @@ class _TillScreenState extends State<TillScreen> {
     }
   }
 
+  /// A visit put bundles on the cart before any serial sync knew the recipes: asks for them once, for
+  /// all of them. No number dialog opens; Pay asks for the numbers the company requires.
+  Future<void> _attachUnknownBundles() async {
+    final sync = _serialSync;
+    if (sync == null || !sync.enabled || sync.recipes != null) return;
+    final bundles = {
+      for (final line in _cart!.inputLines)
+        if (line.product.type == ProductType.bundle &&
+            line.bundleComponents == null &&
+            !isAddonLine(line))
+          line.product.id: line.product.name,
+    };
+    if (bundles.isEmpty) return;
+    await sync.refresh();
+    if (!mounted) return;
+    if (sync.recipes == null) {
+      _report(
+        L10n.of(context).serialBundleRecipeUnknown(bundles.values.join(', ')),
+      );
+      return;
+    }
+    for (final id in bundles.keys) {
+      _cart!.attachComponents(id, readBundleComponents(sync.recipes, id)!);
+    }
+  }
+
   /// Opens the first numbered component of the bundle [productId] that still needs numbers: of the
   /// line [lineId] when it is known, else of the product's line without a note.
   void _openBundleComponent(String productId, {String? lineId}) {
@@ -1011,6 +1117,7 @@ class _TillScreenState extends State<TillScreen> {
               (lineId != null
                   ? l.id == lineId
                   : l.product.id == productId &&
+                        l.charge == null &&
                         !isAddonLine(l) &&
                         (l.note ?? '').isEmpty),
         )
@@ -1192,6 +1299,7 @@ class _TillScreenState extends State<TillScreen> {
             _ => const [],
           },
           discountOverrides: cart.promotionHeader.discountOverrides,
+          removedChargeIds: cart.removedChargeIds,
           preferences: _preferences,
           shiftId: widget.shift?.id,
           outletId: current.outletId,
@@ -1248,6 +1356,9 @@ class _TillScreenState extends State<TillScreen> {
       case _:
         return;
     }
+
+    // Queued or posted, the visit it paid for is no longer waiting.
+    unawaited(_visits?.refreshCount());
 
     if (part == null) {
       // Before the cart is cleared, not after: emptying the cart makes the hold controller forget
@@ -1507,8 +1618,19 @@ class _TillScreenState extends State<TillScreen> {
 
     final access = _access!;
     final wide = context.windowClass != WindowClass.compact;
+    final bookings = services.bookingInbox;
+    // Icons alone: beside the search on a wide screen, at the end of the category strip on a narrow
+    // one, where the visits and the held baskets already leave the search little room.
+    Widget viewSwitch() => _ViewModeSwitch(
+      viewMode: services.productView.value,
+      onPick: services.productView.select,
+    );
+    Widget bookingButton() => _BookingButton(
+      waiting: bookings.waitingCount,
+      onPressed: _openBookings,
+    );
     final catalogPane = ListenableBuilder(
-      listenable: Listenable.merge([access, services.productView]),
+      listenable: Listenable.merge([access, services.productView, bookings]),
       builder: (context, _) => CatalogPane(
         catalog: catalog,
         onPick: _add,
@@ -1518,9 +1640,10 @@ class _TillScreenState extends State<TillScreen> {
         viewMode: services.productView.value,
         stripAction: wide
             ? null
-            : _ViewModeSwitch(
-                viewMode: services.productView.value,
-                onPick: services.productView.select,
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [if (bookings.enabled) bookingButton(), viewSwitch()],
               ),
       ),
     );
@@ -1546,6 +1669,7 @@ class _TillScreenState extends State<TillScreen> {
                     menuOptions: _menuOptions,
                     salesOn: _salesFeature?.isOn,
                     salesPicker: _salesPicker,
+                    visits: _visits,
                     payBlockedReason: cart.lines.isEmpty
                         ? null
                         : _payBlockedReason(cart.lines),
@@ -1571,6 +1695,7 @@ class _TillScreenState extends State<TillScreen> {
                 menuOptions: () => _menuOptions,
                 salesOn: _salesFeature?.isOn,
                 salesPicker: _salesPicker,
+                visits: _visits,
                 payBlockedReason: () =>
                     cart.lines.isEmpty ? null : _payBlockedReason(cart.lines),
               ),
@@ -1660,16 +1785,21 @@ class _TillScreenState extends State<TillScreen> {
                       onSubmitted: _submitSearch,
                     ),
                   ),
-                  // A narrow screen has it on the category strip instead: two more buttons here
-                  // would leave the search no room to type in.
                   if (wide)
                     ListenableBuilder(
-                      listenable: services.productView,
+                      listenable: Listenable.merge([
+                        services.productView,
+                        bookings,
+                      ]),
                       builder: (context, _) => Padding(
                         padding: const EdgeInsets.only(left: 8),
-                        child: _ViewModeToggle(
-                          viewMode: services.productView.value,
-                          onPick: services.productView.select,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 8,
+                          children: [
+                            viewSwitch(),
+                            if (bookings.enabled) bookingButton(),
+                          ],
                         ),
                       ),
                     ),
@@ -1687,6 +1817,34 @@ class _TillScreenState extends State<TillScreen> {
                             ),
                           )
                         : const SizedBox.shrink(),
+                  ),
+                  ListenableBuilder(
+                    listenable: _visits!,
+                    builder: (context, _) {
+                      final visits = _visits!;
+                      if (!visits.isOn) return const SizedBox.shrink();
+                      final count = visits.unpaidCount;
+                      return Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: _HeaderButton(
+                          key: const Key('visits-button'),
+                          label: count == 0
+                              ? l10n.visit
+                              : l10n.visitCount(count),
+                          icon: Icons.event_available_outlined,
+                          iconOnly: !wide,
+                          badge: count == 0 ? null : '$count',
+                          onPressed: () => chooseVisit(
+                            context,
+                            visits: visits,
+                            detail: _detail!,
+                            salesOn: _salesFeature?.isOn.value ?? false,
+                            // The cart that names the visit is behind the bar here.
+                            namesVisit: !wide,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 8),
                   ListenableBuilder(
@@ -1774,43 +1932,30 @@ class _HeaderButton extends StatelessWidget {
   }
 }
 
-/// The two ways to draw the catalogue, beside the search field. Icon buttons, because the
-/// search is what the cashier types into all day and the row has no room for two labels; the
-/// mode in use is the accent one, and says so to a screen reader.
-class _ViewModeToggle extends StatelessWidget {
-  const _ViewModeToggle({required this.viewMode, required this.onPick});
+/// The way into the online bookings, with how many wait for an answer.
+class _BookingButton extends StatelessWidget {
+  const _BookingButton({required this.waiting, required this.onPressed});
 
-  final ProductViewMode viewMode;
-  final ValueChanged<ProductViewMode> onPick;
+  final int waiting;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _ViewModeButton(
-          key: const Key('product-view-grid'),
-          icon: Icons.view_module_outlined,
-          label: l10n.tillProductViewGrid,
-          selected: viewMode == ProductViewMode.grid,
-          onPressed: () => onPick(ProductViewMode.grid),
-        ),
-        const SizedBox(width: 8),
-        _ViewModeButton(
-          key: const Key('product-view-list'),
-          icon: Icons.view_list_outlined,
-          label: l10n.tillProductViewList,
-          selected: viewMode == ProductViewMode.list,
-          onPressed: () => onPick(ProductViewMode.list),
-        ),
-      ],
+    return _HeaderButton(
+      key: const Key('booking-button'),
+      label: waiting == 0
+          ? l10n.bookingButton
+          : l10n.bookingButtonCount(waiting),
+      icon: Icons.edit_calendar_outlined,
+      iconOnly: true,
+      badge: waiting == 0 ? null : '$waiting',
+      onPressed: onPressed,
     );
   }
 }
 
-/// The same choice as one button, for a narrow screen: it shows, and names, the drawing it
-/// switches to.
+/// How the catalogue is drawn, as one button: it shows, and names, the drawing it switches to.
 class _ViewModeSwitch extends StatelessWidget {
   const _ViewModeSwitch({required this.viewMode, required this.onPick});
 
@@ -1836,49 +1981,6 @@ class _ViewModeSwitch extends StatelessWidget {
         onPressed: () => onPick(ProductViewMode.grid),
       ),
     };
-  }
-}
-
-class _ViewModeButton extends StatelessWidget {
-  const _ViewModeButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final pn = context.pn;
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        excludeSemantics: true,
-        child: SizedBox.square(
-          dimension: PnTouch.min,
-          child: OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size.square(PnTouch.min),
-              backgroundColor: selected ? pn.accent : null,
-              foregroundColor: selected ? pn.onAccent : null,
-              side: BorderSide(color: selected ? pn.accent : pn.outline),
-            ),
-            child: Icon(icon),
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -1923,6 +2025,7 @@ class _SummaryBar extends StatelessWidget {
     required this.payBlockedReason,
     this.salesOn,
     this.salesPicker,
+    this.visits,
   });
 
   /// The syncs the sheet follows while it is open: the rows of numbers and the Pay gate the serial
@@ -1937,6 +2040,7 @@ class _SummaryBar extends StatelessWidget {
   /// The sales commission add-on and its picker, for the cart sheet this bar opens.
   final ValueListenable<bool>? salesOn;
   final SalesPickerController? salesPicker;
+  final ActivityItemsController? visits;
 
   final CartController cart;
   final TransactionDetailController detail;
@@ -1978,6 +2082,7 @@ class _SummaryBar extends StatelessWidget {
                 menuOptions: menuOptions(),
                 salesOn: salesOn,
                 salesPicker: salesPicker,
+                visits: visits,
                 payBlockedReason: payBlockedReason(),
                 onMove: () async {
                   await onMove();
@@ -2016,7 +2121,7 @@ class _SummaryBar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ItemCountWithChannel(
-                          count: l10n.tillItemCount(cart.itemCount.toInt()),
+                          count: itemCountText(l10n, cart.itemCount),
                           style: theme.bodySmall,
                           channelName: cart.salesChannelName,
                           markKey: const Key('summary-sales-channel'),
