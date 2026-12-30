@@ -2923,7 +2923,8 @@ mixin _$POSActivityItem {
  String get id;@JsonKey(name: 'type_name') String get typeName;/// `YYYY-MM-DD`.
 @JsonKey(name: 'activity_date') String get activityDate;/// `HH:MM`, null when the item was planned without a time.
  String? get time;/// A status this build does not know reads as `null`.
-@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) POSActivityItemStatus? get status; POSActivityCustomer? get customer; NamedRef? get sales;@JsonKey(name: 'staff_name') String get staffName;/// The sales linked to the item, voided ones left out.
+@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) POSActivityItemStatus? get status; POSActivityCustomer? get customer; NamedRef? get sales;@JsonKey(name: 'staff_name') String get staffName;/// Null when the item serves every outlet of the branch.
+@JsonKey(name: 'outlet_id') String? get outletId;@JsonKey(name: 'outlet_name') String? get outletName;/// The sales linked to the item, voided ones left out.
 @JsonKey(name: 'sale_count') int get saleCount;/// The lines its workers billed that nobody has paid. 0 from a server without them.
 @JsonKey(name: 'charge_count') int get chargeCount;/// The server's own answer; null from one that only counts sales. Read [isPaid].
  bool? get paid;
@@ -2940,20 +2941,20 @@ $POSActivityItemCopyWith<POSActivityItem> get copyWith => _$POSActivityItemCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as POSActivityItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSActivityItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.typeName, _this.typeName) || other.typeName == _this.typeName)&&(identical(other.activityDate, _this.activityDate) || other.activityDate == _this.activityDate)&&(identical(other.time, _this.time) || other.time == _this.time)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.customer, _this.customer) || other.customer == _this.customer)&&(identical(other.sales, _this.sales) || other.sales == _this.sales)&&(identical(other.staffName, _this.staffName) || other.staffName == _this.staffName)&&(identical(other.saleCount, _this.saleCount) || other.saleCount == _this.saleCount)&&(identical(other.chargeCount, _this.chargeCount) || other.chargeCount == _this.chargeCount)&&(identical(other.paid, _this.paid) || other.paid == _this.paid));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSActivityItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.typeName, _this.typeName) || other.typeName == _this.typeName)&&(identical(other.activityDate, _this.activityDate) || other.activityDate == _this.activityDate)&&(identical(other.time, _this.time) || other.time == _this.time)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.customer, _this.customer) || other.customer == _this.customer)&&(identical(other.sales, _this.sales) || other.sales == _this.sales)&&(identical(other.staffName, _this.staffName) || other.staffName == _this.staffName)&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.outletName, _this.outletName) || other.outletName == _this.outletName)&&(identical(other.saleCount, _this.saleCount) || other.saleCount == _this.saleCount)&&(identical(other.chargeCount, _this.chargeCount) || other.chargeCount == _this.chargeCount)&&(identical(other.paid, _this.paid) || other.paid == _this.paid));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSActivityItem;
-  return Object.hash(runtimeType,_this.id,_this.typeName,_this.activityDate,_this.time,_this.status,_this.customer,_this.sales,_this.staffName,_this.saleCount,_this.chargeCount,_this.paid);
+  return Object.hash(runtimeType,_this.id,_this.typeName,_this.activityDate,_this.time,_this.status,_this.customer,_this.sales,_this.staffName,_this.outletId,_this.outletName,_this.saleCount,_this.chargeCount,_this.paid);
 }
 
 @override
 String toString() {
   final _this = this as POSActivityItem;
-  return 'POSActivityItem(id: ${_this.id}, typeName: ${_this.typeName}, activityDate: ${_this.activityDate}, time: ${_this.time}, status: ${_this.status}, customer: ${_this.customer}, sales: ${_this.sales}, staffName: ${_this.staffName}, saleCount: ${_this.saleCount}, chargeCount: ${_this.chargeCount}, paid: ${_this.paid})';
+  return 'POSActivityItem(id: ${_this.id}, typeName: ${_this.typeName}, activityDate: ${_this.activityDate}, time: ${_this.time}, status: ${_this.status}, customer: ${_this.customer}, sales: ${_this.sales}, staffName: ${_this.staffName}, outletId: ${_this.outletId}, outletName: ${_this.outletName}, saleCount: ${_this.saleCount}, chargeCount: ${_this.chargeCount}, paid: ${_this.paid})';
 }
 
 
@@ -2964,7 +2965,7 @@ abstract mixin class $POSActivityItemCopyWith<$Res>  {
   factory $POSActivityItemCopyWith(POSActivityItem value, $Res Function(POSActivityItem) _then) = _$POSActivityItemCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'type_name') String typeName,@JsonKey(name: 'activity_date') String activityDate, String? time,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) POSActivityItemStatus? status, POSActivityCustomer? customer, NamedRef? sales,@JsonKey(name: 'staff_name') String staffName,@JsonKey(name: 'sale_count') int saleCount,@JsonKey(name: 'charge_count') int chargeCount, bool? paid
+ String id,@JsonKey(name: 'type_name') String typeName,@JsonKey(name: 'activity_date') String activityDate, String? time,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) POSActivityItemStatus? status, POSActivityCustomer? customer, NamedRef? sales,@JsonKey(name: 'staff_name') String staffName,@JsonKey(name: 'outlet_id') String? outletId,@JsonKey(name: 'outlet_name') String? outletName,@JsonKey(name: 'sale_count') int saleCount,@JsonKey(name: 'charge_count') int chargeCount, bool? paid
 });
 
 
@@ -2981,7 +2982,7 @@ class _$POSActivityItemCopyWithImpl<$Res>
 
 /// Create a copy of POSActivityItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? typeName = null,Object? activityDate = null,Object? time = freezed,Object? status = freezed,Object? customer = freezed,Object? sales = freezed,Object? staffName = null,Object? saleCount = null,Object? chargeCount = null,Object? paid = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? typeName = null,Object? activityDate = null,Object? time = freezed,Object? status = freezed,Object? customer = freezed,Object? sales = freezed,Object? staffName = null,Object? outletId = freezed,Object? outletName = freezed,Object? saleCount = null,Object? chargeCount = null,Object? paid = freezed,}) {
   return _then(POSActivityItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,typeName: null == typeName ? _self.typeName : typeName // ignore: cast_nullable_to_non_nullable
@@ -2991,7 +2992,9 @@ as String?,status: freezed == status ? _self.status : status // ignore: cast_nul
 as POSActivityItemStatus?,customer: freezed == customer ? _self.customer : customer // ignore: cast_nullable_to_non_nullable
 as POSActivityCustomer?,sales: freezed == sales ? _self.sales : sales // ignore: cast_nullable_to_non_nullable
 as NamedRef?,staffName: null == staffName ? _self.staffName : staffName // ignore: cast_nullable_to_non_nullable
-as String,saleCount: null == saleCount ? _self.saleCount : saleCount // ignore: cast_nullable_to_non_nullable
+as String,outletId: freezed == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
+as String?,outletName: freezed == outletName ? _self.outletName : outletName // ignore: cast_nullable_to_non_nullable
+as String?,saleCount: null == saleCount ? _self.saleCount : saleCount // ignore: cast_nullable_to_non_nullable
 as int,chargeCount: null == chargeCount ? _self.chargeCount : chargeCount // ignore: cast_nullable_to_non_nullable
 as int,paid: freezed == paid ? _self.paid : paid // ignore: cast_nullable_to_non_nullable
 as bool?,
@@ -3103,10 +3106,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'type_name')  String typeName, @JsonKey(name: 'activity_date')  String activityDate,  String? time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  POSActivityItemStatus? status,  POSActivityCustomer? customer,  NamedRef? sales, @JsonKey(name: 'staff_name')  String staffName, @JsonKey(name: 'sale_count')  int saleCount, @JsonKey(name: 'charge_count')  int chargeCount,  bool? paid)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'type_name')  String typeName, @JsonKey(name: 'activity_date')  String activityDate,  String? time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  POSActivityItemStatus? status,  POSActivityCustomer? customer,  NamedRef? sales, @JsonKey(name: 'staff_name')  String staffName, @JsonKey(name: 'outlet_id')  String? outletId, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'sale_count')  int saleCount, @JsonKey(name: 'charge_count')  int chargeCount,  bool? paid)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSActivityItem() when $default != null:
-return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.status,_that.customer,_that.sales,_that.staffName,_that.saleCount,_that.chargeCount,_that.paid);case _:
+return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.status,_that.customer,_that.sales,_that.staffName,_that.outletId,_that.outletName,_that.saleCount,_that.chargeCount,_that.paid);case _:
   return orElse();
 
 }
@@ -3124,10 +3127,10 @@ return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.stat
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'type_name')  String typeName, @JsonKey(name: 'activity_date')  String activityDate,  String? time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  POSActivityItemStatus? status,  POSActivityCustomer? customer,  NamedRef? sales, @JsonKey(name: 'staff_name')  String staffName, @JsonKey(name: 'sale_count')  int saleCount, @JsonKey(name: 'charge_count')  int chargeCount,  bool? paid)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'type_name')  String typeName, @JsonKey(name: 'activity_date')  String activityDate,  String? time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  POSActivityItemStatus? status,  POSActivityCustomer? customer,  NamedRef? sales, @JsonKey(name: 'staff_name')  String staffName, @JsonKey(name: 'outlet_id')  String? outletId, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'sale_count')  int saleCount, @JsonKey(name: 'charge_count')  int chargeCount,  bool? paid)  $default,) {final _that = this;
 switch (_that) {
 case _POSActivityItem():
-return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.status,_that.customer,_that.sales,_that.staffName,_that.saleCount,_that.chargeCount,_that.paid);case _:
+return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.status,_that.customer,_that.sales,_that.staffName,_that.outletId,_that.outletName,_that.saleCount,_that.chargeCount,_that.paid);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -3144,10 +3147,10 @@ return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.stat
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'type_name')  String typeName, @JsonKey(name: 'activity_date')  String activityDate,  String? time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  POSActivityItemStatus? status,  POSActivityCustomer? customer,  NamedRef? sales, @JsonKey(name: 'staff_name')  String staffName, @JsonKey(name: 'sale_count')  int saleCount, @JsonKey(name: 'charge_count')  int chargeCount,  bool? paid)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'type_name')  String typeName, @JsonKey(name: 'activity_date')  String activityDate,  String? time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  POSActivityItemStatus? status,  POSActivityCustomer? customer,  NamedRef? sales, @JsonKey(name: 'staff_name')  String staffName, @JsonKey(name: 'outlet_id')  String? outletId, @JsonKey(name: 'outlet_name')  String? outletName, @JsonKey(name: 'sale_count')  int saleCount, @JsonKey(name: 'charge_count')  int chargeCount,  bool? paid)?  $default,) {final _that = this;
 switch (_that) {
 case _POSActivityItem() when $default != null:
-return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.status,_that.customer,_that.sales,_that.staffName,_that.saleCount,_that.chargeCount,_that.paid);case _:
+return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.status,_that.customer,_that.sales,_that.staffName,_that.outletId,_that.outletName,_that.saleCount,_that.chargeCount,_that.paid);case _:
   return null;
 
 }
@@ -3159,7 +3162,7 @@ return $default(_that.id,_that.typeName,_that.activityDate,_that.time,_that.stat
 @JsonSerializable()
 
 class _POSActivityItem extends POSActivityItem {
-  const _POSActivityItem({required this.id, @JsonKey(name: 'type_name') required this.typeName, @JsonKey(name: 'activity_date') required this.activityDate, this.time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, this.customer, this.sales, @JsonKey(name: 'staff_name') this.staffName = '', @JsonKey(name: 'sale_count') this.saleCount = 0, @JsonKey(name: 'charge_count') this.chargeCount = 0, this.paid}): super._();
+  const _POSActivityItem({required this.id, @JsonKey(name: 'type_name') required this.typeName, @JsonKey(name: 'activity_date') required this.activityDate, this.time, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, this.customer, this.sales, @JsonKey(name: 'staff_name') this.staffName = '', @JsonKey(name: 'outlet_id') this.outletId, @JsonKey(name: 'outlet_name') this.outletName, @JsonKey(name: 'sale_count') this.saleCount = 0, @JsonKey(name: 'charge_count') this.chargeCount = 0, this.paid}): super._();
   factory _POSActivityItem.fromJson(Map<String, dynamic> json) => _$POSActivityItemFromJson(json);
 
 @override final  String id;
@@ -3173,6 +3176,9 @@ class _POSActivityItem extends POSActivityItem {
 @override final  POSActivityCustomer? customer;
 @override final  NamedRef? sales;
 @override@JsonKey(name: 'staff_name') final  String staffName;
+/// Null when the item serves every outlet of the branch.
+@override@JsonKey(name: 'outlet_id') final  String? outletId;
+@override@JsonKey(name: 'outlet_name') final  String? outletName;
 /// The sales linked to the item, voided ones left out.
 @override@JsonKey(name: 'sale_count') final  int saleCount;
 /// The lines its workers billed that nobody has paid. 0 from a server without them.
@@ -3193,18 +3199,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSActivityItem&&(identical(other.id, id) || other.id == id)&&(identical(other.typeName, typeName) || other.typeName == typeName)&&(identical(other.activityDate, activityDate) || other.activityDate == activityDate)&&(identical(other.time, time) || other.time == time)&&(identical(other.status, status) || other.status == status)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.sales, sales) || other.sales == sales)&&(identical(other.staffName, staffName) || other.staffName == staffName)&&(identical(other.saleCount, saleCount) || other.saleCount == saleCount)&&(identical(other.chargeCount, chargeCount) || other.chargeCount == chargeCount)&&(identical(other.paid, paid) || other.paid == paid));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSActivityItem&&(identical(other.id, id) || other.id == id)&&(identical(other.typeName, typeName) || other.typeName == typeName)&&(identical(other.activityDate, activityDate) || other.activityDate == activityDate)&&(identical(other.time, time) || other.time == time)&&(identical(other.status, status) || other.status == status)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.sales, sales) || other.sales == sales)&&(identical(other.staffName, staffName) || other.staffName == staffName)&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.outletName, outletName) || other.outletName == outletName)&&(identical(other.saleCount, saleCount) || other.saleCount == saleCount)&&(identical(other.chargeCount, chargeCount) || other.chargeCount == chargeCount)&&(identical(other.paid, paid) || other.paid == paid));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,typeName,activityDate,time,status,customer,sales,staffName,saleCount,chargeCount,paid);
+    return Object.hash(runtimeType,id,typeName,activityDate,time,status,customer,sales,staffName,outletId,outletName,saleCount,chargeCount,paid);
 }
 
 @override
 String toString() {
-    return 'POSActivityItem(id: $id, typeName: $typeName, activityDate: $activityDate, time: $time, status: $status, customer: $customer, sales: $sales, staffName: $staffName, saleCount: $saleCount, chargeCount: $chargeCount, paid: $paid)';
+    return 'POSActivityItem(id: $id, typeName: $typeName, activityDate: $activityDate, time: $time, status: $status, customer: $customer, sales: $sales, staffName: $staffName, outletId: $outletId, outletName: $outletName, saleCount: $saleCount, chargeCount: $chargeCount, paid: $paid)';
 }
 
 
@@ -3215,7 +3221,7 @@ abstract mixin class _$POSActivityItemCopyWith<$Res> implements $POSActivityItem
   factory _$POSActivityItemCopyWith(_POSActivityItem value, $Res Function(_POSActivityItem) _then) = __$POSActivityItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'type_name') String typeName,@JsonKey(name: 'activity_date') String activityDate, String? time,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) POSActivityItemStatus? status, POSActivityCustomer? customer, NamedRef? sales,@JsonKey(name: 'staff_name') String staffName,@JsonKey(name: 'sale_count') int saleCount,@JsonKey(name: 'charge_count') int chargeCount, bool? paid
+ String id,@JsonKey(name: 'type_name') String typeName,@JsonKey(name: 'activity_date') String activityDate, String? time,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) POSActivityItemStatus? status, POSActivityCustomer? customer, NamedRef? sales,@JsonKey(name: 'staff_name') String staffName,@JsonKey(name: 'outlet_id') String? outletId,@JsonKey(name: 'outlet_name') String? outletName,@JsonKey(name: 'sale_count') int saleCount,@JsonKey(name: 'charge_count') int chargeCount, bool? paid
 });
 
 
@@ -3232,7 +3238,7 @@ class __$POSActivityItemCopyWithImpl<$Res>
 
 /// Create a copy of POSActivityItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? typeName = null,Object? activityDate = null,Object? time = freezed,Object? status = freezed,Object? customer = freezed,Object? sales = freezed,Object? staffName = null,Object? saleCount = null,Object? chargeCount = null,Object? paid = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? typeName = null,Object? activityDate = null,Object? time = freezed,Object? status = freezed,Object? customer = freezed,Object? sales = freezed,Object? staffName = null,Object? outletId = freezed,Object? outletName = freezed,Object? saleCount = null,Object? chargeCount = null,Object? paid = freezed,}) {
   return _then(_POSActivityItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,typeName: null == typeName ? _self.typeName : typeName // ignore: cast_nullable_to_non_nullable
@@ -3242,7 +3248,9 @@ as String?,status: freezed == status ? _self.status : status // ignore: cast_nul
 as POSActivityItemStatus?,customer: freezed == customer ? _self.customer : customer // ignore: cast_nullable_to_non_nullable
 as POSActivityCustomer?,sales: freezed == sales ? _self.sales : sales // ignore: cast_nullable_to_non_nullable
 as NamedRef?,staffName: null == staffName ? _self.staffName : staffName // ignore: cast_nullable_to_non_nullable
-as String,saleCount: null == saleCount ? _self.saleCount : saleCount // ignore: cast_nullable_to_non_nullable
+as String,outletId: freezed == outletId ? _self.outletId : outletId // ignore: cast_nullable_to_non_nullable
+as String?,outletName: freezed == outletName ? _self.outletName : outletName // ignore: cast_nullable_to_non_nullable
+as String?,saleCount: null == saleCount ? _self.saleCount : saleCount // ignore: cast_nullable_to_non_nullable
 as int,chargeCount: null == chargeCount ? _self.chargeCount : chargeCount // ignore: cast_nullable_to_non_nullable
 as int,paid: freezed == paid ? _self.paid : paid // ignore: cast_nullable_to_non_nullable
 as bool?,

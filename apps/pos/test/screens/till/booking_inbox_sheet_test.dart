@@ -75,6 +75,23 @@ void main() {
     expect(find.text(l10n.bookingWaitingSection(1)), findsOneWidget);
   });
 
+  testWidgets('names the outlet, only of a booking that has one', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      FakeBookingInbox(
+        items: [
+          bookingRow('b1', outletName: 'Outlet Teuku Umar'),
+          bookingRow('b2'),
+        ],
+      ),
+    );
+
+    expect(find.text(l10n.bookingOutlet('Outlet Teuku Umar')), findsOneWidget);
+    expect(find.textContaining('Outlet'), findsOneWidget);
+  });
+
   testWidgets('says so when there is nothing', (tester) async {
     await open(tester, FakeBookingInbox());
 

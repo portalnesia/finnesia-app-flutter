@@ -290,6 +290,7 @@ class _VisitTile extends StatelessWidget {
               visitTimeText(item.time) ?? l10n.visitNoTime,
               item.typeName,
               item.staffName,
+              item.outletName ?? '',
             ].where((part) => part.isNotEmpty).join(' · '),
           ),
           if (item.chargeCount > 0)

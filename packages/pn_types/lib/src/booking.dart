@@ -37,6 +37,10 @@ abstract class BookingInboxRow with _$BookingInboxRow {
     @JsonKey(name: 'branch_id') required String branchId,
     @JsonKey(name: 'branch_name') required String branchName,
 
+    /// Null when the booking is not tied to one outlet of the branch.
+    @JsonKey(name: 'outlet_id') String? outletId,
+    @JsonKey(name: 'outlet_name') String? outletName,
+
     /// A status this build does not know reads as `null`.
     @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
     BookingStatus? status,

@@ -142,6 +142,21 @@ void main() {
     );
   });
 
+  testWidgets('names the outlet, only of a visit that has one', (tester) async {
+    await open(
+      tester,
+      FakeApiTransport()..respond(
+        page([
+          {...item('a'), 'outlet_id': 'o1', 'outlet_name': 'Teuku Umar'},
+          {...item('b'), 'outlet_id': null, 'outlet_name': null},
+        ]),
+      ),
+    );
+
+    expect(find.text('09.00 · Servis · Ayu · Teuku Umar'), findsOneWidget);
+    expect(find.text('09.00 · Servis · Ayu'), findsOneWidget);
+  });
+
   testWidgets('says how many charges wait, and whether a visit is paid', (
     tester,
   ) async {

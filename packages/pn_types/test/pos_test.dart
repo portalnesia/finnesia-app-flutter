@@ -1219,6 +1219,22 @@ void main() {
       expect(read(',"sale_count":0,"paid":true').isPaid, isTrue);
     });
 
+    test('an item says its outlet, absent or null for every outlet', () {
+      POSActivityItem read(String extra) => POSActivityItem.fromJson(
+        jsonDecode(
+              '{"id":"ai_1","type_name":"X","activity_date":"2026-12-21"$extra}',
+            )
+            as Map<String, dynamic>,
+      );
+      final one = read(',"outlet_id":"o1","outlet_name":"Teuku Umar"');
+      expect(one.outletId, 'o1');
+      expect(one.outletName, 'Teuku Umar');
+      for (final extra in ['', ',"outlet_id":null,"outlet_name":null']) {
+        expect(read(extra).outletId, isNull);
+        expect(read(extra).outletName, isNull);
+      }
+    });
+
     test('checkout writes the charge fields only when set', () {
       const line = POSCheckoutItemDTO(
         productId: 'p1',
