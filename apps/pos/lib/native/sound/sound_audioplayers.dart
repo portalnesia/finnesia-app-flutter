@@ -6,6 +6,7 @@
  */
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:pos/native/sound/sound_port.dart';
@@ -25,7 +26,9 @@ class AudioPlayersSound implements SoundPort {
   final Duration _patience;
 
   // Lazy: a player opens a platform channel, and this object is created when `active.dart` loads.
+  // One each, because a player drops what it plays when it is given something new.
   AudioPlayer? _player;
+  AudioPlayer? _tonePlayer;
 
   /// The plugin plays files, so it copies an asset out of the app first. One fixed folder: its
   /// own default is a new folder at every launch, which a till opened daily would pile up.
@@ -42,16 +45,46 @@ class AudioPlayersSound implements SoundPort {
     ),
   );
 
+  /// For a tone: no focus is asked for, since that takes it from the sound of the other player,
+  /// and the shop's music would dip at every scan.
+  static final _toneContext = AudioContext(
+    android: const AudioContextAndroid(
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.media,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+  );
+
   @override
-  Future<void> play(String asset, {required double volume}) async {
+  Future<void> play(String asset, {required double volume}) => _playOn(
+    _player ??= AudioPlayer()..audioCache = _cache,
+    AssetSource(asset),
+    volume: volume,
+    context: _context,
+  );
+
+  @override
+  Future<void> playTone(Uint8List wav) => _playOn(
+    _tonePlayer ??= AudioPlayer(),
+    BytesSource(wav, mimeType: 'audio/wav'),
+    volume: 1,
+    context: _toneContext,
+  );
+
+  Future<void> _playOn(
+    AudioPlayer player,
+    Source source, {
+    required double volume,
+    required AudioContext context,
+  }) async {
     AudioPlayer.preparationTimeout = _patience;
-    final player = _player ??= AudioPlayer()..audioCache = _cache;
     try {
-      await player.play(AssetSource(asset), volume: volume, ctx: _context);
+      await player.play(source, volume: volume, ctx: context);
     } on Object catch (failure) {
       // Everything: the plugin answers a device without audio with a platform error, a plain
       // exception or a timeout, and a sound is never worth an error reaching the till.
       if (identical(_player, player)) _player = null;
+      if (identical(_tonePlayer, player)) _tonePlayer = null;
       unawaited(_discard(player));
       throw SoundException('the sound could not be played', cause: failure);
     }

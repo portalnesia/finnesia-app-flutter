@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_addon.dart';
+import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
 import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -59,6 +60,7 @@ Future<List<MenuOptionsOrder?>> show(
   ValueListenable<PriceCartContext?>? pricing,
   MenuOptionsEdit? edit,
   Product product = pizza,
+  CartUnit? unit,
   double textScale = 1,
   Locale locale = const Locale('id'),
 }) async {
@@ -80,6 +82,7 @@ Future<List<MenuOptionsOrder?>> show(
                   stock: stock,
                   pricing: pricing,
                   edit: edit,
+                  unit: unit,
                 ),
               ),
               child: const Text('open'),
@@ -537,6 +540,46 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('the unit it is rung up in', () {
+    const boxName = 'Kardus Besar Isi Campuran';
+    final boxed = pizza.copyWith(
+      units: const [
+        ProductOtherUnit(
+          unitId: 'u_box',
+          quantity: 4,
+          sellPrice: 180000,
+          unit: ProductUnit(id: 'u_box', name: boxName),
+        ),
+      ],
+    );
+    const box = CartUnit(unitId: 'u_box', factor: 4);
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('is beside the price and in what it comes to on a $name', (
+        tester,
+      ) async {
+        await show(
+          tester,
+          product: boxed,
+          unit: box,
+          offered: const [],
+          size: size,
+          textScale: 2,
+        );
+
+        expect(find.text('Rp 180.000 / $boxName'), findsOneWidget);
+        expect(confirmText(l10n.menuOptionsAdd('Rp 180.000')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets("is not named when it is the product's own", (tester) async {
+      await show(tester, product: boxed, offered: const []);
+
+      expect(find.text('Rp 50.000'), findsOneWidget);
+    });
   });
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {

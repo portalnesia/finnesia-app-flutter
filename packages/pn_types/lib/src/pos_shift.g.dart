@@ -28,6 +28,9 @@ _ProductSalesLine _$ProductSalesLineFromJson(Map<String, dynamic> json) =>
     _ProductSalesLine(
       productId: json['product_id'] as String,
       productName: json['product_name'] as String,
+      unitId: json['unit_id'] as String? ?? '',
+      unitName: json['unit_name'] as String? ?? '',
+      unitFactor: json['unit_factor'] as num? ?? 1,
       quantity: json['quantity'] as num,
       unitPrice: json['unit_price'] as num,
       total: json['total'] as num,
@@ -37,6 +40,9 @@ Map<String, dynamic> _$ProductSalesLineToJson(_ProductSalesLine instance) =>
     <String, dynamic>{
       'product_id': instance.productId,
       'product_name': instance.productName,
+      'unit_id': instance.unitId,
+      'unit_name': instance.unitName,
+      'unit_factor': instance.unitFactor,
       'quantity': instance.quantity,
       'unit_price': instance.unitPrice,
       'total': instance.total,

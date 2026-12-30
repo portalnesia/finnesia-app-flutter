@@ -52,12 +52,20 @@ abstract class NonCashTenderLine with _$NonCashTenderLine {
       _$NonCashTenderLineFromJson(json);
 }
 
-/// One product's row in the shift report's "Rincian Produk".
+/// One product's row in the shift report's "Rincian Produk", one per unit it was sold in.
 @freezed
 abstract class ProductSalesLine with _$ProductSalesLine {
   const factory ProductSalesLine({
     @JsonKey(name: 'product_id') required String productId,
     @JsonKey(name: 'product_name') required String productName,
+
+    // An older server answers one row per product and none of these.
+    @JsonKey(name: 'unit_id') @Default('') String unitId,
+    @JsonKey(name: 'unit_name') @Default('') String unitName,
+
+    /// 1 on the row in the product's own unit. On any other row it is what one unit held at the
+    /// sale, in the product's own unit.
+    @JsonKey(name: 'unit_factor') @Default(1) num unitFactor,
     required num quantity,
     @JsonKey(name: 'unit_price') required num unitPrice,
     required num total,

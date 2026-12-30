@@ -39,7 +39,12 @@ final class CheckoutSynced extends CheckoutOutcome {
 /// [message] is the sentence the server wrote, in the cashier's language: what to fix is
 /// often something only it knows (an unmapped tender account, a deactivated product).
 final class CheckoutRejected extends CheckoutOutcome {
-  const CheckoutRejected(this.message, this.status, [this.key]);
+  const CheckoutRejected(
+    this.message,
+    this.status, [
+    this.key,
+    this.refusedUnits,
+  ]);
 
   final String message;
   final int status;
@@ -47,10 +52,36 @@ final class CheckoutRejected extends CheckoutOutcome {
   /// The server's error key, when it sent one.
   final String? key;
 
+  /// Set when the server refused the unit of a line: it was changed or removed in the back office
+  /// after it came onto the cart. Paying again cannot work until the lines have the units of now.
+  final RefusedUnits? refusedUnits;
+
   /// The refusal is about the shift the till sells into, not the sale: it was closed, or it is
   /// held by another cashier. Paying again cannot work; the shift gate has to be read again.
   bool get isShiftGone =>
       key == 'pos_shift_closed' || key == 'pos_shift_not_yours';
+}
+
+/// The products whose unit the server refused, and what it said about them.
+typedef RefusedUnits = ({List<String> productIds, String message});
+
+final _refusedUnit = RegExp(r'^items\[(\d+)\]\.unit_(?:id|factor)$');
+
+RefusedUnits? _refusedUnitsOf(ApiError error, List<POSCheckoutItemDTO> items) {
+  final productIds = <String>{};
+  final messages = <String>{};
+  for (final detail in error.errorData?.details ?? const <ApiErrorDetail>[]) {
+    final match = _refusedUnit.firstMatch(detail.field ?? '');
+    if (match == null) continue;
+    if (detail.message.isNotEmpty) messages.add(detail.message);
+    final item = items.elementAtOrNull(int.parse(match[1]!));
+    if (item != null) productIds.add(item.productId);
+  }
+  if (productIds.isEmpty) return null;
+  return (
+    productIds: productIds.toList(),
+    message: messages.isEmpty ? error.message : messages.join(' '),
+  );
 }
 
 /// Nobody knows whether the sale was recorded — and **it is written down**, so it will be sent
@@ -209,7 +240,12 @@ class CheckoutService {
           'tenant_sale_rejected',
           parameters: {'status': e.status},
         );
-        return CheckoutRejected(e.message, e.status, e.errorData?.key);
+        return CheckoutRejected(
+          e.message,
+          e.status,
+          e.errorData?.key,
+          _refusedUnitsOf(e, basket.items),
+        );
       }
       // Enqueue is not a completed sale; only a confirmed drain reports it.
       return _queuedAs(queued);

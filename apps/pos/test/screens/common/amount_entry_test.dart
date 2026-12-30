@@ -13,6 +13,7 @@ import 'package:pn_ui/src/widgets/keypad.dart';
 import 'package:pos/screens/common/amount_entry.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/timed_keys.dart';
 
 // One amount, typed on the on-screen keypad or a physical keyboard, that three screens share: the
 // opening cash, the counted cash, and a cash movement. The amount lives with the screen; this
@@ -164,6 +165,50 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
       expect(find.text(formatCurrency(4)), findsOneWidget);
+    });
+  });
+
+  group('a barcode scanned over it', () {
+    for (final (start, code, ending) in [
+      (0, '8991234567890', [LogicalKeyboardKey.enter]),
+      (25000, '8991234567890', [LogicalKeyboardKey.enter]),
+      // Longer than an amount can be: some of its digits were never taken.
+      (123456789, '8991234567890', [LogicalKeyboardKey.tab]),
+      (25000, 'DUS-123456', [LogicalKeyboardKey.enter]),
+      (25000, '8991234567890', <LogicalKeyboardKey>[]),
+    ]) {
+      testWidgets('$code leaves $start, ending with ${ending.length} key', (
+        tester,
+      ) async {
+        var reported = start;
+        await pump(tester, start: start, onChanged: (v) => reported = v);
+
+        await TimedKeys(tester).scan(code, ending: ending);
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.text(formatCurrency(start)), findsOneWidget);
+        expect(reported, start);
+      });
+    }
+
+    testWidgets('a hand goes on typing as before', (tester) async {
+      await pump(tester);
+
+      await TimedKeys(tester)
+          .type('100000', gap: const Duration(milliseconds: 80));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(formatCurrency(100000)), findsOneWidget);
+    });
+
+    testWidgets('changes nothing while it is switched off', (tester) async {
+      final changes = <int>[];
+      await pump(tester, start: 100, enabled: false, onChanged: changes.add);
+
+      await TimedKeys(tester).scan('8991234567890');
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(changes, isEmpty);
     });
   });
 

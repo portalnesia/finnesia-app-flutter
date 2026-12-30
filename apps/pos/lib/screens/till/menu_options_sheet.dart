@@ -42,7 +42,8 @@ typedef MenuOptionsEdit = ({List<MenuPick> picks, List<String> gone, num qty});
 ///
 /// [groupsOf] answers the groups a product offers (`menuOptionGroups`), [products] are the ones the
 /// options sell, [stock] what is on hand as the catalogue shows it (null while not known), [pricing]
-/// what the cart prices its lines with. Resolves to null when it was closed without saving.
+/// what the cart prices its lines with. [unit] is the unit the menu is rung up in, or is in already;
+/// null for the product's own. Resolves to null when it was closed without saving.
 ///
 /// A sheet up to a tablet and a dialog on a wide screen, like the number dialog: a sheet that is
 /// as wide as a desktop window leaves the options far from the thumb and the eye.
@@ -54,9 +55,11 @@ Future<MenuOptionsOrder?> showMenuOptionsSheet(
   Map<String, num>? stock,
   ValueListenable<PriceCartContext?>? pricing,
   MenuOptionsEdit? edit,
+  CartUnit? unit,
 }) {
   Widget body(BuildContext _) => MenuOptionsSheet(
     product: product,
+    unit: unit,
     groupsOf: groupsOf,
     products: products,
     stock: stock,
@@ -100,9 +103,11 @@ class MenuOptionsSheet extends StatefulWidget {
     this.stock,
     this.pricing,
     this.edit,
+    this.unit,
   });
 
   final Product product;
+  final CartUnit? unit;
   final List<AddonGroup> Function(String productId) groupsOf;
   final List<Product> products;
   final Map<String, num>? stock;
@@ -208,6 +213,7 @@ class _MenuOptionsSheetState extends State<MenuOptionsSheet> {
           _picks,
           _qty,
           pricing: pricing,
+          unit: widget.unit,
         );
         final byVariant = variantPrices(_variants, _qty, pricing: pricing);
         final card = variantCard(
@@ -235,7 +241,10 @@ class _MenuOptionsSheetState extends State<MenuOptionsSheet> {
                               if (card.priceVaries) l10n.tillGridPriceFrom,
                               formatCurrency(card.price),
                             ].join(' ')
-                          : formatCurrency(prices.menu),
+                          : [
+                              formatCurrency(prices.menu),
+                              ?prices.unit,
+                            ].join(' / '),
                       variant: _variants.isEmpty ? null : chosen?.name,
                       name: name,
                       edit: edit,

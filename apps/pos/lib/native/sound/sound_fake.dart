@@ -6,6 +6,7 @@
  */
 
 import 'dart:collection';
+import 'dart:typed_data';
 
 import 'package:pos/native/sound/sound_port.dart';
 
@@ -17,12 +18,21 @@ class FakeSound implements SoundPort {
 
   final _failures = Queue<SoundException>();
 
-  /// Makes the next [play] throw [failure].
+  /// Makes the next [play] or [playTone] throw [failure].
   void failNext(SoundException failure) => _failures.add(failure);
 
   @override
   Future<void> play(String asset, {required double volume}) async {
     played.add((asset: asset, volume: volume));
+    if (_failures.isNotEmpty) throw _failures.removeFirst();
+  }
+
+  /// Every tone asked for, in order, including the ones that failed.
+  final tones = <Uint8List>[];
+
+  @override
+  Future<void> playTone(Uint8List wav) async {
+    tones.add(wav);
     if (_failures.isNotEmpty) throw _failures.removeFirst();
   }
 }

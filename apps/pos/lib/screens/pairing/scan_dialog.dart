@@ -38,8 +38,10 @@ Future<void> showScanDialog(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: scanner.buildView(
-                  onCode: (code) {
-                    if (controller.useScannedCode(code)) {
+                  // A pairing screen has no use for the barcode on a receipt lying next to it.
+                  formats: const {ScanFormat.qr},
+                  onCodes: (codes) {
+                    if (codes.any(controller.useScannedCode)) {
                       Navigator.of(context).pop();
                     }
                   },

@@ -73,12 +73,20 @@ class _AmountEntryState extends State<AmountEntry> {
     _set(_value ~/ 10);
   }
 
+  VoidCallback _snapshot() {
+    final before = _value;
+    return () {
+      if (_value != before) _set(before);
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
     return KeypadShortcuts(
       onDigit: _type,
       onBackspace: _backspace,
+      snapshot: _snapshot,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

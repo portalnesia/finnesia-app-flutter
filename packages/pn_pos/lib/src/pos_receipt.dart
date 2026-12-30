@@ -28,7 +28,7 @@ import 'package:pn_types/src/pos_serial.dart';
 
 import 'discount_formula.dart';
 import 'discount_formula_text.dart';
-import 'format.dart' show posCurrencyPrefix, posNumberLocale;
+import 'format.dart' show formatCount, posCurrencyPrefix, posNumberLocale;
 import 'js_compat.dart';
 import 'pos_bundle_serial.dart';
 import 'pos_calculations.dart';
@@ -120,7 +120,14 @@ typedef InvoiceItem = ({
   /// the line's own product has no product name ([invoiceItemOf] drops it), a bundle
   /// component's keeps it. Null or empty on a line without numbers.
   List<POSSerialAssignment>? serials,
+
+  /// The unit sold when it is not the product's own ([itemSoldUnit]).
+  SoldUnit? soldUnit,
 });
+
+/// A unit other than the product's own: its name, null when it is not known, and how many of the
+/// own unit one of it holds.
+typedef SoldUnit = ({String? name, num factor});
 
 /// The lines of one sale with what ties its menus and add-ons together, for [posReceiptLines] and
 /// `receiptLinesWithCategory`. Built by [invoiceItemsOf].
@@ -217,6 +224,9 @@ typedef ReceiptLine = ({
   String id,
   String name,
   num quantity,
+
+  /// The name of the unit sold, when it is not the product's own; null otherwise.
+  String? unit,
   num price,
   num discount,
 
@@ -310,6 +320,40 @@ List<String> receiptSerialRows(
   return rows;
 }
 
+/// The unit of a sale line when it is not the product's own, and what one of it holds. The name comes
+/// from the product's units on a sale read without it, and is unknown when neither has it. A line
+/// kept with a content was sold in another unit even if that unit became the product's own later.
+///
+/// Ported from `itemSoldUnit` in `pos-receipt.ts`.
+SoldUnit? itemSoldUnit(SalesInvoiceItem item) {
+  final stored = item.unitFactor ?? 1;
+  final factor = stored > 0 ? stored : 1;
+  final ownId = orAbsent(item.product?.unitId);
+  final unitId = orAbsent(item.unitId);
+  if (factor == 1 && (ownId == null || unitId == null || unitId == ownId)) {
+    return null;
+  }
+  final listed = item.product?.units?.where((u) => u.unitId == item.unitId);
+  return (
+    name:
+        orAbsent(item.unit?.name) ?? orAbsent(listed?.firstOrNull?.unit?.name),
+    factor: factor,
+  );
+}
+
+/// The name of a cart line's unit when it is not the product's own; null too when the product lost
+/// that unit.
+///
+/// Ported from `cartLineUnitName` in `pos-receipt.ts`.
+String? cartLineUnitName(CartLine line) {
+  final unit = lineUnit(line);
+  return unit.isOwn ? null : orAbsent(unit.unit?.name);
+}
+
+/// "2", or "2 Dus" for a line in another unit.
+String countWithUnit(num quantity, String? unit) =>
+    unit == null ? formatCount(quantity) : '${formatCount(quantity)} $unit';
+
 /// Builds the receipt rows for a sale.
 ///
 /// [invoiceItems] is `sale.invoice?.items`; pass `null` or an empty list for a sale whose
@@ -366,6 +410,7 @@ ReceiptLine _receiptLine(
     // and the caller's translated fallback covers a product deleted since the sale.
     name: firstNonEmpty([item.productName, item.description, fallbackName]),
     quantity: item.quantity,
+    unit: item.soldUnit?.name,
     price: item.price,
     // A line told part by part reports nothing here: the rows already say it all.
     discount: rows == null ? _receiptDiscount(item) : 0,
@@ -406,7 +451,7 @@ List<ReceiptDiscountRow>? _discountRows(InvoiceItem item) {
   }
   final initial = _parsedOrNull(initialText);
   if (initial != null && initial.steps.isNotEmpty) {
-    final off = applyDiscountFormula(initial, running, item.quantity).discount;
+    final off = applyDiscountFormula(initial, running, _pieces(item)).discount;
     rows.add(
       ReceiptDiscountRow.initial(
         source: item.initialDiscountSource,
@@ -421,6 +466,9 @@ List<ReceiptDiscountRow>? _discountRows(InvoiceItem item) {
   if (cashier != null) rows.add(cashier);
   return rows;
 }
+
+// An "@500" step counts the product's own unit: 40 times on a box of 40.
+num _pieces(InvoiceItem item) => item.quantity * (item.soldUnit?.factor ?? 1);
 
 /// The cashier's own step: the manual part less the starting discount's leading steps. A line
 /// without promotions is stored with the manual part NULL and the whole formula in
@@ -439,7 +487,7 @@ ReceiptDiscountRow? _cashierRow(
   final off = applyDiscountFormula(
     DiscountFormula(steps),
     running,
-    item.quantity,
+    _pieces(item),
   ).discount;
   final single = steps.length == 1 && steps.first.prefix.isEmpty;
   return ReceiptDiscountRow.manual(
@@ -500,6 +548,7 @@ InvoiceItem invoiceItemOf(SalesInvoiceItem item) => (
       initialDiscountSource: item.initialDiscountSource,
       initialDiscountLabel: item.initialDiscountLabel,
       serials: _ownedSerials(item),
+      soldUnit: itemSoldUnit(item),
     );
 
 /// A line's numbers for the receipt. The server names the product of every number; only a number
@@ -540,6 +589,7 @@ SalesInvoiceItem cartReceiptItem(
     toCartMathLine(line, preferences: preferences),
   );
   final taxEnabled = preferences?.taxEnabled == true;
+  final unit = lineUnit(line);
   final head = SalesInvoiceItem(
     // A line id is unique within one cart and never leaves the device (`pos_cart.dart`), which
     // is all a receipt row needs.
@@ -558,7 +608,12 @@ SalesInvoiceItem cartReceiptItem(
       id: line.product.id,
       name: line.product.name,
       category: line.product.category,
+      unitId: unit.isOwn ? null : line.product.unitId,
     ),
+    // Only another unit is written, so a queued receipt in the own unit stays as it always was.
+    unitId: unit.isOwn ? null : unit.unitId,
+    unitFactor: unit.isOwn ? null : unit.factor,
+    unit: unit.isOwn ? null : unit.unit,
     serialNumbers: serials ? _cartReceiptSerials(line) : null,
     // The cart's line ids stand in for the invoice's, so the menu's id is the add-on's parent.
     parentItemId: line.addon?.parentId,

@@ -42,6 +42,11 @@ ActivityItemPage _activityItems(Object? data, PaginationMeta meta) {
 /// an older device: no channel list, only the rows and promotions of every channel (or Langsung).
 const posSalesChannelsQuery = <String, Object?>{'sales_channels': '1'};
 
+/// The marker a device that sells in other units than the product's own sends to
+/// [PosApi.priceAdjustments] and [PosApi.activityItem]. Without it the server leaves out the rows
+/// that price another unit, and answers a billed line in the product's own unit.
+const posUnitsQuery = <String, Object?>{'units': '1'};
+
 /// `finnesia-monorepo/packages/shared/src/api/all-endpoints/pos.ts` — only the
 /// endpoints the POS uses; device, void and settings-update are the web app's.
 ///
@@ -182,7 +187,7 @@ abstract final class PosApi {
   );
 
   // One activity item with the lines its workers billed and nobody paid (`?outlet_id=`), each with
-  // the product as the outlet's catalogue lists it.
+  // the product as the outlet's catalogue lists it. Takes [posUnitsQuery].
   static final activityItem = ReadEndpointP<ById, POSActivityItemCharges>(
     (p) => '/api/v1/pos/activity-items/${Uri.encodeComponent(p.id)}',
     parseObject(POSActivityItemCharges.fromJson),
@@ -207,7 +212,15 @@ abstract final class PosApi {
     '/api/v1/pos/price-adjustments',
     parseObject(POSPriceAdjustmentSyncResponse.fromJson),
   );
-  // Both syncs above take [posSalesChannelsQuery] next to `outlet_id`.
+  // Both syncs above take [posSalesChannelsQuery] next to `outlet_id`; [priceAdjustments] takes
+  // [posUnitsQuery] too.
+
+  // Every product the company sells, page by page, to find a scanned code offline: `?version=` is
+  // the one the device holds, `after` the `next` of the page before.
+  static final catalog = ReadEndpoint<POSCatalogResponse>(
+    '/api/v1/pos/catalog',
+    parseObject(POSCatalogResponse.fromJson),
+  );
 
   // The add-on groups the till offers with its menus (`?outlet_id=`), cached to sell offline.
   static final menuOptions = ReadEndpoint<POSMenuOptionsResponse>(

@@ -21,23 +21,33 @@ import 'package:pos/till/quick_product_controller.dart';
 /// with the catalogue permissions.
 ///
 /// [initialName] is what the cashier was searching for: usually the name of the product that was
-/// not found. Resolves to the saved product, or null when the sheet was closed without saving.
+/// not found; [initialBarcode] is the code that was scanned and is not registered yet. Resolves to
+/// the saved product, or null when the sheet was closed without saving.
 ///
 /// A sheet and not a dialog, like the cash movement: the price is typed on the on-screen keypad
 /// (`AmountEntry`), which needs the height, and the save button stays fixed under it.
 Future<Product?> showQuickProductSheet(
   BuildContext context, {
   required String initialName,
+  String initialBarcode = '',
 }) => showPosSheet<Product>(
   context,
   heightFactor: 0.92,
-  builder: (context) => QuickProductSheet(initialName: initialName),
+  builder: (context) => QuickProductSheet(
+    initialName: initialName,
+    initialBarcode: initialBarcode,
+  ),
 );
 
 class QuickProductSheet extends StatefulWidget {
-  const QuickProductSheet({super.key, required this.initialName});
+  const QuickProductSheet({
+    super.key,
+    required this.initialName,
+    this.initialBarcode = '',
+  });
 
   final String initialName;
+  final String initialBarcode;
 
   @override
   State<QuickProductSheet> createState() => _QuickProductSheetState();
@@ -46,6 +56,9 @@ class QuickProductSheet extends StatefulWidget {
 class _QuickProductSheetState extends State<QuickProductSheet> {
   QuickProductController? _controller;
   late final _name = TextEditingController(text: widget.initialName.trim());
+  late final _barcode = TextEditingController(
+    text: widget.initialBarcode.trim(),
+  );
 
   @override
   void didChangeDependencies() {
@@ -55,6 +68,7 @@ class _QuickProductSheetState extends State<QuickProductSheet> {
     _controller = QuickProductController(
       client: AppScope.of(context).client,
       initialName: widget.initialName,
+      initialBarcode: widget.initialBarcode,
     )..open();
   }
 
@@ -62,6 +76,7 @@ class _QuickProductSheetState extends State<QuickProductSheet> {
   void dispose() {
     _controller?.dispose();
     _name.dispose();
+    _barcode.dispose();
     super.dispose();
   }
 
@@ -133,6 +148,23 @@ class _QuickProductSheetState extends State<QuickProductSheet> {
                     ),
                     const SizedBox(height: 16),
                     _UnitField(controller: controller),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const Key('quick-product-barcode'),
+                      controller: _barcode,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: l10n.scanBarcodeLabel,
+                        errorText:
+                            controller.fieldErrors['barcode'] ??
+                            (controller.barcodeTooLong
+                                ? l10n.scanBarcodeTooLong
+                                : null),
+                        errorMaxLines: 3,
+                      ),
+                      onChanged: controller.setBarcode,
+                    ),
                     const SizedBox(height: 24),
                     AmountEntry(
                       label: l10n.quickProductPrice,

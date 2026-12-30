@@ -179,6 +179,10 @@ abstract class POSPriceCandidate with _$POSPriceCandidate {
     /// The sales channel the row is limited to; null or absent is every channel. Only sent to a
     /// device that asks with `?sales_channels=1`; without it the rows of a channel are left out.
     @JsonKey(name: 'sales_channel_id') String? salesChannelId,
+
+    /// The unit the row prices; null or absent is the product's own. Only sent to a device that
+    /// asks with `?units=1`.
+    @JsonKey(name: 'unit_id', includeIfNull: false) String? unitId,
   }) = _POSPriceCandidate;
 
   factory POSPriceCandidate.fromJson(Map<String, dynamic> json) =>

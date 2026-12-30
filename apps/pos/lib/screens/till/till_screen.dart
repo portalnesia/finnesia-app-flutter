@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
@@ -18,6 +19,7 @@ import 'package:pn_pos/src/pos_bill.dart';
 import 'package:pn_pos/src/pos_bundle_recipe.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_code.dart' show findByCode;
 import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
@@ -27,13 +29,11 @@ import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_variant.dart';
 import 'package:pn_types/src/addon.dart';
-import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
 import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/endpoints/features.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/api/endpoints/products.dart';
-import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/pos_shift.dart';
@@ -69,6 +69,7 @@ import 'package:pos/screens/till/catalog_pane.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/quick_product_sheet.dart';
+import 'package:pos/screens/till/scan_camera_sheet.dart';
 import 'package:pos/screens/till/serial_number_sheet.dart';
 import 'package:pos/screens/till/split_bill_sheet.dart';
 import 'package:pos/queue/queue_sync.dart';
@@ -76,6 +77,7 @@ import 'package:pos/till/activity_items_controller.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/cart_parking.dart';
 import 'package:pos/till/catalog_controller.dart';
+import 'package:pos/till/catalog_sync.dart';
 import 'package:pos/till/hold_controller.dart';
 import 'package:pos/till/menu_options.dart';
 import 'package:pos/till/menu_options_sync.dart';
@@ -83,15 +85,29 @@ import 'package:pos/till/pricing_sync.dart';
 import 'package:pos/till/quick_create_access.dart';
 import 'package:pos/till/sales_commission_feature.dart';
 import 'package:pos/till/sales_picker_controller.dart';
-import 'package:pos/till/scan_buffer.dart';
+import 'package:pos/till/scan_buffer.dart' show ScanRead;
+import 'package:pos/till/scan_keyboard.dart';
+import 'package:pos/till/scan_lookup.dart';
+import 'package:pos/till/scan_queue.dart';
+import 'package:pos/till/scan_sound.dart';
 import 'package:pos/till/serial_sync.dart';
 import 'package:pos/till/till_copy.dart';
 import 'package:pos/till/till_refresh.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 import 'package:pos/till/visit_billing.dart';
 import 'package:pos/session/profile.dart';
-import 'package:pos/state/loadable.dart' show Ready, isServerOrNetworkFailure;
+import 'package:pos/state/loadable.dart'
+    show Ready, failedReadText, isServerOrNetworkFailure;
 import 'package:intl/intl.dart' show DateFormat;
+
+/// Digits typed in the search field that are a barcode, not part of a name.
+final _barcodeDigits = RegExp(r'^\d{8,}$');
+
+/// A product that is never read must not hold up the codes scanned after it.
+const _productReadLimit = Duration(seconds: 10);
+
+/// How long the last keys of a scan may take to reach the search field.
+const _lateKeysFor = Duration(milliseconds: 300);
 
 /// S5: where the cashier sells. Signed-in cashiers land here, with no home screen in between
 /// (every tap before the first sale is a tap the shop pays for on every shift).
@@ -138,6 +154,11 @@ class _TillScreenState extends State<TillScreen> {
   PricingSync? _pricingSync;
   MenuOptionsSync? _menuSync;
   SerialSync? _serialSync;
+  CatalogSync? _catalogSync;
+
+  /// The products an app from before [CatalogSync] kept, for a device whose server cannot send the
+  /// whole catalogue yet.
+  List<Product> _olderProducts = const [];
   QueueSync? _queueSync;
   TillCopy? _copy;
   TillRefresh? _tillRefresh;
@@ -163,26 +184,41 @@ class _TillScreenState extends State<TillScreen> {
   /// when that starts and not at every ask that keeps failing.
   var _toldPricingStored = false;
   final _search = TextEditingController();
-  final _scan = ScanBuffer();
-  final _stopwatch = Stopwatch()..start();
+  late final ScanKeyboard _scanKeys;
+  late final _scans = ScanQueue<ScanAnswer>(
+    find: _findScanned,
+    apply: _applyScan,
+    isPaused: () => !_canScan,
+  )..addListener(_onScans);
+
+  /// The routes a scan still reaches: the till, and the cart and the camera over it.
+  ModalRoute<Object?>? _route;
+  ModalRoute<Object?>? _cartRoute;
+  ModalRoute<Object?>? _cameraRoute;
 
   /// Owns the `client_ref` that makes a retry safe. One per till screen, so the ref belongs to
   /// this cashier's basket and not to another device's.
   CheckoutService? _checkout;
 
-  // Only one lookup at a time: a second Enter while the first is out would ring the
-  // same item up twice.
-  var _isLookingUp = false;
+  /// The code typed in the search field and still being looked up: a second Enter adds nothing.
+  var _typedCode = '';
 
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_onKey);
+    _scanKeys = ScanKeyboard(
+      onRead: _onScanRead,
+      isInFront: () => _canScan,
+      clock: widget.clock,
+    );
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Runs again whenever something covers the till or uncovers it.
+    _route = ModalRoute.of(context);
+    _onFrontChanged();
     if (_cart != null) return;
     final services = AppScope.of(context);
     final outletId = services.session.current?.outletId ?? '';
@@ -249,11 +285,13 @@ class _TillScreenState extends State<TillScreen> {
       queue: services.pendingSaleStore,
       analytics: services.analytics,
     );
+    _startCatalogue(services);
     final catalog = CatalogController(
       client: services.client,
       outletId: services.session.current?.outletId ?? '',
       analytics: services.analytics,
       copy: copy,
+      catalogue: _catalogSync?.copy,
     );
     _catalog = catalog;
     // Not awaited: each part reports its own state, and a bug it rethrows stays loud.
@@ -311,6 +349,7 @@ class _TillScreenState extends State<TillScreen> {
         final sync = _serialSync;
         return sync != null && sync.enabled ? sync.recipes : null;
       },
+      currentProducts: () => _catalogSync?.products ?? const [],
     );
     // Not awaited: the count shows when it arrives, and a bug it rethrows stays loud.
     _hold!.refresh();
@@ -427,6 +466,8 @@ class _TillScreenState extends State<TillScreen> {
       unawaited(services.receiptLogo.refresh());
       // Nor the visit count: a read that fails keeps what the button shows.
       unawaited(_visits?.refresh());
+      // Nor the catalogue for offline scans: a failed read keeps the one on the device.
+      unawaited(_catalogSync?.sync());
       // Nor the online bookings, for the same reason.
       services.refreshBookings();
       // The settings first, then the customers: a new default customer is the one read.
@@ -549,6 +590,37 @@ class _TillScreenState extends State<TillScreen> {
     unawaited(_catalog?.refreshStock());
   }
 
+  /// Keeps every product on the device, to find a scanned code and search offline. Nothing runs
+  /// when the app was booted without a store.
+  void _startCatalogue(AppServices services) {
+    final store = services.catalogStore;
+    if (store == null) return;
+    final client = services.client;
+    final sync = CatalogSync(
+      store: store,
+      companyId: services.session.current?.companyId ?? '',
+      ask: ({version, after}) =>
+          PosApi.catalog(client, query: {'version': ?version, 'after': ?after}),
+      now: _deviceNow,
+    );
+    _catalogSync = sync;
+    // Not awaited: the till sells while the pages come in.
+    unawaited(sync.start());
+    unawaited(_readOlderProducts());
+  }
+
+  Future<void> _readOlderProducts() async {
+    if (await _catalogSync?.copy() != null) return;
+    final kept = (await _copy?.read())?.products?.value;
+    if (kept != null && mounted) _olderProducts = sellableRows(kept);
+  }
+
+  /// Every product this device knows without asking the server.
+  List<Product> get _productsHere {
+    final products = _catalogSync?.products ?? const <Product>[];
+    return products.isEmpty ? _olderProducts : products;
+  }
+
   /// Keeps the add-on groups current, and the products that offer them. Nothing runs when the app
   /// was booted without a store: every product is then rung up with one tap, as it is while
   /// nothing was synced.
@@ -650,7 +722,11 @@ class _TillScreenState extends State<TillScreen> {
       ),
       fetchPriceAdjustments: () => PosApi.priceAdjustments(
         client,
-        query: {'outlet_id': outletId, ...posSalesChannelsQuery},
+        query: {
+          'outlet_id': outletId,
+          ...posSalesChannelsQuery,
+          ...posUnitsQuery,
+        },
       ),
       // A sync that reached the server is the till's sign the connection is back: a customer
       // that could not be read offline is read again, and their live pricing replaces the one
@@ -705,8 +781,11 @@ class _TillScreenState extends State<TillScreen> {
     _queueSync?.salesSent.removeListener(_onSalesSent);
     _menuSync?.dispose();
     _serialSync?.dispose();
+    _catalogSync?.dispose();
     _detail?.removeListener(_applyDetail);
-    HardwareKeyboard.instance.removeHandler(_onKey);
+    _scanKeys.dispose();
+    _scans.dispose();
+    _exitWaiting.dispose();
     _access?.removeListener(_applyAccess);
     _access?.dispose();
     _salesPicker?.dispose();
@@ -913,31 +992,45 @@ class _TillScreenState extends State<TillScreen> {
     if (message != null) _report(message);
   }
 
-  /// Adds a product the till does not know yet, named from [name], and rings it up.
+  /// Adds a product the till does not know yet, named from [name] or with the scanned [barcode],
+  /// and rings it up.
   ///
   /// It goes straight into the cart: it was added because a customer is holding it. The search
   /// that missed is cleared so the grid shows the catalogue again.
-  Future<void> _addNewProduct(String name) async {
-    final created = await showQuickProductSheet(context, initialName: name);
+  Future<void> _addNewProduct(String name, {String barcode = ''}) async {
+    if (!mounted) return;
+    _closeCamera();
+    final created = await showQuickProductSheet(
+      context,
+      initialName: name,
+      initialBarcode: barcode,
+    );
     if (created == null || !mounted) return;
-    _add(created);
+    unawaited(_add(created));
+    _clearSearch();
+    _report(L10n.of(context).quickProductAdded(created.name));
+  }
+
+  void _clearSearch() {
+    _typedCode = '';
     _search.clear();
     _catalog!.setSearch('');
-    _report(L10n.of(context).quickProductAdded(created.name));
   }
 
   /// Every way a product is rung up comes through here (a tap, a scan, the search field, a product
   /// just added), so a menu with add-on groups always asks for them first.
   ///
   /// The row of a variant group is no product to sell: the panel picks one of its variants, unless
-  /// there is only one.
-  void _add(Product picked) {
+  /// there is only one. [unit] is the unit that was scanned, null for the product's own.
+  ///
+  /// Ends once every dialog it opens is open, so the next scan knows to wait for them.
+  Future<void> _add(Product picked, {CartUnit? unit}) async {
     final variants = variantsOf(picked);
     final product = variants.length == 1 ? variants.single : picked;
     if (variants.length <= 1 && _menuGroupsOf(product.id).isEmpty) {
-      return _ringUp(product);
+      return _ringUp(product, unit: unit);
     }
-    unawaited(_pickMenu(product));
+    unawaited(_pickMenu(product, unit: unit));
   }
 
   List<AddonGroup> _menuGroupsOf(String productId) =>
@@ -945,15 +1038,18 @@ class _TillScreenState extends State<TillScreen> {
 
   /// Opens the options panel on [product]. [edit] is the menu in the cart it changes.
   ///
-  /// The scanner is off while it is open: this screen is not the one in front ([_onKey]).
+  /// Scans wait while it is open: this screen is not the one in front ([_canScan]).
   Future<MenuOptionsOrder?> _openMenuOptions(
     Product product, {
     MenuOptionsEdit? edit,
+    CartUnit? unit,
   }) {
+    _closeCamera();
     final stock = _catalog!.stock.state;
     return showMenuOptionsSheet(
       context,
       product: product,
+      unit: unit,
       groupsOf: _menuGroupsOf,
       products: _menuSync?.options?.products ?? const [],
       stock: stock is Ready<Map<String, num>> ? stock.data : null,
@@ -965,8 +1061,12 @@ class _TillScreenState extends State<TillScreen> {
   /// Asks what the menu [picked] is ordered with and rings it up, then asks for its numbers the
   /// way a tap does, on the very line it landed on. [serial] is the number that was scanned to
   /// ring it up.
-  Future<void> _pickMenu(Product picked, {CartSerial? serial}) async {
-    final order = await _openMenuOptions(picked);
+  Future<void> _pickMenu(
+    Product picked, {
+    CartSerial? serial,
+    CartUnit? unit,
+  }) async {
+    final order = await _openMenuOptions(picked, unit: unit);
     if (order == null || !mounted) return;
     final product = order.product;
     final cart = _cart!;
@@ -980,6 +1080,7 @@ class _TillScreenState extends State<TillScreen> {
       order.selection,
       qty: order.qty,
       note: order.note,
+      unit: unit,
       serial: serial,
       bundleComponents: known,
     );
@@ -987,7 +1088,7 @@ class _TillScreenState extends State<TillScreen> {
     if (!on) return;
     if (productTracking(product) == SerialTracking.unique) {
       final line = cart.inputLines.where((l) => l.id == lineId).firstOrNull;
-      if (line != null && serialsFilled(line.serials) < line.qty) {
+      if (line != null && serialsFilled(line.serials) < lineBaseQty(line)) {
         unawaited(_openSerial(lineId));
       }
     } else if (product.type == ProductType.bundle) {
@@ -1009,12 +1110,38 @@ class _TillScreenState extends State<TillScreen> {
       cart.lines,
       lineId,
     );
+    final sold = lineUnit(line);
     final order = await _openMenuOptions(
       line.product,
       edit: (picks: current.picks, gone: current.gone, qty: line.qty),
+      unit: sold.isOwn
+          ? null
+          : CartUnit(unitId: sold.unitId, factor: sold.factor),
     );
     if (order == null || !mounted) return;
     cart.changeMenu(lineId, order.selection);
+  }
+
+  /// Selling a line in another unit.
+  late final _units = CartUnitOptions(
+    priceOf: _cart!.priceOf,
+    onChange: _cart!.setUnit,
+    onUseLatest: _useLatestUnit,
+  );
+
+  /// Takes over what the unit of the line holds now. A worker's charge takes it without changing
+  /// anything else the worker wrote.
+  void _useLatestUnit(String lineId) {
+    final cart = _cart!;
+    final line = cart.inputLines.where((l) => l.id == lineId).firstOrNull;
+    if (line == null) return;
+    if (line.charge != null) return cart.takeChargeContent(lineId);
+    if (staleLineUnit(line) case StaleContent(:final factor)) {
+      cart.setUnit(
+        lineId,
+        CartUnit(unitId: lineUnit(line).unitId, factor: factor),
+      );
+    }
   }
 
   /// Without a synced list nothing can be said about what a menu offers, so nothing is changed.
@@ -1030,20 +1157,25 @@ class _TillScreenState extends State<TillScreen> {
   /// Rings [product] up. With the serial add-on on, a phone opens its IMEI dialog (it is sold by
   /// its IMEI), and a bundle opens the first of its numbered components still short of numbers
   /// (`pos-cart-page.tsx` `addProduct`). A production-number line fills itself in the cart.
-  void _ringUp(Product product) {
+  Future<void> _ringUp(Product product, {CartUnit? unit}) async {
     final sync = _serialSync;
     final on = sync != null && sync.enabled;
     final known = on && product.type == ProductType.bundle
         ? readBundleComponents(sync.recipes, product.id)
         : null;
-    _cart!.add(product, bundleComponents: known);
+    _cart!.add(product, unit: unit, bundleComponents: known);
     HapticFeedback.lightImpact();
     if (!on) return;
     if (productTracking(product) == SerialTracking.unique) {
-      final line = serialView(_cart!.inputLines.toList())
+      final sold = cartUnitFields(product, unit);
+      final line = _cart!.inputLines
           .where(
             (l) =>
                 l.product.id == product.id &&
+                sameLineUnit(
+                  l,
+                  l.copyWith(unitId: sold.unitId, unitFactor: sold.unitFactor),
+                ) &&
                 l.charge == null &&
                 !isAddonLine(l) &&
                 (l.note ?? '').isEmpty,
@@ -1052,7 +1184,7 @@ class _TillScreenState extends State<TillScreen> {
       if (line != null) unawaited(_openSerial(line.id));
     } else if (product.type == ProductType.bundle) {
       if (known == null) {
-        unawaited(_ringBundle(product));
+        await _ringBundle(product);
       } else if (known.isNotEmpty) {
         _openBundleComponent(product.id);
       }
@@ -1068,7 +1200,9 @@ class _TillScreenState extends State<TillScreen> {
     final components = await loadBundleComponents(
       sync.recipes,
       product,
-      (id) async => (await ProductsApi.get(client, (id: id))).bundleComponents,
+      (id) async =>
+          (await ProductsApi.get(client, (id: id)).timeout(_productReadLimit))
+              .bundleComponents,
     );
     if (!mounted) return;
     if (components == null) {
@@ -1157,9 +1291,14 @@ class _TillScreenState extends State<TillScreen> {
                   '',
               bundle.product.name,
             );
+      _closeCamera();
       final saved = await showSerialNumberDialog(
         context,
         line: line,
+        // A component is counted in its own unit, whatever the bundle is sold in.
+        sold: component == null
+            ? lines.where((l) => l.id == target).firstOrNull
+            : null,
         lines: view,
         taken: _hold!.takenSerials,
         numbers: sync.numbers,
@@ -1316,7 +1455,16 @@ class _TillScreenState extends State<TillScreen> {
           // The effective channel, the outlet's default included: what the basket was priced on.
           salesChannelId: cart.salesChannelId,
           onCancel: () => Navigator.of(context).pop(),
-          submit: _checkout!.submit,
+          submit: (draft, {required entry}) async {
+            final outcome = await _checkout!.submit(draft, entry: entry);
+            // What has to change is on the cart, so the payment closes.
+            if (outcome
+                case CheckoutRejected(isShiftGone: false, refusedUnits: _?)
+                when context.mounted) {
+              Navigator.of(context).pop(outcome);
+            }
+            return outcome;
+          },
           serials: _serialsOn,
           methods: services.tenderMethods.options,
         ),
@@ -1353,6 +1501,9 @@ class _TillScreenState extends State<TillScreen> {
         // the cashier to the shift screen.
         services.shiftRejected.value++;
         return;
+      case CheckoutRejected(:final refusedUnits?):
+        await _showChangedUnits(refusedUnits);
+        return;
       case _:
         return;
     }
@@ -1382,78 +1533,259 @@ class _TillScreenState extends State<TillScreen> {
         .push<void>(MaterialPageRoute(builder: (_) => done));
   }
 
-  /// Looks [code] up and rings the product up. Returns it, or null when there is none or the
-  /// lookup did not work (which is reported).
-  ///
-  /// One at a time: a second Enter while the first is out would ring the same item up
-  /// twice.
-  ///
-  /// [logScan] is true only for the physical scanner (`_onKey`), not the search field's own
-  /// Enter (`_submitSearch`): both call this, but only one is a barcode scan.
-  ///
-  /// A code that is no product's sku or barcode may be a serial or production number
-  /// ([_scanSerial]); offline only the device's list is asked. Answers whether something was rung
-  /// up (or the number was answered for).
-  Future<bool> _lookup(
-    String code, {
-    bool reportMiss = false,
-    bool logScan = false,
-  }) async {
-    if (_isLookingUp) return false;
-    _isLookingUp = true;
+  /// The unit of a line was changed or removed in the back office after it came onto the cart. The
+  /// lines get the units of now and say so themselves; what the cashier entered stays.
+  Future<void> _showChangedUnits(RefusedUnits refused) async {
+    _report(refused.message);
+    unawaited(_catalogSync?.sync());
     try {
-      final Product? found;
-      try {
-        found = await _catalog!.findByCode(code);
-      } on TransportException {
-        // Offline a scanned number can still ring up from the device's list; anything else is
-        // reported as before.
-        if (await _scanSerial(code, offline: true)) return true;
-        rethrow;
-      }
-      if (!mounted) return false;
-      if (logScan) {
-        await AppScope.of(context).analytics.logEvent(
-          'tenant_barcode_scanned',
-          parameters: {'found': found != null},
-        );
-        if (!mounted) return false;
-      }
-      if (found == null) {
-        if (await _scanSerial(code)) return true;
-        if (!mounted) return false;
-        if (reportMiss) _report(L10n.of(context).tillCodeNotFound(code));
-        return false;
-      }
-      _add(found);
-      return true;
-    } on ApiError catch (_) {
-      if (mounted) _report(L10n.of(context).tillLookupFailed);
-    } on TransportException catch (_) {
-      if (mounted) _report(L10n.of(context).tillLookupFailed);
-    } finally {
-      _isLookingUp = false;
+      final page = await ProductsApi.list(
+        AppScope.of(context).client,
+        query: {
+          'ids': refused.productIds.join(','),
+          'page_size': refused.productIds.length,
+        },
+      );
+      if (mounted) _cart!.refreshUnits(page.items);
+    } on Object catch (error) {
+      // The message still names the item and what changed.
+      if (!isServerOrNetworkFailure(error)) rethrow;
     }
-    return false;
   }
 
-  /// A scanned [code] as a serial or production number (`pos-cart-page.tsx` `scanSerial`): on the
-  /// device's list first, then (online) the stock on the server. A match rings its product up with
-  /// that number. Answers whether the code was taken as a number, refused or not.
-  Future<bool> _scanSerial(String code, {bool offline = false}) async {
+  /// Whether a code that is read now is for the till: nothing is over it but the cart or the camera.
+  bool get _canScan =>
+      (_route?.isCurrent ?? false) ||
+      (_cartRoute?.isCurrent ?? false) ||
+      (_cameraRoute?.isCurrent ?? false);
+
+  /// Something covered the till, or uncovered it: the scans that waited for it go on.
+  void _onFrontChanged() {
+    if (_canScan) {
+      _scans.wake();
+    } else if (_exit != null) {
+      // Told after the frame: this runs while the tree is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_canScan) _cancelExit();
+      });
+    }
+  }
+
+  /// A scanner, or its keys in the search field.
+  void _onScanRead(ScanRead read) {
+    if (read.inField) {
+      _clearSearch();
+      _lateKeys = (code: read.code, until: _sinceOpen.elapsed + _lateKeysFor);
+    }
+    unawaited(_scans.scan(read.code.trim(), ScanSource.scanner));
+  }
+
+  /// Android puts a key into the field a moment after it was read here, so the last characters of
+  /// a scan can land in a field that was already emptied.
+  ({String code, Duration until})? _lateKeys;
+  final _sinceOpen = Stopwatch()..start();
+
+  void _onSearchChanged(String text) {
+    _typedCode = '';
+    if (_lateKeys case final late?
+        when text.isNotEmpty &&
+            _sinceOpen.elapsed < late.until &&
+            late.code.endsWith(text)) {
+      _search.clear();
+      return;
+    }
+    _catalog!.setSearch(text);
+  }
+
+  /// What [code] stands for. Read beside the codes before it, so it must not look at the cart.
+  Future<ScanAnswer> _findScanned(String code) {
+    final client = AppScope.of(context).client;
     final sync = _serialSync;
-    if (sync == null || !sync.enabled) return false;
-    var found = findCachedSerial(sync.numbers, code);
-    if (found.isEmpty && !offline) {
-      try {
-        found = await sync.lookup(code);
-      } on ApiError {
-        found = const [];
-      } on TransportException {
-        found = const [];
+    final serials = sync != null && sync.enabled ? sync : null;
+    return findScannedCode(
+      code,
+      askProduct: (asked) => ProductsApi.byCode(client, query: {'code': asked}),
+      copy: (asked) => findByCode(_productsHere, asked),
+      serialsHere: (asked) =>
+          serials == null ? const [] : findCachedSerial(serials.numbers, asked),
+      askSerials: (asked) async =>
+          serials == null ? const [] : await serials.lookup(asked),
+    );
+  }
+
+  /// Puts what a code stands for on the cart, and tells the cashier with a sound and in words.
+  Future<ScanOutcome?> _applyScan(
+    String code,
+    ScanSource source,
+    ScanAnswer answer,
+  ) async {
+    if (!mounted) return null;
+    final services = AppScope.of(context);
+    if (source != ScanSource.typed && answer is! ScanFailed) {
+      unawaited(
+        services.analytics.logEvent(
+          'tenant_barcode_scanned',
+          parameters: {'found': answer is ScannedProduct},
+        ),
+      );
+    }
+    // Enter pressed out of habit after a name: the grid already shows what matches it.
+    if (source == ScanSource.typed &&
+        (answer is ScannedUnknown || answer is ScannedNotOnDevice)) {
+      return null;
+    }
+    final outcome = await _landScan(code, answer);
+    if (!mounted) return outcome;
+    final sound = services.sound;
+    if (sound != null) {
+      outcome.isRefused
+          ? ScanSound(sound).refused()
+          : ScanSound(sound).accepted();
+    }
+    if (!outcome.isRefused) {
+      if (source == ScanSource.typed && _search.text.trim() == code) {
+        _clearSearch();
+      }
+    } else {
+      _cancelExit();
+      HapticFeedback.heavyImpact();
+      final canAdd = answer is ScannedUnknown && _access!.canAddProduct;
+      // The open camera shows its own refusals; only what the cashier can do about one is added.
+      if (canAdd) {
+        showTopNotice(
+          context,
+          message: outcome.message,
+          actionLabel: L10n.of(context).scanAddProduct,
+          onAction: () => _addNewProduct('', barcode: code),
+          duration: const Duration(seconds: 10),
+        );
+      } else if (!(_cameraRoute?.isCurrent ?? false)) {
+        _report(outcome.message);
       }
     }
-    if (found.isEmpty || !mounted) return found.isNotEmpty;
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        outcome.message,
+        Directionality.of(context),
+      ),
+    );
+    return outcome;
+  }
+
+  Future<ScanOutcome> _landScan(String code, ScanAnswer answer) async {
+    final l10n = L10n.of(context);
+    switch (answer) {
+      case ScannedProduct(:final product, :final unit):
+        await _add(product, unit: unit);
+        // It is on the cart once its options are picked.
+        if (_menuGroupsOf(product.id).isNotEmpty) {
+          return ScanOutcome.accepted(product.name);
+        }
+        final unitName = product.units
+            ?.where((u) => u.unitId == unit?.unitId)
+            .firstOrNull
+            ?.unit
+            ?.name;
+        return ScanOutcome.accepted(
+          unitName == null || unitName.isEmpty
+              ? l10n.scanAdded(product.name)
+              : l10n.scanAddedUnit(unitName, product.name),
+        );
+      case ScannedSerial(:final numbers):
+        return _landSerial(numbers);
+      case ScannedInactive(:final product):
+        return ScanOutcome.refused(l10n.scanInactive(product.name));
+      case ScannedNotSellable(:final product):
+        return ScanOutcome.refused(l10n.scanNotSellable(product.name));
+      case ScannedUnknown():
+        return ScanOutcome.refused(l10n.scanUnknown(code));
+      case ScannedNotOnDevice():
+        return ScanOutcome.refused(l10n.scanNotOnDevice(code));
+      case ScanFailed(:final error):
+        return ScanOutcome.refused(
+          failedReadText(error, l10n.scanFailed(code)),
+        );
+    }
+  }
+
+  /// What the cashier asked for while codes were still being looked up: paying or parking the
+  /// basket then would leave their items behind, so it waits for the last one.
+  ({Future<void> Function() run, Completer<void> done})? _exit;
+
+  /// How many codes [_exit] waits for; 0 when nothing waits.
+  final _exitWaiting = ValueNotifier<int>(0);
+
+  /// Runs [action], after the codes still being looked up. A code that is refused or opens a dialog
+  /// needs the cashier first, and calls it off.
+  Future<void> _leaveCart(Future<void> Function() action) {
+    if (_scans.pending == 0) return action();
+    _cancelExit();
+    final done = Completer<void>();
+    _exit = (run: action, done: done);
+    _exitWaiting.value = _scans.pending;
+    // The cart says it where it is on screen, above its own buttons.
+    final cartShows =
+        _cart!.lines.isNotEmpty &&
+        (context.windowClass != WindowClass.compact ||
+            (_cartRoute?.isCurrent ?? false));
+    if (!cartShows) _report(L10n.of(context).scanWaiting(_scans.pending));
+    return done.future;
+  }
+
+  void _cancelExit() {
+    final exit = _exit;
+    _exit = null;
+    _exitWaiting.value = 0;
+    exit?.done.complete();
+  }
+
+  /// The line of scanned codes grew or shrank.
+  void _onScans() {
+    final exit = _exit;
+    if (exit == null) return;
+    if (!_canScan) return _cancelExit();
+    _exitWaiting.value = _scans.pending;
+    if (_scans.pending > 0) return;
+    _exit = null;
+    exit.done.complete(exit.run());
+  }
+
+  /// Why Pay is closed: codes it waits for, or [_payBlockedReason].
+  String? _payClosedReason() {
+    final lines = _cart!.lines;
+    if (lines.isEmpty) return null;
+    final waiting = _exitWaiting.value;
+    return waiting > 0
+        ? L10n.of(context).scanWaiting(waiting)
+        : _payBlockedReason(lines);
+  }
+
+  Future<void> _payAll() => _leaveCart(_pay);
+
+  Future<void> _clearCart() => _leaveCart(() async => _cart!.clear());
+
+  Future<void> _openCamera() => showScanCameraSheet(
+    context,
+    scanner: AppScope.of(context).scanner,
+    onScan: (code) => _scans.scan(code, ScanSource.camera),
+    onRoute: (route) {
+      _cameraRoute = route;
+      _onFrontChanged();
+    },
+  );
+
+  /// Another dialog is about to ask about the item the camera read.
+  void _closeCamera() {
+    final route = _cameraRoute;
+    _cameraRoute = null;
+    if (route != null && route.isActive) {
+      Navigator.of(context).removeRoute(route);
+    }
+  }
+
+  /// Rings the product of a scanned serial or production number up with that number.
+  Future<ScanOutcome> _landSerial(List<POSSerialNumber> found) async {
     final cart = _cart!;
     final lines = cart.inputLines.toList();
     // The same number on two products: the one already in the cart is the one being sold.
@@ -1467,22 +1799,20 @@ class _TillScreenState extends State<TillScreen> {
             .firstOrNull ??
         found.first;
     var product = _knownProduct(hit.productId);
-    if (product == null && !offline) {
+    final l10n = L10n.of(context);
+    if (product == null) {
       try {
         product = await ProductsApi.get(AppScope.of(context).client, (
           id: hit.productId,
-        ));
-      } on ApiError {
+        )).timeout(_productReadLimit);
+      } on TimeoutException {
         product = null;
-      } on TransportException {
-        product = null;
+      } on Object catch (error) {
+        if (!isServerOrNetworkFailure(error)) rethrow;
       }
     }
-    if (!mounted) return true;
-    final l10n = L10n.of(context);
-    if (product == null) {
-      _report(l10n.serialScanNoProduct(hit.number));
-      return true;
+    if (product == null || !mounted) {
+      return ScanOutcome.refused(l10n.serialScanNoProduct(hit.number));
     }
     final expiry = hit.expiryDate ?? '';
     final serial = CartSerial(
@@ -1506,15 +1836,16 @@ class _TillScreenState extends State<TillScreen> {
       );
       if (tried is AddSerialOk && cartItemCount(tried.lines) > cart.itemCount) {
         unawaited(_pickMenu(product, serial: serial));
-        return true;
+        return ScanOutcome.accepted(product.name);
       }
     }
     final result = cart.addSerial(product, serial, taken: taken);
     switch (result) {
       case AddSerialOk():
         HapticFeedback.lightImpact();
+        return ScanOutcome.accepted(l10n.scanAdded(product.name));
       case AddSerialFailed(:final code, :final number, :final where):
-        _report(switch (code) {
+        return ScanOutcome.refused(switch (code) {
           SerialErrorCode.duplicate =>
             where == SerialHeldWhere.held
                 ? l10n.serialDuplicateHeld(number)
@@ -1523,7 +1854,6 @@ class _TillScreenState extends State<TillScreen> {
           _ => l10n.serialNotAvailable(number),
         });
     }
-    return true;
   }
 
   /// A product the till already read (a line, the catalogue on screen), so a scanned number rings
@@ -1534,58 +1864,28 @@ class _TillScreenState extends State<TillScreen> {
           .firstOrNull
           ?.product ??
       sellableRows(_catalog!.sellable)
+          .followedBy(_productsHere)
           .where((p) => p.id == productId)
           .firstOrNull;
-
-  Duration _now() => widget.clock?.call() ?? _stopwatch.elapsed;
 
   /// The search field's Enter: rings up an exact code, and otherwise leaves the grid to show what
   /// matches. A miss is silent, because it as often means the cashier pressed Enter out of habit
   /// while typing a partial name.
   Future<void> _submitSearch(String text) async {
-    final found = await _lookup(text);
-    if (!mounted) return;
-    if (found) {
-      _search.clear();
-      _catalog!.setSearch('');
+    final code = text.trim();
+    if (code.isEmpty || code == _typedCode) return;
+    if (_barcodeDigits.hasMatch(code)) {
+      // Nobody types that much of a name in digits: treated as a scan, a miss included.
+      _clearSearch();
+      await _scans.scan(code, ScanSource.scanner);
+      return;
     }
+    _typedCode = code;
+    await _scans.scan(code, ScanSource.typed);
+    if (_typedCode == code) _typedCode = '';
   }
 
-  /// A barcode scanner is a keyboard that types fast and finishes with Enter, so the window can
-  /// tell it from a person without a focused field (`ScanBuffer`). It only listens while this
-  /// screen is the one in front and no text field has the keyboard: behind a dialog it would add
-  /// items nobody can see, and in the search field the field's own Enter does the lookup, so the
-  /// same product would be rung up twice.
-  bool _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent) return false;
-    if (!(ModalRoute.of(context)?.isCurrent ?? false) || _isTypingInAField()) {
-      _scan.clear();
-      return false;
-    }
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter) {
-      final code = _scan.enter(_now());
-      if (code == null) return false;
-      _lookup(code, reportMiss: true, logScan: true);
-      // Consumed: a scan's Enter must not also press whatever button has focus.
-      return true;
-    }
-    final char = event.character;
-    if (char != null && char.length == 1 && char.codeUnitAt(0) >= 0x20) {
-      _scan.character(char, _now());
-    }
-    return false;
-  }
-
-  bool _isTypingInAField() {
-    final focus = FocusManager.instance.primaryFocus?.context;
-    if (focus == null) return false;
-    return focus.widget is EditableText ||
-        focus.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
-
-  /// A short fact about something that just happened: a scan found nothing, a lookup failed.
+  /// A short fact about something that just happened: a scan was refused, a lookup failed.
   ///
   /// At the top of the screen (`showTopNotice`), not the bottom: the bottom is where Pay is.
   void _report(String message) {
@@ -1619,6 +1919,7 @@ class _TillScreenState extends State<TillScreen> {
     final access = _access!;
     final wide = context.windowClass != WindowClass.compact;
     final bookings = services.bookingInbox;
+    final hasCamera = services.scanner.isAvailable;
     // Icons alone: beside the search on a wide screen, at the end of the category strip on a narrow
     // one, where the visits and the held baskets already leave the search little room.
     Widget viewSwitch() => _ViewModeSwitch(
@@ -1655,24 +1956,29 @@ class _TillScreenState extends State<TillScreen> {
                 width: context.windowClass == WindowClass.wide ? 440 : 380,
                 child: ListenableBuilder(
                   // The numbers, the gate and "Ubah pilihan" follow the cart and the syncs.
-                  listenable: Listenable.merge([cart, _serialSync, _menuSync]),
+                  listenable: Listenable.merge([
+                    cart,
+                    _serialSync,
+                    _menuSync,
+                    _exitWaiting,
+                  ]),
                   builder: (context, _) => CartPane(
                     cart: cart,
                     detail: detail,
                     permissions: PromotionPermissions.live(access),
-                    onPay: _pay,
-                    onHold: _holdBasket,
-                    onSplit: _split,
-                    onMove: _moveLines,
+                    onPay: _payAll,
+                    onHold: () => _leaveCart(_holdBasket),
+                    onSplit: () => _leaveCart(_split),
+                    onMove: () => _leaveCart(_moveLines),
+                    onClear: _clearCart,
                     onPrintBill: _printBill,
+                    units: _units,
                     serial: _serialSupport,
                     menuOptions: _menuOptions,
                     salesOn: _salesFeature?.isOn,
                     salesPicker: _salesPicker,
                     visits: _visits,
-                    payBlockedReason: cart.lines.isEmpty
-                        ? null
-                        : _payBlockedReason(cart.lines),
+                    payBlockedReason: _payClosedReason(),
                   ),
                 ),
               ),
@@ -1685,19 +1991,28 @@ class _TillScreenState extends State<TillScreen> {
                 cart: cart,
                 detail: detail,
                 access: access,
-                onPay: _pay,
-                onHold: _holdBasket,
-                onSplit: _split,
-                onMove: _moveLines,
+                onPay: _payAll,
+                onHold: () => _leaveCart(_holdBasket),
+                onSplit: () => _leaveCart(_split),
+                onMove: () => _leaveCart(_moveLines),
+                onClear: _clearCart,
                 onPrintBill: _printBill,
-                syncChanges: Listenable.merge([_serialSync, _menuSync]),
+                onRoute: (route) {
+                  _cartRoute = route;
+                  _onFrontChanged();
+                },
+                syncChanges: Listenable.merge([
+                  _serialSync,
+                  _menuSync,
+                  _exitWaiting,
+                ]),
+                units: _units,
                 serial: () => _serialSupport,
                 menuOptions: () => _menuOptions,
                 salesOn: _salesFeature?.isOn,
                 salesPicker: _salesPicker,
                 visits: _visits,
-                payBlockedReason: () =>
-                    cart.lines.isEmpty ? null : _payBlockedReason(cart.lines),
+                payBlockedReason: _payClosedReason,
               ),
             ],
           );
@@ -1780,11 +2095,32 @@ class _TillScreenState extends State<TillScreen> {
                       decoration: InputDecoration(
                         hintText: l10n.tillSearchHint,
                         prefixIcon: const Icon(Icons.search),
+                        // Inside the field on a narrow screen, where every button beside it
+                        // takes room from what is typed.
+                        suffixIcon: hasCamera && !wide
+                            ? IconButton(
+                                key: const Key('scan-camera-button'),
+                                tooltip: l10n.scanCamera,
+                                onPressed: _openCamera,
+                                icon: const Icon(Icons.qr_code_scanner),
+                              )
+                            : null,
                       ),
-                      onChanged: catalog.setSearch,
+                      onChanged: _onSearchChanged,
                       onSubmitted: _submitSearch,
                     ),
                   ),
+                  if (hasCamera && wide)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: _HeaderButton(
+                        key: const Key('scan-camera-button'),
+                        label: l10n.scanCamera,
+                        icon: Icons.qr_code_scanner,
+                        iconOnly: true,
+                        onPressed: _openCamera,
+                      ),
+                    ),
                   if (wide)
                     ListenableBuilder(
                       listenable: Listenable.merge([
@@ -1834,13 +2170,15 @@ class _TillScreenState extends State<TillScreen> {
                           icon: Icons.event_available_outlined,
                           iconOnly: !wide,
                           badge: count == 0 ? null : '$count',
-                          onPressed: () => chooseVisit(
-                            context,
-                            visits: visits,
-                            detail: _detail!,
-                            salesOn: _salesFeature?.isOn.value ?? false,
-                            // The cart that names the visit is behind the bar here.
-                            namesVisit: !wide,
+                          onPressed: () => _leaveCart(
+                            () => chooseVisit(
+                              this.context,
+                              visits: visits,
+                              detail: _detail!,
+                              salesOn: _salesFeature?.isOn.value ?? false,
+                              // The cart that names the visit is behind the bar here.
+                              namesVisit: !wide,
+                            ),
                           ),
                         ),
                       );
@@ -1857,7 +2195,7 @@ class _TillScreenState extends State<TillScreen> {
                       icon: Icons.pause_circle_outline,
                       iconOnly: !wide,
                       badge: _hold!.count == 0 ? null : '${_hold!.count}',
-                      onPressed: _openHeld,
+                      onPressed: () => _leaveCart(_openHeld),
                     ),
                   ),
                 ],
@@ -2017,9 +2355,12 @@ class _SummaryBar extends StatelessWidget {
     required this.onHold,
     required this.onSplit,
     required this.onMove,
+    required this.onClear,
     required this.onPrintBill,
     required this.access,
     required this.syncChanges,
+    required this.units,
+    required this.onRoute,
     required this.serial,
     required this.menuOptions,
     required this.payBlockedReason,
@@ -2031,6 +2372,11 @@ class _SummaryBar extends StatelessWidget {
   /// The syncs the sheet follows while it is open: the rows of numbers and the Pay gate the serial
   /// one, "Ubah pilihan" the add-on one.
   final Listenable syncChanges;
+
+  final CartUnitOptions units;
+
+  /// Told which route the sheet is: the till goes on scanning under it.
+  final ValueChanged<ModalRoute<Object?>> onRoute;
 
   /// Read live inside the sheet, like [access]: the add-on and the gate change while it is open.
   final CartSerialSupport? Function() serial;
@@ -2053,6 +2399,7 @@ class _SummaryBar extends StatelessWidget {
   final Future<void> Function() onHold;
   final Future<void> Function() onSplit;
   final Future<void> Function() onMove;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -2069,35 +2416,40 @@ class _SummaryBar extends StatelessWidget {
           onTap: () => showPosSheet<void>(
             context,
             heightFactor: 0.85,
-            builder: (sheetContext) => ListenableBuilder(
-              listenable: Listenable.merge([cart, syncChanges]),
-              builder: (sheetContext, _) => CartPane(
-                cart: cart,
-                detail: detail,
-                permissions: PromotionPermissions.live(access),
-                onPay: onPay,
-                onSplit: onSplit,
-                onPrintBill: onPrintBill,
-                serial: serial(),
-                menuOptions: menuOptions(),
-                salesOn: salesOn,
-                salesPicker: salesPicker,
-                visits: visits,
-                payBlockedReason: payBlockedReason(),
-                onMove: () async {
-                  await onMove();
-                  // Everything moved: the cart is empty, and the sheet has nothing left to show.
-                  if (sheetContext.mounted && cart.lines.isEmpty) {
-                    Navigator.of(sheetContext).pop();
-                  }
-                },
-                onHold: () async {
-                  await onHold();
-                  // Parked: the cart is empty, and the sheet has nothing left to show.
-                  if (sheetContext.mounted && cart.lines.isEmpty) {
-                    Navigator.of(sheetContext).pop();
-                  }
-                },
+            builder: (_) => ScanThrough(
+              onRoute: onRoute,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([cart, syncChanges]),
+                builder: (sheetContext, _) => CartPane(
+                  cart: cart,
+                  detail: detail,
+                  permissions: PromotionPermissions.live(access),
+                  onPay: onPay,
+                  onSplit: onSplit,
+                  onClear: onClear,
+                  onPrintBill: onPrintBill,
+                  units: units,
+                  serial: serial(),
+                  menuOptions: menuOptions(),
+                  salesOn: salesOn,
+                  salesPicker: salesPicker,
+                  visits: visits,
+                  payBlockedReason: payBlockedReason(),
+                  onMove: () async {
+                    await onMove();
+                    // Everything moved: the cart is empty, and the sheet has nothing left to show.
+                    if (sheetContext.mounted && cart.lines.isEmpty) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                  },
+                  onHold: () async {
+                    await onHold();
+                    // Parked: the cart is empty, and the sheet has nothing left to show.
+                    if (sheetContext.mounted && cart.lines.isEmpty) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                  },
+                ),
               ),
             ),
           ),

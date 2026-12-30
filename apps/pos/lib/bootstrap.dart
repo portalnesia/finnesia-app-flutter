@@ -39,6 +39,7 @@ import 'package:pos/device/device_reset.dart';
 import 'package:pos/http/pos_transport.dart';
 import 'package:pos/login/login_controller.dart';
 import 'package:pos/login/native_login.dart';
+import 'package:pos/native/catalog/catalog_store.dart';
 import 'package:pos/native/menu_options/menu_options_cache.dart';
 import 'package:pos/notifications/push_lifecycle_controller.dart';
 import 'package:pos/native/scanner/scanner_port.dart';
@@ -85,8 +86,9 @@ class AppServices extends ChangeNotifier {
     this.serialWarningStore,
     this.tillCacheStore,
     this.menuOptionsCacheStore,
+    this.catalogStore,
     RealtimeSocketPort? realtimeSocket,
-    SoundPort? sound,
+    this.sound,
     BookingChimeSettings? chimeSettings,
   }) : pendingSaleStore = pendingSaleStore(session.current?.companyId ?? '') {
     pushController = pushMessaging == null
@@ -100,6 +102,7 @@ class AppServices extends ChangeNotifier {
             locale: () => language.value.name,
             onBookingPush: _readBookings,
           );
+    final sound = this.sound;
     bookingChime = sound == null || chimeSettings == null
         ? null
         : BookingChime(
@@ -266,6 +269,14 @@ class AppServices extends ChangeNotifier {
   /// (`plan/addon-varian-menu`). Null: the till does not sync them and rings every menu up with
   /// one tap, which is what a test that boots the app without one wants.
   final MenuOptionsCacheStore? menuOptionsCacheStore;
+
+  /// Where every product the company sells is kept for scanning and searching offline. Null: the
+  /// till does not read the whole catalogue, which is what a test that boots the app without one
+  /// wants.
+  final CatalogStore? catalogStore;
+
+  /// What the till plays. Null: a scan makes no sound, and new bookings ring nothing.
+  final SoundPort? sound;
 
   /// The company's receipt logo for every POS ticket, kept in [tillCacheStore] for the paired
   /// company and outlet. Read when the till opens or refreshes and when the paper width changes;
@@ -449,6 +460,7 @@ class AppServices extends ChangeNotifier {
     serialWarnings: serialWarningStore,
     tillCache: tillCacheStore,
     menuOptionsCache: menuOptionsCacheStore,
+    catalogStore: catalogStore,
     analytics: analytics,
   );
 
@@ -628,6 +640,7 @@ Future<BootResult> bootstrap({
   SerialWarningStore? serialWarningStore,
   TillCacheStore? tillCacheStore,
   MenuOptionsCacheStore? menuOptionsCacheStore,
+  CatalogStore? catalogStore,
   RealtimeSocketPort? realtimeSocket,
   SoundPort? sound,
   BookingChimeSettings? chimeSettings,
@@ -695,6 +708,7 @@ Future<BootResult> bootstrap({
       serialWarningStore: serialWarningStore,
       tillCacheStore: tillCacheStore,
       menuOptionsCacheStore: menuOptionsCacheStore,
+      catalogStore: catalogStore,
       realtimeSocket: realtimeSocket,
       sound: sound,
       chimeSettings: chimeSettings,

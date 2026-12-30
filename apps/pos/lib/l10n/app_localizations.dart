@@ -304,12 +304,6 @@ abstract class L10n {
   /// **'Urungkan'**
   String get tillUndo;
 
-  /// No description provided for @tillLookupFailed.
-  ///
-  /// In id, this message translates to:
-  /// **'Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.'**
-  String get tillLookupFailed;
-
   /// No description provided for @tillItemCountDecimal.
   ///
   /// In id, this message translates to:
@@ -333,6 +327,78 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Tambah jumlah {name}'**
   String tillQtyMore(String name);
+
+  /// No description provided for @unitChange.
+  ///
+  /// In id, this message translates to:
+  /// **'{price}, ganti satuan {product}'**
+  String unitChange(String price, String product);
+
+  /// No description provided for @unitPickTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih satuan'**
+  String get unitPickTitle;
+
+  /// No description provided for @unitCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} = {quantity}'**
+  String unitCount(String count, String quantity);
+
+  /// No description provided for @unitHolds.
+  ///
+  /// In id, this message translates to:
+  /// **'isi {quantity} {unit}'**
+  String unitHolds(String quantity, String unit);
+
+  /// No description provided for @unitBase.
+  ///
+  /// In id, this message translates to:
+  /// **'= {quantity} {unit}'**
+  String unitBase(String quantity, String unit);
+
+  /// No description provided for @unitNow.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi {unit} sekarang {quantity} {base}.'**
+  String unitNow(String unit, String quantity, String base);
+
+  /// No description provided for @unitTake.
+  ///
+  /// In id, this message translates to:
+  /// **'Pakai isi {quantity}'**
+  String unitTake(String quantity);
+
+  /// No description provided for @unitNowOwn.
+  ///
+  /// In id, this message translates to:
+  /// **'{unit} sekarang satuan utama barang ini, bukan lagi satuan berisi {quantity}.'**
+  String unitNowOwn(String unit, String quantity);
+
+  /// No description provided for @unitTakeOwn.
+  ///
+  /// In id, this message translates to:
+  /// **'Pakai {unit} sebagai satuan utama'**
+  String unitTakeOwn(String unit);
+
+  /// No description provided for @unitRemoved.
+  ///
+  /// In id, this message translates to:
+  /// **'{unit} sudah tidak dijual. Ketuk harga untuk memilih satuan lain.'**
+  String unitRemoved(String unit);
+
+  /// No description provided for @unitRemovedUnnamed.
+  ///
+  /// In id, this message translates to:
+  /// **'Satuan baris ini sudah tidak dijual. Ketuk harga untuk memilih satuan lain.'**
+  String get unitRemovedUnnamed;
+
+  /// No description provided for @unitRemovedCharge.
+  ///
+  /// In id, this message translates to:
+  /// **'Satuan tagihan ini sudah tidak dijual. Pilih lagi kunjungannya untuk memperbarui nota.'**
+  String get unitRemovedCharge;
 
   /// No description provided for @tillRemoveLine.
   ///
@@ -364,11 +430,131 @@ abstract class L10n {
   /// **'{count, plural, other{{count} belum terkirim, ada yang gagal}}'**
   String tillStatusQueueFailed(int count);
 
-  /// No description provided for @tillCodeNotFound.
+  /// No description provided for @scanAdded.
   ///
   /// In id, this message translates to:
-  /// **'Produk dengan kode {code} tidak ditemukan.'**
-  String tillCodeNotFound(String code);
+  /// **'{name} masuk ke keranjang'**
+  String scanAdded(String name);
+
+  /// No description provided for @scanAddedUnit.
+  ///
+  /// In id, this message translates to:
+  /// **'1 {unit} {name} masuk ke keranjang'**
+  String scanAddedUnit(String unit, String name);
+
+  /// No description provided for @scanUnknown.
+  ///
+  /// In id, this message translates to:
+  /// **'Barcode {code} belum terdaftar'**
+  String scanUnknown(String code);
+
+  /// No description provided for @scanAddProduct.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah produk'**
+  String get scanAddProduct;
+
+  /// No description provided for @scanInactive.
+  ///
+  /// In id, this message translates to:
+  /// **'{name} sudah nonaktif, jadi tidak bisa dijual. Aktifkan dulu di halaman Produk.'**
+  String scanInactive(String name);
+
+  /// No description provided for @scanNotSellable.
+  ///
+  /// In id, this message translates to:
+  /// **'{name} bukan barang yang dijual. Kalau memang dijual, ubah dulu di halaman Produk.'**
+  String scanNotSellable(String name);
+
+  /// No description provided for @scanNotOnDevice.
+  ///
+  /// In id, this message translates to:
+  /// **'Server belum bisa dihubungi, dan {code} tidak ada di salinan perangkat ini. Cari barangnya lewat nama, atau scan lagi setelah internet kembali.'**
+  String scanNotOnDevice(String code);
+
+  /// No description provided for @scanFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'{code} belum bisa diperiksa. Coba scan lagi.'**
+  String scanFailed(String code);
+
+  /// No description provided for @scanCamera.
+  ///
+  /// In id, this message translates to:
+  /// **'Scan pakai kamera'**
+  String get scanCamera;
+
+  /// No description provided for @scanWaiting.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{Menunggu {count} barang yang baru di-scan...}}'**
+  String scanWaiting(int count);
+
+  /// No description provided for @scanTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Scan barcode'**
+  String get scanTitle;
+
+  /// No description provided for @scanReady.
+  ///
+  /// In id, this message translates to:
+  /// **'Siap membaca'**
+  String get scanReady;
+
+  /// No description provided for @scanChecking.
+  ///
+  /// In id, this message translates to:
+  /// **'Memeriksa {code}'**
+  String scanChecking(String code);
+
+  /// No description provided for @scanCameraHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Arahkan barcode ke tengah gambar.'**
+  String get scanCameraHint;
+
+  /// No description provided for @scanCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count, plural, other{{count} barang masuk ke keranjang}}'**
+  String scanCount(int count);
+
+  /// No description provided for @scanRefused.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum masuk ke keranjang'**
+  String get scanRefused;
+
+  /// No description provided for @scanDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesai'**
+  String get scanDone;
+
+  /// No description provided for @scanCameraDenied.
+  ///
+  /// In id, this message translates to:
+  /// **'Kamera belum diizinkan. Izinkan akses kamera untuk aplikasi ini di Pengaturan, atau cari barangnya lewat nama.'**
+  String get scanCameraDenied;
+
+  /// No description provided for @scanCameraUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Kamera tidak bisa dipakai. Pakai scanner, atau cari barangnya lewat nama.'**
+  String get scanCameraUnavailable;
+
+  /// No description provided for @scanBarcodeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Barcode'**
+  String get scanBarcodeLabel;
+
+  /// No description provided for @scanBarcodeTooLong.
+  ///
+  /// In id, this message translates to:
+  /// **'Barcode paling panjang 100 karakter.'**
+  String get scanBarcodeTooLong;
 
   /// No description provided for @commonRetry.
   ///

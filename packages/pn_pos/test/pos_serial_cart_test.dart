@@ -9,6 +9,7 @@ import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
+import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
@@ -399,6 +400,128 @@ void main() {
       expect([for (final row in r.rows) (row.number, row.quantity)],
           [('LOT-LATE', 3)]);
       expect(r.short, 0);
+    });
+  });
+
+  group('numbers of a line sold by the box', () {
+    final phones = CartLine(
+      id: 'p',
+      product: phone,
+      qty: 2,
+      unitId: 'dus',
+      unitFactor: 2,
+      serials: [s('A1'), s('A2'), s('A3'), s('A4')],
+    );
+    CartLine milkBox(num content, {List<CartSerial>? serials}) => CartLine(
+          id: 'm',
+          product: milk,
+          qty: 1,
+          unitId: 'dus',
+          unitFactor: content,
+          serials: serials,
+        );
+
+    test('the pay gate counts the pieces of a box, not the boxes', () {
+      final short = phones.copyWith(serials: [s('A1'), s('A2')]);
+      expect(serialPayGate([phones], required: true).ok, isTrue);
+      expect(serialPayGate([short], required: true).missing, const [
+        SerialGateLine(
+          lineId: 'p',
+          productName: 'Samsung A15',
+          filled: 2,
+          quantity: 4,
+        ),
+      ]);
+    });
+
+    test(
+        'fills a box of a production product to its content and leaves the box as it is',
+        () {
+      final r = autofillGrownBatchLines(
+        const [],
+        [milkBox(4)],
+        numbers,
+        const [],
+        today,
+      );
+      final line = r.lines.single;
+      expect((line.qty, line.unitId, line.unitFactor), (1, 'dus', 4));
+      expect(
+        [for (final s in line.serials!) (s.number, s.quantity)],
+        [('LOT-SOON', 2), ('LOT-LATE', 2)],
+      );
+      expect(r.short, isEmpty);
+    });
+
+    test(
+        'fills the rest when a line of pieces becomes a line of boxes, and counts what is short in pieces',
+        () {
+      final held = [s('LOT-SOON')];
+      final before = CartLine(id: 'm', product: milk, qty: 1, serials: held);
+      final r = autofillGrownBatchLines(
+        [before],
+        [milkBox(20, serials: held)],
+        numbers,
+        const [],
+        today,
+      );
+      expect(serialsFilled(r.lines.single.serials), 17);
+      expect(r.lines.single.qty, 1);
+      expect([for (final x in r.short) (x.filled, x.line.qty)], [(17, 20)]);
+    });
+
+    test('fills the dialog of a box to its content', () {
+      final line = milkBox(4);
+      final r = autofillRows(const [], line, [line], numbers, const [], today);
+      expect(
+        [for (final row in r.rows) (row.number, row.quantity)],
+        [('LOT-SOON', 2), ('LOT-LATE', 2)],
+      );
+      expect(r.short, 0);
+    });
+
+    test('ticks a whole box of IMEIs per box moved', () {
+      expect(fitUniquePick(phones, 1, const []), ['A4', 'A3']);
+      expect(fitUniquePick(phones, 1, const ['A1']), ['A1', 'A4']);
+      expect(fitUniquePick(phones, 1, const ['A1', 'A2', 'A3']), ['A1', 'A2']);
+      // Two of the four phones have no IMEI yet: a box can be those.
+      final half = phones.copyWith(serials: [s('A1'), s('A2')]);
+      expect(fitUniquePick(half, 1, const []), isEmpty);
+    });
+
+    test('moves boxes with a ticked IMEI, and swaps an unticked one', () {
+      void check(num qty, List<String> picked, String number, num wantQty,
+          List<String> want) {
+        final got = toggleUniquePick(phones, qty, picked, number);
+        expect(got.qty, wantQty);
+        expect(got.numbers, want);
+      }
+
+      check(0, const [], 'a1', 1, ['A1', 'A4']);
+      check(1, const ['A1', 'A4'], 'A4', 1, ['A1', 'A3']);
+      check(1, const ['A1', 'A3'], 'A2', 2, ['A1', 'A3', 'A2', 'A4']);
+      // Nothing is left to swap with, so a box fewer moves.
+      check(2, const ['A1', 'A3', 'A2', 'A4'], 'A3', 1, ['A1', 'A2']);
+    });
+
+    test('always hands over a pick the split takes', () {
+      num qty = 0;
+      var picked = <String>[];
+      for (final number in ['A2', 'A4', 'A1', 'A3', 'A2', 'A2']) {
+        final next = toggleUniquePick(phones, qty, picked, number);
+        qty = next.qty;
+        picked = next.numbers;
+        final moved = splitLines(
+          [phones],
+          {'p': qty},
+          {'p': SerialPick(numbers: picked)},
+        ).picked.firstOrNull?.serials;
+        expect(
+          [for (final s in moved ?? const <CartSerial>[]) s.number],
+          unorderedEquals(picked),
+        );
+        expect(picked, hasLength(qty * 2));
+      }
     });
   });
 }

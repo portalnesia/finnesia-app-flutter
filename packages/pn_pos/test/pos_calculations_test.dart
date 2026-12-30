@@ -281,6 +281,20 @@ void main() {
       expect(totals.discount, 1000);
     });
 
+    test('takes an amount per unit off every own unit the line holds', () {
+      num totalWith(num? unitFactor) => calcLineTotal(
+            CartMathLine(
+              quantity: 1,
+              price: 110000,
+              discountFormula: '@500',
+              unitFactor: unitFactor,
+            ),
+          );
+      expect(totalWith(40), 90000);
+      expect(totalWith(0), 109500);
+      expect(totalWith(null), 109500);
+    });
+
     test('takes nothing off when the formula cannot be read', () {
       final totals = calcCartTotals(const [
         CartMathLine(

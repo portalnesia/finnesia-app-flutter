@@ -9,7 +9,6 @@ import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pn_types/src/pos.dart';
-import 'package:pn_types/src/product.dart';
 
 /// One till screen's handle on the copy of its first screen ([TillCache]).
 ///
@@ -38,10 +37,6 @@ class TillCopy {
 
   bool get _usable => store != null && companyId.isNotEmpty;
 
-  /// Whether [keep] would keep anything: a read made only to be kept is not worth making
-  /// otherwise.
-  bool get canKeep => _usable && !_closed;
-
   /// The copy as this till knows it: the store's, with what was kept since on top.
   Future<TillCache> read() async {
     await (_loaded ??= _readStore());
@@ -62,10 +57,10 @@ class TillCopy {
       contact.copyWith(birthDate: null, gender: null, identityNumber: null);
 
   /// Keeps the parts given, stamped now, in memory and in the store. Never throws (the store's
-  /// contract); nothing once [close]d.
+  /// contract); nothing once [close]d. The products are not among them: the whole catalogue has a
+  /// store of its own, and those an older app kept here are only read.
   Future<void> keep({
     List<Category>? categories,
-    List<Product>? products,
     Map<String, num>? stock,
     List<Contact>? customers,
     Contact? defaultCustomer,
@@ -81,7 +76,6 @@ class TillCopy {
         value == null ? null : TillCachePart(value: value, savedAt: at);
     final parts = TillCache(
       categories: part(categories),
-      products: part(products),
       stock: part(stock),
       customers: part(customers?.map(_withoutIdentity).toList()),
       defaultCustomer: part(

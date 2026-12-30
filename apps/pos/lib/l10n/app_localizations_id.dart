@@ -126,10 +126,6 @@ class L10nId extends L10n {
   String get tillUndo => 'Urungkan';
 
   @override
-  String get tillLookupFailed =>
-      'Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.';
-
-  @override
   String tillItemCountDecimal(String count) {
     return '$count item';
   }
@@ -154,6 +150,62 @@ class L10nId extends L10n {
   String tillQtyMore(String name) {
     return 'Tambah jumlah $name';
   }
+
+  @override
+  String unitChange(String price, String product) {
+    return '$price, ganti satuan $product';
+  }
+
+  @override
+  String get unitPickTitle => 'Pilih satuan';
+
+  @override
+  String unitCount(String count, String quantity) {
+    return '$count = $quantity';
+  }
+
+  @override
+  String unitHolds(String quantity, String unit) {
+    return 'isi $quantity $unit';
+  }
+
+  @override
+  String unitBase(String quantity, String unit) {
+    return '= $quantity $unit';
+  }
+
+  @override
+  String unitNow(String unit, String quantity, String base) {
+    return 'Isi $unit sekarang $quantity $base.';
+  }
+
+  @override
+  String unitTake(String quantity) {
+    return 'Pakai isi $quantity';
+  }
+
+  @override
+  String unitNowOwn(String unit, String quantity) {
+    return '$unit sekarang satuan utama barang ini, bukan lagi satuan berisi $quantity.';
+  }
+
+  @override
+  String unitTakeOwn(String unit) {
+    return 'Pakai $unit sebagai satuan utama';
+  }
+
+  @override
+  String unitRemoved(String unit) {
+    return '$unit sudah tidak dijual. Ketuk harga untuk memilih satuan lain.';
+  }
+
+  @override
+  String get unitRemovedUnnamed =>
+      'Satuan baris ini sudah tidak dijual. Ketuk harga untuk memilih satuan lain.';
+
+  @override
+  String get unitRemovedCharge =>
+      'Satuan tagihan ini sudah tidak dijual. Pilih lagi kunjungannya untuk memperbarui nota.';
 
   @override
   String tillRemoveLine(String name) {
@@ -191,9 +243,99 @@ class L10nId extends L10n {
   }
 
   @override
-  String tillCodeNotFound(String code) {
-    return 'Produk dengan kode $code tidak ditemukan.';
+  String scanAdded(String name) {
+    return '$name masuk ke keranjang';
   }
+
+  @override
+  String scanAddedUnit(String unit, String name) {
+    return '1 $unit $name masuk ke keranjang';
+  }
+
+  @override
+  String scanUnknown(String code) {
+    return 'Barcode $code belum terdaftar';
+  }
+
+  @override
+  String get scanAddProduct => 'Tambah produk';
+
+  @override
+  String scanInactive(String name) {
+    return '$name sudah nonaktif, jadi tidak bisa dijual. Aktifkan dulu di halaman Produk.';
+  }
+
+  @override
+  String scanNotSellable(String name) {
+    return '$name bukan barang yang dijual. Kalau memang dijual, ubah dulu di halaman Produk.';
+  }
+
+  @override
+  String scanNotOnDevice(String code) {
+    return 'Server belum bisa dihubungi, dan $code tidak ada di salinan perangkat ini. Cari barangnya lewat nama, atau scan lagi setelah internet kembali.';
+  }
+
+  @override
+  String scanFailed(String code) {
+    return '$code belum bisa diperiksa. Coba scan lagi.';
+  }
+
+  @override
+  String get scanCamera => 'Scan pakai kamera';
+
+  @override
+  String scanWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Menunggu $count barang yang baru di-scan...',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanTitle => 'Scan barcode';
+
+  @override
+  String get scanReady => 'Siap membaca';
+
+  @override
+  String scanChecking(String code) {
+    return 'Memeriksa $code';
+  }
+
+  @override
+  String get scanCameraHint => 'Arahkan barcode ke tengah gambar.';
+
+  @override
+  String scanCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count barang masuk ke keranjang',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanRefused => 'Belum masuk ke keranjang';
+
+  @override
+  String get scanDone => 'Selesai';
+
+  @override
+  String get scanCameraDenied =>
+      'Kamera belum diizinkan. Izinkan akses kamera untuk aplikasi ini di Pengaturan, atau cari barangnya lewat nama.';
+
+  @override
+  String get scanCameraUnavailable =>
+      'Kamera tidak bisa dipakai. Pakai scanner, atau cari barangnya lewat nama.';
+
+  @override
+  String get scanBarcodeLabel => 'Barcode';
+
+  @override
+  String get scanBarcodeTooLong => 'Barcode paling panjang 100 karakter.';
 
   @override
   String get commonRetry => 'Coba lagi';

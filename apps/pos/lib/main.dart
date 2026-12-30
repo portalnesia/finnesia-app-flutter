@@ -14,6 +14,7 @@ import 'package:pos/bootstrap.dart';
 import 'package:pos/firebase_options.dart';
 import 'package:pos/native/analytics/active.dart';
 import 'package:pos/native/app_info/active.dart';
+import 'package:pos/native/catalog/active.dart';
 import 'package:pos/native/crash_report/active.dart';
 import 'package:pos/native/device_info/active.dart';
 import 'package:pos/native/hold/active.dart';
@@ -105,6 +106,7 @@ Future<void> main() async {
         serialWarningStore: serialWarningStore,
         tillCacheStore: tillCacheStore,
         menuOptionsCacheStore: menuOptionsCacheStore,
+        catalogStore: catalogStore,
         pendingSaleStore: pendingSaleStoreFor,
         analytics: analytics,
         language: language,

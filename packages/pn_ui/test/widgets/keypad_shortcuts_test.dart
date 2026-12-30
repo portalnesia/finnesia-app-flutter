@@ -20,11 +20,18 @@ class Rig {
   final digits = <String>[];
   var backspaces = 0;
   var submits = 0;
+  var pressed = 0;
 
   Widget app({Widget child = const SizedBox(), bool submit = true}) => harness(
         KeypadShortcuts(
           onDigit: digits.add,
           onBackspace: () => backspaces++,
+          snapshot: () {
+            final before = [...digits];
+            return () => digits
+              ..clear()
+              ..addAll(before);
+          },
           onSubmit: submit ? () => submits++ : null,
           child: child,
         ),
@@ -32,6 +39,135 @@ class Rig {
 }
 
 void main() {
+  // `sendKeyEvent` stamps every key with the same time, which is a scanner's pace. A hand on the
+  // numpad is tested where the clock can be set: `payment_scan_test.dart` of the app.
+  group('a barcode scanner', () {
+    Future<void> scan(WidgetTester tester, String digits) async {
+      for (final digit in digits.split('')) {
+        await tester.sendKeyEvent(LogicalKeyboardKey(digit.codeUnitAt(0)));
+      }
+    }
+
+    testWidgets('leaves the amount and presses nothing', (tester) async {
+      final rig = Rig();
+      await tester.pumpWidget(rig.app());
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await scan(tester, '8991234');
+      expect(rig.digits, hasLength(8));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(rig.digits, ['5']);
+      expect(rig.submits, 0);
+    });
+
+    testWidgets('that sends no ending leaves the amount after a silence', (
+      tester,
+    ) async {
+      final rig = Rig();
+      await tester.pumpWidget(rig.app());
+
+      await scan(tester, '8991234');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(Duration.zero);
+
+      expect(rig.digits, isEmpty);
+    });
+
+    testWidgets('five digits and Enter are an amount', (tester) async {
+      final rig = Rig();
+      await tester.pumpWidget(rig.app());
+
+      await scan(tester, '50000');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(rig.digits, hasLength(5));
+      expect(rig.submits, 1);
+    });
+
+    testWidgets('digits corrected with Backspace are typed by hand', (
+      tester,
+    ) async {
+      final rig = Rig();
+      await tester.pumpWidget(rig.app());
+
+      await scan(tester, '1234');
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await scan(tester, '567');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(rig.digits, hasLength(7));
+      expect(rig.submits, 1);
+    });
+
+    testWidgets('is no longer read once the keypad is gone', (tester) async {
+      final rig = Rig();
+      await tester.pumpWidget(rig.app());
+      await tester.pumpWidget(
+        harness(
+          TextButton(
+            autofocus: true,
+            onPressed: () => rig.pressed++,
+            child: const Text('Tutup'),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await scan(tester, '8991234');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(rig.pressed, 1);
+    });
+
+    testWidgets('does not press the button that has focus', (tester) async {
+      final rig = Rig();
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await tester.pumpWidget(
+        rig.app(
+          child: TextButton(
+            focusNode: focus,
+            onPressed: () => rig.pressed++,
+            child: const Text('Bayar'),
+          ),
+        ),
+      );
+      focus.requestFocus();
+      await tester.pump();
+
+      await scan(tester, '8991234');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(rig.pressed, 0);
+      expect(rig.submits, 0);
+    });
+
+    testWidgets('scanned into a dialog over the keypad is the dialog\'s', (
+      tester,
+    ) async {
+      final rig = Rig();
+      await tester.pumpWidget(rig.app());
+      showDialog<void>(
+        context: tester.element(find.byType(KeypadShortcuts)),
+        builder: (context) => TextButton(
+          autofocus: true,
+          onPressed: () => rig.pressed++,
+          child: const Text('Tutup'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await scan(tester, '8991234');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+      expect(rig.pressed, 1);
+      expect(rig.digits, isEmpty);
+    });
+  });
+
   group('the physical keyboard', () {
     testWidgets('types digits with the number row, without a tap first', (
       tester,

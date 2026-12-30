@@ -267,7 +267,8 @@ class _Grid extends StatelessWidget {
         listenable: catalog,
         builder: (context, _) {
           final searched = catalog.search.trim();
-          final create = onCreateProduct;
+          // Missing from the copy on the device does not mean the shop has no such product.
+          final create = catalog.productsFromCopy ? null : onCreateProduct;
           final canCreate = create != null && searched.isNotEmpty;
           return StateView(
             title: l10n.tillNoProducts,

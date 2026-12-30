@@ -528,6 +528,43 @@ void main() {
   });
 
   // `pos-split.test.ts` "splitLines - serial numbers" and "splitLines: bundle components".
+  group('a line in another unit', () {
+    CartLine dus(num qty, String formula, {num? unitFactor}) => CartLine(
+          id: 'a',
+          product: const Product(
+            id: 'p',
+            name: 'Kopi',
+            sellPrice: 3000,
+            unitId: 'bungkus',
+            units: [
+              ProductOtherUnit(unitId: 'dus', quantity: 40, sellPrice: 110000),
+            ],
+          ),
+          qty: qty,
+          unitId: 'dus',
+          unitFactor: unitFactor,
+          discountFormula: formula,
+        );
+
+    test('calculates with the price and the content of the unit', () {
+      final now = toCartMathLine(dus(1, '@500'));
+      expect((now.quantity, now.price, now.unitFactor), (1, 110000, 40));
+      final kept = toCartMathLine(dus(1, '@500', unitFactor: 48));
+      expect((kept.price, kept.unitFactor), (144000, 48));
+      expect(toCartMathLine(line('b', 1000, 1)).unitFactor, isNull);
+    });
+
+    test(
+        'shares a formula with a whole-line step by what it comes to on the whole content',
+        () {
+      // 2 dus: @500 x 80 + 1,000 = 41,000.
+      final r = splitLines([dus(2, '@500+#1000')], {'a': 1});
+      expect(r.picked.single.discountAmount, 20500);
+      expect(r.remaining.single.discountAmount, 20500);
+      expect(r.picked.single.unitId, 'dus');
+    });
+  });
+
   group('splitLines - serial numbers', () {
     CartSerial imei(String number) => CartSerial(number: number, quantity: 1);
     CartLine phone(List<CartSerial> serials, [num qty = 3]) =>

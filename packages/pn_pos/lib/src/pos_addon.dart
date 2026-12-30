@@ -97,6 +97,7 @@ num? _keyNumber(num? value) => value == null || value is int
 /// One add-on as far as joining menus goes: the same key is the same thing at the same price.
 String addonKey(CartLine line) {
   final a = line.addon;
+  final unit = lineUnit(line);
   return jsonEncode([
     a?.groupId,
     a?.optionId,
@@ -105,6 +106,8 @@ String addonKey(CartLine line) {
     _keyNumber(a?.perUnit),
     _keyNumber(a?.fixedPrice),
     a?.ticketMode.wire,
+    unit.unitId,
+    _keyNumber(unit.factor),
   ]);
 }
 
@@ -227,6 +230,9 @@ List<CartLine> _addonLinesFor(
           ? product
           : product.copyWith(serialTracking: null),
       qty: qty,
+      // An add-on is always picked in its product's own unit, whatever a held line kept.
+      unitId: null,
+      unitFactor: null,
       addon: CartAddon(
         parentId: menu.id,
         groupId: p.group.id,
@@ -250,18 +256,28 @@ bool _filled(String? value) => orAbsent(value) != null;
 
 /// Rings up [qty] menus with their picks. They join a menu already there with exactly the same
 /// picks, under the rules of a tap (`addToCart`): one without a note and without a salesperson of
-/// its own. With a note they are always a line of their own. An empty selection is a plain line.
+/// its own. With a note they are always a line of their own. An empty selection is a plain line. The
+/// picks are per menu sold, whatever [unit] it is sold in (its own when left out).
 List<CartLine> addMenuToCart(
   List<CartLine> lines,
   Product product,
   MenuSelection selection,
   num qty, {
   String? note,
+  CartUnit? unit,
 }) {
   final units = max(1, _wholeUnits(qty));
   final ownNote = normalizeNote(note);
+  final sold = cartUnitFields(product, unit);
   final menu = _withChoices(
-    CartLine(id: newLineId(), product: product, qty: units, note: ownNote),
+    CartLine(
+      id: newLineId(),
+      product: product,
+      qty: units,
+      unitId: sold.unitId,
+      unitFactor: sold.unitFactor,
+      note: ownNote,
+    ),
     selection.choices,
   );
   final addons = _addonLinesFor(menu, selection.addons, const []);
@@ -274,6 +290,7 @@ List<CartLine> addMenuToCart(
               !isAddonLine(l) &&
               l.charge == null &&
               l.product.id == product.id &&
+              sameLineUnit(l, menu) &&
               !_filled(l.note) &&
               !_filled(l.salesId) &&
               menuConfigKey(l, held[l.id] ?? const []) == key,

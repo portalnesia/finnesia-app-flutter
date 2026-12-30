@@ -404,7 +404,8 @@ Widget _addonRow(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
 /// promotion, the starting discount and the cashier's step on a line that carries them, or the
 /// single discount (in words when it was tiered) on an old-style line. Never the formula (T29).
 String _lineDetail(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
-  final base = '${formatCount(line.quantity)} x ${formatCurrency(line.price)}';
+  final base =
+      '${countWithUnit(line.quantity, line.unit)} x ${formatCurrency(line.price)}';
   final note = line.note;
   final rows = [
     note == null ? base : '$base\n${l10n.posNote}: $note',

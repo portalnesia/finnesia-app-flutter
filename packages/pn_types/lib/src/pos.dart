@@ -106,6 +106,11 @@ abstract class SalesInvoiceItemProduct with _$SalesInvoiceItemProduct {
     required String id,
     String? name,
     @JsonKey(includeIfNull: false) Category? category,
+
+    /// The product's own unit and its other ones: what tells a line sold in another unit, and
+    /// names that unit when the line comes without it.
+    @JsonKey(name: 'unit_id', includeIfNull: false) String? unitId,
+    @JsonKey(includeIfNull: false) List<ProductOtherUnit>? units,
   }) = _SalesInvoiceItemProduct;
 
   factory SalesInvoiceItemProduct.fromJson(Map<String, dynamic> json) =>
@@ -232,6 +237,14 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
     /// The text choices of a menu sold at the till.
     @JsonKey(name: 'menu_choices', includeIfNull: false)
     List<MenuChoice>? menuChoices,
+
+    // The unit [quantity] and [price] count. Null, and left out of the JSON, on a receipt queued
+    // by an older build.
+    @JsonKey(name: 'unit_id', includeIfNull: false) String? unitId,
+
+    /// How many of the product's own unit one [unitId] held at the sale.
+    @JsonKey(name: 'unit_factor', includeIfNull: false) num? unitFactor,
+    @JsonKey(includeIfNull: false) ProductUnit? unit,
   }) = _SalesInvoiceItem;
 
   factory SalesInvoiceItem.fromJson(Map<String, dynamic> json) =>
@@ -433,6 +446,11 @@ abstract class POSVisitLine with _$POSVisitLine {
 
     /// As the worker wrote it, fractions included.
     required num quantity,
+
+    /// The unit [quantity] counts, and what one held when the line was written. Only sent to a
+    /// device that asks with `?units=1`, and absent for the product's own unit.
+    @JsonKey(name: 'unit_id', includeIfNull: false) String? unitId,
+    @JsonKey(name: 'unit_factor', includeIfNull: false) num? unitFactor,
     String? note,
     NamedRef? sales,
   }) = _POSVisitLine;
@@ -478,6 +496,10 @@ abstract class POSCheckoutItemDTO with _$POSCheckoutItemDTO {
   const factory POSCheckoutItemDTO({
     @JsonKey(name: 'product_id') required String productId,
     @JsonKey(name: 'unit_id') required String unitId,
+
+    /// How many of the product's own unit one [unitId] holds. Sent only for another unit than the
+    /// product's own; the server refuses the sale when its own content differs.
+    @JsonKey(name: 'unit_factor') num? unitFactor,
     required num quantity,
     required num price,
     @JsonKey(name: 'tax_id') String? taxId,
@@ -727,8 +749,35 @@ abstract class POSQuickProductDTO with _$POSQuickProductDTO {
     required String name,
     @JsonKey(name: 'sell_price') required num sellPrice,
     @JsonKey(name: 'unit_id') String? unitId,
+
+    /// Of the product's own unit. Null when the cashier left it empty.
+    String? barcode,
   }) = _POSQuickProductDTO;
 
   factory POSQuickProductDTO.fromJson(Map<String, dynamic> json) =>
       _$POSQuickProductDTOFromJson(json);
+}
+
+/// One page of the products a till keeps to find a scanned code offline
+/// (`GET /pos/catalog?version=&after=`): rows of the product list that are active and for sale, in
+/// id order.
+@freezed
+abstract class POSCatalogResponse with _$POSCatalogResponse {
+  @JsonSerializable(explicitToJson: true)
+  const factory POSCatalogResponse({
+    /// Keep the version of the first page: it is read before the products, so a change made while
+    /// the pages are read gives another version on the next read.
+    @Default('') String version,
+
+    /// True when the version sent is still the current one; [products] is then empty.
+    @Default(false) bool unchanged,
+    @Default(<Product>[]) List<Product> products,
+
+    /// The `after` of the next page, null on the last one.
+    String? next,
+    @JsonKey(name: 'synced_at') @Default('') String syncedAt,
+  }) = _POSCatalogResponse;
+
+  factory POSCatalogResponse.fromJson(Map<String, dynamic> json) =>
+      _$POSCatalogResponseFromJson(json);
 }

@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/escpos.dart';
+import 'package:pn_pos/src/escpos_pdf_layout.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_bill.dart';
 import 'package:pn_pos/src/pos_cart.dart';
@@ -24,6 +25,7 @@ import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:test/test.dart';
 
+import 'mie_cart.dart';
 import 'pizza_cart.dart';
 import 'receipt_golden_cases.dart';
 
@@ -164,6 +166,7 @@ InvoiceItem invoiceItem({
       initialDiscountSource: initialDiscountSource,
       initialDiscountLabel: initialDiscountLabel,
       serials: serials,
+      soldUnit: null,
     );
 
 PaymentLine payment(String method, num amount, [String? methodName]) =>
@@ -1216,6 +1219,7 @@ void main() {
           id: id,
           name: name,
           quantity: quantity,
+          unit: null,
           categoryKey: 'cat_1',
           categoryName: 'Makanan',
           note: note,
@@ -1518,6 +1522,7 @@ void main() {
   const kopiSusu = (
     productName: 'Kopi Susu',
     quantity: 3,
+    unit: null,
     unitPrice: 15000,
     total: 45000,
   );
@@ -1598,6 +1603,7 @@ void main() {
           (
             productName: 'Jasa Servis',
             quantity: 1.5,
+            unit: null,
             unitPrice: 100000,
             total: 150000,
           ),
@@ -1664,6 +1670,7 @@ void main() {
           (
             productName: 'Roti Bakar',
             quantity: 2,
+            unit: null,
             unitPrice: 10000,
             total: 20000,
           ),
@@ -1778,6 +1785,7 @@ void main() {
           (
             productName: 'Kopi Susu',
             quantity: 3.0,
+            unit: null,
             unitPrice: 15000,
             total: 45000,
           ),
@@ -1959,6 +1967,7 @@ void main() {
           id: id,
           name: name,
           quantity: quantity,
+          unit: null,
           categoryKey: 'k',
           categoryName: 'Makanan',
           note: note,
@@ -2611,6 +2620,146 @@ void main() {
   // added (`fixtures/receipt-legacy-golden.txt`, written by running `receipt_golden_cases.dart`
   // on that code). Also with the serial labels set: a line without numbers prints alike. One change
   // since, on both tills: a fraction of a unit prints with a comma (`1,5 x`).
+  group('lines in another unit', () {
+    List<String> rowsOf(Uint8List bytes) =>
+        _decode(bytes).split('\n').map(_visible).toList();
+
+    List<String> billRows(List<CartLine> lines, [int columns = 32]) =>
+        rowsOf(formatBillEscPos(
+          cartBillSale(
+            lines: lines,
+            transactionPromotions: const [],
+            summary: summarizeCart(lines, const [], const BillDiscount(), null),
+            printedAt: '2026-12-30T10:00:00Z',
+          ),
+          'Barang',
+          const BillEscPosLabels(
+            title: 'TAGIHAN',
+            customer: 'Pelanggan',
+            receipt: receiptLabels,
+          ),
+          columns: columns,
+        ));
+
+    test('prints the unit beside the quantity, and nothing for the own unit',
+        () {
+      expect(billRows([mieLine]), contains('3 x Rp 3.000            Rp 9.000'));
+      expect(billRows([dusLine]), contains('2 Dus x Rp 110.000    Rp 220.000'));
+      expect(
+        billRows([dusLine], 48),
+        contains('2 Dus x Rp 110.000                    Rp 220.000'),
+      );
+    });
+
+    test(
+        'puts the total on a row of its own when a long unit leaves no room, '
+        'and never cuts an amount', () {
+      final rows = billRows([bigLine]);
+      final at = rows.indexOf('2 Kardus Besar x Rp 1.250.000');
+      expect(at, greaterThan(-1));
+      expect(rows[at + 1].trim(), 'Rp 2.500.000');
+      expect(rows.every((r) => r.length <= 32), isTrue);
+    });
+
+    test('a row in the own unit too long for the paper stays one row', () {
+      expect(
+        billRows([mieLine.copyWith(qty: 100, unitPrice: 99999999)]),
+        contains('100 x Rp 99.999 Rp 9.999.999.900'),
+      );
+    });
+
+    test('the receipt of a posted sale prints the same row', () {
+      final items = invoiceItemsOf([cartReceiptItem(dusLine)]);
+      final bytes = formatReceiptEscPos(
+        receiptSale(invoiceItems: items),
+        'Barang',
+        receiptLabels,
+      );
+      const row = '2 Dus x Rp 110.000    Rp 220.000';
+      expect(_goodsOf(bytes), ['Mie Goreng', row]);
+      // The Windows document is drawn from these rows.
+      expect(parseEscPosPdfLayout(bytes).map((l) => l.text), contains(row));
+    });
+
+    test('an add-on prints its rows with the quantity alone', () {
+      final egg = pizzas[1].copyWith(
+        addon: pizzas[1].addon!.copyWith(parentId: 'dus'),
+      );
+      expect(
+        _goodsOf(formatReceiptEscPos(
+          receiptSale(
+            invoiceItems: invoiceItemsOf(
+              [dusLine, egg].map(cartReceiptItem),
+            ),
+          ),
+          'Barang',
+          receiptLabels,
+        )),
+        [
+          'Mie Goreng',
+          '2 Dus x Rp 110.000    Rp 220.000',
+          '  + Telur',
+          '    2 x Rp 10.000      Rp 20.000',
+        ],
+      );
+    });
+
+    test('names the unit in the shift report', () {
+      final rows = rowsOf(formatShiftReportEscPos(
+        summary(productSales: const [
+          (
+            productName: 'Mie Goreng',
+            quantity: 3,
+            unit: null,
+            unitPrice: 3000,
+            total: 9000,
+          ),
+          (
+            productName: 'Mie Goreng',
+            quantity: 2,
+            unit: 'Dus',
+            unitPrice: 110000,
+            total: 220000,
+          ),
+          (
+            productName: 'Mie Goreng',
+            quantity: 2,
+            unit: 'Kardus Besar',
+            unitPrice: 1250000,
+            total: 2500000,
+          ),
+        ]),
+        printedAt,
+        shiftLabels,
+        true,
+      ));
+      expect(rows, contains('3 x Rp 3.000            Rp 9.000'));
+      expect(rows, contains('2 Dus x Rp 110.000    Rp 220.000'));
+      expect(rows, contains('2 Kardus Besar x Rp 1.250.000'));
+      expect(rows.map((r) => r.trim()), contains('Rp 2.500.000'));
+    });
+
+    test('a shift report row names its unit unless it is the own one', () {
+      expect(salesLineUnit(unitName: 'Dus', unitFactor: 40), 'Dus');
+      expect(salesLineUnit(unitName: 'Bungkus', unitFactor: 1), isNull);
+      expect(salesLineUnit(unitName: 'Dus', unitFactor: 0), isNull);
+      expect(salesLineUnit(unitName: '', unitFactor: 40), isNull);
+    });
+
+    test('names the unit on a category ticket and keeps the whole product name',
+        () {
+      List<String> ticket(CartLine line) =>
+          _ticketRows(cartLinesWithCategory([line], 'K'));
+      expect(ticket(mieLine), ['Mie Goreng                    x3']);
+      expect(ticket(dusLine), ['Mie Goreng                x2 Dus']);
+      final long = ticket(bigLine.copyWith(
+        product: mie.copyWith(name: 'Mie Goreng Rasa Ayam Bawang'),
+      ));
+      expect(
+          long, ['Mie Goreng Rasa Ayam Bawang', '${' ' * 17}x2 Kardus Besar']);
+    });
+  });
+
   group('receipts without numbers print as before', () {
     final golden = {
       for (final row in File('test/fixtures/receipt-legacy-golden.txt')
@@ -2759,6 +2908,7 @@ void main() {
         id: 'l1',
         name: 'Nasi',
         quantity: 1,
+        unit: null,
         categoryKey: 'c',
         categoryName: 'Makanan',
         note: null,

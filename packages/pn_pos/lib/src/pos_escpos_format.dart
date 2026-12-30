@@ -269,6 +269,23 @@ List<Uint8List> _lineDiscountRows(
   ];
 }
 
+/// "2 Dus x Rp 110.000" and the total. A long unit name puts the total on a row of its own, so
+/// neither amount is ever cut.
+List<Uint8List> _quantityPriceRows(
+  num quantity,
+  String? unit,
+  num price,
+  num total,
+  int columns, [
+  String indent = '',
+]) {
+  final left = '${countWithUnit(quantity, unit)} x ${formatCurrency(price)}';
+  final amount = formatCurrency(total);
+  return unit == null
+      ? [cmdLineColumns('$indent$left', amount, columns)]
+      : _labelledAmount(left, amount, columns, indent);
+}
+
 /// Quantity and price of a line with every discount on it. An add-on prints the same rows, under
 /// its menu by [indent].
 ///
@@ -281,10 +298,13 @@ List<Uint8List> _lineAmountRows(
   String indent = '',
 ]) =>
     [
-      cmdLineColumns(
-        '$indent${formatCount(line.quantity)} x ${formatCurrency(line.price)}',
-        formatCurrency(line.gross),
+      ..._quantityPriceRows(
+        line.quantity,
+        line.unit,
+        line.price,
+        line.gross,
         columns,
+        indent,
       ),
       for (final row in line.discountRows ?? const <ReceiptDiscountRow>[])
         if (row.amount > 0)
@@ -770,8 +790,10 @@ Uint8List formatCategoryTicketEscPos(
     ops.add(cmdText(labels.noItems));
   } else {
     for (final line in lines) {
-      ops.add(
-          cmdLineColumns(line.name, 'x${formatCount(line.quantity)}', columns));
+      final count = 'x${countWithUnit(line.quantity, line.unit)}';
+      ops.addAll(line.unit == null
+          ? [cmdLineColumns(line.name, count, columns)]
+          : _labelledAmount(line.name, count, columns));
       final note = line.note;
       if (note != null) {
         ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
@@ -803,13 +825,22 @@ Uint8List formatCategoryTicketEscPos(
   return buildCommands(ops);
 }
 
-/// One product's row in the shift report's per-product breakdown.
+/// One product's row in the shift report's per-product breakdown, one per unit it was sold in.
 typedef ProductSalesLine = ({
   String productName,
   num quantity,
+
+  /// [salesLineUnit] of the row; null for the product's own unit.
+  String? unit,
   num unitPrice,
   num total,
 });
+
+/// The unit a shift report row was sold in, when it is not the product's own.
+///
+/// Ported from `salesLineUnit` in `pos-escpos-format.ts`.
+String? salesLineUnit({required String unitName, required num unitFactor}) =>
+    unitFactor == 0 || unitFactor == 1 ? null : orAbsent(unitName);
 
 /// One itemized non-cash tender in the shift report.
 ///
@@ -978,10 +1009,13 @@ Uint8List formatShiftReportEscPos(
     ops.add(cmdBold(false));
     for (final line in summary.productSales) {
       ops.add(cmdText(line.productName));
-      ops.add(cmdLineColumns(
-          '${formatCount(line.quantity)} x ${formatCurrency(line.unitPrice)}',
-          formatCurrency(line.total),
-          columns));
+      ops.addAll(_quantityPriceRows(
+        line.quantity,
+        line.unit,
+        line.unitPrice,
+        line.total,
+        columns,
+      ));
     }
     // Summed from the product lines themselves, not from `total_sales` — the two differ
     // whenever a sale carried a discount or a tax, and the audit requirement (I18) is that

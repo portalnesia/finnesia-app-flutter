@@ -68,13 +68,62 @@ const _$ProductTypeEnumMap = {
 
 _ProductUnit _$ProductUnitFromJson(Map<String, dynamic> json) => _ProductUnit(
   id: json['id'] as String?,
+  name: json['name'] as String?,
+  symbol: json['symbol'] as String?,
   conversionRatio: json['conversion_ratio'] as num? ?? 1,
 );
 
 Map<String, dynamic> _$ProductUnitToJson(_ProductUnit instance) =>
     <String, dynamic>{
       'id': instance.id,
+      'name': ?instance.name,
+      'symbol': ?instance.symbol,
       'conversion_ratio': instance.conversionRatio,
+    };
+
+_ProductOtherUnit _$ProductOtherUnitFromJson(Map<String, dynamic> json) =>
+    _ProductOtherUnit(
+      unitId: json['unit_id'] as String,
+      quantity: json['quantity'] as num? ?? 0,
+      sellPrice: json['sell_price'] as num?,
+      sort: (json['sort'] as num?)?.toInt() ?? 0,
+      unit: json['unit'] == null
+          ? null
+          : ProductUnit.fromJson(json['unit'] as Map<String, dynamic>),
+    );
+
+Map<String, dynamic> _$ProductOtherUnitToJson(_ProductOtherUnit instance) =>
+    <String, dynamic>{
+      'unit_id': instance.unitId,
+      'quantity': instance.quantity,
+      'sell_price': instance.sellPrice,
+      'sort': instance.sort,
+      'unit': ?instance.unit?.toJson(),
+    };
+
+_ProductBarcode _$ProductBarcodeFromJson(Map<String, dynamic> json) =>
+    _ProductBarcode(
+      unitId: json['unit_id'] as String,
+      barcode: json['barcode'] as String,
+    );
+
+Map<String, dynamic> _$ProductBarcodeToJson(_ProductBarcode instance) =>
+    <String, dynamic>{'unit_id': instance.unitId, 'barcode': instance.barcode};
+
+_ProductCodeMatch _$ProductCodeMatchFromJson(Map<String, dynamic> json) =>
+    _ProductCodeMatch(
+      product: Product.fromJson(json['product'] as Map<String, dynamic>),
+      unitId: json['unit_id'] as String,
+      unitFactor: json['unit_factor'] as num,
+      barcode: json['barcode'] as String?,
+    );
+
+Map<String, dynamic> _$ProductCodeMatchToJson(_ProductCodeMatch instance) =>
+    <String, dynamic>{
+      'product': instance.product,
+      'unit_id': instance.unitId,
+      'unit_factor': instance.unitFactor,
+      'barcode': instance.barcode,
     };
 
 _Product _$ProductFromJson(Map<String, dynamic> json) => _Product(
@@ -126,6 +175,14 @@ _Product _$ProductFromJson(Map<String, dynamic> json) => _Product(
   variants: (json['variants'] as List<dynamic>?)
       ?.map((e) => Product.fromJson(e as Map<String, dynamic>))
       .toList(),
+  variantSort: (json['variant_sort'] as num?)?.toInt(),
+  isSellable: json['is_sellable'] as bool?,
+  units: (json['units'] as List<dynamic>?)
+      ?.map((e) => ProductOtherUnit.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  barcodes: (json['barcodes'] as List<dynamic>?)
+      ?.map((e) => ProductBarcode.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
@@ -153,4 +210,8 @@ Map<String, dynamic> _$ProductToJson(_Product instance) => <String, dynamic>{
   'variant_values': ?instance.variantValues,
   'variant_group': ?instance.variantGroup,
   'variants': ?instance.variants,
+  'variant_sort': ?instance.variantSort,
+  'is_sellable': ?instance.isSellable,
+  'units': ?instance.units,
+  'barcodes': ?instance.barcodes,
 };

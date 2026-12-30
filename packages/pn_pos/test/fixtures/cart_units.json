@@ -1,0 +1,377 @@
+{
+  "comment": "Shared cases for a product sold in more than one unit at the till (packages/shared/src/pos). The TypeScript test (pos-cart.test.ts) reads this file; the POS Flutter copy must read the same cases, so the two tills cannot drift. Add a case here before changing either implementation. A line names its product by key in `products`; unit_id and unit_factor are set only on a line in another unit than the product's own; serials are [number, quantity] pairs in the product's own unit; every other field left out is not set. Each case runs one `action` on `lines` and compares the whole result. Lines the action creates are named new1, new2, ... in the order they stand. add: addToCart. add_menu: addMenuToCart with the text choices `choices`. set_unit: setLineUnit. set_qty: setLineQty. set_serials: setLineSerials. add_serial: addSerialToLine (the number dialog). scan_serial: addSerialToCart. remove_serial: removeSerialFromLine. merge: mergeLines of `incoming` into `lines`. split: splitLines, with `numbers` the ticked numbers per line; expect.picked and expect.remaining. gate: serialPayGate of serialView with numbers required; expect is [line, filled, needed] in the product's own unit. refused is the code of a number that was not taken. payload: posCheckoutItem of each line, compared with its keys in order. stale: staleLineUnit of each line. refresh: refreshLineUnits with the product `product`; kopi_dus, kopi_tanpa_bungkus, hp_dus and paket_dus are kopi, hp and paket after their own unit was replaced by the dus. find: findByCode over `catalog`.",
+  "products": {
+    "kopi": {
+      "id": "kopi", "name": "Kopi", "sell_price": 3000, "unit_id": "bungkus", "unit": { "id": "bungkus", "name": "Bungkus" },
+      "units": [
+        { "unit_id": "dus", "unit": { "id": "dus", "name": "Dus" }, "quantity": 40, "sell_price": 110000, "sort": 1 },
+        { "unit_id": "renteng", "unit": { "id": "renteng", "name": "Renteng" }, "quantity": 10, "sell_price": null, "sort": 0 }
+      ]
+    },
+    "hp": {
+      "id": "hp", "name": "HP", "sell_price": 1000, "unit_id": "pcs", "serial_tracking": "UNIQUE",
+      "units": [{ "unit_id": "dus", "quantity": 4, "sell_price": 3900, "sort": 0 }]
+    },
+    "susu": {
+      "id": "susu", "name": "Susu", "sell_price": 1000, "unit_id": "pcs", "serial_tracking": "BATCH",
+      "units": [{ "unit_id": "dus", "quantity": 4, "sell_price": null, "sort": 0 }]
+    },
+    "kabel": {
+      "id": "kabel", "name": "Kabel", "sell_price": 1000, "unit_id": "meter", "serial_tracking": "BATCH",
+      "units": [{ "unit_id": "ikat", "quantity": 0.3333, "sell_price": null, "sort": 0 }]
+    },
+    "paket": {
+      "id": "paket", "name": "Paket", "sell_price": 9000, "unit_id": "pcs", "type": "BUNDLE",
+      "units": [{ "unit_id": "dus", "quantity": 4, "sell_price": null, "sort": 0 }]
+    },
+    "kopi_dus": {
+      "id": "kopi", "name": "Kopi", "sell_price": 110000, "unit_id": "dus", "unit": { "id": "dus", "name": "Dus" },
+      "units": [{ "unit_id": "bungkus", "unit": { "id": "bungkus", "name": "Bungkus" }, "quantity": 0.025, "sell_price": 3000, "sort": 0 }]
+    },
+    "kopi_tanpa_bungkus": {
+      "id": "kopi", "name": "Kopi", "sell_price": 110000, "unit_id": "dus", "unit": { "id": "dus", "name": "Dus" }, "units": []
+    },
+    "paket_dus": { "id": "paket", "name": "Paket", "sell_price": 36000, "unit_id": "dus", "unit": { "id": "dus", "name": "Dus" }, "type": "BUNDLE", "units": [] },
+    "hp_dus": { "id": "hp", "name": "HP", "sell_price": 3900, "unit_id": "dus", "serial_tracking": "UNIQUE", "units": [{ "unit_id": "pcs", "quantity": 0.25, "sell_price": null, "sort": 0 }] }
+  },
+  "cases": [
+    {
+      "name": "a tap without a unit starts a line that names none",
+      "lines": [],
+      "action": { "type": "add", "product": "kopi" },
+      "expect": { "lines": [{ "id": "new1", "product": "kopi", "qty": 1 }] }
+    },
+    {
+      "name": "the product's own unit is the line that names none",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1 }],
+      "action": { "type": "add", "product": "kopi", "unit": ["bungkus", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 2 }] }
+    },
+    {
+      "name": "another unit is a line of its own and keeps the content it was added with",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1 }],
+      "action": { "type": "add", "product": "kopi", "unit": ["dus", 40] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 1 }, { "id": "new1", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }] }
+    },
+    {
+      "name": "the same unit with the same content joins",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1 }, { "id": "b", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 40 }],
+      "action": { "type": "add", "product": "kopi", "unit": ["dus", 40] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 1 }, { "id": "b", "product": "kopi", "qty": 3, "unit_id": "dus", "unit_factor": 40 }] }
+    },
+    {
+      "name": "the same unit with another content does not join",
+      "lines": [{ "id": "b", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 48 }],
+      "action": { "type": "add", "product": "kopi", "unit": ["dus", 40] },
+      "expect": { "lines": [{ "id": "b", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 48 }, { "id": "new1", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }] }
+    },
+    {
+      "name": "a tap in the own unit never lands on a line in another unit",
+      "lines": [{ "id": "b", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 40 }],
+      "action": { "type": "add", "product": "kopi" },
+      "expect": { "lines": [{ "id": "b", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 40 }, { "id": "new1", "product": "kopi", "qty": 1 }] }
+    },
+    {
+      "name": "a menu joins only a menu with the same picks and the same unit",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1, "choices": ["Panas"] }],
+      "action": { "type": "add_menu", "product": "kopi", "unit": ["dus", 40], "qty": 2, "choices": ["Panas"] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 1, "choices": ["Panas"] }, { "id": "new1", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 40, "choices": ["Panas"] }] }
+    },
+    {
+      "name": "a menu in another unit joins its twin",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40, "choices": ["Panas"] }],
+      "action": { "type": "add_menu", "product": "kopi", "unit": ["dus", 40], "qty": 2, "choices": ["Panas"] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 3, "unit_id": "dus", "unit_factor": 40, "choices": ["Panas"] }] }
+    },
+    {
+      "name": "changing the unit keeps the quantity and the cashier's discount, and drops the price",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 2, "unit_price": 2500, "price_source": "CATEGORY", "discount_percent": 5 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 40] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 40, "discount_percent": 5 }] }
+    },
+    {
+      "name": "changing back to the own unit leaves no unit behind",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 2, "unit_id": "dus", "unit_factor": 40 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["bungkus", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 2 }] }
+    },
+    {
+      "name": "a line changed to the unit of another line stays apart from it",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1 }, { "id": "b", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 40] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "b", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }] }
+    },
+    {
+      "name": "a line takes the content its unit has now",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 48 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 40] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }] }
+    },
+    {
+      "name": "a line with IMEIs goes up to hold them all when its unit gets smaller",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1]] }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["pcs", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 3, "serials": [["A", 1], ["B", 1], ["C", 1]] }] }
+    },
+    {
+      "name": "production numbers are cut to the new own-unit quantity, from the last one back",
+      "lines": [{ "id": "a", "product": "susu", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 1], ["L2", 7]] }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["pcs", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "susu", "qty": 2, "serials": [["L1", 1], ["L2", 1]] }] }
+    },
+    {
+      "name": "a bundle is sold in its own unit only",
+      "lines": [{ "id": "a", "product": "paket", "qty": 1 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 4] },
+      "expect": { "lines": [{ "id": "a", "product": "paket", "qty": 1 }] }
+    },
+    {
+      "name": "a line a worker charged keeps its unit",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1, "charge": "ch1" }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 40] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 1, "charge": "ch1" }] }
+    },
+    {
+      "name": "a box keeps enough boxes for its IMEIs",
+      "lines": [{ "id": "a", "product": "hp", "qty": 3, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1], ["E", 1]] }],
+      "action": { "type": "set_qty", "line": "a", "qty": 1 },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1], ["E", 1]] }] }
+    },
+    {
+      "name": "fewer boxes keep as many production numbers as their content",
+      "lines": [{ "id": "a", "product": "susu", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 3], ["L2", 5]] }],
+      "action": { "type": "set_qty", "line": "a", "qty": 1 },
+      "expect": { "lines": [{ "id": "a", "product": "susu", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 3], ["L2", 1]] }] }
+    },
+    {
+      "name": "IMEIs taken off a box in the dialog leave the box in the cart",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1]] }],
+      "action": { "type": "set_serials", "line": "a", "serials": [] },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [] }] }
+    },
+    {
+      "name": "an IMEI taken off a box only leaves a unit without a number",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1]] }],
+      "action": { "type": "remove_serial", "line": "a", "number": "a" },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["B", 1]] }] }
+    },
+    {
+      "name": "the dialog gives a box as many IMEIs as it holds",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1]] }],
+      "action": { "type": "add_serial", "line": "a", "serial": ["D", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }] }
+    },
+    {
+      "name": "the dialog refuses an IMEI more than the box holds",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }],
+      "action": { "type": "add_serial", "line": "a", "serial": ["E", 1] },
+      "expect": { "refused": "serial_count_exceeds" }
+    },
+    {
+      "name": "a scanned IMEI fills the open unit of a box before it adds a phone",
+      "lines": [{ "id": "b", "product": "hp", "qty": 1, "serials": [["X", 1]] }, { "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1]] }],
+      "action": { "type": "scan_serial", "product": "hp", "serial": ["B", 1] },
+      "expect": { "lines": [{ "id": "b", "product": "hp", "qty": 1, "serials": [["X", 1]] }, { "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1]] }] }
+    },
+    {
+      "name": "a scanned IMEI next to a full box starts a line in the own unit",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }],
+      "action": { "type": "scan_serial", "product": "hp", "serial": ["E", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }, { "id": "new1", "product": "hp", "qty": 1, "serials": [["E", 1]] }] }
+    },
+    {
+      "name": "a scanned IMEI next to a full box adds to the line in the own unit",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }, { "id": "b", "product": "hp", "qty": 1, "serials": [["X", 1]] }],
+      "action": { "type": "scan_serial", "product": "hp", "serial": ["E", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }, { "id": "b", "product": "hp", "qty": 2, "serials": [["X", 1], ["E", 1]] }] }
+    },
+    {
+      "name": "a scanned production number fills a box up to its content",
+      "lines": [{ "id": "a", "product": "susu", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 3]] }],
+      "action": { "type": "scan_serial", "product": "susu", "serial": ["l1", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "susu", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 4]] }] }
+    },
+    {
+      "name": "two baskets join lines of one unit, with their numbers",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1]] }],
+      "action": { "type": "merge", "incoming": [{ "id": "x", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["B", 1]] }] },
+      "expect": { "lines": [{ "id": "a", "product": "hp", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1]] }] }
+    },
+    {
+      "name": "two baskets keep lines of different units or contents apart",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }],
+      "action": { "type": "merge", "incoming": [{ "id": "x", "product": "kopi", "qty": 1 }, { "id": "y", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 48 }] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "new1", "product": "kopi", "qty": 1 }, { "id": "new2", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 48 }] }
+    },
+    {
+      "name": "one of two numbered boxes takes the numbers of a whole box with it",
+      "lines": [{ "id": "a", "product": "hp", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1], ["E", 1], ["F", 1], ["G", 1], ["H", 1]] }],
+      "action": { "type": "split", "qty": { "a": 1 } },
+      "expect": {
+        "picked": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["E", 1], ["F", 1], ["G", 1], ["H", 1]] }],
+        "remaining": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }]
+      }
+    },
+    {
+      "name": "one of two numbered boxes takes the ticked IMEIs",
+      "lines": [{ "id": "a", "product": "hp", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1], ["E", 1], ["F", 1], ["G", 1], ["H", 1]] }],
+      "action": { "type": "split", "qty": { "a": 1 }, "numbers": { "a": ["A", "C", "E", "G"] } },
+      "expect": {
+        "picked": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["C", 1], ["E", 1], ["G", 1]] }],
+        "remaining": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["B", 1], ["D", 1], ["F", 1], ["H", 1]] }]
+      }
+    },
+    {
+      "name": "one of two boxes takes a box of production numbers, from the last one back",
+      "lines": [{ "id": "a", "product": "susu", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 5], ["L2", 3]] }],
+      "action": { "type": "split", "qty": { "a": 1 } },
+      "expect": {
+        "picked": [{ "id": "a", "product": "susu", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 1], ["L2", 3]] }],
+        "remaining": [{ "id": "a", "product": "susu", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 4]] }]
+      }
+    },
+    {
+      "name": "a split of a content with decimals never puts one IMEI on both sides",
+      "lines": [{ "id": "a", "product": "hp", "qty": 2, "unit_id": "dus", "unit_factor": 2.5, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1], ["E", 1]] }],
+      "action": { "type": "split", "qty": { "a": 1 } },
+      "expect": {
+        "picked": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 2.5, "serials": [["D", 1], ["E", 1]] }],
+        "remaining": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 2.5, "serials": [["A", 1], ["B", 1], ["C", 1]] }]
+      }
+    },
+    {
+      "name": "a box asks for a number per own unit before it is paid",
+      "lines": [{ "id": "a", "product": "hp", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1]] }, { "id": "b", "product": "susu", "qty": 2, "unit_id": "dus", "unit_factor": 4, "serials": [["L1", 8]] }],
+      "action": { "type": "gate" },
+      "expect": { "missing": [["a", 1, 4]], "exceeds": [] }
+    },
+    {
+      "name": "a content with decimals needs the quantity the server counts",
+      "lines": [{ "id": "a", "product": "kabel", "qty": 3, "unit_id": "ikat", "unit_factor": 0.3333, "serials": [["L1", 0.5]] }],
+      "action": { "type": "gate" },
+      "expect": { "missing": [["a", 0.5, 0.9999]], "exceeds": [] }
+    },
+    {
+      "name": "the checkout names the unit of each line, and the content only of another unit",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 2 }, { "id": "b", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "c", "product": "kopi", "qty": 1, "unit_id": "renteng", "unit_factor": 10 }, { "id": "d", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 48 }],
+      "action": { "type": "payload" },
+      "expect": {
+        "payload": [
+          { "product_id": "kopi", "unit_id": "bungkus", "quantity": 2, "price": 3000 },
+          { "product_id": "kopi", "unit_id": "dus", "unit_factor": 40, "quantity": 1, "price": 110000 },
+          { "product_id": "kopi", "unit_id": "renteng", "unit_factor": 10, "quantity": 1, "price": 30000 },
+          { "product_id": "kopi", "unit_id": "dus", "unit_factor": 48, "quantity": 1, "price": 144000 }
+        ]
+      }
+    },
+    {
+      "name": "a line says when its unit holds another content now, or is gone",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 1 }, { "id": "b", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "c", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 48 }, { "id": "d", "product": "kopi", "qty": 1, "unit_id": "bal", "unit_factor": 100 }],
+      "action": { "type": "stale" },
+      "expect": { "stale": [null, null, { "kind": "content", "factor": 40 }, { "kind": "removed" }] }
+    },
+    {
+      "name": "lines keep the units they were sold in when the product's own unit is replaced",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 2 }, { "id": "b", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "c", "product": "kopi", "qty": 1, "unit_id": "dus" }, { "id": "d", "product": "kopi", "qty": 1, "charge": "ch1" }],
+      "action": { "type": "refresh", "product": "kopi_dus" },
+      "expect": { "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }, { "id": "b", "product": "kopi_dus", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "c", "product": "kopi_dus", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "d", "product": "kopi_dus", "qty": 1, "unit_id": "bungkus", "unit_factor": 1, "charge": "ch1" }] }
+    },
+    {
+      "name": "the own unit put back makes the lines plain again",
+      "lines": [{ "id": "a", "product": "kopi", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }, { "id": "b", "product": "kopi", "qty": 1, "unit_id": "dus", "unit_factor": 40 }],
+      "action": { "type": "stale" },
+      "expect": { "stale": [null, null] }
+    },
+    {
+      "name": "a line from before the own unit was replaced says so, whichever side its unit went to",
+      "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }, { "id": "b", "product": "kopi_tanpa_bungkus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }, { "id": "c", "product": "kopi_dus", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "d", "product": "kopi_dus", "qty": 1 }, { "id": "e", "product": "kopi_dus", "qty": 1, "unit_id": "dus", "unit_factor": 1 }],
+      "action": { "type": "stale" },
+      "expect": { "stale": [{ "kind": "content", "factor": 0.025 }, { "kind": "removed" }, { "kind": "content", "factor": 1 }, null, null] }
+    },
+    {
+      "name": "a line from before the own unit was replaced is posted with the content it was sold with, which the server refuses",
+      "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }, { "id": "c", "product": "kopi_dus", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "d", "product": "kopi_dus", "qty": 1 }],
+      "action": { "type": "payload" },
+      "expect": {
+        "payload": [
+          { "product_id": "kopi", "unit_id": "bungkus", "unit_factor": 1, "quantity": 2, "price": 3000 },
+          { "product_id": "kopi", "unit_id": "dus", "unit_factor": 40, "quantity": 1, "price": 110000 },
+          { "product_id": "kopi", "unit_id": "dus", "quantity": 1, "price": 110000 }
+        ]
+      }
+    },
+    {
+      "name": "a box that became the own unit is put right by choosing the own unit",
+      "lines": [{ "id": "c", "product": "kopi_dus", "qty": 2, "unit_id": "dus", "unit_factor": 40, "unit_price": 100000 }],
+      "action": { "type": "set_unit", "line": "c", "unit": ["dus", 1] },
+      "expect": { "lines": [{ "id": "c", "product": "kopi_dus", "qty": 2 }] }
+    },
+    {
+      "name": "an own unit that became another unit is put right by taking its content of now",
+      "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["bungkus", 0.025] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 0.025 }] }
+    },
+    {
+      "name": "asking such a line for the content it already keeps does not hide that it changed",
+      "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["bungkus", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }] }
+    },
+    {
+      "name": "a line of a unit that is gone can be sold in the new own unit",
+      "lines": [{ "id": "a", "product": "kopi_tanpa_bungkus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "kopi_tanpa_bungkus", "qty": 2 }] }
+    },
+    {
+      "name": "numbers counted in a replaced own unit are asked for again, and never raise the quantity",
+      "lines": [{ "id": "a", "product": "hp_dus", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1], ["B", 1], ["C", 1], ["D", 1]] }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "hp_dus", "qty": 1, "serials": [] }] }
+    },
+    {
+      "name": "a box from before the own unit was replaced still counts the pieces it was sold with",
+      "lines": [{ "id": "a", "product": "hp_dus", "qty": 1, "unit_id": "dus", "unit_factor": 4, "serials": [["A", 1]] }],
+      "action": { "type": "gate" },
+      "expect": { "missing": [["a", 1, 4]], "exceeds": [] }
+    },
+    {
+      "name": "a tap in the new own unit joins no line from before it was replaced",
+      "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }, { "id": "c", "product": "kopi_dus", "qty": 1, "unit_id": "dus", "unit_factor": 40 }],
+      "action": { "type": "add", "product": "kopi_dus" },
+      "expect": { "lines": [{ "id": "a", "product": "kopi_dus", "qty": 2, "unit_id": "bungkus", "unit_factor": 1 }, { "id": "c", "product": "kopi_dus", "qty": 1, "unit_id": "dus", "unit_factor": 40 }, { "id": "new1", "product": "kopi_dus", "qty": 1 }] }
+    },
+    {
+      "name": "a bundle keeps the own unit it was sold in",
+      "lines": [{ "id": "a", "product": "paket", "qty": 1 }],
+      "action": { "type": "refresh", "product": "paket_dus" },
+      "expect": { "lines": [{ "id": "a", "product": "paket_dus", "qty": 1, "unit_id": "pcs", "unit_factor": 1 }] }
+    },
+    {
+      "name": "a bundle whose own unit was replaced can be sold in the new one",
+      "lines": [{ "id": "a", "product": "paket_dus", "qty": 1, "unit_id": "pcs", "unit_factor": 1 }],
+      "action": { "type": "set_unit", "line": "a", "unit": ["dus", 1] },
+      "expect": { "lines": [{ "id": "a", "product": "paket_dus", "qty": 1 }] }
+    }
+  ],
+  "catalog": [
+    { "id": "p1", "sku": "KP-01", "unit_id": "bungkus", "barcode": "8991234567890", "units": [{ "unit_id": "dus", "quantity": 40 }], "barcodes": [{ "unit_id": "bungkus", "barcode": "8991234567890" }, { "unit_id": "dus", "barcode": "0036000291452" }, { "unit_id": "bal", "barcode": "GONE-1" }] },
+    { "id": "p3", "sku": "036000291452", "unit_id": "pcs", "barcode": " TWIN-1 " },
+    { "id": "p2", "sku": "GONE-1", "unit_id": "pcs", "barcode": "twin-1" },
+    { "id": "p4", "sku": "ab-1", "unit_id": "pcs", "barcode": "OLD-9", "units": [{ "unit_id": "dus", "quantity": 12 }], "barcodes": [{ "unit_id": "bal", "barcode": "old-9" }] },
+    { "id": "p5", "sku": "AB-1", "unit_id": "pcs", "barcode": null }
+  ],
+  "find": [
+    { "name": "a barcode of the own unit", "code": "8991234567890", "expect": ["p1", "bungkus", 1] },
+    { "name": "a barcode of a box, with its content", "code": "0036000291452", "expect": ["p1", "dus", 40] },
+    { "name": "a UPC-A stands for its EAN-13, before any SKU", "code": "036000291452", "expect": ["p1", "dus", 40] },
+    { "name": "spaces and letter case do not matter", "code": "  Twin-1\r", "expect": ["p2", "pcs", 1] },
+    { "name": "a barcode of a unit the product no longer has is passed over for a SKU", "code": "gone-1", "expect": ["p2", "pcs", 1] },
+    { "name": "the old barcode field does not bring back a barcode whose unit is gone", "code": "OLD-9", "expect": null },
+    { "name": "a SKU as typed goes before another letter case", "code": "AB-1", "expect": ["p5", "pcs", 1] },
+    { "name": "a SKU in lower case", "code": "kp-01", "expect": ["p1", "bungkus", 1] },
+    { "name": "part of a code finds nothing", "code": "89912345", "expect": null },
+    { "name": "an empty code finds nothing", "code": "   ", "expect": null }
+  ]
+}

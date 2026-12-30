@@ -378,6 +378,58 @@ void main() {
       expect(posts(transport), hasLength(1));
     });
 
+    test('posts the barcode without the spaces round it, and leaves out an '
+        'empty one', () async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      await controller.open();
+      transport
+        ..respond(ok(productJson('p9', 'Es Teh', 0)))
+        ..respond(ok(productJson('p9', 'Es Teh', 0)));
+
+      controller.setBarcode(' 8991 ');
+      await save(controller, 'Es Teh', 0);
+      controller.setBarcode('  ');
+      await save(controller, 'Es Teh', 0);
+
+      expect(
+        [for (final sent in posts(transport)) jsonDecode(sent.body!)],
+        [
+          {'name': 'Es Teh', 'sell_price': 0, 'barcode': '8991'},
+          {'name': 'Es Teh', 'sell_price': 0},
+        ],
+      );
+    });
+
+    // Cut short it would be another barcode, saved without a word.
+    test('a barcode the server has no room for is not sent', () async {
+      final (:controller, :transport) = rig();
+      opening(transport);
+      await controller.open();
+      controller.setBarcode('9' * 101);
+
+      expect(
+        await save(controller, 'Es Teh', 0),
+        isA<QuickCreateInvalid<Product>>(),
+      );
+      expect(controller.barcodeTooLong, isTrue);
+      expect(posts(transport), isEmpty);
+
+      controller.setBarcode('9' * 100);
+      expect(controller.barcodeTooLong, isFalse);
+    });
+
+    test('starts from the barcode that was scanned', () {
+      final controller = QuickProductController(
+        client: ApiClient(transport: FakeApiTransport(), language: () => 'id'),
+        initialBarcode: '8991',
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.barcode, '8991');
+      expect(controller.name, '');
+    });
+
     test('can be saved before the units have arrived, as PCS', () async {
       final (:controller, :transport) = rig();
       transport.respond(ok(productJson('p9', 'Es Teh', 0)));

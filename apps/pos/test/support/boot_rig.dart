@@ -34,6 +34,7 @@ import 'package:pn_types/src/native/store_fake.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/booking/booking_chime.dart';
 import 'package:pos/bootstrap.dart';
+import 'package:pos/native/catalog/catalog_store.dart';
 import 'package:pos/native/menu_options/menu_options_cache.dart';
 import 'package:pos/native/sound/sound_port.dart';
 import 'package:pos/preferences/app_preferences.dart';
@@ -106,6 +107,10 @@ class Rig {
   /// them, and every menu goes in with one tap.
   MenuOptionsCacheStore? menuOptionsCacheStore;
 
+  /// Every product of the company. Null, as most tests want: the till then does not read the whole
+  /// catalogue.
+  CatalogStore? catalogStore;
+
   /// The realtime socket and push. Null, as most tests want: the app then reads no bookings by
   /// itself, and the HTTP needs no answer for them.
   RealtimeSocketPort? realtimeSocket;
@@ -177,6 +182,7 @@ class Rig {
     serialWarningStore: serialWarningStore,
     tillCacheStore: tillCacheStore,
     menuOptionsCacheStore: menuOptionsCacheStore,
+    catalogStore: catalogStore,
     realtimeSocket: realtimeSocket,
     pushMessaging: pushMessaging,
     sound: sound,

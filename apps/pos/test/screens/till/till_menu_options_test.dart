@@ -31,12 +31,15 @@ import '../../support/menu_options.dart';
 import '../../support/routed_http.dart';
 import 'till_screen_test.dart'
     show
+        byCodePath,
         cartTotal,
         catalog,
+        codeOf,
         companyFeaturesPath,
         contactsPath,
         kopi,
         line,
+        noSuchCode,
         openCartMore,
         page,
         permissionsPath,
@@ -218,7 +221,7 @@ void main() {
     testWidgets('Enter in the search field asks too', (tester) async {
       final till = await openTill(tester);
       till.http
-        ..respond(productsPath, page([pizzaJson]))
+        ..respond(byCodePath, codeOf(pizzaJson))
         ..respond(productsPath, page([pizzaJson, kopi]));
 
       await tester.enterText(find.byType(TextField).first, '8995678');
@@ -234,8 +237,8 @@ void main() {
       var now = Duration.zero;
       final till = await openTill(tester, clock: () => now);
       till.http
-        ..respond(productsPath, page([pizzaJson]))
-        ..respond(productsPath, page([kopi]));
+        ..respond(byCodePath, codeOf(pizzaJson))
+        ..respond(byCodePath, codeOf(kopi));
       Future<void> scan(String code) async {
         for (final digit in code.split('')) {
           now += const Duration(milliseconds: 8);
@@ -623,10 +626,8 @@ void main() {
       final till = await openWith(tester, [coffeeSizes]);
       till.http
         ..respond(
-          productsPath,
-          page([
-            {...wire(coffeeSizes.variants!.last), 'barcode': '777'},
-          ]),
+          byCodePath,
+          codeOf({...wire(coffeeSizes.variants!.last), 'barcode': '777'}),
         )
         ..respond(productsPath, page([wire(coffeeSizes)]));
 
@@ -646,7 +647,7 @@ void main() {
         numbers: [imei('IMEI-2', 'hp_256')],
       );
       till.http
-        ..respond(productsPath, page([]))
+        ..respond(byCodePath, noSuchCode)
         ..respond(productsPath, page([wire(phones)]));
 
       await tester.enterText(find.byType(TextField).first, 'IMEI-2');
@@ -656,7 +657,7 @@ void main() {
       expect(line('HP 256'), findsOneWidget);
       expect(find.textContaining('IMEI-2'), findsOneWidget);
       expect(
-        till.http.calls.where((c) => c.path.startsWith('$productsPath/')),
+        till.http.calls.where((c) => c.path.startsWith('$productsPath/hp_')),
         isEmpty,
       );
     });
@@ -714,7 +715,7 @@ void main() {
     );
     http
       ..respond(optionsPath, optionsAnswer())
-      ..respond(productsPath, page([]))
+      ..respond(byCodePath, noSuchCode)
       ..respond(productsPath, page([]));
     final serials = FakeSerialCacheStore();
     await serials.write(

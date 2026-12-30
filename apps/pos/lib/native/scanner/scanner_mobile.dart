@@ -28,19 +28,56 @@ class MobileScannerReader implements ScannerPort {
 
   @override
   Widget buildView({
-    required void Function(String code) onCode,
+    required Set<ScanFormat> formats,
+    required void Function(List<String> codes) onCodes,
     required Widget Function(BuildContext context, ScannerFailure failure)
     failureBuilder,
-  }) => _MobileScannerView(onCode: onCode, failureBuilder: failureBuilder);
+  }) => _MobileScannerView(
+    formats: formats,
+    onCodes: onCodes,
+    failureBuilder: failureBuilder,
+  );
+}
+
+BarcodeFormat _formatOf(ScanFormat format) => switch (format) {
+  ScanFormat.qr => BarcodeFormat.qrCode,
+  ScanFormat.ean13 => BarcodeFormat.ean13,
+  ScanFormat.ean8 => BarcodeFormat.ean8,
+  ScanFormat.upcA => BarcodeFormat.upcA,
+  ScanFormat.upcE => BarcodeFormat.upcE,
+  ScanFormat.code128 => BarcodeFormat.code128,
+  ScanFormat.code39 => BarcodeFormat.code39,
+  // On Android every ITF value of the plugin is the reader's one ITF, of any length.
+  ScanFormat.itf => BarcodeFormat.itf14,
+};
+
+/// The texts of [capture], the one nearest the middle of the picture first, each once.
+List<String> codesNearestCentre(BarcodeCapture capture) {
+  final centre = capture.size.center(Offset.zero);
+  double distance(Barcode barcode) {
+    // Without a place in the picture it is not put before one that has it.
+    if (barcode.corners.isEmpty) return double.infinity;
+    final sum = barcode.corners.reduce((a, b) => a + b);
+    return (sum / barcode.corners.length.toDouble() - centre).distance;
+  }
+
+  final read = [
+    for (final barcode in capture.barcodes)
+      if (barcode.rawValue case final text? when text.isNotEmpty)
+        (text: text, distance: distance(barcode)),
+  ]..sort((a, b) => a.distance.compareTo(b.distance));
+  return {for (final (:text, distance: _) in read) text}.toList();
 }
 
 class _MobileScannerView extends StatefulWidget {
   const _MobileScannerView({
-    required this.onCode,
+    required this.formats,
+    required this.onCodes,
     required this.failureBuilder,
   });
 
-  final void Function(String code) onCode;
+  final Set<ScanFormat> formats;
+  final void Function(List<String> codes) onCodes;
   final Widget Function(BuildContext context, ScannerFailure failure)
   failureBuilder;
 
@@ -49,10 +86,8 @@ class _MobileScannerView extends StatefulWidget {
 }
 
 class _MobileScannerViewState extends State<_MobileScannerView> {
-  // QR only: the plugin reads every format by default, and a pairing screen has no use for the
-  // barcode on a receipt lying next to the tablet.
-  final _controller = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
+  late final _controller = MobileScannerController(
+    formats: [for (final format in widget.formats) _formatOf(format)],
   );
 
   @override
@@ -65,10 +100,8 @@ class _MobileScannerViewState extends State<_MobileScannerView> {
   Widget build(BuildContext context) => MobileScanner(
     controller: _controller,
     onDetect: (capture) {
-      for (final barcode in capture.barcodes) {
-        final text = barcode.rawValue;
-        if (text != null) widget.onCode(text);
-      }
+      final codes = codesNearestCentre(capture);
+      if (codes.isNotEmpty) widget.onCodes(codes);
     },
     errorBuilder: (context, error) => widget.failureBuilder(
       context,

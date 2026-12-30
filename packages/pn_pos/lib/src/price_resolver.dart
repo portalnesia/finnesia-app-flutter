@@ -18,6 +18,8 @@
 /// keep a second type that could drift from the first.
 library;
 
+import 'dart:math' show min;
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 
@@ -41,7 +43,7 @@ enum PriceSource {
   final String wire;
 }
 
-/// One line to price. [quantity] is in the product's own unit. An empty [priceCategoryId] or
+/// One line to price. [quantity] is in the unit of the line. An empty [priceCategoryId] or
 /// [discountCategoryId] is a customer without that category, which reads as Umum
 /// ([generalCategoryId]).
 @freezed
@@ -60,10 +62,21 @@ abstract class PriceQuoteInput with _$PriceQuoteInput {
     /// The transaction's sales channel, already the id of Langsung when none was picked. ''
     /// only takes the adjustments made for every channel.
     required String salesChannelId,
+
+    /// The unit of the line; '' is the product's own.
+    @Default('') String unitId,
+
+    /// How many own units one unit of the line holds (0 reads as 1). A line that keeps another
+    /// content than the product has now comes with an empty [unitId] and its own [unitFactor]: the
+    /// unit's prices are for the content of now.
+    @Default(1) num unitFactor,
+
+    /// The price the product sets for that unit; null for none.
+    num? unitSellPrice,
   }) = _PriceQuoteInput;
 }
 
-/// The answer for one line, per unit of the product. [minPrice] and the adjustment are the
+/// The answer for one line, per unit of the line. [minPrice] and the adjustment are the
 /// chosen row's; [discountFormula] and [discountSource] are null when nothing gives a starting
 /// discount. [categoryId] and [salesChannelId] are the category and channel ('' = every
 /// channel) of the adjustment row the starting discount came from, the names its label shows;
@@ -115,13 +128,25 @@ String _datePart(String text) =>
 /// the customer's default discount; then the product's. Umum for every channel is not taken
 /// when the customer has a discount category of its own. The first one found is used, never a
 /// sum.
+///
+/// A line in another unit takes every step over the rows of that unit first, their threshold
+/// compared with the quantity of the line. A price then falls back to the unit's selling price, and
+/// only without one to the own unit's price times the content. The own unit's rows compare their
+/// threshold with the quantity in own units. The formula of a discount is returned as written: its
+/// per-unit steps always count own units.
 PriceQuote resolvePrice(
   PriceQuoteInput input,
   List<POSPriceCandidate> priceRows,
   List<POSPriceCandidate> discountRows,
 ) {
-  final price = _resolveListPrice(input, priceRows);
-  final discount = _resolveStartingDiscount(input, discountRows);
+  final own = input.copyWith(
+    unitId: '',
+    quantity: _contentOrOne(input.unitFactor) == 1
+        ? input.quantity
+        : baseQuantity(input.quantity, input.unitFactor),
+  );
+  final price = _resolveListPrice(input, own, priceRows);
+  final discount = _resolveStartingDiscount(input, own, discountRows);
   return switch (discount) {
     null => price,
     (:final formula, :final source, :final row) => price.copyWith(
@@ -133,8 +158,10 @@ PriceQuote resolvePrice(
   };
 }
 
+// [own] is [input] counted in the product's own unit.
 PriceQuote _resolveListPrice(
   PriceQuoteInput input,
+  PriceQuoteInput own,
   List<POSPriceCandidate> rows,
 ) {
   final general = input.generalCategoryId;
@@ -151,23 +178,35 @@ PriceQuote _resolveListPrice(
           (category, false, adjustment),
           (general, false, PriceSource.general),
         ];
-  final found = _firstStep(rows, steps, input, _hasPrice);
+  final inOtherUnit = input.unitId.isNotEmpty;
+  final ofUnit = inOtherUnit ? _firstStep(rows, steps, input, _hasPrice) : null;
+  final unitSellPrice = input.unitSellPrice;
+  if (ofUnit == null && inOtherUnit && unitSellPrice != null) {
+    return PriceQuote(price: unitSellPrice, priceSource: PriceSource.product);
+  }
+  final found = ofUnit ?? _firstStep(rows, steps, own, _hasPrice);
   final price = found?.row.price;
   if (found == null || price == null) {
-    return PriceQuote(price: input.sellPrice, priceSource: PriceSource.product);
+    return PriceQuote(
+      price: unitPrice(input.sellPrice, input.unitFactor),
+      priceSource: PriceSource.product,
+    );
   }
+  final factor = ofUnit != null ? 1 : input.unitFactor;
+  final minPrice = found.row.minPrice;
   return PriceQuote(
-    price: price,
+    price: unitPrice(price, factor),
     priceSource: found.source,
     adjustmentId: found.row.adjustmentId,
     adjustmentNumber: found.row.number,
-    minPrice: found.row.minPrice,
+    minPrice: minPrice == null ? null : unitPrice(minPrice, factor),
   );
 }
 
 ({String formula, POSInitialDiscountSource source, POSPriceCandidate? row})?
     _resolveStartingDiscount(
   PriceQuoteInput input,
+  PriceQuoteInput own,
   List<POSPriceCandidate> rows,
 ) {
   final general = input.generalCategoryId;
@@ -183,7 +222,9 @@ PriceQuote _resolveListPrice(
           (general, true, adjustment),
           (category, false, adjustment),
         ];
-  final found = _firstStep(rows, steps, input, _hasFormula);
+  final ofUnit =
+      input.unitId.isEmpty ? null : _firstStep(rows, steps, input, _hasFormula);
+  final found = ofUnit ?? _firstStep(rows, steps, own, _hasFormula);
   final formula = found?.row.discountFormula;
   if (found != null && formula != null) {
     return (formula: formula, source: found.source, row: found.row);
@@ -230,25 +271,53 @@ typedef _Step<S> = (String category, bool forChannel, S source);
   return null;
 }
 
+/// A price per own unit for a unit that holds [factor] of them (0 reads as 1). The own unit's price
+/// is returned as it is stored, not rounded again.
+num unitPrice(num price, num factor) {
+  final content = _contentOrOne(factor);
+  return content == 1 ? price : _plain(roundPrice(price * content));
+}
+
+/// A line quantity counted in the product's own unit, the same as the server's `BaseQuantity`: 4
+/// decimals, and a result that close to a whole number is the whole number (one piece out of a box
+/// of 30 is stored as 0.0333 box, which multiplies back to 0.999).
+num baseQuantity(num quantity, num factor) {
+  final content = _contentOrOne(factor);
+  final base = roundPrice(quantity * content);
+  if (content <= 1 || content % 1 != 0) return _plain(base);
+  final whole = roundHalfAwayFromZero(base);
+  final near = min(content * 0.0001, 0.05) + 1e-9;
+  return _plain((base - whole).abs() <= near ? whole : base);
+}
+
+num _contentOrOne(num factor) => factor > 0 ? factor : 1;
+
+// A whole number as an int, so what is counted here is written in a payload or a held basket the way
+// JavaScript writes it: 80, not 80.0.
+num _plain(num value) =>
+    value.isFinite && value % 1 == 0 ? value.toInt() : value;
+
 /// A price kept to the 4 decimals numeric(18,4) holds, half away from zero.
 double roundPrice(num value) => roundHalfAwayFromZero(value * 10000) / 10000;
 
-/// For one category, channel and product, the newest adjustment line of each tier (0 is the base
-/// tier), the lines the price list prints. [discount] picks discount lines (with a formula),
+/// For one category, channel, product and unit, the newest adjustment line of each tier (0 is the
+/// base tier), the lines the price list prints. [discount] picks discount lines (with a formula),
 /// otherwise price lines (with a price). [salesChannelId] '' (the default) is the lines made for
-/// every channel.
+/// every channel, [unitId] '' (the default) those of the product's own unit.
 Map<num, POSPriceCandidate> newestTiers(
   List<POSPriceCandidate> rows,
   String categoryId,
   String productId, {
   required bool discount,
   String salesChannelId = '',
+  String unitId = '',
 }) =>
     _newestPerTier(
       rows,
       categoryId,
       salesChannelId,
       productId,
+      unitId,
       discount ? _hasFormula : _hasPrice,
     );
 
@@ -268,7 +337,7 @@ num _tierOf(POSPriceCandidate c) {
 }
 
 // The row of one category and channel ('' = the rows made for every channel) and the line's
-// product that prices the line: per tier the newest adjustment, then among the tiers that apply
+// product and unit that prices the line: per tier the newest adjustment, then among the tiers that apply
 // the one with the highest threshold. The base tier always applies; a threshold m applies only
 // on a product sold at wholesale prices and for a quantity above m (a quantity of exactly m is
 // not wholesale). Null when no tier applies.
@@ -287,6 +356,7 @@ POSPriceCandidate? _pickTier(
     categoryId,
     salesChannelId,
     input.productId,
+    input.unitId,
     usable,
   );
   for (final MapEntry(key: tier, value: r) in tiers.entries) {
@@ -301,13 +371,14 @@ POSPriceCandidate? _pickTier(
   return best;
 }
 
-// The usable lines of one category, channel ('' = every channel) and product grouped by tier,
-// the newest of each kept. A row's null channel reads as '' (every channel).
+// The usable lines of one category, channel ('' = every channel), product and unit ('' = the
+// product's own) grouped by tier, the newest of each kept. A row's null channel or unit reads as ''.
 Map<num, POSPriceCandidate> _newestPerTier(
   List<POSPriceCandidate> rows,
   String categoryId,
   String salesChannelId,
   String productId,
+  String unitId,
   bool Function(POSPriceCandidate) usable,
 ) {
   final newest = <num, POSPriceCandidate>{};
@@ -316,7 +387,9 @@ Map<num, POSPriceCandidate> _newestPerTier(
         (r.salesChannelId ?? '') != salesChannelId) {
       continue;
     }
-    if (r.productId != productId || !usable(r)) continue;
+    if (r.productId != productId || (r.unitId ?? '') != unitId || !usable(r)) {
+      continue;
+    }
     final tier = _tierOf(r);
     final cur = newest[tier];
     if (cur == null || _newerThan(r, cur)) newest[tier] = r;

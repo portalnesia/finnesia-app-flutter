@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/js_compat.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_receipt.dart' show cartLineUnitName;
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
@@ -66,6 +67,7 @@ class LineQtyPicker extends StatelessWidget {
     final name = line.product.name;
     final id = line.id;
     final whole = line.charge != null;
+    final unit = cartLineUnitName(line);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -91,7 +93,7 @@ class LineQtyPicker extends StatelessWidget {
               ),
             // The price the line is sold at, a customer's or a channel's included.
             Text(
-              formatCurrency(linePrice(line)),
+              [formatCurrency(linePrice(line)), ?unit].join(' / '),
               style: theme.bodySmall!.copyWith(color: pn.inkMuted),
             ),
             for (final text in [
@@ -123,11 +125,27 @@ class LineQtyPicker extends StatelessWidget {
                 ),
                 SizedBox(
                   width: 44,
-                  child: Text(
-                    formatSerialCount(qty),
-                    key: Key('$keyPrefix-qty-$id'),
-                    textAlign: TextAlign.center,
-                    style: theme.titleMedium,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        formatSerialCount(qty),
+                        key: Key('$keyPrefix-qty-$id'),
+                        textAlign: TextAlign.center,
+                        style: theme.titleMedium,
+                      ),
+                      // Cut when it is long: the price above names it in full.
+                      if (unit != null)
+                        Text(
+                          unit,
+                          key: Key('$keyPrefix-unit-$id'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+                        ),
+                    ],
                   ),
                 ),
                 IconButton(

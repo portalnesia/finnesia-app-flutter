@@ -392,5 +392,35 @@ void main() {
       expect(line.unitPrice, 15000);
       expect(line.total, 45000);
     });
+
+    // The wire above is what a server from before units answers.
+    test('a product row without a unit is one in its own unit', () {
+      final line = ShiftSummaryResponse.fromJson(obj(wire)).productSales.single;
+
+      expect(line.unitId, '');
+      expect(line.unitName, '');
+      expect(line.unitFactor, 1);
+    });
+
+    test('reads a product row per unit it was sold in', () {
+      final rows = ShiftSummaryResponse.fromJson(
+        obj(
+          wire.replaceFirst(
+            RegExp(r'"product_sales":\[.*?\]', dotAll: true),
+            '"product_sales":['
+            '{"product_id":"p1","product_name":"Mie","unit_id":"bks",'
+            '"unit_name":"Bungkus","unit_factor":1,"quantity":3,'
+            '"unit_price":3000,"total":9000},'
+            '{"product_id":"p1","product_name":"Mie","unit_id":"dus",'
+            '"unit_name":"Dus","unit_factor":40,"quantity":2,'
+            '"unit_price":110000,"total":220000}]',
+          ),
+        ),
+      ).productSales;
+
+      expect(rows.map((r) => r.unitId), ['bks', 'dus']);
+      expect(rows.map((r) => r.unitName), ['Bungkus', 'Dus']);
+      expect(rows.map((r) => r.unitFactor), [1, 40]);
+    });
   });
 }

@@ -35,11 +35,12 @@ import '../../support/boot_rig.dart';
 import '../../support/routed_http.dart';
 import 'till_screen_test.dart'
     show
+        byCodePath,
         catalog,
         l10n,
         line,
+        noSuchCode,
         openCartMore,
-        page,
         permissionsPath,
         product,
         productsPath,
@@ -133,9 +134,9 @@ Map<String, dynamic> sent(RoutedHttp http) =>
 
 /// Types [code] in the search field and presses Enter. The lookup answers no product.
 Future<void> search(WidgetTester tester, RoutedHttp http, String code) async {
-  // The lookup, and the grid asking again for what was typed once they stop.
-  http.respond(productsPath, page([]));
-  http.respond(productsPath, page([]));
+  http.respond(byCodePath, noSuchCode);
+  // The grid may ask again for what was typed: a code that was refused stays in the field.
+  http.fail(productsPath);
   await tester.enterText(find.byType(TextField).first, code);
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle();
@@ -409,7 +410,7 @@ void main() {
       await pumpTill(tester, http, rig: serialRig(numbers: [imei('IMEI-1')]));
 
       // The lookup finds no connection. Rung up, the field is cleared before the grid asks.
-      http.fail(productsPath);
+      http.fail(byCodePath);
       await tester.enterText(find.byType(TextField).first, 'IMEI-1');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
@@ -421,17 +422,15 @@ void main() {
         findsOneWidget,
       );
 
-      // Not on the list: offline, not looked up, and said as before.
-      http.fail(productsPath);
+      // Not on the list: offline, not looked up. Nothing is said, as for any name that was typed.
+      http.fail(byCodePath);
       http.fail(productsPath);
       await tester.enterText(find.byType(TextField).first, 'IMEI-9');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(http.count(lookupPath), 0);
-      expect(
-        find.textContaining('Belum bisa mencari produk itu'),
-        findsOneWidget,
-      );
+      expect(find.text(l10n.scanNotOnDevice('IMEI-9')), findsNothing);
+      expect(find.text('1 item'), findsOneWidget);
     });
 
     testWidgets('kept by a held basket is refused, saying where it is', (

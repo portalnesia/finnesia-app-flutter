@@ -40,6 +40,10 @@ _SalesInvoiceItemProduct _$SalesInvoiceItemProductFromJson(
   category: json['category'] == null
       ? null
       : Category.fromJson(json['category'] as Map<String, dynamic>),
+  unitId: json['unit_id'] as String?,
+  units: (json['units'] as List<dynamic>?)
+      ?.map((e) => ProductOtherUnit.fromJson(e as Map<String, dynamic>))
+      .toList(),
 );
 
 Map<String, dynamic> _$SalesInvoiceItemProductToJson(
@@ -48,6 +52,8 @@ Map<String, dynamic> _$SalesInvoiceItemProductToJson(
   'id': instance.id,
   'name': instance.name,
   'category': ?instance.category?.toJson(),
+  'unit_id': ?instance.unitId,
+  'units': ?instance.units?.map((e) => e.toJson()).toList(),
 };
 
 _SalesInvoicePromotion _$SalesInvoicePromotionFromJson(
@@ -122,6 +128,11 @@ _SalesInvoiceItem _$SalesInvoiceItemFromJson(Map<String, dynamic> json) =>
       menuChoices: (json['menu_choices'] as List<dynamic>?)
           ?.map((e) => MenuChoice.fromJson(e as Map<String, dynamic>))
           .toList(),
+      unitId: json['unit_id'] as String?,
+      unitFactor: json['unit_factor'] as num?,
+      unit: json['unit'] == null
+          ? null
+          : ProductUnit.fromJson(json['unit'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$SalesInvoiceItemToJson(
@@ -154,6 +165,9 @@ Map<String, dynamic> _$SalesInvoiceItemToJson(
   'line_order': ?instance.lineOrder,
   'addon_ticket_mode': ?_$AddonTicketModeEnumMap[instance.addonTicketMode],
   'menu_choices': ?instance.menuChoices?.map((e) => e.toJson()).toList(),
+  'unit_id': ?instance.unitId,
+  'unit_factor': ?instance.unitFactor,
+  'unit': ?instance.unit?.toJson(),
 };
 
 const _$POSInitialDiscountSourceEnumMap = {
@@ -360,6 +374,8 @@ _POSVisitLine _$POSVisitLineFromJson(Map<String, dynamic> json) =>
       chargeId: json['charge_id'] as String,
       product: Product.fromJson(json['product'] as Map<String, dynamic>),
       quantity: json['quantity'] as num,
+      unitId: json['unit_id'] as String?,
+      unitFactor: json['unit_factor'] as num?,
       note: json['note'] as String?,
       sales: json['sales'] == null
           ? null
@@ -371,6 +387,8 @@ Map<String, dynamic> _$POSVisitLineToJson(_POSVisitLine instance) =>
       'charge_id': instance.chargeId,
       'product': instance.product.toJson(),
       'quantity': instance.quantity,
+      'unit_id': ?instance.unitId,
+      'unit_factor': ?instance.unitFactor,
       'note': instance.note,
       'sales': instance.sales?.toJson(),
     };
@@ -417,6 +435,7 @@ _POSCheckoutItemDTO _$POSCheckoutItemDTOFromJson(
 ) => _POSCheckoutItemDTO(
   productId: json['product_id'] as String,
   unitId: json['unit_id'] as String,
+  unitFactor: json['unit_factor'] as num?,
   quantity: json['quantity'] as num,
   price: json['price'] as num,
   taxId: json['tax_id'] as String?,
@@ -456,6 +475,7 @@ Map<String, dynamic> _$POSCheckoutItemDTOToJson(
 ) => <String, dynamic>{
   'product_id': instance.productId,
   'unit_id': instance.unitId,
+  'unit_factor': ?instance.unitFactor,
   'quantity': instance.quantity,
   'price': instance.price,
   'tax_id': ?instance.taxId,
@@ -627,6 +647,7 @@ _POSQuickProductDTO _$POSQuickProductDTOFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       sellPrice: json['sell_price'] as num,
       unitId: json['unit_id'] as String?,
+      barcode: json['barcode'] as String?,
     );
 
 Map<String, dynamic> _$POSQuickProductDTOToJson(_POSQuickProductDTO instance) =>
@@ -634,4 +655,27 @@ Map<String, dynamic> _$POSQuickProductDTOToJson(_POSQuickProductDTO instance) =>
       'name': instance.name,
       'sell_price': instance.sellPrice,
       'unit_id': ?instance.unitId,
+      'barcode': ?instance.barcode,
+    };
+
+_POSCatalogResponse _$POSCatalogResponseFromJson(Map<String, dynamic> json) =>
+    _POSCatalogResponse(
+      version: json['version'] as String? ?? '',
+      unchanged: json['unchanged'] as bool? ?? false,
+      products:
+          (json['products'] as List<dynamic>?)
+              ?.map((e) => Product.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const <Product>[],
+      next: json['next'] as String?,
+      syncedAt: json['synced_at'] as String? ?? '',
+    );
+
+Map<String, dynamic> _$POSCatalogResponseToJson(_POSCatalogResponse instance) =>
+    <String, dynamic>{
+      'version': instance.version,
+      'unchanged': instance.unchanged,
+      'products': instance.products.map((e) => e.toJson()).toList(),
+      'next': instance.next,
+      'synced_at': instance.syncedAt,
     };

@@ -52,7 +52,6 @@
   "tillDiscount": "Diskon",
   "tillTotal": "Total",
   "tillUndo": "Urungkan",
-  "tillLookupFailed": "Belum bisa mencari produk itu. Periksa koneksi lalu coba lagi.",
   "tillItemCountDecimal": "{count} item",
   "@tillItemCountDecimal": {
     "placeholders": {
@@ -85,6 +84,102 @@
       }
     }
   },
+  "unitChange": "{price}, ganti satuan {product}",
+  "@unitChange": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "unitPickTitle": "Pilih satuan",
+  "unitCount": "{count} = {quantity}",
+  "@unitCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "unitHolds": "isi {quantity} {unit}",
+  "@unitHolds": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "unitBase": "= {quantity} {unit}",
+  "@unitBase": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "unitNow": "Isi {unit} sekarang {quantity} {base}.",
+  "@unitNow": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      },
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "unitTake": "Pakai isi {quantity}",
+  "@unitTake": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "unitNowOwn": "{unit} sekarang satuan utama barang ini, bukan lagi satuan berisi {quantity}.",
+  "@unitNowOwn": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "unitTakeOwn": "Pakai {unit} sebagai satuan utama",
+  "@unitTakeOwn": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "unitRemoved": "{unit} sudah tidak dijual. Ketuk harga untuk memilih satuan lain.",
+  "@unitRemoved": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "unitRemovedUnnamed": "Satuan baris ini sudah tidak dijual. Ketuk harga untuk memilih satuan lain.",
+  "unitRemovedCharge": "Satuan tagihan ini sudah tidak dijual. Pilih lagi kunjungannya untuk memperbarui nota.",
   "tillRemoveLine": "Hapus {name}",
   "@tillRemoveLine": {
     "placeholders": {
@@ -125,14 +220,100 @@
       }
     }
   },
-  "tillCodeNotFound": "Produk dengan kode {code} tidak ditemukan.",
-  "@tillCodeNotFound": {
+  "scanAdded": "{name} masuk ke keranjang",
+  "@scanAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanAddedUnit": "1 {unit} {name} masuk ke keranjang",
+  "@scanAddedUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanUnknown": "Barcode {code} belum terdaftar",
+  "@scanUnknown": {
     "placeholders": {
       "code": {
         "type": "String"
       }
     }
   },
+  "scanAddProduct": "Tambah produk",
+  "scanInactive": "{name} sudah nonaktif, jadi tidak bisa dijual. Aktifkan dulu di halaman Produk.",
+  "@scanInactive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanNotSellable": "{name} bukan barang yang dijual. Kalau memang dijual, ubah dulu di halaman Produk.",
+  "@scanNotSellable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanNotOnDevice": "Server belum bisa dihubungi, dan {code} tidak ada di salinan perangkat ini. Cari barangnya lewat nama, atau scan lagi setelah internet kembali.",
+  "@scanNotOnDevice": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "scanFailed": "{code} belum bisa diperiksa. Coba scan lagi.",
+  "@scanFailed": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "scanCamera": "Scan pakai kamera",
+  "scanWaiting": "{count, plural, other{Menunggu {count} barang yang baru di-scan...}}",
+  "@scanWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanTitle": "Scan barcode",
+  "scanReady": "Siap membaca",
+  "scanChecking": "Memeriksa {code}",
+  "@scanChecking": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "scanCameraHint": "Arahkan barcode ke tengah gambar.",
+  "scanCount": "{count, plural, other{{count} barang masuk ke keranjang}}",
+  "@scanCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanRefused": "Belum masuk ke keranjang",
+  "scanDone": "Selesai",
+  "scanCameraDenied": "Kamera belum diizinkan. Izinkan akses kamera untuk aplikasi ini di Pengaturan, atau cari barangnya lewat nama.",
+  "scanCameraUnavailable": "Kamera tidak bisa dipakai. Pakai scanner, atau cari barangnya lewat nama.",
+  "scanBarcodeLabel": "Barcode",
+  "scanBarcodeTooLong": "Barcode paling panjang 100 karakter.",
   "commonRetry": "Coba lagi",
   "commonLoading": "Memuat…",
   "bootFailed": "Data perangkat belum bisa dibuka. Pairing tablet ini tidak dihapus. Coba lagi.",

@@ -189,6 +189,65 @@ void main() {
       expect((outcome as CheckoutRejected).isShiftGone, isFalse);
     });
 
+    // A unit was changed or removed in the back office after it came onto the cart: the till reads
+    // those products again, so it has to know which ones.
+    test('names the products whose unit the server refused', () async {
+      final r = rig();
+      final basket = draft.copyWith(
+        items: [
+          draft.items.single,
+          draft.items.single.copyWith(productId: 'p2'),
+          draft.items.single.copyWith(productId: 'p3'),
+        ],
+      );
+      r.transport.respond(
+        json(
+          422,
+          jsonEncode({
+            'error': {
+              'description': 'Data tidak valid',
+              'details': [
+                {'field': 'items[1].unit_factor', 'message': 'Isi Dus Teh 48'},
+                {'field': 'items[1].unit_id', 'message': 'Isi Dus Teh 48'},
+                {'field': 'items[2].unit_id', 'message': 'Kopi tanpa Dus'},
+                {'field': 'items[0].price', 'message': 'Harga salah'},
+              ],
+            },
+          }),
+        ),
+      );
+
+      final outcome = await send(r, basket) as CheckoutRejected;
+
+      expect(outcome.refusedUnits?.productIds, ['p2', 'p3']);
+      expect(outcome.refusedUnits?.message, 'Isi Dus Teh 48 Kopi tanpa Dus');
+    });
+
+    test('names no unit when the refusal is about something else', () async {
+      final r = rig();
+      r.transport.respond(
+        json(
+          422,
+          jsonEncode({
+            'error': {
+              'description': 'Data tidak valid',
+              'details': [
+                {'field': 'unit_id', 'message': 'a'},
+                {'field': 'items[0].quantity', 'message': 'b'},
+                {'field': 'other.items[0].unit_id', 'message': 'c'},
+                {'message': 'd'},
+              ],
+            },
+          }),
+        ),
+      );
+
+      final outcome = await send(r, draft) as CheckoutRejected;
+
+      expect(outcome.refusedUnits, isNull);
+      expect(outcome.message, 'Data tidak valid');
+    });
+
     test(
       'treats a rate limit as a refusal too, since nothing was recorded',
       () async {

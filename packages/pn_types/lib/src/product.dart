@@ -117,8 +117,9 @@ abstract class BundleRecipeRow with _$BundleRecipeRow {
 /// | ----- | ------- |
 /// | [id] | `addToCart` line identity, checkout payload |
 /// | [name] | cart row, kitchen ticket |
-/// | [sku], [barcode] | `findProductByCode` |
+/// | [sku], [barcode], [barcodes] | `findByCode` |
 /// | [unitId], [sellPrice] | checkout payload |
+/// | [unit], [units] | the units a line can be sold in (`unitsForSale`) |
 /// | [type] | `resolveProductStockBadge` |
 /// | [category] | kitchen/bar ticket grouping (`topLevelCategory`) |
 /// | [image] | the catalogue tile's photo (`renderableUrl`, else the fallback icon) |
@@ -134,11 +135,67 @@ abstract class BundleRecipeRow with _$BundleRecipeRow {
 abstract class ProductUnit with _$ProductUnit {
   const factory ProductUnit({
     String? id,
+    @JsonKey(includeIfNull: false) String? name,
+    @JsonKey(includeIfNull: false) String? symbol,
     @JsonKey(name: 'conversion_ratio') @Default(1) num conversionRatio,
   }) = _ProductUnit;
 
   factory ProductUnit.fromJson(Map<String, dynamic> json) =>
       _$ProductUnitFromJson(json);
+}
+
+/// A unit besides the product's own `unit_id` that the product is sold in.
+///
+/// `ProductUnit` in `packages/types/src/product.ts`; that name is taken here by the unit record
+/// itself.
+@freezed
+abstract class ProductOtherUnit with _$ProductOtherUnit {
+  @JsonSerializable(explicitToJson: true)
+  const factory ProductOtherUnit({
+    @JsonKey(name: 'unit_id') required String unitId,
+
+    /// How many of the product's own unit one of this unit holds.
+    @Default(0) num quantity,
+
+    /// Null: the price follows the product's own price times [quantity].
+    @JsonKey(name: 'sell_price') num? sellPrice,
+    @Default(0) int sort,
+    @JsonKey(includeIfNull: false) ProductUnit? unit,
+  }) = _ProductOtherUnit;
+
+  factory ProductOtherUnit.fromJson(Map<String, dynamic> json) =>
+      _$ProductOtherUnitFromJson(json);
+}
+
+/// One barcode of a product, for its own unit or for one of its [Product.units].
+@freezed
+abstract class ProductBarcode with _$ProductBarcode {
+  const factory ProductBarcode({
+    @JsonKey(name: 'unit_id') required String unitId,
+    required String barcode,
+  }) = _ProductBarcode;
+
+  factory ProductBarcode.fromJson(Map<String, dynamic> json) =>
+      _$ProductBarcodeFromJson(json);
+}
+
+/// `GET /products/by-code`: the product and the unit a scanned or typed code stands for.
+@freezed
+abstract class ProductCodeMatch with _$ProductCodeMatch {
+  const factory ProductCodeMatch({
+    /// Shaped like a row of the product list. It can be inactive or not for sale.
+    required Product product,
+    @JsonKey(name: 'unit_id') required String unitId,
+
+    /// How many of the product's own unit one [unitId] holds.
+    @JsonKey(name: 'unit_factor') required num unitFactor,
+
+    /// The barcode as stored; null when the code is the product's SKU.
+    String? barcode,
+  }) = _ProductCodeMatch;
+
+  factory ProductCodeMatch.fromJson(Map<String, dynamic> json) =>
+      _$ProductCodeMatchFromJson(json);
 }
 
 /// camelCase in Dart, snake_case on the wire (`@JsonKey(name:)`). This is a domain object,
@@ -229,6 +286,20 @@ abstract class Product with _$Product {
     /// Only on such a row: every variant of the group on offer, itself included, in order.
     /// `pos_variant.dart` in `pn_pos` reads them.
     @JsonKey(includeIfNull: false) List<Product>? variants,
+
+    /// The place of a variant in its group.
+    @JsonKey(name: 'variant_sort', includeIfNull: false) int? variantSort,
+
+    /// False on a product kept only to be bought or used up. Null on rows that predate the
+    /// field, which sell.
+    @JsonKey(name: 'is_sellable', includeIfNull: false) bool? isSellable,
+
+    /// The other units the product is sold in. Null when it only has [unitId].
+    @JsonKey(includeIfNull: false) List<ProductOtherUnit>? units,
+
+    /// The barcodes of every unit, in order. Null when there is none, and on a copy kept from
+    /// before units, whose only barcode is [barcode].
+    @JsonKey(includeIfNull: false) List<ProductBarcode>? barcodes,
   }) = _Product;
 
   factory Product.fromJson(Map<String, dynamic> json) =>

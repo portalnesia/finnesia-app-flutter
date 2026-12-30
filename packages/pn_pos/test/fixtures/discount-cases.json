@@ -305,6 +305,18 @@
         "expect": { "lines": [{ "key": "DUS", "formula": "#12000", "applied": [{ "promotion_id": "DUS500", "formula": "#12000", "sequence": 1, "discount_amount": 12000 }] }], "transaction": [], "transaction_discount": 0 }
       },
       {
+        "name": "a minimum of 40 is met by one box that holds 40 of the product's own unit",
+        "lines": [{ "key": "DUS", "product_id": "mie", "quantity": 1, "price": 110000, "base_ratio": 40 }],
+        "rules": [{ "id": "GROSIR", "code": "GROSIR", "name": "Beli 40 bungkus", "condition_type": "ITEM_QTY", "min_qty": 40, "result_type": "ITEM_DISCOUNT", "formula": "10", "condition": { "scope": "SELECTED", "products": ["mie"] }, "result": { "scope": "SELECTED", "products": ["mie"] } }],
+        "expect": { "lines": [{ "key": "DUS", "formula": "10", "applied": [{ "promotion_id": "GROSIR", "formula": "10", "sequence": 1, "discount_amount": 11000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
+        "name": "a box of 10 packs, sold by the pack of 12, is 120 base units",
+        "lines": [{ "key": "DUS", "product_id": "mie", "quantity": 1, "price": 300000, "base_ratio": 120 }],
+        "rules": [{ "id": "PAK100", "code": "PAK100", "name": "Potong 100 per pcs", "condition_type": "ITEM_QTY", "min_qty": 120, "result_type": "ITEM_DISCOUNT", "formula": "#100", "condition": { "scope": "SELECTED", "products": ["mie"] }, "result": { "scope": "SELECTED", "products": ["mie"] } }],
+        "expect": { "lines": [{ "key": "DUS", "formula": "#12000", "applied": [{ "promotion_id": "PAK100", "formula": "#12000", "sequence": 1, "discount_amount": 12000 }] }], "transaction": [], "transaction_discount": 0 }
+      },
+      {
         "name": "a capped nominal step on boxes covers only the capped base units",
         "lines": [{ "key": "DUS", "product_id": "mie", "quantity": 2, "price": 120000, "base_ratio": 12 }],
         "rules": [{ "id": "DUS6", "code": "DUS6", "name": "Potong 500 untuk 6 pcs", "condition_type": "ITEM_QTY", "min_qty": 12, "result_type": "ITEM_DISCOUNT", "formula": "#500", "max_discounted_qty": 6, "condition": { "scope": "SELECTED", "products": ["mie"] }, "result": { "scope": "SELECTED", "products": ["mie"] } }],
@@ -679,7 +691,7 @@
     ]
   },
   "price_resolution": {
-    "comment": "Price and starting discount of one sales line (Harga & Diskon Pelanggan). input is the line (quantity in the product's unit) with the customer's price and discount categories ('' = none, read as Umum) and the id of Umum; price_rows and discount_rows are the adjustment lines a lookup returned (already effective on the date, at the branch, in IDR). Per category and tier (min_qty, null = base) the newest adjustment wins: effective_date, then created_at, then number. A tier min_qty = m applies only when wholesale_enabled and quantity > m; the highest applying tier is used. Price: the customer's price category, then Umum, then sell_price (min_price null). Starting discount: the customer's discount category (no fallback to Umum unless that category is Umum), then the customer's default, then the product's default; the first found, never summed. Sales channel (Saluran Penjualan): input.sales_channel_id is the transaction's channel ('' = none: only rows for every channel apply; absent reads as ''); a row's sales_channel_id is the channel it is limited to (null or absent = every channel); rows of another channel are dropped. Price steps: customer's category + channel, Umum + channel, customer's category for every channel, Umum for every channel, sell_price (a step with the category empty or Umum is the Umum step); price_source is GENERAL for an Umum step when the customer's category is not Umum. Starting discount steps: customer's discount category + channel, Umum + channel, customer's discount category for every channel (empty: Umum for every channel), the customer's default, the product's default; Umum for every channel is still never taken when the customer has a discount category. Without any channel row every old case answers as before. expect.category_id and expect.sales_channel_id, when present, are the category and channel ('' = every channel) of the adjustment row the starting discount came from, '' when it did not come from an adjustment.",
+    "comment": "Price and starting discount of one sales line (Harga & Diskon Pelanggan). input is the line (quantity in the product's unit) with the customer's price and discount categories ('' = none, read as Umum) and the id of Umum; price_rows and discount_rows are the adjustment lines a lookup returned (already effective on the date, at the branch, in IDR). Per category and tier (min_qty, null = base) the newest adjustment wins: effective_date, then created_at, then number. A tier min_qty = m applies only when wholesale_enabled and quantity > m; the highest applying tier is used. Price: the customer's price category, then Umum, then sell_price (min_price null). Starting discount: the customer's discount category (no fallback to Umum unless that category is Umum), then the customer's default, then the product's default; the first found, never summed. Sales channel (Saluran Penjualan): input.sales_channel_id is the transaction's channel ('' = none: only rows for every channel apply; absent reads as ''); a row's sales_channel_id is the channel it is limited to (null or absent = every channel); rows of another channel are dropped. Price steps: customer's category + channel, Umum + channel, customer's category for every channel, Umum for every channel, sell_price (a step with the category empty or Umum is the Umum step); price_source is GENERAL for an Umum step when the customer's category is not Umum. Starting discount steps: customer's discount category + channel, Umum + channel, customer's discount category for every channel (empty: Umum for every channel), the customer's default, the product's default; Umum for every channel is still never taken when the customer has a discount category. Without any channel row every old case answers as before. expect.category_id and expect.sales_channel_id, when present, are the category and channel ('' = every channel) of the adjustment row the starting discount came from, '' when it did not come from an adjustment. Unit (Satuan): input.unit_id is the unit of the line ('' or absent = the product's own), unit_factor how many own units one of it holds (0 or absent = 1), unit_sell_price the price the product sets for that unit (null or absent = none); quantity is then in the unit of the line, and the expected price and min_price are per unit of the line. A row's unit_id is the unit it prices (null or absent = the own unit); rows of a unit that is neither the line's nor the own one are dropped. Price of a line in another unit: every step above over the rows of that unit, the threshold compared with quantity; then unit_sell_price (PRODUCT, min_price null); then the steps over the rows of the own unit and sell_price, the threshold compared with quantity x unit_factor (4 decimals), price and min_price x unit_factor rounded to 4 decimals. Starting discount: every step over the rows of the line's unit, then every step over the rows of the own unit (threshold compared with quantity x unit_factor), then the customer's default, then the product's; the formula is returned as written, its per-unit steps always count own units. A line in the own unit with unit_factor 1 answers as before, without rounding.",
     "cases": [
       {
         "name": "no adjustment: the product's own selling price",
@@ -1134,6 +1146,163 @@
           { "category_id": "umum", "sales_channel_id": null, "adjustment_id": "DUA", "number": "PHD/0204", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "4" }
         ],
         "expect": { "price": 16000, "price_source": "GENERAL", "adjustment_id": "UO", "adjustment_number": "PHD/0102", "min_price": null, "discount_formula": "5", "discount_source": "ADJUSTMENT", "category_id": "grosir", "sales_channel_id": "" }
+      },
+      {
+        "name": "unit: a box with its own selling price",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 110000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: a pack without a selling price costs the own unit's price times its content",
+        "input": { "product_id": "p1", "unit_id": "renteng", "unit_factor": 10, "unit_sell_price": null, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 30000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: the own unit's adjustment does not touch a box with its own selling price",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "unit_id": null, "adjustment_id": "GB", "number": "PHD/0301", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 2700, "min_price": 2500, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 110000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: a pack without a selling price takes the own unit's adjustment, price and minimum times its content",
+        "input": { "product_id": "p1", "unit_id": "renteng", "unit_factor": 10, "unit_sell_price": null, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "unit_id": null, "adjustment_id": "GB", "number": "PHD/0301", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 2700, "min_price": 2500, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 27000, "price_source": "ADJUSTMENT", "adjustment_id": "GB", "adjustment_number": "PHD/0301", "min_price": 25000, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: the box's adjustment wins over its selling price, its minimum is not multiplied",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "unit_id": null, "adjustment_id": "GB", "number": "PHD/0301", "effective_date": "2026-12-02", "created_at": "2026-12-02T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 2700, "min_price": 2500, "discount_formula": null },
+          { "category_id": "grosir", "unit_id": "dus", "adjustment_id": "GD", "number": "PHD/0302", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 105000, "min_price": 100000, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 105000, "price_source": "ADJUSTMENT", "adjustment_id": "GD", "adjustment_number": "PHD/0302", "min_price": 100000, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: a newer adjustment of the box never prices the own unit",
+        "input": { "product_id": "p1", "unit_id": "", "unit_factor": 1, "unit_sell_price": null, "quantity": 50, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "grosir", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "grosir", "unit_id": null, "adjustment_id": "GB", "number": "PHD/0301", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 2700, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "unit_id": "dus", "adjustment_id": "GD", "number": "PHD/0302", "effective_date": "2026-12-05", "created_at": "2026-12-05T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 105000, "min_price": null, "discount_formula": null },
+          { "category_id": "grosir", "unit_id": "dus", "adjustment_id": "GD4", "number": "PHD/0303", "effective_date": "2026-12-05", "created_at": "2026-12-05T08:00:00Z", "product_id": "p1", "min_qty": 4, "price": 100000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [
+          { "category_id": "grosir", "unit_id": "dus", "adjustment_id": "DD", "number": "PHD/0402", "effective_date": "2026-12-05", "created_at": "2026-12-05T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" }
+        ],
+        "expect": { "price": 2700, "price_source": "ADJUSTMENT", "adjustment_id": "GB", "adjustment_number": "PHD/0301", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: another unit's adjustment never prices the pack",
+        "input": { "product_id": "p1", "unit_id": "renteng", "unit_factor": 10, "unit_sell_price": null, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "unit_id": "dus", "adjustment_id": "UD", "number": "PHD/0304", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 105000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [
+          { "category_id": "umum", "unit_id": "dus", "adjustment_id": "DUD", "number": "PHD/0403", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" }
+        ],
+        "expect": { "price": 30000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "1", "discount_source": "PRODUCT", "category_id": "", "sales_channel_id": "" }
+      },
+      {
+        "name": "unit: 4 packs of 10 pass the own unit's threshold of 39",
+        "input": { "product_id": "p1", "unit_id": "renteng", "unit_factor": 10, "unit_sell_price": null, "quantity": 4, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "unit_id": null, "adjustment_id": "UB39", "number": "PHD/0305", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 39, "price": 2600, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 26000, "price_source": "ADJUSTMENT", "adjustment_id": "UB39", "adjustment_number": "PHD/0305", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: 3 packs of 10 do not pass the own unit's threshold of 39",
+        "input": { "product_id": "p1", "unit_id": "renteng", "unit_factor": 10, "unit_sell_price": null, "quantity": 3, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "unit_id": null, "adjustment_id": "UB39", "number": "PHD/0305", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 39, "price": 2600, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 30000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: 5 boxes pass the box's own threshold of 4",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 5, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "unit_id": "dus", "adjustment_id": "UD4", "number": "PHD/0306", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 4, "price": 100000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 100000, "price_source": "ADJUSTMENT", "adjustment_id": "UD4", "adjustment_number": "PHD/0306", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: 4 boxes do not pass the box's own threshold of 4, whatever they hold",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 4, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "unit_id": "dus", "adjustment_id": "UD4", "number": "PHD/0306", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 4, "price": 100000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 110000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: a content of 48 kept by the document, without the box's own price, is 48 times the own unit",
+        "input": { "product_id": "p1", "unit_id": "", "unit_factor": 48, "unit_sell_price": null, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [
+          { "category_id": "umum", "unit_id": "dus", "adjustment_id": "UD", "number": "PHD/0304", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 105000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 144000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: the box's row for Umum wins over the own unit's row for the customer's category and channel",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": null, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "grosir", "discount_category_id": "", "general_category_id": "umum", "sales_channel_id": "online" },
+        "price_rows": [
+          { "category_id": "grosir", "sales_channel_id": "online", "unit_id": null, "adjustment_id": "GOB", "number": "PHD/0307", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 2500, "min_price": null, "discount_formula": null },
+          { "category_id": "umum", "sales_channel_id": null, "unit_id": "dus", "adjustment_id": "UD", "number": "PHD/0304", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": 105000, "min_price": null, "discount_formula": null }
+        ],
+        "discount_rows": [],
+        "expect": { "price": 105000, "price_source": "GENERAL", "adjustment_id": "UD", "adjustment_number": "PHD/0304", "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit: a price times a fractional content keeps 4 decimals",
+        "input": { "product_id": "p1", "unit_id": "ons", "unit_factor": 0.3333, "unit_sell_price": null, "quantity": 1, "sell_price": 1000.3333, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [],
+        "expect": { "price": 333.4111, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": null, "discount_source": null }
+      },
+      {
+        "name": "unit, discount: the box's own discount wins over the own unit's",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": "3", "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "unit_id": null, "adjustment_id": "DUB", "number": "PHD/0401", "effective_date": "2026-12-05", "created_at": "2026-12-05T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "2" },
+          { "category_id": "umum", "unit_id": "dus", "adjustment_id": "DUD", "number": "PHD/0403", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "5" }
+        ],
+        "expect": { "price": 110000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "5", "discount_source": "ADJUSTMENT", "category_id": "umum", "sales_channel_id": "" }
+      },
+      {
+        "name": "unit, discount: without a row of the box the own unit's discount applies, before the customer's",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": "1", "customer_discount_formula": "3", "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "unit_id": null, "adjustment_id": "DUB", "number": "PHD/0401", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": null, "price": null, "min_price": null, "discount_formula": "2" }
+        ],
+        "expect": { "price": 110000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "2", "discount_source": "ADJUSTMENT", "category_id": "umum", "sales_channel_id": "" }
+      },
+      {
+        "name": "unit, discount: the own unit's threshold counts what the box holds, a per-unit formula is not changed",
+        "input": { "product_id": "p1", "unit_id": "dus", "unit_factor": 40, "unit_sell_price": 110000, "quantity": 1, "sell_price": 3000, "wholesale_enabled": true, "product_discount_formula": null, "customer_discount_formula": null, "price_category_id": "", "discount_category_id": "", "general_category_id": "umum" },
+        "price_rows": [],
+        "discount_rows": [
+          { "category_id": "umum", "unit_id": null, "adjustment_id": "DUB39", "number": "PHD/0404", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 39, "price": null, "min_price": null, "discount_formula": "@500" },
+          { "category_id": "umum", "unit_id": "dus", "adjustment_id": "DUD1", "number": "PHD/0405", "effective_date": "2026-12-01", "created_at": "2026-12-01T08:00:00Z", "product_id": "p1", "min_qty": 1, "price": null, "min_price": null, "discount_formula": "9" }
+        ],
+        "expect": { "price": 110000, "price_source": "PRODUCT", "adjustment_id": null, "adjustment_number": null, "min_price": null, "discount_formula": "@500", "discount_source": "ADJUSTMENT", "category_id": "umum", "sales_channel_id": "" }
       }
     ]
   },

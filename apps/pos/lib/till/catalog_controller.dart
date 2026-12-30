@@ -8,7 +8,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
-import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_catalog.dart';
 import 'package:pn_pos/src/pos_till_cache.dart';
 import 'package:pn_pos/src/pos_variant.dart';
 import 'package:pn_types/src/api/client.dart';
@@ -20,6 +20,7 @@ import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/category.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pos/native/catalog/catalog_store.dart' show CatalogCopy;
 import 'package:pos/state/loadable.dart';
 import 'package:pos/state/paged_loadable.dart';
 import 'package:pos/till/till_copy.dart';
@@ -38,11 +39,8 @@ const _soldRows = {
   'collapse_variants': 'true',
 };
 
-/// How many products the copy kept for an offline till holds: one request of its own, apart from
-/// the grid's page, and the most the server's product list accepts (a bigger `page_size` is
-/// answered with 25). Measured 2026-12-13: the median company has about 50 sellable products and
-/// one has more than 500, so this keeps the whole catalogue of nearly every shop.
-const _copySize = 500;
+/// Marks the cursor of a next page that comes from the catalogue on the device.
+const _localCursor = 'device:';
 
 /// The parts of the grid that can be the copy kept on the tablet.
 enum _CopiedPart { categories, products, stock }
@@ -61,6 +59,7 @@ class CatalogController extends ChangeNotifier {
     required this._analytics,
     this.debounce = const Duration(milliseconds: 300),
     this.copy,
+    this._catalogue,
   });
 
   final ApiClient client;
@@ -76,6 +75,17 @@ class CatalogController extends ChangeNotifier {
   /// The copy of the first screen kept on the tablet: shown while the first answers are out, and
   /// instead of them when the server cannot be reached. Null: no copy, as before.
   final TillCopy? copy;
+
+  /// The whole catalogue on the device (`CatalogSync.copy`), which the products come from when the
+  /// server cannot be reached. Where there is none yet, the products an older app kept in [copy]
+  /// stand in for it.
+  final Future<CatalogCopy?> Function()? _catalogue;
+
+  /// What the last search of the catalogue on the device found, for the pages after the first.
+  List<Product> _found = const [];
+
+  /// The products on screen come from the device, for want of a connection.
+  bool get productsFromCopy => _copiedAt.containsKey(_CopiedPart.products);
 
   late final categories = Loadable<List<Category>>(
     () => _orCopy(
@@ -134,63 +144,64 @@ class CatalogController extends ChangeNotifier {
         'page_size': _pageSize,
       },
     );
-    // A next page has no copy: the copy is searched and filtered whole, in one page.
-    if (cursor != null) return ask();
+    if (cursor != null) {
+      // The list on screen is the one the device found: its next page is there too.
+      if (cursor.startsWith(_localCursor)) {
+        return Future.value(
+          _foundPage(int.parse(cursor.substring(_localCursor.length))),
+        );
+      }
+      return ask();
+    }
     return _orCopy(
       _CopiedPart.products,
       ask,
-      copied: (kept) {
-        final stored = kept.products;
-        if (stored == null) return null;
-        return TillCachePart(
-          value: CursorPage<Product>(
-            items: filterCachedProducts(
-              stored.value,
-              query: search,
-              categoryId: categoryId,
-            ),
-          ),
-          savedAt: stored.savedAt,
-        );
-      },
-      // The grid's page is not the copy: the copy has its own read ([_keepProductCopy]).
+      copied: (kept) => _findOnDevice(kept, search, categoryId),
+      // A page of the grid is not the catalogue, which has its own read (`CatalogSync`).
       keep: (_) => null,
     );
   }
 
-  Future<void>? _keepingProducts;
-
-  /// Reads up to [_copySize] sellable products in one request and keeps them as the copy. Called
-  /// once the grid has its answer, so the first screen never waits for it; one at a time.
-  ///
-  /// A failure keeps the copy from before and says nothing: the grid on screen came from the
-  /// server, and the copy is only for a later start without a connection.
-  Future<void> _keepProductCopy() {
-    final copy = this.copy;
-    if (copy == null || !copy.canKeep || _disposed) return Future.value();
-    return _keepingProducts ??= _readProductCopy(copy)
-        .whenComplete(() => _keepingProducts = null);
-  }
-
-  Future<void> _readProductCopy(TillCopy copy) async {
-    final CursorPage<Product> page;
-    try {
-      page = await ProductsApi.list(
-        client,
-        query: {..._soldRows, 'page_size': _copySize},
+  /// The first page of what the device has for [search] and [categoryId], or null without a copy.
+  Future<TillCachePart<CursorPage<Product>>?> _findOnDevice(
+    TillCache kept,
+    String search,
+    String? categoryId,
+  ) async {
+    final catalogue = await _catalogue?.call();
+    if (catalogue == null) {
+      final older = kept.products;
+      if (older == null) return null;
+      return TillCachePart(
+        value: CursorPage<Product>(
+          items: filterCachedProducts(
+            older.value,
+            query: search,
+            categoryId: categoryId,
+          ),
+        ),
+        savedAt: older.savedAt,
       );
-    } on Object catch (error) {
-      // See above: the copy from before stays. A bug stays loud.
-      if (!isServerOrNetworkFailure(error)) rethrow;
-      return;
     }
-    await copy.keep(products: page.items);
+    // Not for a list the cashier has already moved on from: its answer is dropped, and the pages
+    // of the one on screen are read from here.
+    if (search == _applied && categoryId == _categoryId) {
+      _found = searchCatalog(
+        catalogue.products,
+        search: search,
+        categoryId: categoryId,
+      );
+    }
+    return TillCachePart(value: _foundPage(0), savedAt: catalogue.savedAt);
   }
 
-  /// The grid's first read reached the server (not the copy, not a failure).
-  bool get _gridFromServer =>
-      products.state is Ready<PagedItems<Product>> &&
-      !_copiedAt.containsKey(_CopiedPart.products);
+  CursorPage<Product> _foundPage(int from) {
+    final next = from + _pageSize;
+    return CursorPage(
+      items: _found.skip(from).take(_pageSize).toList(),
+      nextCursor: next < _found.length ? '$_localCursor$next' : null,
+    );
+  }
 
   /// [fetch]'s answer, kept as the copy by [keep]; or, when the server cannot be reached, the
   /// copy from [copied], marked as such. A server error is not hidden behind the copy: it is an
@@ -198,15 +209,14 @@ class CatalogController extends ChangeNotifier {
   Future<T> _orCopy<T>(
     _CopiedPart part,
     Future<T> Function() fetch, {
-    required TillCachePart<T>? Function(TillCache kept) copied,
+    required FutureOr<TillCachePart<T>?> Function(TillCache kept) copied,
     required Future<void>? Function(T value) keep,
   }) async {
     final T value;
     try {
       value = await fetch();
     } on TransportException catch (error) {
-      final copy = this.copy;
-      final kept = copy == null ? null : copied(await copy.read());
+      final kept = await copied(await copy?.read() ?? const TillCache());
       if (kept == null) rethrow;
       _fellBack[part] = error;
       _markCopied(part, kept.savedAt);
@@ -221,30 +231,34 @@ class CatalogController extends ChangeNotifier {
   }
 
   void _markCopied(_CopiedPart part, DateTime? savedAt) {
-    final before = copySavedAt;
+    final before = (copySavedAt, productsFromCopy);
     if (savedAt == null) {
       _copiedAt.remove(part);
     } else {
       _copiedAt[part] = savedAt;
     }
-    if (!_disposed && copySavedAt != before) notifyListeners();
+    if (!_disposed && (copySavedAt, productsFromCopy) != before) {
+      notifyListeners();
+    }
   }
 
   /// Shows the copy while the first answers are out. The search and the category are empty when
   /// the till opens, so the kept first screen is what the grid would show.
   Future<void> _showCopy() async {
-    final copy = this.copy;
-    if (copy == null) return;
-    final kept = await copy.read();
+    final kept = await copy?.read() ?? const TillCache();
     if (_disposed) return;
     if (kept.categories case final part?) categories.seed(part.value);
-    if (kept.products case final part?
-        when _applied.isEmpty && _categoryId == null) {
-      // One page of it, as the grid's answer will be: the copy holds up to [_copySize], and a
-      // grid that shrinks from hundreds to fifty when the answer lands jumps under the cashier.
-      products.seed(part.value.take(_pageSize).toList());
-    }
     if (kept.stock case final part?) stock.seed(part.value);
+    final catalogue = await _catalogue?.call();
+    // Looked for only while the grid is empty: the server may have answered in the meantime.
+    if (_disposed || products.state is! Loading) return;
+    if (_applied.isNotEmpty || _categoryId != null) return;
+    final rows = catalogue == null
+        ? kept.products?.value
+        : searchCatalog(catalogue.products);
+    // One page of it, as the grid's answer will be: a grid that shrinks from thousands to fifty
+    // when the answer lands jumps under the cashier.
+    if (rows != null) products.seed(rows.take(_pageSize).toList());
   }
 
   String _search = '';
@@ -271,8 +285,7 @@ class CatalogController extends ChangeNotifier {
   };
 
   /// Reads everything the grid shows, together, one request each, with the copy kept on the
-  /// tablet on screen until the answers are in. Then, when the grid reached the server, the
-  /// products are read again for the copy, in the background.
+  /// tablet on screen until the answers are in.
   Future<void> load() async {
     final loading = Future.wait([
       categories.load(),
@@ -281,7 +294,6 @@ class CatalogController extends ChangeNotifier {
     ]);
     unawaited(_showCopy());
     await loading;
-    if (_gridFromServer) unawaited(_keepProductCopy());
   }
 
   /// Reads the categories and the grid again in the background, for the search and the category
@@ -292,8 +304,6 @@ class CatalogController extends ChangeNotifier {
       _refreshPart(_CopiedPart.categories, categories.refresh),
       _refreshPart(_CopiedPart.products, products.refresh),
     ).wait;
-    // Not awaited: the refresh is done when the grid is, and the copy follows in the background.
-    if (productsFailed == null) unawaited(_keepProductCopy());
     return categoriesFailed ?? productsFailed;
   }
 
@@ -339,34 +349,6 @@ class CatalogController extends ChangeNotifier {
       _applied = wanted;
       products.load();
     });
-  }
-
-  /// The product whose sku or barcode is exactly [code], or null when there is none.
-  ///
-  /// It asks the server rather than reading the grid, which is one page: a shop with a bigger
-  /// catalogue would get "not found" for a product sitting on the shelf. The server search is a
-  /// `LIKE`, so it also answers with near misses, and only an exact code may ring up: a scanner
-  /// sends the whole code and nothing else, and a partial match would sell the wrong thing. It asks
-  /// for the products themselves, not one row per variant group: the code names the variant.
-  ///
-  /// A failure is thrown, for the screen to word. It is not an empty answer, which would tell a
-  /// cashier the product does not exist.
-  Future<Product?> findByCode(String code) async {
-    final wanted = code.trim();
-    if (wanted.isEmpty) return null;
-    final page = await ProductsApi.list(
-      client,
-      query: {
-        'q': wanted,
-        'sellable': 'true',
-        'is_active': 'true',
-        'page_size': 5,
-      },
-    );
-    return findProductByCode(
-      page.items.where((p) => p.isActive != false).toList(),
-      wanted,
-    );
   }
 
   @override

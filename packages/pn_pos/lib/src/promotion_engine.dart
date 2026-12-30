@@ -164,6 +164,7 @@ final class PromoLine {
     required this.quantity,
     required this.price,
     this.baseRatio = 1,
+    this.unitFactor = 1,
     this.manualFormula = '',
     this.taxRate = 0,
     this.isAddon = false,
@@ -176,6 +177,10 @@ final class PromoLine {
   final num quantity;
   final num price;
   final num baseRatio;
+
+  /// How many of the product's own units one unit of the line holds, what a per-unit step of
+  /// [manualFormula] counts. 0 or less reads as 1.
+  final num unitFactor;
 
   /// The discount the user typed on the line, canonical, or "".
   final String manualFormula;
@@ -437,7 +442,12 @@ final class _PromoEval {
     if (composed != null) {
       final parsed = parseDiscountFormula(composed);
       if (parsed is DiscountFormulaParsed) {
-        net = applyDiscountFormula(parsed.formula, gross, st.line.quantity).net;
+        final factor = st.line.unitFactor > 0 ? st.line.unitFactor : 1;
+        net = applyDiscountFormula(
+          parsed.formula,
+          gross,
+          st.line.quantity * factor,
+        ).net;
       }
     }
     if (!taxInclusive && st.line.taxRate > 0) net *= 1 + st.line.taxRate / 100;

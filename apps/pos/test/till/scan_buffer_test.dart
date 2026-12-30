@@ -5,105 +5,287 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos/till/scan_buffer.dart';
-
-// Written new: a scanner could be read through the search field's `Enter`, which needs the field
-// focused. A scanner is a keyboard that types fast and finishes with Enter, so on a tablet the
-// window can tell it from a person without a field: by how fast it types. The 50 ms gap is a
-// guess from common practice, not a measurement (`plan/ui/findings.md` V5).
-
-/// Types [text] one character at a time, [gap] apart, starting at [from]. Returns the time
-/// after the last character.
-Duration typeAll(ScanBuffer buffer, String text, Duration from, Duration gap) {
-  var at = from;
-  for (final char in text.split('')) {
-    buffer.character(char, at);
-    at += gap;
-  }
-  return at;
-}
 
 const fast = Duration(milliseconds: 8);
 const slow = Duration(milliseconds: 250);
 
+/// A keyboard on a clock a test moves.
+class Keys {
+  Keys(this.async) {
+    keys = ScanKeys(onRead: reads.add, now: () => async.elapsed);
+  }
+
+  final FakeAsync async;
+  late final ScanKeys keys;
+  final reads = <ScanRead>[];
+
+  List<String> get codes => [for (final read in reads) read.code];
+
+  bool char(
+    String char, {
+    ScanFocus focus = ScanFocus.till,
+    bool repeat = false,
+  }) => keys.character(char, at: async.elapsed, focus: focus, repeat: repeat);
+
+  /// Types [text], [gap] after each character. Answers whether every key was taken.
+  bool type(
+    String text, {
+    Duration gap = fast,
+    ScanFocus focus = ScanFocus.till,
+  }) {
+    var taken = true;
+    for (final c in text.split('')) {
+      taken = char(c, focus: focus) && taken;
+      async.elapse(gap);
+    }
+    return taken;
+  }
+
+  bool end({ScanFocus focus = ScanFocus.till, bool repeat = false}) =>
+      keys.ending(ScanEnding.enter, focus: focus, repeat: repeat);
+}
+
+void withKeys(void Function(Keys keys, FakeAsync async) body) =>
+    fakeAsync((async) => body(Keys(async), async));
+
 void main() {
-  group('what a scanner does', () {
-    test('types fast and finishes with Enter, and that is a code', () {
-      final buffer = ScanBuffer();
+  group('outside a text field', () {
+    test('a code ends with Enter, and none of its keys reach a button', () {
+      withKeys((keys, _) {
+        expect(keys.type('8991234567890'), isTrue);
+        expect(keys.end(), isTrue);
 
-      final end = typeAll(buffer, '8991234567890', Duration.zero, fast);
-
-      expect(buffer.enter(end), '8991234567890');
+        expect(keys.reads, [
+          (code: '8991234567890', ending: ScanEnding.enter, inField: false),
+        ]);
+      });
     });
 
-    test('two scans in a row are two codes', () {
-      final buffer = ScanBuffer();
+    test('or with Tab', () {
+      withKeys((keys, _) {
+        keys.type('899123');
+        expect(keys.keys.ending(ScanEnding.tab, focus: ScanFocus.till), isTrue);
 
-      var at = typeAll(buffer, '111111', Duration.zero, fast);
-      expect(buffer.enter(at), '111111');
-      at = typeAll(buffer, '222222', at + fast, fast);
-      expect(buffer.enter(at), '222222');
+        expect(keys.reads.single.ending, ScanEnding.tab);
+      });
     });
 
-    test('a code that is not finished by Enter is not one', () {
-      final buffer = ScanBuffer();
+    test('or with 100 ms of silence, for a scanner that sends no ending', () {
+      withKeys((keys, async) {
+        keys.type('899123', gap: Duration.zero);
+        async.elapse(const Duration(milliseconds: 99));
+        expect(keys.reads, isEmpty);
+        async.elapse(const Duration(milliseconds: 1));
 
-      final end = typeAll(buffer, '8991234567890', Duration.zero, fast);
+        expect(keys.reads, [
+          (code: '899123', ending: ScanEnding.none, inField: false),
+        ]);
+      });
+    });
 
-      // The person came back and pressed Enter a second later: that is a person.
-      expect(buffer.enter(end + const Duration(seconds: 1)), isNull);
+    test('two scans right after each other are two codes', () {
+      withKeys((keys, _) {
+        keys
+          ..type('111111')
+          ..end()
+          ..type('222222')
+          ..end();
+
+        expect(keys.codes, ['111111', '222222']);
+      });
+    });
+
+    test('a code of three characters counts, a shorter one does not', () {
+      withKeys((keys, _) {
+        keys
+          ..type('12')
+          ..end()
+          ..type('A-1')
+          ..end();
+
+        expect(keys.codes, ['A-1']);
+      });
+    });
+
+    test('someone typing slowly scans nothing', () {
+      withKeys((keys, _) {
+        keys
+          ..type('899123', gap: slow)
+          ..end();
+
+        expect(keys.reads, isEmpty);
+      });
+    });
+
+    test('Enter with nothing typed is left to the focused button', () {
+      withKeys((keys, _) => expect(keys.end(), isFalse));
+    });
+
+    test('a first space or question mark is not the start of a code', () {
+      withKeys((keys, _) {
+        expect(keys.char(' '), isFalse);
+        expect(keys.char('?'), isFalse);
+        keys
+          ..type('AB 12')
+          ..end();
+
+        expect(keys.codes, ['AB 12']);
+      });
+    });
+
+    test('a held key adds nothing', () {
+      withKeys((keys, _) {
+        keys.type('899');
+        expect(keys.char('9', repeat: true), isTrue);
+        keys.end();
+
+        expect(keys.codes, ['899']);
+      });
     });
   });
 
-  group('what a person does', () {
-    test('typing at a human pace is never a code', () {
-      final buffer = ScanBuffer();
+  group('an ending that comes late', () {
+    test('within 300 ms presses nothing', () {
+      withKeys((keys, async) {
+        keys
+          ..type('899123')
+          ..end();
+        async.elapse(const Duration(milliseconds: 299));
+        expect(keys.end(), isTrue);
 
-      final end = typeAll(buffer, '8991234567890', Duration.zero, slow);
-
-      expect(buffer.enter(end), isNull);
+        expect(keys.codes, ['899123']);
+      });
     });
 
-    test('a slow hand before a fast burst does not join the code', () {
-      final buffer = ScanBuffer();
-      buffer.character('a', Duration.zero);
+    test('after that it is somebody pressing Enter', () {
+      withKeys((keys, async) {
+        keys
+          ..type('899123')
+          ..end();
+        async.elapse(const Duration(milliseconds: 300));
 
-      final end = typeAll(buffer, '123456', slow, fast);
-
-      expect(buffer.enter(end), '123456');
+        expect(keys.end(), isFalse);
+      });
     });
 
-    test('Enter with nothing typed is nothing', () {
-      expect(ScanBuffer().enter(Duration.zero), isNull);
+    // The code may have opened a dialog by then, whose button has focus.
+    test('presses nothing in a dialog either', () {
+      withKeys((keys, _) {
+        keys
+          ..type('899123')
+          ..end();
+
+        expect(keys.end(focus: ScanFocus.elsewhere), isTrue);
+      });
     });
 
-    test('a few quick keystrokes are not a code', () {
-      final buffer = ScanBuffer();
+    test('but there a typed character makes the next Enter a real one', () {
+      withKeys((keys, _) {
+        keys
+          ..type('899123')
+          ..end();
+        expect(keys.char('5', focus: ScanFocus.elsewhere), isFalse);
 
-      final end = typeAll(buffer, '12', Duration.zero, fast);
-
-      // Too short to be a barcode: someone typing quickly and pressing Enter.
-      expect(buffer.enter(end), isNull);
+        expect(keys.end(focus: ScanFocus.elsewhere), isFalse);
+      });
     });
   });
 
-  group('starting over', () {
-    test('Enter empties the buffer, so it cannot be read twice', () {
-      final buffer = ScanBuffer();
-      final end = typeAll(buffer, '123456', Duration.zero, fast);
-      buffer.enter(end);
+  test('keys typed elsewhere are neither taken nor read', () {
+    withKeys((keys, async) {
+      expect(keys.type('899123', focus: ScanFocus.elsewhere), isFalse);
+      expect(keys.end(focus: ScanFocus.elsewhere), isFalse);
+      async.elapse(const Duration(seconds: 1));
 
-      expect(buffer.enter(end + fast), isNull);
+      expect(keys.reads, isEmpty);
+    });
+  });
+
+  group('inside the search field', () {
+    test('the pace of a scanner is a scan, and its Enter submits nothing', () {
+      withKeys((keys, _) {
+        // The characters stay the field's: only their pace tells.
+        expect(keys.type('899123', focus: ScanFocus.field), isFalse);
+        expect(keys.end(focus: ScanFocus.field), isTrue);
+
+        expect(keys.reads, [
+          (code: '899123', ending: ScanEnding.enter, inField: true),
+        ]);
+      });
     });
 
-    test('can be emptied on purpose', () {
-      final buffer = ScanBuffer();
-      final end = typeAll(buffer, '123456', Duration.zero, fast);
+    test('and so is one without an ending', () {
+      withKeys((keys, async) {
+        keys.type('899123', focus: ScanFocus.field, gap: Duration.zero);
+        async.elapse(const Duration(milliseconds: 100));
 
-      buffer.clear();
+        expect(keys.codes, ['899123']);
+      });
+    });
 
-      expect(buffer.enter(end), isNull);
+    test('a person typing keeps the Enter', () {
+      withKeys((keys, _) {
+        keys.type('899123', focus: ScanFocus.field, gap: slow);
+
+        expect(keys.end(focus: ScanFocus.field), isFalse);
+        expect(keys.reads, isEmpty);
+      });
+    });
+
+    test('a quick hand is still a person at 60 ms a key', () {
+      withKeys((keys, _) {
+        keys.type(
+          '899123',
+          focus: ScanFocus.field,
+          gap: const Duration(milliseconds: 60),
+        );
+
+        expect(keys.end(focus: ScanFocus.field), isFalse);
+        expect(keys.reads, isEmpty);
+      });
+    });
+
+    test('five characters are too few to tell', () {
+      withKeys((keys, _) {
+        keys.type('89912', focus: ScanFocus.field);
+
+        expect(keys.end(focus: ScanFocus.field), isFalse);
+      });
+    });
+
+    test('text typed before the scan is not part of the code', () {
+      withKeys((keys, async) {
+        keys.type('ko', focus: ScanFocus.field, gap: slow);
+        async.elapse(const Duration(seconds: 1));
+        keys
+          ..type('899123', focus: ScanFocus.field)
+          ..end(focus: ScanFocus.field);
+
+        expect(keys.codes, ['899123']);
+      });
+    });
+
+    test('a key that edits the text starts over', () {
+      withKeys((keys, _) {
+        keys.type('899', focus: ScanFocus.field);
+        keys.keys.other(focus: ScanFocus.field);
+        keys.type('123', focus: ScanFocus.field);
+
+        expect(keys.end(focus: ScanFocus.field), isFalse);
+      });
+    });
+  });
+
+  test('a screen that is gone reads nothing more', () {
+    withKeys((keys, async) {
+      keys.type('899123', gap: Duration.zero);
+      keys.keys.dispose();
+      async.elapse(const Duration(seconds: 1));
+
+      expect(keys.reads, isEmpty);
     });
   });
 }

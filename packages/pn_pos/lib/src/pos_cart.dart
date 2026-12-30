@@ -195,6 +195,13 @@ abstract class CartLine with _$CartLine {
     required Product product,
     required num qty,
 
+    /// The unit [qty] and [unitPrice] are in. Null is the product's own, as on every line stored
+    /// before a product had other units.
+    String? unitId,
+
+    /// How many own units one [unitId] holds. Null takes it from the product's units.
+    num? unitFactor,
+
     /// Canonical tiered formula. On a line with promotions or a starting discount it is composed
     /// from them and the cashier's step (promotions, starting discount, cashier) and never edited
     /// directly. A line without either keeps the old fields below and no formula.
@@ -205,7 +212,8 @@ abstract class CartLine with _$CartLine {
     num? discountPercent,
     num? discountAmount,
 
-    /// The price per unit from the synced adjustments; null while customer pricing is off.
+    /// The price per unit of the line from the synced adjustments; null while customer pricing is
+    /// off.
     num? unitPrice,
     PriceSource? priceSource,
     LineInitialDiscount? initialDiscount,
@@ -316,12 +324,25 @@ int _sequence = 0;
 String newLineId() =>
     'line_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}_${++_sequence}';
 
-/// Adds a product to the cart, bumping the existing row instead of stacking a duplicate.
+/// Adds one [unit] of a product to the cart (its own unit when left out), bumping the existing row
+/// instead of stacking a duplicate. Each unit, and each content of a unit, is a line of its own.
 ///
 /// Returns a new list; the list it was given is left untouched. The source's React state
 /// relied on that, and the port keeps it — a mutating version would make every caller's
 /// change tracking depend on aliasing.
-List<CartLine> addToCart(List<CartLine> lines, Product product) {
+List<CartLine> addToCart(
+  List<CartLine> lines,
+  Product product, [
+  CartUnit? unit,
+]) {
+  final sold = cartUnitFields(product, unit);
+  final added = CartLine(
+    id: newLineId(),
+    product: product,
+    qty: 1,
+    unitId: sold.unitId,
+    unitFactor: sold.unitFactor,
+  );
   // A tap only ever lands on a line that carries no note. A noted line is a specific
   // order ("tidak pedas"); folding a plain tap into it would hand the kitchen the wrong
   // dish. The same goes for a line with its own salesperson: a plain tap belongs to the
@@ -333,6 +354,7 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
       .where(
         (l) =>
             l.product.id == product.id &&
+            sameLineUnit(l, added) &&
             l.charge == null &&
             !isAddonLine(l) &&
             (l.menuChoices ?? const []).isEmpty &&
@@ -341,9 +363,7 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
             (l.salesId == null || l.salesId!.isEmpty),
       )
       .firstOrNull;
-  if (existing == null) {
-    return [...lines, CartLine(id: newLineId(), product: product, qty: 1)];
-  }
+  if (existing == null) return [...lines, added];
   return [
     for (final line in lines)
       if (line.id == existing.id) line.copyWith(qty: line.qty + 1) else line,
@@ -366,7 +386,8 @@ List<CartLine> addToCart(List<CartLine> lines, Product product) {
 /// an IMEI is how a phone leaves the cart). A production lot only names units, so a BATCH line
 /// that goes down gives up units from its last lot first, and never ends with more lot units than
 /// units. A bundle's components follow the bundles: fewer bundles keep only the numbers that
-/// still fit.
+/// still fit. Numbers count the product's own unit, so a box line keeps as many boxes as its IMEIs
+/// need.
 ///
 /// The add-ons of a menu follow it; an add-on has no quantity of its own to set.
 List<CartLine> setLineQty(List<CartLine> lines, String lineId, num qty) {
@@ -390,9 +411,12 @@ CartLine _withQty(CartLine line, num qty) {
   final serials = line.serials;
   if (serials == null || serials.isEmpty) return line.copyWith(qty: qty);
   if (line.product.serialTracking == SerialTracking.unique) {
-    return line.copyWith(qty: max(qty, serials.length));
+    return line.copyWith(
+      qty: max(qty, unitsHolding(serials.length, lineUnit(line).factor)),
+    );
   }
-  return line.copyWith(qty: qty, serials: trimSerials(serials, qty));
+  final next = line.copyWith(qty: qty);
+  return next.copyWith(serials: trimSerials(serials, lineBaseQty(next)));
 }
 
 /// The lots that still fit [qty] units, taken away from the last one back.
@@ -415,7 +439,8 @@ List<CartSerial> trimSerials(List<CartSerial> serials, num qty) {
 /// an IMEI is a unit: one removed takes its unit with it (the quantity stepper is off for such a
 /// line, so this is how a phone leaves the cart), and the line goes with its last unit. The line
 /// never has fewer units than IMEIs. A BATCH line keeps its quantity, and so does a line charged by
-/// a worker, whose units are not the numbers' to change. Neither input is changed.
+/// a worker, whose units are not the numbers' to change, and a line in another unit: an IMEI is one
+/// of the phones in a box, not the box. Neither input is changed.
 List<CartLine> setLineSerials(
   List<CartLine> lines,
   String lineId,
@@ -428,7 +453,9 @@ List<CartLine> setLineSerials(
       continue;
     }
     var qty = l.qty;
-    if (l.product.serialTracking == SerialTracking.unique && l.charge == null) {
+    if (l.product.serialTracking == SerialTracking.unique &&
+        l.charge == null &&
+        lineUnit(l).isOwn) {
       final kept = {for (final s in serials) serialKey(s.number)};
       final removed = (l.serials ?? const <CartSerial>[])
           .where((s) => !kept.contains(serialKey(s.number)))
@@ -451,32 +478,281 @@ bool hasPricingParts(CartLine line) =>
     line.promotions != null ||
     line.excludesHeaderDiscount != null;
 
+/// A unit to sell a product in: how many of the product's own unit one of it holds, 1 for the own
+/// unit.
+@freezed
+abstract class CartUnit with _$CartUnit {
+  const factory CartUnit({required String unitId, required num factor}) =
+      _CartUnit;
+}
+
+/// The unit of a line, see [lineUnit]. [unit] is null when the product no longer has it.
+typedef LineUnit = ({String unitId, num factor, ProductUnit? unit, bool isOwn});
+
+// The content a line keeps, 0 for none.
+num _keptContent(CartLine line) {
+  final kept = line.unitFactor ?? 0;
+  return kept > 0 ? roundPrice(kept) : 0;
+}
+
+// Only the own unit holds exactly 1 (the server refuses it on any other), so a line that keeps
+// anything else was added before the product's own unit was replaced.
+bool _ownUnitReplaced(Product product, CartLine line) {
+  final kept = _keptContent(line);
+  return (line.unitId ?? '').isNotEmpty &&
+      kept > 0 &&
+      (line.unitId == product.unitId) != (kept == 1);
+}
+
+ProductOtherUnit? _otherUnit(Product product, String unitId) =>
+    product.units?.where((u) => u.unitId == unitId).firstOrNull;
+
+/// The unit of a line, the own unit named too. The content is the one the line was sold with, and
+/// only a line that keeps none reads the product's. A line sold by the box is still that box after
+/// the box became the product's own unit.
+LineUnit lineUnit(CartLine line) {
+  final product = line.product;
+  final unitId = line.unitId ?? '';
+  if (unitId.isEmpty || unitId == product.unitId) {
+    final replaced = _ownUnitReplaced(product, line);
+    return (
+      unitId: product.unitId,
+      factor: replaced ? line.unitFactor! : 1,
+      unit: product.unit,
+      isOwn: !replaced,
+    );
+  }
+  final now = _otherUnit(product, unitId);
+  return (
+    unitId: unitId,
+    factor: _keptContent(line) > 0 ? line.unitFactor! : (now?.quantity ?? 1),
+    unit: now?.unit,
+    isOwn: false,
+  );
+}
+
+/// Whether two lines are sold in the same unit with the same content.
+bool sameLineUnit(CartLine a, CartLine b) {
+  final ua = lineUnit(a);
+  final ub = lineUnit(b);
+  return ua.unitId == ub.unitId &&
+      roundPrice(ua.factor) == roundPrice(ub.factor);
+}
+
+/// The quantity of a line in the product's own unit as the server counts it: what the serial and
+/// production numbers of the line are held to.
+num lineBaseQty(CartLine line) {
+  final unit = lineUnit(line);
+  return unit.isOwn ? line.qty : baseQuantity(line.qty, unit.factor);
+}
+
+/// The unit fields of a line: none for the product's own unit. Another unit is named even with a
+/// content of 1, which only a unit from before the own one was replaced has: dropped, it would sell
+/// the new one.
+({String? unitId, num? unitFactor}) cartUnitFields(
+  Product product,
+  CartUnit? unit,
+) =>
+    unit == null ||
+            unit.unitId.isEmpty ||
+            unit.unitId == product.unitId ||
+            !(unit.factor > 0)
+        ? (unitId: null, unitFactor: null)
+        : (unitId: unit.unitId, unitFactor: unit.factor);
+
+/// The fewest units of [factor] that hold [count] numbers; a box is never opened to sell part of
+/// it.
+int unitsHolding(num count, num factor) {
+  final units = (count / factor).ceil();
+  // The division may land just above a whole number (0.3 / 0.1).
+  return units > 1 && baseQuantity(units - 1, factor) >= count
+      ? units - 1
+      : units;
+}
+
+/// Sells a line in another unit. The quantity stays, and so does the cashier's discount; the price
+/// is worked out again. A line with IMEIs goes up to hold them all, and production numbers over the
+/// new quantity go from the last one back. The line is not joined with one that is now the same. An
+/// add-on and a line charged by a worker keep their unit, and a bundle only ever takes the
+/// product's own.
+List<CartLine> setLineUnit(
+  List<CartLine> lines,
+  String lineId,
+  CartUnit unit,
+) =>
+    followMenus([
+      for (final l in lines)
+        if (l.id != lineId || isAddonLine(l) || l.charge != null)
+          l
+        else
+          _withUnit(l, unit),
+    ]);
+
+CartLine _withUnit(CartLine line, CartUnit unit) {
+  final sold = cartUnitFields(line.product, unit);
+  final next = line.copyWith(
+    unitId: sold.unitId,
+    unitFactor: sold.unitFactor,
+    unitPrice: null,
+    priceSource: null,
+  );
+  if (sameLineUnit(line, next)) return line;
+  final isBundle =
+      line.bundleComponents != null || line.product.type == ProductType.bundle;
+  if (isBundle && !lineUnit(next).isOwn) return line;
+  final serials = line.serials;
+  if (serials == null || serials.isEmpty) return next;
+  // The numbers counted an own unit that is no more: held to the new one they would multiply the
+  // sale.
+  if (_ownUnitReplaced(line.product, line)) {
+    return next.copyWith(serials: const []);
+  }
+  if (line.product.serialTracking == SerialTracking.unique) {
+    final holding = unitsHolding(serials.length, lineUnit(next).factor);
+    return next.copyWith(qty: max(line.qty, holding));
+  }
+  return next.copyWith(serials: trimSerials(serials, lineBaseQty(next)));
+}
+
+/// A unit a product is sold in. [sellPrice] null: the price follows the own unit's times the
+/// content ([factor]).
+typedef UnitForSale = ({
+  String unitId,
+  String name,
+  num factor,
+  num? sellPrice,
+});
+
+/// The units a product is sold in, its own first. A bundle is sold in its own unit only.
+List<UnitForSale> unitsForSale(Product product) {
+  final own = (
+    unitId: product.unitId,
+    name: product.unit?.name ?? '',
+    factor: 1,
+    sellPrice: product.sellPrice,
+  );
+  if (product.type == ProductType.bundle) return [own];
+  // `List.sort` is not stable while the source's `Array.sort` is, so an equal sort falls back to the
+  // place in the list.
+  final others = [...(product.units ?? const <ProductOtherUnit>[]).indexed]
+    ..sort((a, b) {
+      final bySort = a.$2.sort.compareTo(b.$2.sort);
+      return bySort != 0 ? bySort : a.$1 - b.$1;
+    });
+  return [
+    own,
+    for (final (_, u) in others)
+      (
+        unitId: u.unitId,
+        name: u.unit?.name ?? '',
+        factor: u.quantity,
+        sellPrice: u.sellPrice,
+      ),
+  ];
+}
+
+/// What changed about the unit of a line since it was added.
+@freezed
+sealed class StaleLineUnit with _$StaleLineUnit {
+  /// The unit holds [factor] own units now.
+  const factory StaleLineUnit.content(num factor) = StaleContent;
+
+  /// The product is no longer sold in it.
+  const factory StaleLineUnit.removed() = StaleRemoved;
+}
+
+/// What changed about the unit of a line since it was added; null for nothing.
+StaleLineUnit? staleLineUnit(CartLine line) {
+  final unit = lineUnit(line);
+  if (unit.isOwn) return null;
+  if (unit.unitId == line.product.unitId) return const StaleLineUnit.content(1);
+  final now = _otherUnit(line.product, unit.unitId);
+  if (now == null) return const StaleLineUnit.removed();
+  return roundPrice(now.quantity) == roundPrice(unit.factor)
+      ? null
+      : StaleLineUnit.content(now.quantity);
+}
+
+/// The lines with the units their products have now; the content a line was sold with stays
+/// ([staleLineUnit]). When the product's own unit was replaced, every line names the unit it was
+/// sold in, and the selling price comes along: it is the price of the own unit.
+List<CartLine> refreshLineUnits(List<CartLine> lines, List<Product> products) {
+  final byId = {for (final p in products) p.id: p};
+  return [
+    for (final l in lines)
+      if (byId[l.product.id] case final now?) _withUnitsOf(l, now) else l,
+  ];
+}
+
+CartLine _withUnitsOf(CartLine line, Product now) {
+  final product = line.product.copyWith(
+    unitId: now.unitId,
+    unit: now.unit,
+    units: now.units,
+  );
+  if (line.product.unitId.isEmpty || line.product.unitId == now.unitId) {
+    return line.copyWith(product: product);
+  }
+  final sold = lineUnit(line);
+  return line.copyWith(
+    unitId: sold.unitId,
+    unitFactor: sold.factor,
+    product: product.copyWith(sellPrice: now.sellPrice),
+  );
+}
+
+/// The unit of a line as pricing reads it: '' prices from the own unit, its rows and its selling
+/// price times [factor] (1 for the own unit). [sellPrice] is the price the product sets for the
+/// unit, null for none.
+typedef PricedUnit = ({String unitId, num factor, num? sellPrice});
+
+/// The unit of a line, the same as the server reads it. A line that keeps another content than the
+/// unit has now, or whose unit the product no longer has, is priced from the own unit: the unit's
+/// selling price and adjustments are for its content of now. A line from before the own unit was
+/// replaced is priced by what its unit is now, since the price of the own unit is for the new one.
+///
+/// Read from [product], which is the line's own except when a price is asked for another one.
+PricedUnit pricedUnit(Product product, CartLine line) {
+  final unitId = line.unitId ?? '';
+  if (unitId.isEmpty || unitId == product.unitId) {
+    return (unitId: '', factor: 1, sellPrice: null);
+  }
+  final kept = _keptContent(line);
+  final unit = _otherUnit(product, unitId);
+  if (unit != null &&
+      (kept == 0 ||
+          kept == roundPrice(unit.quantity) ||
+          _ownUnitReplaced(product, line))) {
+    return (
+      unitId: unit.unitId,
+      factor: unit.quantity,
+      sellPrice: unit.sellPrice,
+    );
+  }
+  return (
+    unitId: '',
+    factor: kept > 0 ? line.unitFactor! : 1,
+    sellPrice: null,
+  );
+}
+
+/// The quantity of a line in the product's own unit, what an amount per unit ("@500") counts.
+num lineOwnUnits(CartLine line) =>
+    line.qty * pricedUnit(line.product, line).factor;
+
 /// The price a line is sold at: an add-on's special price (0 included), else the one the synced
-/// adjustments resolved, else the product's own.
-num linePrice(CartLine line) =>
-    line.addon?.fixedPrice ?? line.unitPrice ?? line.product.sellPrice ?? 0;
+/// adjustments resolved, else the product's own for the unit of the line.
+num linePrice(CartLine line) {
+  final set = line.addon?.fixedPrice ?? line.unitPrice;
+  if (set != null) return set;
+  final unit = pricedUnit(line.product, line);
+  return unit.sellPrice ?? unitPrice(line.product.sellPrice ?? 0, unit.factor);
+}
 
 /// Takes a row out, with its add-ons. An add-on does not go on its own: it is changed with its
 /// menu's picks (`replaceMenuSelection`).
 List<CartLine> removeLine(List<CartLine> lines, String lineId) =>
     lines.where((l) => _menuId(l) != lineId).toList();
-
-/// Finds a product by an exact sku or barcode match.
-///
-/// A scanner sends the whole code and nothing else, so a partial match would ring up the
-/// wrong product; the trim and the case fold are there because guns append whitespace and
-/// some are configured to upper case.
-Product? findProductByCode(List<Product> products, String code) {
-  final needle = code.trim().toLowerCase();
-  if (needle.isEmpty) return null;
-  return products
-      .where(
-          (p) => _matchesCode(p.sku, needle) || _matchesCode(p.barcode, needle))
-      .firstOrNull;
-}
-
-bool _matchesCode(String? value, String needle) =>
-    (value ?? '').trim().toLowerCase() == needle;
 
 /// A discount the cashier typed on a cart row: a percentage or a flat amount.
 ///

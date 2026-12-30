@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_types/src/pos_serial.dart';
@@ -81,6 +82,8 @@ Future<Result> open(
   List<TakenSerial> taken = const [],
   List<CartLine> others = const [],
   Future<List<POSSerialNumber>> Function(String)? lookup,
+  CartLine? sold,
+  double textScale = 1,
 }) async {
   await tester.useSize(size);
   final result = Result();
@@ -100,6 +103,7 @@ Future<Result> open(
                   numbers: numbers,
                   lookup: lookup,
                   today: today,
+                  sold: sold,
                 );
                 result.closed = true;
               },
@@ -108,6 +112,7 @@ Future<Result> open(
           ),
         ),
       ),
+      textScale: textScale,
     ),
   );
   await tester.tap(key('open'));
@@ -125,6 +130,75 @@ String counter(WidgetTester tester) =>
     tester.widget<Text>(key('serial-counter')).data!;
 
 void main() {
+  group('a line sold in another unit', () {
+    CartLine boxes(String box, String base) => CartLine(
+      id: 'l1',
+      product: phone().copyWith(
+        unit: ProductUnit(id: 'unit_1', name: base),
+        units: [
+          ProductOtherUnit(
+            unitId: 'u_box',
+            quantity: 40,
+            unit: ProductUnit(id: 'u_box', name: box),
+          ),
+        ],
+      ),
+      qty: 2,
+      unitId: 'u_box',
+      unitFactor: 40,
+    );
+
+    for (final (name, size) in const [
+      ('phone', Size(360, 800)),
+      ('tablet portrait', Size(800, 1280)),
+      ('tablet landscape', Size(1280, 800)),
+    ]) {
+      testWidgets('says what it comes to in the own unit: $name', (
+        tester,
+      ) async {
+        final sold = boxes('Dus', 'Bungkus');
+        await open(
+          tester,
+          size: size,
+          line: serialView([sold]).single,
+          sold: sold,
+        );
+
+        expect(find.text('2 Dus = 80 Bungkus'), findsOneWidget);
+        expect(counter(tester), 'Terisi 0 dari 80');
+      });
+
+      testWidgets('fits long unit names in large text: $name', (tester) async {
+        final sold = boxes(
+          'Kardus Besar Isi Campuran',
+          'Bungkus Plastik Kecil',
+        );
+        await open(
+          tester,
+          size: size,
+          line: serialView([sold]).single,
+          sold: sold,
+          textScale: 1.3,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(key('serial-unit'), findsOneWidget);
+      });
+    }
+
+    testWidgets('in its own unit says nothing of it', (tester) async {
+      final own = phoneLine();
+      await open(
+        tester,
+        size: const Size(1280, 800),
+        line: serialView([own]).single,
+        sold: own,
+      );
+
+      expect(key('serial-unit'), findsNothing);
+    });
+  });
+
   group('where it opens', () {
     testWidgets('a dialog of a fixed width on a wide window', (tester) async {
       await open(tester, size: const Size(1280, 800), line: phoneLine());

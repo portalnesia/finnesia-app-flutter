@@ -32,6 +32,7 @@ class CartMathLine {
   const CartMathLine({
     required this.quantity,
     required this.price,
+    this.unitFactor,
     this.discountFormula,
     this.discountPercent,
     this.discountAmount,
@@ -41,6 +42,10 @@ class CartMathLine {
 
   final num quantity;
   final num price;
+
+  /// How many of the product's own units one unit of the line holds, what an amount per unit
+  /// ("@500") counts. Null or 0 is 1.
+  final num? unitFactor;
 
   /// Canonical tiered formula ("2+#500"). When set, [discountPercent] and [discountAmount]
   /// are ignored.
@@ -82,6 +87,7 @@ num calcLineTotal(CartMathLine line) => calcLineAmounts(line).lineTotal;
   final gross = line.quantity * line.price;
   final percent = line.discountPercent;
   final formula = line.discountFormula;
+  final factor = line.unitFactor ?? 0;
   // A tiered formula replaces the old fields (`discount_formula.lineDiscount`, the
   // server's rule). Without one, TypeScript's `lineDiscount` takes the percentage only when it is
   // above zero (so 0, NaN and a negative value fall through to the amount), and a percentage
@@ -89,7 +95,7 @@ num calcLineTotal(CartMathLine line) => calcLineAmounts(line).lineTotal;
   final num lineDiscount = formula != null && formula.trim().isNotEmpty
       ? discount_formula.lineDiscount(
           gross: gross,
-          units: line.quantity,
+          units: line.quantity * (factor > 0 ? factor : 1),
           discountFormula: formula,
         )
       : percent != null && percent > 0
@@ -152,17 +158,20 @@ bool isTenderSufficient(num tendered, num grandTotal) => tendered >= grandTotal;
 CartMathLine toCartMathLine(
   CartLine line, {
   POSPreferences? preferences,
-}) =>
-    CartMathLine(
-      quantity: line.qty,
-      price: linePrice(line),
-      discountFormula: line.discountFormula,
-      discountPercent: line.discountPercent,
-      discountAmount: line.discountAmount,
-      taxRate: preferences?.taxEnabled == true ? line.product.tax?.rate : null,
-      isTaxInclusive: preferences?.taxEnabled == true &&
-          preferences?.priceIncludesTax == true,
-    );
+}) {
+  final factor = pricedUnit(line.product, line).factor;
+  return CartMathLine(
+    quantity: line.qty,
+    price: linePrice(line),
+    unitFactor: factor == 1 ? null : factor,
+    discountFormula: line.discountFormula,
+    discountPercent: line.discountPercent,
+    discountAmount: line.discountAmount,
+    taxRate: preferences?.taxEnabled == true ? line.product.tax?.rate : null,
+    isTaxInclusive: preferences?.taxEnabled == true &&
+        preferences?.priceIncludesTax == true,
+  );
+}
 
 CartTotals totalsOfLines(
   List<CartLine> lines, {

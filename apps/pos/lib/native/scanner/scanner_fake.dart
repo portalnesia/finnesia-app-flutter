@@ -18,21 +18,24 @@ class FakeScanner implements ScannerPort {
   bool isAvailable = true;
 
   final _failure = ValueNotifier<ScannerFailure?>(null);
-  void Function(String code)? _onCode;
+  void Function(List<String> codes)? _onCodes;
+
+  /// What the last view was asked to look for.
+  Set<ScanFormat> formats = const {};
 
   /// How many camera views were put on screen: a view that never opened is a scan button that
   /// did nothing.
   int viewsBuilt = 0;
 
   /// Whether a view is on screen now. Closing the view is what turns the real camera off.
-  bool get isShowing => _onCode != null;
+  bool get isShowing => _onCodes != null;
 
-  /// The camera "reads" [code]. Throws when no view is showing, so a test cannot scan into the
-  /// void and still pass.
+  /// One camera frame with [code] in it. Throws when no view is showing, so a test cannot scan into
+  /// the void and still pass.
   void read(String code) {
-    final onCode = _onCode;
-    if (onCode == null) throw StateError('no camera view is showing');
-    onCode(code);
+    final onCodes = _onCodes;
+    if (onCodes == null) throw StateError('no camera view is showing');
+    onCodes([code]);
   }
 
   /// The camera "cannot start": the view swaps to the caller's failure content.
@@ -40,14 +43,16 @@ class FakeScanner implements ScannerPort {
 
   @override
   Widget buildView({
-    required void Function(String code) onCode,
+    required Set<ScanFormat> formats,
+    required void Function(List<String> codes) onCodes,
     required Widget Function(BuildContext context, ScannerFailure failure)
     failureBuilder,
   }) {
     viewsBuilt++;
+    this.formats = formats;
     return _FakeView(
       scanner: this,
-      onCode: onCode,
+      onCodes: onCodes,
       failureBuilder: failureBuilder,
     );
   }
@@ -56,12 +61,12 @@ class FakeScanner implements ScannerPort {
 class _FakeView extends StatefulWidget {
   const _FakeView({
     required this.scanner,
-    required this.onCode,
+    required this.onCodes,
     required this.failureBuilder,
   });
 
   final FakeScanner scanner;
-  final void Function(String code) onCode;
+  final void Function(List<String> codes) onCodes;
   final Widget Function(BuildContext context, ScannerFailure failure)
   failureBuilder;
 
@@ -73,12 +78,12 @@ class _FakeViewState extends State<_FakeView> {
   @override
   void initState() {
     super.initState();
-    widget.scanner._onCode = widget.onCode;
+    widget.scanner._onCodes = widget.onCodes;
   }
 
   @override
   void dispose() {
-    widget.scanner._onCode = null;
+    widget.scanner._onCodes = null;
     super.dispose();
   }
 

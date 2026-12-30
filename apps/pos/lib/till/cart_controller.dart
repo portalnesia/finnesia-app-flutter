@@ -26,6 +26,7 @@ import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_pos/src/pos_visit_charge.dart';
+import 'package:pn_pos/src/pos_visit_charge.dart' as pos_visit_charge;
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/pos_promotion.dart';
@@ -713,11 +714,16 @@ class CartController extends ChangeNotifier {
       ? product
       : product.copyWith(variantGroup: null, variants: null);
 
-  /// Rings [product] up. A bundle gets [bundleComponents] (its numbered components, from the
-  /// serial sync) on a line that has none yet.
-  void add(Product product, {List<BundleSerialComponent>? bundleComponents}) {
+  /// Rings [product] up, one [unit] of it (null is its own unit): each unit is a line of its own. A
+  /// bundle gets [bundleComponents] (its numbered components, from the serial sync) on a line that
+  /// has none yet.
+  void add(
+    Product product, {
+    CartUnit? unit,
+    List<BundleSerialComponent>? bundleComponents,
+  }) {
     final before = _entered;
-    var next = addToCart(before, _ownProduct(product));
+    var next = addToCart(before, _ownProduct(product), unit);
     if (bundleComponents != null) {
       next = attachBundleComponents(next, product.id, bundleComponents);
     }
@@ -728,13 +734,14 @@ class CartController extends ChangeNotifier {
 
   /// Rings up [qty] of the menu [product] with its [selection] from the options panel
   /// (`addMenuToCart`), and answers the id of the line it landed on: a new one, or the same order
-  /// already there. [serial] is the number that was scanned to ring it up; [bundleComponents] as in
-  /// [add].
+  /// already there. [serial] is the number that was scanned to ring it up; [unit] and
+  /// [bundleComponents] as in [add].
   String addMenu(
     Product product,
     MenuSelection selection, {
     num qty = 1,
     String? note,
+    CartUnit? unit,
     CartSerial? serial,
     List<BundleSerialComponent>? bundleComponents,
   }) {
@@ -746,6 +753,7 @@ class CartController extends ChangeNotifier {
       selection,
       qty,
       note: note,
+      unit: unit,
     );
     // Always there: `addMenuToCart` adds a menu line or raises the quantity of one.
     final menu = menuLines(next).firstWhere((line) => line.qty != had[line.id]);
@@ -832,6 +840,55 @@ class CartController extends ChangeNotifier {
     _changed();
   }
 
+  /// Sells the line [lineId] in another [unit] (`setLineUnit`): its quantity stays, its price follows
+  /// the unit, and production numbers fill in for what it holds now.
+  void setUnit(String lineId, CartUnit unit) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    final before = _entered;
+    _entered = _filled(before, setLineUnit(before, lineId, unit));
+    _changed();
+  }
+
+  /// Bills the worker's charge on [lineId] by what its unit holds now (`takeChargeContent`), once
+  /// the content was changed after the charge was made.
+  void takeChargeContent(String lineId) {
+    if (!_entered.any((line) => line.id == lineId)) return;
+    final before = _entered;
+    _entered = _filled(
+      before,
+      pos_visit_charge.takeChargeContent(before, lineId),
+    );
+    _changed();
+  }
+
+  /// Gives the lines the units their products have now ([products], read again after the back office
+  /// changed one). A line keeps the content it was sold with, so `staleLineUnit` tells what changed;
+  /// nothing the cashier entered is touched.
+  void refreshUnits(List<Product> products) {
+    if (products.isEmpty) return;
+    _entered = refreshLineUnits(_entered, products);
+    if (_removed case (:final lines, :final menusBefore)) {
+      _removed = (
+        lines: refreshLineUnits(lines, products),
+        menusBefore: menusBefore,
+      );
+    }
+    _changed();
+  }
+
+  /// The price of one [unit] of [line] for this customer, channel and quantity: what the cart would
+  /// charge if the line were put in it. Changes nothing.
+  num priceOf(CartLine line, CartUnit unit) {
+    final priced = priceCart(
+      setLineUnit(_entered, line.id, unit),
+      date: _isoDate(_now()),
+      pricing: _cartPricing,
+      customer: _customer,
+      salesChannelId: salesChannelId,
+    );
+    return linePrice(priced.where((l) => l.id == line.id).firstOrNull ?? line);
+  }
+
   void setLineNote(String lineId, String? note) {
     if (!_entered.any((line) => line.id == lineId)) return;
     _entered = pos_cart.setLineNote(_entered, lineId, note);
@@ -881,7 +938,8 @@ class CartController extends ChangeNotifier {
     final menus = menuLines(before);
     final [menu, ...addons] = removed.lines;
 
-    // Only a line that carries the same note and the same picks: either one makes it a specific
+    // Only a line in the same unit, or a box would come back as one more piece. And only one that
+    // carries the same note and the same picks: either one makes it a specific
     // order, and folding it into another would hand the kitchen the wrong dish. A visit charge is a
     // line of its own, so it neither joins nor is joined.
     final picks = menuConfigKey(menu, addons);
@@ -892,6 +950,7 @@ class CartController extends ChangeNotifier {
               line.charge == null &&
               menu.charge == null &&
               line.product.id == menu.product.id &&
+              sameLineUnit(line, menu) &&
               line.note == menu.note &&
               menuConfigKey(line, held[line.id] ?? const []) == picks,
         )

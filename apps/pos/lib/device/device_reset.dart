@@ -16,6 +16,7 @@ import 'package:pn_types/src/api/http_method.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
 import 'package:pn_types/src/native/public_http_port.dart';
+import 'package:pos/native/catalog/catalog_store.dart';
 import 'package:pos/native/menu_options/menu_options_cache.dart';
 import 'package:pos/session/session_holder.dart';
 
@@ -50,6 +51,9 @@ typedef DeviceResetDeps = ({
 
   /// Null when the app runs without the add-on groups cache.
   MenuOptionsCacheStore? menuOptionsCache,
+
+  /// Null when the app keeps no copy of the catalogue.
+  CatalogStore? catalogStore,
   AnalyticsPort analytics,
 });
 
@@ -194,4 +198,6 @@ Future<void> _unpair(DeviceResetDeps deps) async {
   await deps.tillCache?.clearAll();
   // And the add-on groups of its menus.
   await deps.menuOptionsCache?.clearAll();
+  // And every product it sells.
+  await deps.catalogStore?.clearAll();
 }

@@ -43,17 +43,51 @@ List<CartLine> visitChargeLines(
 }) =>
     [
       for (final l in lines)
-        CartLine(
-          id: newLineId(),
-          product: l.product,
-          // The worker's as it is: half an hour of work is 0.5, not one.
-          qty: l.quantity,
-          note: normalizeNote(l.note),
-          salesId: salesOn ? orAbsent(l.sales?.id) : null,
-          salesName: salesOn ? orAbsent(l.sales?.name) : null,
-          charge: CartCharge(id: l.chargeId, itemId: itemId),
-        ),
+        if (cartUnitFields(
+          l.product,
+          CartUnit(unitId: l.unitId ?? '', factor: l.unitFactor ?? 0),
+        )
+            case final sold)
+          CartLine(
+            id: newLineId(),
+            product: l.product,
+            // The worker's as it is: half an hour of work is 0.5, not one.
+            qty: l.quantity,
+            unitId: sold.unitId,
+            unitFactor: sold.unitFactor,
+            note: normalizeNote(l.note),
+            salesId: salesOn ? orAbsent(l.sales?.id) : null,
+            salesName: salesOn ? orAbsent(l.sales?.name) : null,
+            charge: CartCharge(id: l.chargeId, itemId: itemId),
+          ),
     ];
+
+/// Sells a charged line with the content its unit has now. The unit and the quantity are the
+/// worker's and stay, so numbers over the new content go from the last one back.
+List<CartLine> takeChargeContent(List<CartLine> lines, String lineId) =>
+    followMenus([
+      for (final l in lines)
+        if (l.id == lineId && l.charge != null) _withContentOfNow(l) else l,
+    ]);
+
+CartLine _withContentOfNow(CartLine line) {
+  final stale = staleLineUnit(line);
+  if (stale is! StaleContent) return line;
+  final sold = cartUnitFields(
+    line.product,
+    CartUnit(unitId: lineUnit(line).unitId, factor: stale.factor),
+  );
+  final next = line.copyWith(
+    unitId: sold.unitId,
+    unitFactor: sold.unitFactor,
+    unitPrice: null,
+    priceSource: null,
+  );
+  final serials = next.serials;
+  return serials == null
+      ? next
+      : next.copyWith(serials: trimSerials(serials, lineBaseQty(next)));
+}
 
 /// Whether the quantity, the note, the add-ons and the removal of a line are closed to this
 /// cashier.
@@ -144,8 +178,8 @@ BillableVisitLines billableVisitLines(
 
 /// The same visit picked again: its charges as the worker has them now ([fresh], from
 /// [visitChargeLines]). A charge already on the cart keeps its line, with its discount, its add-ons
-/// and the numbers that still fit; a new one goes last; one that is gone leaves. Other lines are
-/// untouched.
+/// and the numbers that still fit, and drops its price when the unit is another one; a new one goes
+/// last; one that is gone leaves. Other lines are untouched.
 List<CartLine> refreshVisitCharges(
   List<CartLine> lines,
   String itemId,
@@ -166,16 +200,24 @@ List<CartLine> refreshVisitCharges(
         !kept.add(charge.id)) {
       continue;
     }
+    final next = line.copyWith(
+      product: now.product,
+      qty: now.qty,
+      unitId: now.unitId,
+      unitFactor: now.unitFactor,
+      note: now.note,
+      salesId: now.salesId,
+      salesName: now.salesName,
+      componentSerials: trimComponentSerials(line, now.qty),
+    );
+    final sameUnit = sameLineUnit(line, next);
     final serials = line.serials;
     out.add(
-      line.copyWith(
-        product: now.product,
-        qty: now.qty,
-        note: now.note,
-        salesId: now.salesId,
-        salesName: now.salesName,
-        serials: serials == null ? null : trimSerials(serials, now.qty),
-        componentSerials: trimComponentSerials(line, now.qty),
+      next.copyWith(
+        unitPrice: sameUnit ? next.unitPrice : null,
+        priceSource: sameUnit ? next.priceSource : null,
+        serials:
+            serials == null ? null : trimSerials(serials, lineBaseQty(next)),
       ),
     );
   }
