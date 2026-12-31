@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -96,6 +97,13 @@ PrinterFailure failureFromBleError(
     _ => otherwise,
   };
 }
+
+/// Whether a failed write ran out of time. The printer may have the bytes all the same, so they
+/// must not be sent again.
+bool isWriteTimeout(Object error) =>
+    error is TimeoutException ||
+    (error is UniversalBleException &&
+        error.code == UniversalBleErrorCode.operationTimeout);
 
 /// Where to write, and how.
 typedef WriteTarget = ({

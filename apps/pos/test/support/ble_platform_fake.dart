@@ -109,11 +109,23 @@ class FakeBlePlatform extends UniversalBlePlatform {
   /// Makes the write with this number (1 = the first attempt) fail.
   int? failAtWrite;
 
+  /// Makes the write with this number and every one after it fail.
+  int? writeFailsFrom;
+
   /// What a failing write throws.
   Object writeFailure = StateError('write failed');
 
   /// While set, every write waits for it before finishing — a write that is still running.
   Completer<void>? holdWrites;
+
+  /// Whether a failing write also takes the link down, unreported: the printer was switched off
+  /// and the tablet only finds out by writing to it.
+  bool dropsLinkOnFailedWrite = false;
+
+  /// When set, closing a link that is already down is reported again this much later, on top of
+  /// the report `UniversalBle.disconnect` makes itself. Android posts its report after answering
+  /// the call, so it can arrive while the next connect is waiting for one.
+  Duration? lateDownReport;
 
   /// The printer goes out of range or off: the link drops without the app asking.
   void dropConnection(String deviceId) {
@@ -197,6 +209,11 @@ class FakeBlePlatform extends UniversalBlePlatform {
   Future<void> disconnect(String deviceId) async {
     calls.add('disconnect($deviceId)');
     if (disconnectError != null) throw disconnectError!;
+    final late = lateDownReport;
+    if (late != null && !connected.contains(deviceId)) {
+      Timer(late, () => updateConnection(deviceId, false));
+      return;
+    }
     // `UniversalBle.disconnect` waits for this event; without it a test waits out the
     // plugin's 60-second timeout.
     connected.remove(deviceId);
@@ -238,7 +255,12 @@ class FakeBlePlatform extends UniversalBlePlatform {
     writeAttempts++;
     final hold = holdWrites;
     if (hold != null) await hold.future;
-    if (failAtWrite == writeAttempts) throw writeFailure;
+    final failsFrom = writeFailsFrom;
+    if (failAtWrite == writeAttempts ||
+        (failsFrom != null && writeAttempts >= failsFrom)) {
+      if (dropsLinkOnFailedWrite) connected.remove(deviceId);
+      throw writeFailure;
+    }
     writes.add((
       service: service,
       characteristic: characteristic,

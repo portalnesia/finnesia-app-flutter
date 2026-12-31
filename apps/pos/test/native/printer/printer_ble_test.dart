@@ -850,27 +850,186 @@ void main() {
         );
       });
 
-      // The plugin reports a dropped printer through the connection stream; a failed write is
-      // not by itself proof the link is gone, so the link is kept and the next print tries it.
-      test('keeps the link', () async {
+      // A write that failed leaves the link in doubt, and Android may refuse every later write on
+      // it. Kept, it would fail each print until the app is closed.
+      test('closes the link, so the next print opens a new one', () async {
         await printer.connect('AA');
-        ble.failAtWrite = 1;
-        await expectLater(printer.write(bytesOf(10)), throwsA(anything));
+        ble.failAtWrite = 3;
+        await expectLater(
+          printer.write(bytesOf(1000)),
+          throwsPrinter(PrinterFailure.printFailed),
+        );
+        expect(ble.calls, contains('disconnect(AA)'));
+        ble.writes.clear();
 
         await printer.connect('AA');
+        await printer.write(bytesOf(10));
+
+        expect(connects(), 2);
+        expect(sent(), bytesOf(10));
+      });
+
+      test('does not try again on a link opened for this print', () async {
+        await printer.connect('AA');
+        ble.failAtWrite = 1;
+
+        await expectLater(
+          printer.write(bytesOf(100)),
+          throwsPrinter(PrinterFailure.printFailed),
+        );
+
+        expect(ble.writeAttempts, 1);
+        expect(connects(), 1);
+      });
+    });
+
+    // The printer was switched off and on between two prints and nothing said so. The first chunk
+    // is what finds out, and nothing is on paper yet.
+    group('when the first chunk fails on a link kept from before', () {
+      setUp(() async {
+        printer = BlePrinter(reconnectDelay: const Duration(milliseconds: 40));
+        await printer.connect('AA');
+        // What every print does first: the link it gets back is the one already held.
+        await printer.connect('AA');
+        ble.failAtWrite = 1;
+      });
+
+      test('reconnects once and sends the whole document once', () async {
+        await printer.write(bytesOf(1000));
+
+        expect(connects(), 2);
+        expect(ble.calls, contains('disconnect(AA)'));
+        expect(sent(), bytesOf(1000));
+      });
+
+      test('cuts the document to the MTU of the new link', () async {
+        ble.mtu = 23;
+
+        await printer.write(bytesOf(50));
+
+        expect(sizes(), [20, 20, 10]);
+      });
+
+      // Android reports the old link down after answering the disconnect. Read as the answer to
+      // the new connect, it would fail a printer that is there.
+      test('is not misled by a late report about the old link', () async {
+        ble.dropsLinkOnFailedWrite = true;
+        ble.lateDownReport = const Duration(milliseconds: 5);
+
+        await printer.write(bytesOf(100));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await printer.connect('AA');
+        await printer.write(bytesOf(100));
+
+        expect(connects(), 2);
+        expect(sent(), [...bytesOf(100), ...bytesOf(100)]);
+      });
+
+      test('gives up when the new link fails too', () async {
+        ble.writeFailsFrom = 1;
+
+        await expectLater(
+          printer.write(bytesOf(100)),
+          throwsPrinter(PrinterFailure.printFailed),
+        );
+
+        expect(ble.writeAttempts, 2);
+        expect(connects(), 2);
+      });
+
+      test('says notConnected when the printer does not answer', () async {
+        ble.connectError = PlatformException(
+          code: UniversalBleErrorCode.connectionFailed.index.toString(),
+        );
+
+        await expectLater(
+          printer.write(bytesOf(100)),
+          throwsPrinter(PrinterFailure.notConnected),
+        );
+
+        expect(ble.writes, isEmpty);
+      });
+
+      // No answer is not a refusal: the printer may have the chunk, and sending it again would
+      // print it twice.
+      for (final (name, failure) in [
+        ('the write timed out', TimeoutException('write')),
+        (
+          'the plugin says the write timed out',
+          UniversalBleException(
+            code: UniversalBleErrorCode.operationTimeout,
+            message: 'x',
+          ),
+        ),
+      ]) {
+        test('does not send again when $name', () async {
+          ble.writeFailure = failure;
+
+          await expectLater(
+            printer.write(bytesOf(100)),
+            throwsPrinter(PrinterFailure.printFailed),
+          );
+
+          expect(ble.writeAttempts, 1);
+          expect(connects(), 1);
+          expect(ble.calls, contains('disconnect(AA)'));
+        });
+      }
+
+      test('does not send again when a later chunk fails', () async {
+        ble.failAtWrite = 2;
+
+        await expectLater(
+          printer.write(bytesOf(1000)),
+          throwsPrinter(PrinterFailure.printFailed),
+        );
+
+        expect(ble.writeAttempts, 2);
+        expect(connects(), 1);
+      });
+
+      // Forgetting the printer closes the link under the write; that must not bring it back.
+      test('does not go back to a printer that was let go meanwhile', () async {
+        final hold = Completer<void>();
+        ble.holdWrites = hold;
+        final print = expectLater(
+          printer.write(bytesOf(100)),
+          throwsPrinter(PrinterFailure.printFailed),
+        );
+        await settle();
+
+        await printer.disconnect();
+        hold.complete();
+        await print;
 
         expect(connects(), 1);
       });
 
-      test('lets the next write through', () async {
-        await printer.connect('AA');
-        ble.failAtWrite = 1;
-        await expectLater(printer.write(bytesOf(10)), throwsA(anything));
+      test(
+        'a print asked for meanwhile is refused and opens no link of its own',
+        () async {
+          final first = printer.write(bytesOf(1000));
+          // Long enough for the old link to be gone, short enough for the new one not to be up.
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
-        await printer.write(bytesOf(10));
+          await expectLater(
+            printer.connect('AA').then((_) => printer.write(bytesOf(50))),
+            throwsPrinter(PrinterFailure.printFailed),
+          );
+          await first;
 
-        expect(ble.writes, hasLength(1));
-      });
+          expect(connects(), 2);
+          expect(sent(), bytesOf(1000));
+        },
+      );
+    });
+
+    // Two print buttons on two screens: the second connect used to close the link the first was
+    // still opening.
+    test('two prints that start together share one link', () async {
+      await Future.wait([printer.connect('AA'), printer.connect('AA')]);
+
+      expect(connects(), 1);
     });
 
     // A double tap must not print the receipt twice, and two documents must not interleave
@@ -892,6 +1051,8 @@ void main() {
           hold.complete();
           await first;
 
+          // The refusal left the running print and its link alone.
+          expect(ble.calls, isNot(contains('disconnect(AA)')));
           expect(ble.writes, hasLength(1));
           ble.holdWrites = null;
           await printer.write(bytesOf(50));

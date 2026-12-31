@@ -671,9 +671,6 @@ class L10nId extends L10n {
   String get printerTestPrintSent => 'Halaman tes terkirim ke printer.';
 
   @override
-  String get printerTestPrintFailed => 'Gagal mengirim halaman tes ke printer.';
-
-  @override
   String get printerWindowsQueueFormattingNote =>
       'Lebar kertas dan pemotongan diatur oleh driver printer Windows.';
 
@@ -837,10 +834,11 @@ class L10nId extends L10n {
 
   @override
   String get printerNotConnected =>
-      'Printer belum tersambung. Nyalakan printer lalu coba lagi.';
+      'Tidak bisa tersambung ke printer. Pastikan printer menyala, dekat dengan tablet, dan tidak sedang tersambung ke perangkat lain, lalu coba lagi.';
 
   @override
-  String get printerPrintFailed => 'Gagal mengirim ke printer.';
+  String get printerPrintFailed =>
+      'Cetakan gagal terkirim utuh ke printer. Cek baterai printer, lalu matikan dan nyalakan lagi sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.';
 
   @override
   String get printerPrintSuccess => 'Laporan terkirim ke printer';

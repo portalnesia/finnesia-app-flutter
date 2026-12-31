@@ -14,6 +14,12 @@ import 'package:universal_ble/universal_ble.dart';
 
 /// The BLE printer, over `universal_ble`. The only class that calls the plugin.
 class BlePrinter implements PrinterPort {
+  BlePrinter({this.reconnectDelay = const Duration(milliseconds: 500)});
+
+  /// How long to wait between closing a broken link and opening a new one. The plugin can report
+  /// the old link down late, and that report would be taken as the answer to the new connect.
+  final Duration reconnectDelay;
+
   /// The names scans showed, by address. The plugin has no way to ask a device for its name,
   /// and `pairPrinter` saves the name `connect` returns.
   final _names = <String, String>{};
@@ -60,14 +66,19 @@ class BlePrinter implements PrinterPort {
   }
 
   @override
-  Future<PrinterDevice> connect(String address) async {
+  Future<PrinterDevice> connect(String address) =>
+      _inTurn(() => _connect(address));
+
+  Future<PrinterDevice> _connect(String address) async {
+    _wanted = address;
     await ensureBluetoothPermission();
     await _ensureBluetoothOn(otherwise: PrinterFailure.notConnected);
 
     // Every print reconnects by address, and Android caps GATT connections at about seven
     // per device, so the printer already held is not connected again.
     final held = _link;
-    if (held != null && held.device.address == address) return held.device;
+    _reused = held != null && held.device.address == address;
+    if (_reused) return held!.device;
 
     // One link at a time, closed before the attempt: a failed connect leaves none, not even
     // the earlier one (the Android plugin does the same).
@@ -88,7 +99,11 @@ class BlePrinter implements PrinterPort {
         address: address,
         name: _names[address] ?? address,
       );
-      _link = (device: device, target: target, chunkSize: chunkSizeFor(mtu));
+      _link = _Link(
+        device: device,
+        target: target,
+        chunkSize: chunkSizeFor(mtu),
+      );
       // The printer can go out of range or off at any time. Without this the held link would
       // be returned as if it were up, and the next print would write into nothing.
       _watch = UniversalBle.connectionStream(address).listen((isUp) {
@@ -110,7 +125,10 @@ class BlePrinter implements PrinterPort {
   }
 
   @override
-  Future<void> disconnect() => _closeLink();
+  Future<void> disconnect() {
+    _wanted = null;
+    return _inTurn(_closeLink);
+  }
 
   /// The link that is up: who it is to, where to write, and how much per write.
   _Link? _link;
@@ -129,21 +147,41 @@ class BlePrinter implements PrinterPort {
 
   @override
   Future<void> write(Uint8List bytes) async {
-    // The Android plugin answers `not_connected`, which the port reports as `printFailed`.
-    final link = _link;
-    if (link == null) throw PrinterException(PrinterFailure.printFailed);
-
     // One document at a time (`write_in_progress` in the source). A double tap must not print
     // the receipt twice, and two documents must not interleave their chunks on the wire; the
     // library would queue the second, so it is refused here instead. Set before the first
     // `await`, so a call that starts while this one runs already sees it.
     if (_writing) throw PrinterException(PrinterFailure.printFailed);
-    _writing = true;
 
+    // The Android plugin answers `not_connected`, which the port reports as `printFailed`.
+    final link = _link;
+    if (link == null) throw PrinterException(PrinterFailure.printFailed);
+
+    _writing = true;
+    try {
+      await _send(bytes, link, mayReconnect: _reused);
+    } finally {
+      _writing = false;
+    }
+  }
+
+  bool _writing = false;
+
+  /// Sends the whole of [bytes] over [link], or throws.
+  ///
+  /// With [mayReconnect], a first chunk the printer never got is sent again over a new link, once:
+  /// a link kept since an earlier print may have died unnoticed, and nothing is on paper yet. Any
+  /// other failure ends the print, because the receipt would come out twice or with a hole in it.
+  Future<void> _send(
+    Uint8List bytes,
+    _Link link, {
+    required bool mayReconnect,
+  }) async {
+    var isFirst = true;
     // Each chunk is awaited before the next goes out: `UniversalBle.write` finishes when the
     // characteristic write completes, which is the only correct moment to send more.
-    try {
-      for (final chunk in splitChunks(bytes, link.chunkSize)) {
+    for (final chunk in splitChunks(bytes, link.chunkSize)) {
+      try {
         await UniversalBle.write(
           link.device.address,
           link.target.service,
@@ -151,21 +189,63 @@ class BlePrinter implements PrinterPort {
           chunk,
           withoutResponse: link.target.withoutResponse,
         );
+      } catch (error) {
+        final again = mayReconnect && isFirst && !isWriteTimeout(error);
+        final next = await _inTurn(() => _replace(link, reconnect: again));
+        if (next == null) throw PrinterException(PrinterFailure.printFailed);
+        return _send(bytes, next, mayReconnect: false);
       }
-    } catch (_) {
-      // Whatever the plugin says, the source turns it into `printFailed`, and the cashier's
-      // move is the same: check the printer and try again. The exception stops the loop, so
-      // no chunk goes out after the one that failed and the receipt has no hole in it.
-      throw PrinterException(PrinterFailure.printFailed);
-    } finally {
-      _writing = false;
+      isFirst = false;
     }
   }
 
-  bool _writing = false;
+  /// Closes [broken], whose write failed: Android can refuse every later write on such a link, so
+  /// keeping it would fail each print until the app is closed. With [reconnect], opens a new one
+  /// to the same printer and returns it.
+  Future<_Link?> _replace(_Link broken, {required bool reconnect}) async {
+    // Another link may be up by now, and that one is not broken.
+    if (identical(_link, broken)) await _closeLink();
+
+    // The printer was forgotten or another one chosen while the write was out.
+    final address = broken.device.address;
+    if (!reconnect || _wanted != address) return null;
+
+    await Future<void>.delayed(reconnectDelay);
+    await _connect(address);
+    return _link;
+  }
+
+  /// The printer last asked for, or `null` after [disconnect].
+  String? _wanted;
+
+  /// Whether the link was already up when the last [connect] asked for it.
+  bool _reused = false;
+
+  Future<void> _turn = Future.value();
+
+  /// Runs [step] once the steps before it are done. Opening and closing links must not overlap:
+  /// a second connect to a printer still being connected to fails, and its cleanup would close
+  /// the link the first one is opening.
+  Future<T> _inTurn<T>(Future<T> Function() step) {
+    final result = _turn.then((_) => step());
+    _turn = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 }
 
-typedef _Link = ({PrinterDevice device, WriteTarget target, int chunkSize});
+/// A class and not a record: [BlePrinter] asks whether the link that broke is still the one held,
+/// and `identical` on records promises nothing.
+class _Link {
+  const _Link({
+    required this.device,
+    required this.target,
+    required this.chunkSize,
+  });
+
+  final PrinterDevice device;
+  final WriteTarget target;
+  final int chunkSize;
+}
 
 Future<void> _disconnect(String address) async {
   try {

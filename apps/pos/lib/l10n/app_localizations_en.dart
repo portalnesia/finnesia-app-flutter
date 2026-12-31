@@ -676,10 +676,6 @@ class L10nEn extends L10n {
   String get printerTestPrintSent => 'Test page sent to the printer.';
 
   @override
-  String get printerTestPrintFailed =>
-      'Could not send the test page to the printer.';
-
-  @override
   String get printerWindowsQueueFormattingNote =>
       'Paper width and cutting are controlled by the Windows printer driver.';
 
@@ -843,10 +839,11 @@ class L10nEn extends L10n {
 
   @override
   String get printerNotConnected =>
-      'No printer connected. Turn the printer on and try again.';
+      'Could not connect to the printer. Make sure it is on, near the tablet, and not connected to another device, then try again.';
 
   @override
-  String get printerPrintFailed => 'Could not send the report to the printer.';
+  String get printerPrintFailed =>
+      'The print did not reach the printer in full. Check the printer’s battery, then turn it off and on before printing again. If it keeps failing and \"Print the logo\" is on, try turning it off.';
 
   @override
   String get printerPrintSuccess => 'Report sent to the printer';

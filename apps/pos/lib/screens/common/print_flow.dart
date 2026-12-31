@@ -91,13 +91,14 @@ Future<void> runPrint(
   } on PrintQueueException catch (error) {
     message = printerQueueFailureText(l10n, error.reason);
   } on PrinterException catch (error) {
-    message = printerFailureText(
-      l10n,
-      error.reason,
-      fallback: error.reason == PrinterFailure.notConnected
-          ? l10n.printerNotConnected
-          : l10n.printerPrintFailed,
-    );
+    if (context.mounted) {
+      showTopNotice(
+        context,
+        message: printFailureText(l10n, error.reason),
+        duration: printFailureDuration,
+      );
+    }
+    return;
   } on StoreException {
     message = l10n.menuPrinterUnreadable;
   } on ApiError {

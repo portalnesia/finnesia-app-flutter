@@ -34,6 +34,7 @@ import 'package:pos/screens/queue/pending_sales_screen.dart';
 import 'package:pos/session/session_holder.dart';
 
 import '../../support/boot_rig.dart';
+import '../../support/print_failures.dart';
 
 // S14. Run inside the real `PosApp`, so the gate that decides a signed-in device belongs at the
 // till — and therefore that this screen is reachable at all — is the one under test too.
@@ -486,6 +487,25 @@ void main() {
       },
       variant: windows,
     );
+
+    testWidgets('the test page says why it did not come out', (tester) async {
+      final printer = FakePrinter();
+      await pumpMenu(
+        tester,
+        savedPrinter: const PrinterDevice(address: 'AA:BB', name: 'Dapur'),
+        printer: printer,
+      );
+
+      for (final MapEntry(key: (op, reason), :value)
+          in printFailureSentences.entries) {
+        printer.failNext(op, PrinterException(reason));
+        await tester.ensureVisible(find.text('Cetak halaman tes'));
+        await tester.tap(find.text('Cetak halaman tes'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining(value), findsOneWidget, reason: '$reason');
+      }
+    });
 
     testWidgets(
       'the test page ends with the saved tear margin as bare line feeds',
