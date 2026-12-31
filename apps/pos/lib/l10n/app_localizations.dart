@@ -1180,12 +1180,6 @@ abstract class L10n {
   /// **'Halaman tes terkirim ke printer.'**
   String get printerTestPrintSent;
 
-  /// No description provided for @printerTestPrintFailed.
-  ///
-  /// In id, this message translates to:
-  /// **'Gagal mengirim halaman tes ke printer.'**
-  String get printerTestPrintFailed;
-
   /// No description provided for @printerWindowsQueueFormattingNote.
   ///
   /// In id, this message translates to:
@@ -1471,13 +1465,13 @@ abstract class L10n {
   /// No description provided for @printerNotConnected.
   ///
   /// In id, this message translates to:
-  /// **'Printer belum tersambung. Nyalakan printer lalu coba lagi.'**
+  /// **'Tidak bisa tersambung ke printer. Pastikan printer menyala, dekat dengan tablet, dan tidak sedang tersambung ke perangkat lain, lalu coba lagi.'**
   String get printerNotConnected;
 
   /// No description provided for @printerPrintFailed.
   ///
   /// In id, this message translates to:
-  /// **'Gagal mengirim ke printer.'**
+  /// **'Cetakan gagal terkirim utuh ke printer. Cek baterai printer, lalu matikan dan nyalakan lagi sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.'**
   String get printerPrintFailed;
 
   /// No description provided for @printerPrintSuccess.

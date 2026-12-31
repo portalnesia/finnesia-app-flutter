@@ -25,3 +25,19 @@ String printerFailureText(
   PrinterFailure.unsupported => l10n.printerUnsupported,
   _ => fallback,
 };
+
+/// The sentence for a print that did not come out, whatever was being printed.
+///
+/// A printer that cannot be reached and one that stopped halfway need different advice. Pairing
+/// words these two itself, for what was being tried there ([printerFailureText]).
+String printFailureText(L10n l10n, PrinterFailure reason) => printerFailureText(
+  l10n,
+  reason,
+  fallback: reason == PrinterFailure.notConnected
+      ? l10n.printerNotConnected
+      : l10n.printerPrintFailed,
+);
+
+/// How long that sentence stays up: it says what to do at the printer, which takes longer to read
+/// than the usual notice.
+const printFailureDuration = Duration(seconds: 10);

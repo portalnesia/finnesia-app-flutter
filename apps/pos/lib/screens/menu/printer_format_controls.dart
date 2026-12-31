@@ -134,11 +134,8 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
       if (mounted) {
         showTopNotice(
           context,
-          message: printerFailureText(
-            l10n,
-            error.reason,
-            fallback: l10n.printerTestPrintFailed,
-          ),
+          message: printFailureText(l10n, error.reason),
+          duration: printFailureDuration,
         );
       }
     } on PrintQueueException catch (error) {

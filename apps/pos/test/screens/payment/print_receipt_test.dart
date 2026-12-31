@@ -26,6 +26,7 @@ import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/payment/done_screen.dart';
 
 import '../../support/boot_rig.dart';
+import '../../support/print_failures.dart';
 import '../../support/routed_http.dart';
 
 // D2: the receipt, from the screen that says the sale went through. What is on paper is
@@ -814,6 +815,20 @@ void main() {
       expect(newSales, 1);
     });
 
+    testWidgets('a printer that cannot be reached and one that stops halfway '
+        'read differently', (tester) async {
+      final (:rig, :http) = await pumpDone(tester);
+
+      for (final MapEntry(key: (op, reason), :value)
+          in printFailureSentences.entries) {
+        rig.printer.failNext(op, PrinterException(reason));
+        await tester.tap(printButton);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining(value), findsOneWidget, reason: '$reason');
+      }
+    });
+
     testWidgets('with no printer paired it offers one, and prints once it is', (
       tester,
     ) async {
@@ -860,7 +875,8 @@ void main() {
       parent: Category(id: 'c1', name: 'Minuman'),
     );
 
-    testWidgets('a recorded sale prints its category ticket', (tester) async {
+    testWidgets('a recorded sale prints its category ticket, and says why when '
+        'it cannot', (tester) async {
       final json = saleJson();
       final invoice = json['invoice']! as Map<String, Object?>;
       final item = (invoice['items']! as List).single as Map<String, Object?>;
@@ -875,6 +891,14 @@ void main() {
         },
       };
       final setup = await pumpDone(tester, completed: POSSale.fromJson(json));
+
+      for (final MapEntry(key: (op, reason), :value)
+          in printFailureSentences.entries) {
+        setup.rig.printer.failNext(op, PrinterException(reason));
+        await tester.tap(find.text('Cetak Minuman'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining(value), findsOneWidget, reason: '$reason');
+      }
 
       await tester.tap(find.text('Cetak Minuman'));
       await tester.pumpAndSettle();

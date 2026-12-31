@@ -18,6 +18,7 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/printer/printer_service.dart';
 
 import '../../support/boot_rig.dart';
+import '../../support/print_failures.dart';
 import '../../support/routed_http.dart';
 import 'shift_screen_test.dart'
     show
@@ -137,10 +138,7 @@ void main() {
             'Bluetooth tablet sedang mati',
         (PrinterOp.connect, PrinterFailure.permissionDenied):
             'Akses Bluetooth ditolak',
-        (PrinterOp.connect, PrinterFailure.notConnected):
-            'Printer belum tersambung',
-        (PrinterOp.write, PrinterFailure.printFailed):
-            'Gagal mengirim ke printer.',
+        ...printFailureSentences,
       };
       final (:rig, :http) = await pumpReport(tester);
 

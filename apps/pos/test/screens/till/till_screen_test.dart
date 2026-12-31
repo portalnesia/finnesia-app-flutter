@@ -22,7 +22,6 @@ import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_types/src/api/transport.dart';
-import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/native/realtime_socket_fake.dart';
 import 'package:pn_types/src/product.dart' as model;
@@ -40,7 +39,6 @@ import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/native/sound/sound_fake.dart';
 import 'package:pos/native/sound/sound_port.dart';
 import 'package:pos/printer/print_receipt.dart' show saveOutletName;
-import 'package:pos/printer/printer_failure_text.dart';
 import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/menu/printer_pairing_sheet.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
@@ -52,6 +50,7 @@ import 'package:pos/screens/payment/payment_screen.dart';
 import 'package:pos/till/cart_parking.dart';
 
 import '../../support/boot_rig.dart';
+import '../../support/print_failures.dart';
 import '../../support/routed_http.dart';
 
 // S5. Run inside the real `PosApp`, so the boot, the theme and the language are the ones the
@@ -635,26 +634,17 @@ void main() {
         final http = RoutedHttp();
         catalog(http);
         final rig = printerRig();
-        rig.printer.failNext(
-          PrinterOp.write,
-          PrinterException(PrinterFailure.printFailed),
-        );
         await pumpTill(tester, http, rig: rig);
         await tapProduct(tester, 'Kopi');
 
-        await printBill(tester);
+        for (final MapEntry(key: (op, reason), :value)
+            in printFailureSentences.entries) {
+          rig.printer.failNext(op, PrinterException(reason));
+          await printBill(tester);
 
-        expect(
-          find.text(
-            printerFailureText(
-              l10n,
-              PrinterFailure.printFailed,
-              fallback: l10n.printerPrintFailed,
-            ),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text(l10n.billSent), findsNothing);
+          expect(find.textContaining(value), findsOneWidget, reason: '$reason');
+          expect(find.text(l10n.billSent), findsNothing);
+        }
       });
 
       testWidgets('without a printer it asks for one first, as the receipt '
