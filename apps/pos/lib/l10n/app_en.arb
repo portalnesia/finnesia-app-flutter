@@ -603,6 +603,7 @@
   "posNewSale": "New Sale",
   "posReceiptNumber": "Sale No.",
   "posReceiptTemporary": "NOT SENT",
+  "posReceiptTemporaryCode": "NOT SENT - Code {code}",
   "posQueuedRef": "Code",
   "posOfflineNotSaved": "Not sent to the server yet. The sale is saved on this tablet and will be sent automatically once there is a connection.",
   "posCheckoutStorageFailed": "The sale could not be saved on this tablet. Nothing has been recorded — do not hand over the goods. Try again.",
@@ -616,6 +617,7 @@
   "queueDiscard": "Discard",
   "queueDiscardTitle": "Discard this sale?",
   "queueDiscardDesc": "The goods have already left the shop. Discarding it without sending leaves the drawer short of what was actually received.",
+  "queueOpenDetail": "View details",
   "menuQueueTitle": "Pending sales",
   "menuQueueCount": "{count, plural, one{{count} waiting to send} other{{count} waiting to send}}",
   "@menuQueueCount": {
@@ -1219,6 +1221,7 @@
   "noSalesPerson": "No salesperson",
   "salesPersonSearch": "Search salespeople",
   "salesPersonEmpty": "No matching salesperson",
+  "salesPersonOffline": "The salesperson list can't be loaded because you're offline. Connect to the internet, then try again.",
   "detailSales": "Salesperson: {name}",
   "@detailSales": {
     "placeholders": {

@@ -14,6 +14,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
 import 'package:pos/screens/common/busy_guard.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/till/quick_create.dart';
 import 'package:pos/till/quick_product_controller.dart';
@@ -193,12 +194,14 @@ class _QuickProductSheetState extends State<QuickProductSheet> {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      height: PnTouch.primary,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: PnTouch.primary,
+                      ),
                       child: FilledButton(
                         key: const Key('quick-product-save'),
                         onPressed: saving ? null : _save,
-                        child: Text(
+                        child: ButtonText(
                           saving ? l10n.commonSaving : l10n.quickProductSave,
                         ),
                       ),

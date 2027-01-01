@@ -48,6 +48,7 @@ import 'package:pos/pairing/pairing.dart';
 import 'package:pos/queue/queue_sync.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
+import 'package:pos/printer/receipt_layouts.dart';
 import 'package:pos/printer/receipt_logo.dart';
 import 'package:pos/realtime/realtime_feed.dart';
 import 'package:pos/session/profile.dart';
@@ -284,14 +285,25 @@ class AppServices extends ChangeNotifier {
   late final receiptLogo = ReceiptLogoKeeper(
     client: client,
     cache: tillCacheStore,
-    place: () {
-      final current = session.current;
-      if (current == null || current.companyId.isEmpty) return null;
-      return (companyId: current.companyId, outletId: current.outletId);
-    },
+    place: _receiptPlace,
     store: store,
     now: loginDeps.now,
   );
+
+  /// What the company adds to and hides on its receipts, from the settings the till read last.
+  late final receiptLayouts = ReceiptLayoutKeeper(
+    client: client,
+    cache: tillCacheStore,
+    place: _receiptPlace,
+    store: store,
+    now: loginDeps.now,
+  );
+
+  ReceiptLogoPlace? _receiptPlace() {
+    final current = session.current;
+    if (current == null || current.companyId.isEmpty) return null;
+    return (companyId: current.companyId, outletId: current.outletId);
+  }
 
   /// When the till's data is read again: the refresh button, and the return to the front
   /// ([onForeground]). The till screen attaches the work while it is open.

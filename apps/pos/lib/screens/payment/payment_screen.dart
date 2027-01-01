@@ -52,6 +52,7 @@ class PaymentScreen extends StatefulWidget {
     this.transactionPromotions = const [],
     this.discountOverrides = const [],
     this.detail = TransactionDetail.empty,
+    this.soldToName,
     this.transactionDate,
     this.outletName,
     this.cashierName,
@@ -60,6 +61,7 @@ class PaymentScreen extends StatefulWidget {
     this.serials = false,
     this.methods,
     this.salesChannelId = '',
+    this.salesChannelName,
     this.salesId,
     this.salesCommission = false,
     this.removedChargeIds = const [],
@@ -74,6 +76,9 @@ class PaymentScreen extends StatefulWidget {
   /// is off or the sync carries no channels: no channel is sent and the server books the outlet's
   /// default.
   final String salesChannelId;
+
+  /// Its name, for the temporary receipt.
+  final String? salesChannelName;
 
   /// The bill's salesperson (`TransactionDetail.salesId`). When null, [detail]'s
   /// sales is used, so a caller that already passes the detail needs no second
@@ -113,6 +118,10 @@ class PaymentScreen extends StatefulWidget {
   /// Who the sale is for, and what the floor or the kitchen needs to know about it. Settled
   /// before this screen is opened (S8), and only carried through here.
   final TransactionDetail detail;
+
+  /// The customer's name on the receipt of a sale that is queued: the one on [detail], else the
+  /// company's default customer, whom the server books a sale without one to.
+  final String? soldToName;
 
   /// Null when the company runs without shifts; the server then owns the shift.
   final String? shiftId;
@@ -370,11 +379,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
             discountPercent: bill.percent,
             outletName: widget.outletName,
             cashierName: widget.cashierName,
+            customerName:
+                widget.detail.customerId ==
+                    widget.preferences?.defaultCustomerId
+                ? null
+                : widget.detail.customerName,
+            soldToName: widget.soldToName,
+            salesChannelName: widget.salesChannelName,
             transactionPromotions: widget.transactionPromotions,
             discountOverrides: widget.discountOverrides,
             serials: widget.serials,
             salesChannelId: widget.salesChannelId,
             salesId: widget.salesId ?? widget.detail.salesId,
+            salesName: widget.detail.salesName,
             salesCommission: widget.salesCommission,
             activityItemId: widget.detail.activityItemId,
             removedChargeIds: widget.removedChargeIds,

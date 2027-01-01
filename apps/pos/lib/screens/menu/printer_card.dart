@@ -15,6 +15,7 @@ import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/printer_service.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/menu/printer_format_controls.dart';
 import 'package:pos/screens/menu/printer_pairing_sheet.dart';
 import 'package:pos/screens/menu/windows_printer_queue_sheet.dart';
@@ -259,26 +260,16 @@ class _PrinterCardState extends State<PrinterCard> {
         children: [
           SizedBox(
             width: double.infinity,
-            child: SegmentedButton<PrinterMode>(
-              showSelectedIcon: false,
+            child: ChoiceButtons<PrinterMode>(
               style: const ButtonStyle(
                 minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
               ),
               selected: {mode},
-              segments: [
-                ButtonSegment(
-                  value: PrinterMode.bluetooth,
-                  label: Text(l10n.printerOutputBluetooth),
-                ),
-                ButtonSegment(
-                  value: PrinterMode.usb,
-                  label: Text(l10n.printerOutputUsb),
-                ),
-                ButtonSegment(
-                  value: PrinterMode.lan,
-                  label: Text(l10n.printerOutputLan),
-                ),
-              ],
+              choices: {
+                PrinterMode.bluetooth: l10n.printerOutputBluetooth,
+                PrinterMode.usb: l10n.printerOutputUsb,
+                PrinterMode.lan: l10n.printerOutputLan,
+              },
               onSelectionChanged: (values) {
                 final next = values.first;
                 _useMode(
@@ -314,19 +305,14 @@ class _PrinterCardState extends State<PrinterCard> {
           style: Theme.of(context).textTheme.labelLarge,
         ),
         const SizedBox(height: 8),
-        SegmentedButton<PrinterMode>(
+        ChoiceButtons<PrinterMode>(
+          showSelectedIcon: true,
           emptySelectionAllowed: true,
           selected: state.mode == null ? const {} : {state.mode!},
-          segments: [
-            ButtonSegment(
-              value: PrinterMode.bluetooth,
-              label: Text(l10n.printerOutputBluetooth),
-            ),
-            ButtonSegment(
-              value: PrinterMode.windowsQueue,
-              label: Text(l10n.printerOutputWindowsQueue),
-            ),
-          ],
+          choices: {
+            PrinterMode.bluetooth: l10n.printerOutputBluetooth,
+            PrinterMode.windowsQueue: l10n.printerOutputWindowsQueue,
+          },
           onSelectionChanged: (values) {
             if (values.isNotEmpty) _selectMode(values.first, state);
           },
@@ -403,18 +389,13 @@ class _PrinterCardState extends State<PrinterCard> {
         style: Theme.of(context).textTheme.labelLarge,
       ),
       const SizedBox(height: 8),
-      SegmentedButton<WindowsQueueFormat>(
+      ChoiceButtons<WindowsQueueFormat>(
+        showSelectedIcon: true,
         selected: {format},
-        segments: [
-          ButtonSegment(
-            value: WindowsQueueFormat.escPos,
-            label: Text(l10n.printerWindowsQueueFormatEscPos),
-          ),
-          ButtonSegment(
-            value: WindowsQueueFormat.pdf,
-            label: Text(l10n.printerWindowsQueueFormatPdf),
-          ),
-        ],
+        choices: {
+          WindowsQueueFormat.escPos: l10n.printerWindowsQueueFormatEscPos,
+          WindowsQueueFormat.pdf: l10n.printerWindowsQueueFormatPdf,
+        },
         onSelectionChanged: (values) {
           if (values.first != format) _selectQueueFormat(values.first);
         },
@@ -427,9 +408,11 @@ class _PrinterCardState extends State<PrinterCard> {
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
-      SizedBox(
-        height: PnTouch.min,
-        width: double.infinity,
+      ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: PnTouch.min,
+          minWidth: double.infinity,
+        ),
         child: OutlinedButton(
           onPressed: () async {
             if (queue == null) {
@@ -445,17 +428,19 @@ class _PrinterCardState extends State<PrinterCard> {
               ));
             }
           },
-          child: Text(l10n.printerWindowsQueueChange),
+          child: ButtonText(l10n.printerWindowsQueueChange),
         ),
       ),
       if (queue != null) ...[
         const SizedBox(height: 8),
-        SizedBox(
-          height: PnTouch.min,
-          width: double.infinity,
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: PnTouch.min,
+            minWidth: double.infinity,
+          ),
           child: OutlinedButton(
             onPressed: _forgetWindowsQueue,
-            child: Text(l10n.printerWindowsQueueForget),
+            child: ButtonText(l10n.printerWindowsQueueForget),
           ),
         ),
       ],

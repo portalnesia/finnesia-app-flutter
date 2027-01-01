@@ -15,6 +15,7 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/busy_guard.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/till/customer_attribute_fields.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
@@ -158,15 +159,21 @@ class _Title extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return SizedBox(
-      height: PnTouch.primary,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: PnTouch.primary),
       child: Row(
         children: [
           const SizedBox(width: 16),
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ),
           ),
           IconButton(
@@ -363,33 +370,27 @@ class _NewCustomerState extends State<_NewCustomer> {
                   ),
                   CustomerAttributeFields(form: form.attributes),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: PnTouch.min,
-                          child: OutlinedButton(
-                            onPressed: saving ? null : widget.onCancel,
-                            child: Text(l10n.commonCancel),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: SizedBox(
-                          height: PnTouch.min,
-                          child: FilledButton(
-                            key: const Key('save-customer'),
-                            onPressed: saving ? null : _save,
-                            child: Text(
-                              saving
-                                  ? l10n.commonSaving
-                                  : l10n.quickCustomerSave,
-                            ),
-                          ),
-                        ),
-                      ),
+                  ButtonPair(
+                    labels: [
+                      l10n.commonCancel,
+                      l10n.quickCustomerSave,
+                      l10n.commonSaving,
                     ],
+                    height: PnTouch.min,
+                    first: OutlinedButton(
+                      onPressed: saving ? null : widget.onCancel,
+                      child: ButtonText(l10n.commonCancel),
+                    ),
+                    second: FilledButton(
+                      key: const Key('save-customer'),
+                      onPressed: saving ? null : _save,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, PnTouch.min),
+                      ),
+                      child: ButtonText(
+                        saving ? l10n.commonSaving : l10n.quickCustomerSave,
+                      ),
+                    ),
                   ),
                 ],
               ),

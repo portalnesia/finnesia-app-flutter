@@ -160,7 +160,7 @@ void main() {
       MasterApi.categoriesList,
     ),
     read('master.coa.list', '/api/v1/master/coa', MasterApi.coaList),
-    read(
+    paged(
       'master.contacts.list',
       '/api/v1/master/contacts',
       MasterApi.contactsList,
@@ -906,7 +906,7 @@ void main() {
         query: {'type': 'CUSTOMER', 'q': 'bud', 'page_size': 50},
       );
 
-      expect(contacts.single.name, 'Budi');
+      expect(contacts.items.single.name, 'Budi');
       expect(
         t.transport.requests.single.path,
         '/api/v1/master/contacts?type=CUSTOMER&q=bud&page_size=50',

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/preferences/app_preferences.dart';
+import 'package:pos/screens/common/large_text.dart';
 
 /// The language, as two named choices rather than a globe icon.
 ///
@@ -70,22 +71,12 @@ class ThemePicker extends StatelessWidget {
     final theme = services.theme;
     return ListenableBuilder(
       listenable: theme,
-      builder: (context, _) => SegmentedButton<ThemeMode>(
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(
-            value: ThemeMode.system,
-            label: Text(l10n.commonThemeSystem),
-          ),
-          ButtonSegment(
-            value: ThemeMode.light,
-            label: Text(l10n.commonThemeLight),
-          ),
-          ButtonSegment(
-            value: ThemeMode.dark,
-            label: Text(l10n.commonThemeDark),
-          ),
-        ],
+      builder: (context, _) => ChoiceButtons<ThemeMode>(
+        choices: {
+          ThemeMode.system: l10n.commonThemeSystem,
+          ThemeMode.light: l10n.commonThemeLight,
+          ThemeMode.dark: l10n.commonThemeDark,
+        },
         selected: {theme.value},
         onSelectionChanged: (picked) async {
           final choice = picked.single;

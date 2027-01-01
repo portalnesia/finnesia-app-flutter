@@ -1581,6 +1581,11 @@ class L10nEn extends L10n {
   String get posReceiptTemporary => 'NOT SENT';
 
   @override
+  String posReceiptTemporaryCode(String code) {
+    return 'NOT SENT - Code $code';
+  }
+
+  @override
   String get posQueuedRef => 'Code';
 
   @override
@@ -1622,6 +1627,9 @@ class L10nEn extends L10n {
   @override
   String get queueDiscardDesc =>
       'The goods have already left the shop. Discarding it without sending leaves the drawer short of what was actually received.';
+
+  @override
+  String get queueOpenDetail => 'View details';
 
   @override
   String get menuQueueTitle => 'Pending sales';
@@ -2917,6 +2925,10 @@ class L10nEn extends L10n {
 
   @override
   String get salesPersonEmpty => 'No matching salesperson';
+
+  @override
+  String get salesPersonOffline =>
+      'The salesperson list can\'t be loaded because you\'re offline. Connect to the internet, then try again.';
 
   @override
   String detailSales(String name) {

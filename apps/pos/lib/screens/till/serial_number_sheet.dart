@@ -395,8 +395,8 @@ class _SerialNumberSheetState extends State<SerialNumberSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: SizedBox(
-                  height: PnTouch.primary,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: PnTouch.primary),
                   child: TextField(
                     key: const Key('serial-number-field'),
                     controller: _draft,
@@ -472,8 +472,8 @@ class _SerialNumberSheetState extends State<SerialNumberSheet> {
                   child: Text(l10n.serialPick, style: theme.titleSmall),
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
-                  height: PnTouch.primary,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: PnTouch.primary),
                   child: TextField(
                     key: const Key('serial-search'),
                     controller: _search,
@@ -506,9 +506,15 @@ class _SerialNumberSheetState extends State<SerialNumberSheet> {
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Row(
+            // With large letters the three do not fit in a row: the first goes above the others.
+            child: OverflowBar(
+              alignment: _isBatch
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              overflowSpacing: 8,
               children: [
-                if (_isBatch) ...[
+                if (_isBatch)
                   SizedBox(
                     height: PnTouch.primary,
                     child: OutlinedButton(
@@ -517,26 +523,29 @@ class _SerialNumberSheetState extends State<SerialNumberSheet> {
                       child: Text(l10n.serialAutofill),
                     ),
                   ),
-                ],
-                const Spacer(),
-                SizedBox(
-                  height: PnTouch.primary,
-                  child: TextButton(
-                    key: const Key('serial-cancel'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l10n.serialCancel),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: PnTouch.primary,
-                  child: FilledButton(
-                    key: const Key('serial-save'),
-                    onPressed: _over || emptyLot != null || _busy
-                        ? null
-                        : _save,
-                    child: Text(l10n.serialSave),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: PnTouch.primary,
+                      child: TextButton(
+                        key: const Key('serial-cancel'),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(l10n.serialCancel),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: PnTouch.primary,
+                      child: FilledButton(
+                        key: const Key('serial-save'),
+                        onPressed: _over || emptyLot != null || _busy
+                            ? null
+                            : _save,
+                        child: Text(l10n.serialSave),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -602,9 +611,12 @@ class _SelectedRow extends StatelessWidget {
               ),
             ),
             if (isBatch) ...[
-              SizedBox(
-                width: 96,
-                height: PnTouch.min,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 96,
+                  maxWidth: 96,
+                  minHeight: PnTouch.min,
+                ),
                 child: TextFormField(
                   key: Key('serial-qty-${row.number}'),
                   initialValue: formatSerialCountInput(row.quantity),

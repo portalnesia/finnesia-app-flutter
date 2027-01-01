@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
+import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/l10n/app_localizations.dart';
@@ -62,6 +63,7 @@ class SalesPickerLabels {
     required this.closeLabel,
     required this.retryLabel,
     required this.failedText,
+    required this.offlineText,
   });
 
   final String title;
@@ -72,6 +74,9 @@ class SalesPickerLabels {
   final String closeLabel;
   final String retryLabel;
   final String failedText;
+
+  /// Why there is nobody to pick offline: the list was never read on this tablet.
+  final String offlineText;
 }
 
 SalesPickerLabels salesPickerLabelsOf(
@@ -89,6 +94,7 @@ SalesPickerLabels salesPickerLabelsOf(
   // is what every other failed read uses when it has no wording of its own (the
   // customer picker's does, and says so in its own key).
   failedText: l10n.commonLoadFailed,
+  offlineText: l10n.salesPersonOffline,
 );
 
 /// Picks the salesperson for a sale or a line, in a sheet of its own.
@@ -260,7 +266,9 @@ class _Results extends StatelessWidget {
       ),
       Failed(:final error) => StateView(
         key: const Key('sales-failed'),
-        title: failedReadText(error, labels.failedText),
+        title: error is TransportException
+            ? labels.offlineText
+            : failedReadText(error, labels.failedText),
         actionLabel: labels.retryLabel,
         onAction: () => unawaited(picker.retry()),
       ),

@@ -25,6 +25,9 @@ _PendingSaleReceipt _$PendingSaleReceiptFromJson(Map<String, dynamic> json) =>
           ?.map(
               (e) => SalesInvoicePromotion.fromJson(e as Map<String, dynamic>))
           .toList(),
+      customerName: json['customerName'] as String?,
+      soldToName: json['soldToName'] as String?,
+      salesChannelName: json['salesChannelName'] as String?,
     );
 
 Map<String, dynamic> _$PendingSaleReceiptToJson(_PendingSaleReceipt instance) =>
@@ -41,6 +44,9 @@ Map<String, dynamic> _$PendingSaleReceiptToJson(_PendingSaleReceipt instance) =>
       'items': instance.items.map((e) => e.toJson()).toList(),
       'promotionDiscountAmount': instance.promotionDiscountAmount,
       'promotions': instance.promotions?.map((e) => e.toJson()).toList(),
+      'customerName': instance.customerName,
+      'soldToName': instance.soldToName,
+      'salesChannelName': instance.salesChannelName,
     };
 
 _PendingSale _$PendingSaleFromJson(Map<String, dynamic> json) => _PendingSale(

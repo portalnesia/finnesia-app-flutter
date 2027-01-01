@@ -147,6 +147,7 @@ void main() {
     TargetPlatform platform = TargetPlatform.android,
   }) => printBill(
     bill,
+    outletId: 'out_1',
     printer: printer ?? FakePrinter(),
     printQueue: printQueue ?? FakePrintQueuePort([office]),
     store: store,

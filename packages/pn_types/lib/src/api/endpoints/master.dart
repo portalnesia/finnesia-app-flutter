@@ -23,7 +23,7 @@ abstract final class MasterApi {
     parseList(ChartOfAccount.fromJson),
   );
 
-  static final contactsList = ReadEndpoint<List<Contact>>(
+  static final contactsList = PagedEndpoint<Contact>(
     '/api/v1/master/contacts',
     parseList(Contact.fromJson),
   );

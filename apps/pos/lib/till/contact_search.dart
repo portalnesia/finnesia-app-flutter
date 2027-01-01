@@ -20,14 +20,18 @@ import 'package:pn_types/src/master_data.dart';
 /// falls back, and only when a cache was kept: [cached] null means nothing was kept, so the
 /// failure is thrown for the caller to show. When the fallback answers, `fellBack` carries the
 /// transport error so the caller can still report the page as stale rather than fresh.
-Future<({List<Contact> contacts, TransportException? fellBack})> searchContacts(
+/// `nextCursor` is the server's next page, null when this was the last.
+Future<
+  ({List<Contact> contacts, String? nextCursor, TransportException? fellBack})
+>
+searchContacts(
   ApiClient api, {
   required ContactType type,
   required String query,
   required List<Contact>? cached,
 }) async {
   try {
-    final contacts = await MasterApi.contactsList(
+    final page = await MasterApi.contactsList(
       api,
       query: {
         'type': type.wire,
@@ -36,9 +40,13 @@ Future<({List<Contact> contacts, TransportException? fellBack})> searchContacts(
         if (query.isNotEmpty) 'q': query,
       },
     );
-    return (contacts: contacts, fellBack: null);
+    return (contacts: page.items, nextCursor: page.nextCursor, fellBack: null);
   } on TransportException catch (error) {
     if (cached == null) rethrow;
-    return (contacts: filterCachedContacts(cached, query), fellBack: error);
+    return (
+      contacts: filterCachedContacts(cached, query),
+      nextCursor: null,
+      fellBack: error,
+    );
   }
 }

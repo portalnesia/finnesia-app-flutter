@@ -111,6 +111,7 @@ abstract class SalesInvoiceItemProduct with _$SalesInvoiceItemProduct {
     /// names that unit when the line comes without it.
     @JsonKey(name: 'unit_id', includeIfNull: false) String? unitId,
     @JsonKey(includeIfNull: false) List<ProductOtherUnit>? units,
+    @JsonKey(includeIfNull: false) String? sku,
   }) = _SalesInvoiceItemProduct;
 
   factory SalesInvoiceItemProduct.fromJson(Map<String, dynamic> json) =>
@@ -245,6 +246,10 @@ abstract class SalesInvoiceItem with _$SalesInvoiceItem {
     /// How many of the product's own unit one [unitId] held at the sale.
     @JsonKey(name: 'unit_factor', includeIfNull: false) num? unitFactor,
     @JsonKey(includeIfNull: false) ProductUnit? unit,
+
+    /// The salesperson the line is booked to (Komisi Sales); null while the add-on is off, and on
+    /// a receipt queued by an older build.
+    @JsonKey(includeIfNull: false) NamedRef? sales,
   }) = _SalesInvoiceItem;
 
   factory SalesInvoiceItem.fromJson(Map<String, dynamic> json) =>
@@ -271,6 +276,12 @@ abstract class SalesInvoice with _$SalesInvoice {
 
     /// The transaction promotions (the ones on no line), in their order.
     @JsonKey(includeIfNull: false) List<SalesInvoicePromotion>? promotions,
+
+    /// The salesperson of the whole bill; null while Komisi Sales is off.
+    @JsonKey(includeIfNull: false) NamedRef? sales,
+
+    /// Null when the endpoint did not load it.
+    @JsonKey(includeIfNull: false) NamedRef? customer,
   }) = _SalesInvoice;
 
   factory SalesInvoice.fromJson(Map<String, dynamic> json) =>
@@ -336,6 +347,11 @@ abstract class POSSale with _$POSSale {
     /// Null when there was no link to make, or it was made.
     @JsonKey(name: 'activity_link_warning', includeIfNull: false)
     String? activityLinkWarning,
+    @JsonKey(name: 'branch_id', includeIfNull: false) String? branchId,
+
+    /// Null on the system channel, and when the endpoint did not load it.
+    @JsonKey(name: 'sales_channel', includeIfNull: false)
+    NamedRef? salesChannel,
   }) = _POSSale;
 
   factory POSSale.fromJson(Map<String, dynamic> json) =>
@@ -638,6 +654,7 @@ abstract class POSCheckoutDTO with _$POSCheckoutDTO {
 /// the one flag whose absence would change what the till does.
 @freezed
 abstract class POSPreferences with _$POSPreferences {
+  @JsonSerializable(explicitToJson: true)
   const factory POSPreferences({
     @JsonKey(name: 'require_shift') required bool requireShift,
     @JsonKey(name: 'tax_enabled') @Default(false) bool taxEnabled,
@@ -661,10 +678,125 @@ abstract class POSPreferences with _$POSPreferences {
     /// is for, rather than being shown "no customer" for a sale that has one.
     @JsonKey(name: 'default_customer_id') String? defaultCustomerId,
     @JsonKey(name: 'receipt_footer_text') String? receiptFooterText,
+
+    /// The company's additions to the receipt, by place; empty is the standard receipt.
+    @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)
+    @Default(<POSReceiptLayout>[])
+    List<POSReceiptLayout> receiptLayouts,
   }) = _POSPreferences;
 
   factory POSPreferences.fromJson(Map<String, dynamic> json) =>
       _$POSPreferencesFromJson(json);
+}
+
+/// A part of the receipt a layout may hide. Every other part is the till's own and cannot be.
+@JsonEnum(valueField: 'wire')
+enum POSReceiptPart {
+  outlet('outlet'),
+  cashier('cashier'),
+  table('table'),
+  queue('queue'),
+  itemNote('item_note');
+
+  const POSReceiptPart(this.wire);
+
+  final String wire;
+}
+
+/// Where a layout's row is printed: after the sale's header, under each item, or after the payment.
+@JsonEnum(valueField: 'wire')
+enum POSReceiptSlot {
+  top('top'),
+  item('item'),
+  bottom('bottom');
+
+  const POSReceiptSlot(this.wire);
+
+  final String wire;
+}
+
+@JsonEnum(valueField: 'wire')
+enum POSReceiptAlign {
+  left('left'),
+  center('center'),
+  right('right');
+
+  const POSReceiptAlign(this.wire);
+
+  final String wire;
+}
+
+/// One extra row of a receipt: [text] with placeholders such as `{sales}`.
+@freezed
+abstract class POSReceiptRow with _$POSReceiptRow {
+  const factory POSReceiptRow({
+    required POSReceiptSlot slot,
+    required String text,
+    @JsonKey(unknownEnumValue: POSReceiptAlign.left)
+    @Default(POSReceiptAlign.left)
+    POSReceiptAlign align,
+    @Default(false) bool bold,
+  }) = _POSReceiptRow;
+
+  factory POSReceiptRow.fromJson(Map<String, dynamic> json) =>
+      _$POSReceiptRowFromJson(json);
+}
+
+/// What a company changes on the receipt at some of its places; no place named is every place.
+///
+/// The parts that cannot be changed are not in it: a locked part added to the till later prints
+/// on receipts already customized.
+@freezed
+abstract class POSReceiptLayout with _$POSReceiptLayout {
+  @JsonSerializable(explicitToJson: true)
+  const factory POSReceiptLayout({
+    @Default('') String id,
+    @Default('') String name,
+    @JsonKey(name: 'branch_ids') @Default(<String>[]) List<String> branchIds,
+    @JsonKey(name: 'outlet_ids') @Default(<String>[]) List<String> outletIds,
+    @JsonKey(fromJson: _readParts)
+    @Default(<POSReceiptPart>[])
+    List<POSReceiptPart> hidden,
+    @JsonKey(fromJson: _readRows)
+    @Default(<POSReceiptRow>[])
+    List<POSReceiptRow> rows,
+  }) = _POSReceiptLayout;
+
+  factory POSReceiptLayout.fromJson(Map<String, dynamic> json) =>
+      _$POSReceiptLayoutFromJson(json);
+}
+
+List<POSReceiptLayout> _readLayouts(Object? json) =>
+    _readable(json, POSReceiptLayout.fromJson);
+
+List<POSReceiptRow> _readRows(Object? json) =>
+    _readable(json, POSReceiptRow.fromJson);
+
+List<POSReceiptPart> _readParts(Object? json) => [
+  if (json is List)
+    for (final part in POSReceiptPart.values)
+      if (json.contains(part.wire)) part,
+];
+
+/// The entries of [json] this build can read. One it cannot (a newer server's) is left out alone:
+/// a receipt setting must never keep the till from opening.
+List<T> _readable<T extends Object>(
+  Object? json,
+  T Function(Map<String, dynamic>) read,
+) {
+  T? readOrNull(Object? entry) {
+    if (entry is! Map<String, dynamic>) return null;
+    try {
+      return read(entry);
+    } on Object {
+      return null;
+    }
+  }
+
+  return [
+    if (json is List)
+      for (final entry in json) ?readOrNull(entry),
+  ];
 }
 
 /// The company's receipt logo already turned into printer dots for one paper width.

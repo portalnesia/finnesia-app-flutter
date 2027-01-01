@@ -109,9 +109,13 @@ Widget paymentScreen({
   String? salesId,
   bool salesCommission = false,
   TransactionDetail detail = TransactionDetail.empty,
+  String? soldToName,
+  POSPreferences? preferences,
   VoidCallback? onCancel,
 }) => harness(
   PaymentScreen(
+    soldToName: soldToName,
+    preferences: preferences,
     salesId: salesId,
     salesCommission: salesCommission,
     detail: detail,
@@ -137,6 +141,47 @@ Widget paymentScreen({
   ),
 );
 
+/// Registers what a queued sale says about its customer: the name the queue lists, and the one the
+/// receipt prints.
+void customerNames() {
+  const settings = POSPreferences(requireShift: false, defaultCustomerId: 'c1');
+  for (final (name, detail, listed) in const [
+    ('nobody', TransactionDetail.empty, null),
+    (
+      'the default one',
+      TransactionDetail(customerId: 'c1', customerName: 'UMUM'),
+      null,
+    ),
+    (
+      'one of their own',
+      TransactionDetail(customerId: 'c2', customerName: 'Ibu Sri'),
+      'Ibu Sri',
+    ),
+  ]) {
+    testWidgets(
+      'a queued sale to $name lists only a customer that was picked',
+      (tester) async {
+        PendingSale? queued;
+        await tester.pumpWidget(
+          paymentScreen(
+            detail: detail,
+            soldToName: listed ?? 'UMUM',
+            preferences: settings,
+            submit: (payload, {required entry}) async =>
+                CheckoutQueued(queued = entry('REF-1')),
+          ),
+        );
+        await type(tester, '15000');
+        await tester.tap(find.text('Selesaikan'));
+        await tester.pumpAndSettle();
+
+        expect(queued!.receipt.customerName, listed);
+        expect(queued!.receipt.soldToName, listed ?? 'UMUM');
+      },
+    );
+  }
+}
+
 /// Types digits into the payment keypad, the way a cashier does.
 Future<void> type(WidgetTester tester, String digits) async {
   for (final d in digits.split('')) {
@@ -146,6 +191,7 @@ Future<void> type(WidgetTester tester, String digits) async {
 }
 
 void main() {
+  customerNames();
   group('what the cashier sees', () {
     testWidgets('shows the total, and starts on one cash row for it', (
       tester,

@@ -14,6 +14,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
 import 'package:pos/screens/common/busy_guard.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/shift/account_picker_dialog.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/shift/cash_movement_controller.dart';
@@ -117,27 +118,17 @@ class _CashMovementSheetState extends State<CashMovementSheet> {
                         contentPadding: EdgeInsets.zero,
                         errorText: controller.fieldErrors['type'],
                       ),
-                      child: SegmentedButton<CashMovementType>(
-                        showSelectedIcon: false,
+                      child: ChoiceButtons<CashMovementType>(
                         style: const ButtonStyle(
                           minimumSize: WidgetStatePropertyAll(
                             Size(0, PnTouch.min),
                           ),
                         ),
-                        segments: [
-                          ButtonSegment(
-                            value: CashMovementType.cashIn,
-                            label: Text(l10n.shiftDetailCashIn),
-                          ),
-                          ButtonSegment(
-                            value: CashMovementType.cashOut,
-                            label: Text(l10n.shiftDetailCashOut),
-                          ),
-                          ButtonSegment(
-                            value: CashMovementType.drop,
-                            label: Text(l10n.shiftDetailCashDrop),
-                          ),
-                        ],
+                        choices: {
+                          CashMovementType.cashIn: l10n.shiftDetailCashIn,
+                          CashMovementType.cashOut: l10n.shiftDetailCashOut,
+                          CashMovementType.drop: l10n.shiftDetailCashDrop,
+                        },
                         selected: {controller.type},
                         onSelectionChanged: (next) =>
                             controller.setType(next.single),

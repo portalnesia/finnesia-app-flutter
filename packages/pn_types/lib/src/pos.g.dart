@@ -44,6 +44,7 @@ _SalesInvoiceItemProduct _$SalesInvoiceItemProductFromJson(
   units: (json['units'] as List<dynamic>?)
       ?.map((e) => ProductOtherUnit.fromJson(e as Map<String, dynamic>))
       .toList(),
+  sku: json['sku'] as String?,
 );
 
 Map<String, dynamic> _$SalesInvoiceItemProductToJson(
@@ -54,6 +55,7 @@ Map<String, dynamic> _$SalesInvoiceItemProductToJson(
   'category': ?instance.category?.toJson(),
   'unit_id': ?instance.unitId,
   'units': ?instance.units?.map((e) => e.toJson()).toList(),
+  'sku': ?instance.sku,
 };
 
 _SalesInvoicePromotion _$SalesInvoicePromotionFromJson(
@@ -133,6 +135,9 @@ _SalesInvoiceItem _$SalesInvoiceItemFromJson(Map<String, dynamic> json) =>
       unit: json['unit'] == null
           ? null
           : ProductUnit.fromJson(json['unit'] as Map<String, dynamic>),
+      sales: json['sales'] == null
+          ? null
+          : NamedRef.fromJson(json['sales'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$SalesInvoiceItemToJson(
@@ -168,6 +173,7 @@ Map<String, dynamic> _$SalesInvoiceItemToJson(
   'unit_id': ?instance.unitId,
   'unit_factor': ?instance.unitFactor,
   'unit': ?instance.unit?.toJson(),
+  'sales': ?instance.sales?.toJson(),
 };
 
 const _$POSInitialDiscountSourceEnumMap = {
@@ -194,6 +200,12 @@ _SalesInvoice _$SalesInvoiceFromJson(Map<String, dynamic> json) =>
             (e) => SalesInvoicePromotion.fromJson(e as Map<String, dynamic>),
           )
           .toList(),
+      sales: json['sales'] == null
+          ? null
+          : NamedRef.fromJson(json['sales'] as Map<String, dynamic>),
+      customer: json['customer'] == null
+          ? null
+          : NamedRef.fromJson(json['customer'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$SalesInvoiceToJson(_SalesInvoice instance) =>
@@ -201,6 +213,8 @@ Map<String, dynamic> _$SalesInvoiceToJson(_SalesInvoice instance) =>
       'items': instance.items.map((e) => e.toJson()).toList(),
       'promotion_discount_amount': ?instance.promotionDiscountAmount,
       'promotions': ?instance.promotions?.map((e) => e.toJson()).toList(),
+      'sales': ?instance.sales?.toJson(),
+      'customer': ?instance.customer?.toJson(),
     };
 
 _POSSale _$POSSaleFromJson(Map<String, dynamic> json) => _POSSale(
@@ -247,6 +261,10 @@ _POSSale _$POSSaleFromJson(Map<String, dynamic> json) => _POSSale(
           json['activity_item'] as Map<String, dynamic>,
         ),
   activityLinkWarning: json['activity_link_warning'] as String?,
+  branchId: json['branch_id'] as String?,
+  salesChannel: json['sales_channel'] == null
+      ? null
+      : NamedRef.fromJson(json['sales_channel'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$POSSaleToJson(_POSSale instance) => <String, dynamic>{
@@ -277,6 +295,8 @@ Map<String, dynamic> _$POSSaleToJson(_POSSale instance) => <String, dynamic>{
   'serial_warnings': ?instance.serialWarnings,
   'activity_item': ?instance.activityItem,
   'activity_link_warning': ?instance.activityLinkWarning,
+  'branch_id': ?instance.branchId,
+  'sales_channel': ?instance.salesChannel,
 };
 
 const _$POSSaleStatusEnumMap = {
@@ -573,21 +593,101 @@ _POSPreferences _$POSPreferencesFromJson(Map<String, dynamic> json) =>
       cashAccountId: json['cash_account_id'] as String?,
       defaultCustomerId: json['default_customer_id'] as String?,
       receiptFooterText: json['receipt_footer_text'] as String?,
+      receiptLayouts: json['receipt_layouts'] == null
+          ? const <POSReceiptLayout>[]
+          : _readLayouts(json['receipt_layouts']),
     );
 
-Map<String, dynamic> _$POSPreferencesToJson(_POSPreferences instance) =>
+Map<String, dynamic> _$POSPreferencesToJson(
+  _POSPreferences instance,
+) => <String, dynamic>{
+  'require_shift': instance.requireShift,
+  'tax_enabled': instance.taxEnabled,
+  'price_includes_tax': instance.priceIncludesTax,
+  'show_table_number': instance.showTableNumber,
+  'show_queue_number': instance.showQueueNumber,
+  'queue_number_auto': instance.queueNumberAuto,
+  'show_product_sales_summary': instance.showProductSalesSummary,
+  'cash_account_id': instance.cashAccountId,
+  'default_customer_id': instance.defaultCustomerId,
+  'receipt_footer_text': instance.receiptFooterText,
+  'receipt_layouts': instance.receiptLayouts.map((e) => e.toJson()).toList(),
+};
+
+_POSReceiptRow _$POSReceiptRowFromJson(Map<String, dynamic> json) =>
+    _POSReceiptRow(
+      slot: $enumDecode(_$POSReceiptSlotEnumMap, json['slot']),
+      text: json['text'] as String,
+      align:
+          $enumDecodeNullable(
+            _$POSReceiptAlignEnumMap,
+            json['align'],
+            unknownValue: POSReceiptAlign.left,
+          ) ??
+          POSReceiptAlign.left,
+      bold: json['bold'] as bool? ?? false,
+    );
+
+Map<String, dynamic> _$POSReceiptRowToJson(_POSReceiptRow instance) =>
     <String, dynamic>{
-      'require_shift': instance.requireShift,
-      'tax_enabled': instance.taxEnabled,
-      'price_includes_tax': instance.priceIncludesTax,
-      'show_table_number': instance.showTableNumber,
-      'show_queue_number': instance.showQueueNumber,
-      'queue_number_auto': instance.queueNumberAuto,
-      'show_product_sales_summary': instance.showProductSalesSummary,
-      'cash_account_id': instance.cashAccountId,
-      'default_customer_id': instance.defaultCustomerId,
-      'receipt_footer_text': instance.receiptFooterText,
+      'slot': _$POSReceiptSlotEnumMap[instance.slot]!,
+      'text': instance.text,
+      'align': _$POSReceiptAlignEnumMap[instance.align]!,
+      'bold': instance.bold,
     };
+
+const _$POSReceiptSlotEnumMap = {
+  POSReceiptSlot.top: 'top',
+  POSReceiptSlot.item: 'item',
+  POSReceiptSlot.bottom: 'bottom',
+};
+
+const _$POSReceiptAlignEnumMap = {
+  POSReceiptAlign.left: 'left',
+  POSReceiptAlign.center: 'center',
+  POSReceiptAlign.right: 'right',
+};
+
+_POSReceiptLayout _$POSReceiptLayoutFromJson(Map<String, dynamic> json) =>
+    _POSReceiptLayout(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      branchIds:
+          (json['branch_ids'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      outletIds:
+          (json['outlet_ids'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      hidden: json['hidden'] == null
+          ? const <POSReceiptPart>[]
+          : _readParts(json['hidden']),
+      rows: json['rows'] == null
+          ? const <POSReceiptRow>[]
+          : _readRows(json['rows']),
+    );
+
+Map<String, dynamic> _$POSReceiptLayoutToJson(
+  _POSReceiptLayout instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'branch_ids': instance.branchIds,
+  'outlet_ids': instance.outletIds,
+  'hidden': instance.hidden.map((e) => _$POSReceiptPartEnumMap[e]!).toList(),
+  'rows': instance.rows.map((e) => e.toJson()).toList(),
+};
+
+const _$POSReceiptPartEnumMap = {
+  POSReceiptPart.outlet: 'outlet',
+  POSReceiptPart.cashier: 'cashier',
+  POSReceiptPart.table: 'table',
+  POSReceiptPart.queue: 'queue',
+  POSReceiptPart.itemNote: 'item_note',
+};
 
 _POSReceiptLogo _$POSReceiptLogoFromJson(Map<String, dynamic> json) =>
     _POSReceiptLogo(

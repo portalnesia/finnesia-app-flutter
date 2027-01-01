@@ -187,6 +187,135 @@ void main() {
     expect(namesOf(r.picker), ['Tono']);
   });
 
+  group('the list kept for the offline till', () {
+    TransportResponse page(List<Map<String, Object?>> people, {String? next}) =>
+        TransportResponse(
+          status: 200,
+          headers: _json,
+          body: jsonEncode({
+            'data': people,
+            'meta': {'next_cursor': next},
+          }),
+        );
+
+    TillCopy copyOf(FakeTillCacheStore store, {String company = 'comp_1'}) =>
+        TillCopy(
+          store: store,
+          companyId: company,
+          outletId: 'out_1',
+          now: () => settledAt,
+        );
+
+    test('is every page, of those still active, by name only', () async {
+      final store = FakeTillCacheStore();
+      final r = rig(copy: copyOf(store));
+      r.transport
+        ..respond(page([person('s_1', 'Sari', phone: '0811')], next: 'c2'))
+        ..respond(
+          page([
+            person('s_2', 'Dulu', active: false),
+            person('s_3', 'Tono'),
+          ], next: 'c3'),
+        )
+        ..respond(page([person('s_4', 'Wati')]));
+
+      await r.picker.open();
+      expect(namesOf(r.picker), ['Sari']);
+      await settle();
+
+      expect(
+        [
+          for (final request in r.transport.requests)
+            uriOf(request).queryParameters['next_cursor'],
+        ],
+        [null, 'c2', 'c3'],
+      );
+      expect((await store.read('comp_1', 'out_1')).salesPeople?.value, const [
+        Contact(id: 's_1', name: 'Sari', type: ContactType.sales),
+        Contact(id: 's_3', name: 'Tono', type: ContactType.sales),
+        Contact(id: 's_4', name: 'Wati', type: ContactType.sales),
+      ]);
+
+      // The till opened again, offline: somebody of the last page is there to pick.
+      final offline = rig(copy: copyOf(store));
+      offline.transport.fail(TransportException('offline'));
+      offline.picker.setQuery('wat');
+      await settle();
+      expect(namesOf(offline.picker), ['Wati']);
+    });
+
+    test('stays whole when a later page cannot be read', () async {
+      final store = FakeTillCacheStore();
+      final copy = copyOf(store);
+      await copy.keep(
+        salesPeople: const [
+          Contact(id: 's_1', name: 'Sari', type: ContactType.sales),
+          Contact(id: 's_4', name: 'Wati', type: ContactType.sales),
+        ],
+      );
+      final r = rig(copy: copy);
+      r.transport
+        ..respond(page([person('s_1', 'Sari')], next: 'c2'))
+        ..fail(TransportException('offline'));
+
+      await r.picker.open();
+      await settle();
+
+      expect((await copy.read()).salesPeople?.value.map((c) => c.name), [
+        'Sari',
+        'Wati',
+      ]);
+    });
+
+    test('is not followed for ever by a cursor that does not move', () async {
+      final r = rig();
+      r.transport
+        ..respond(page([person('s_1', 'Sari')], next: 'c2'))
+        ..respond(page([person('s_2', 'Tono')], next: 'c2'));
+
+      await r.picker.open();
+      await settle();
+
+      expect(r.transport.requests, hasLength(2));
+    });
+
+    test('is another company\'s no more', () async {
+      final store = FakeTillCacheStore();
+      await copyOf(store).keep(
+        salesPeople: const [
+          Contact(id: 's_1', name: 'Sari', type: ContactType.sales),
+        ],
+      );
+      final r = rig(copy: copyOf(store, company: 'comp_2'));
+      r.transport.fail(TransportException('offline'));
+
+      await r.picker.open();
+
+      expect(r.picker.state, isA<Failed<List<Contact>>>());
+    });
+
+    test('gives way to the server the next time the picker opens', () async {
+      final store = FakeTillCacheStore();
+      final copy = copyOf(store);
+      await copy.keep(
+        salesPeople: const [
+          Contact(id: 's_1', name: 'Sari', type: ContactType.sales),
+        ],
+      );
+      final r = rig(copy: copy);
+      r.transport
+        ..fail(TransportException('offline'))
+        ..respond(page([person('s_2', 'Tono')]));
+
+      await r.picker.open();
+      expect(namesOf(r.picker), ['Sari']);
+      await r.picker.open();
+      expect(namesOf(r.picker), ['Tono']);
+      await r.picker.open();
+      expect(r.transport.requests, hasLength(2));
+    });
+  });
+
   test('an answer overtaken by a newer search does not land', () async {
     final r = rig();
     r.transport.hold();

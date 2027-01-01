@@ -812,6 +812,14 @@
   "posNewSale": "Transaksi Baru",
   "posReceiptNumber": "No. Transaksi",
   "posReceiptTemporary": "SEMENTARA",
+  "posReceiptTemporaryCode": "SEMENTARA - Kode {code}",
+  "@posReceiptTemporaryCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "posQueuedRef": "Kode",
   "posOfflineNotSaved": "Belum terkirim ke server. Penjualan sudah tersimpan di tablet ini dan akan dikirim otomatis begitu ada koneksi.",
   "posCheckoutStorageFailed": "Penjualan tidak bisa disimpan di tablet ini. Uang belum tercatat — jangan serahkan barang. Coba lagi.",
@@ -825,6 +833,7 @@
   "queueDiscard": "Buang",
   "queueDiscardTitle": "Buang penjualan ini?",
   "queueDiscardDesc": "Barang sudah keluar dari toko. Membuang tanpa mengirim membuat catatan kas berkurang dari uang yang sebenarnya diterima.",
+  "queueOpenDetail": "Lihat rincian",
   "menuQueueTitle": "Penjualan tertunda",
   "menuQueueCount": "{count, plural, other{{count} menunggu dikirim}}",
   "@menuQueueCount": {
@@ -1835,6 +1844,7 @@
   "noSalesPerson": "Tanpa Sales",
   "salesPersonSearch": "Cari sales",
   "salesPersonEmpty": "Tidak ada sales yang cocok",
+  "salesPersonOffline": "Daftar sales belum bisa dimuat karena sedang offline. Sambungkan ke internet, lalu coba lagi.",
   "detailSales": "Sales: {name}",
   "@detailSales": {
     "placeholders": {

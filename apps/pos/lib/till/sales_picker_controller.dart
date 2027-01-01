@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:pn_types/src/api/client.dart';
+import 'package:pn_types/src/api/endpoints/master.dart';
 import 'package:pn_types/src/api/transport.dart';
 import 'package:pn_types/src/master_data.dart';
 import 'package:pos/state/loadable.dart';
@@ -24,10 +25,10 @@ import 'package:pos/till/till_copy.dart';
 /// than copied — and a person who is no longer active is hidden here: the server lists
 /// them, and the till must not offer someone the back office switched off.
 ///
-/// The first page (no search) is kept as the `salesPeople` part of the till copy, and
-/// offline the search answers from that copy through the same helper. A searched page
-/// is not kept: it is one letter's answer, and keeping it would replace the page the
-/// offline till opens with.
+/// The whole list, by name, is kept as the `salesPeople` part of the till copy whenever its
+/// first page is read, and offline the search answers from that copy through the same helper.
+/// The till reads it when it opens, so a cashier who never opened the picker can still pick
+/// somebody offline. A searched page is not kept: it is one letter's answer.
 class SalesPickerController extends ChangeNotifier with RequestGuard {
   SalesPickerController({
     required this.client,
@@ -41,7 +42,7 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
 
   final ApiClient client;
 
-  /// The till copy the first page is kept in and searched offline. Null: no copy.
+  /// The till copy the list is kept in and searched offline. Null: no copy.
   final TillCopy? copy;
 
   final Duration debounce;
@@ -63,10 +64,14 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
   /// What is in the picker's search field, as typed.
   String get search => _search;
 
-  /// Reads the first page, once; a page that failed is asked for again. Called when the
-  /// picker opens. What changes on the server meanwhile comes with [refresh].
+  /// Whether the rows on screen are the kept ones, for want of a connection.
+  bool _fromCopy = false;
+
+  /// Reads the first page, once; a page that failed, or that the copy stood in for, is asked for
+  /// again. Called when the till opens and when the picker does. What changes on the server
+  /// meanwhile comes with [refresh].
   Future<void> open() async {
-    if (_state is Ready<List<Contact>>) return;
+    if (_state is Ready<List<Contact>> && !_fromCopy) return;
     await _read();
   }
 
@@ -91,7 +96,10 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
     Object? failed;
     try {
       final result = await _fetch(_applied);
-      if (isCurrent(request)) _state = Ready(_activeOnly(result.contacts));
+      if (isCurrent(request)) {
+        _state = Ready(_activeOnly(result.contacts));
+        _fromCopy = result.fellBack != null;
+      }
       failed = result.fellBack;
     } on Object catch (error) {
       if (isCurrent(request)) {
@@ -139,6 +147,7 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
       final result = await _fetch(_applied);
       if (!isCurrent(request)) return;
       _state = Ready(_activeOnly(result.contacts));
+      _fromCopy = result.fellBack != null;
     } on Object catch (error) {
       if (isCurrent(request)) _state = Failed(error);
       if (!isServerOrNetworkFailure(error)) rethrow;
@@ -147,16 +156,14 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
     notifyListeners();
   }
 
-  /// One page of salespeople for [query]: the server's, or the kept first page searched
+  /// One page of salespeople for [query]: the server's, or the kept list searched
   /// here when the server cannot be reached (the helper's fallback). A server refusal
-  /// propagates: it is an answer, and the picker shows it. The kept page is read through
-  /// the copy at the start of the read, so a page kept by an earlier visit is searched.
-  ///
-  /// The first page is kept for the offline till as the server gave it, inactive people and
-  /// all: the offline search hides them on its own pass.
-  Future<({List<Contact> contacts, TransportException? fellBack})> _fetch(
-    String query,
-  ) async {
+  /// propagates: it is an answer, and the picker shows it. The kept list is read through
+  /// the copy at the start of the read, so a list kept by an earlier visit is searched.
+  Future<
+    ({List<Contact> contacts, String? nextCursor, TransportException? fellBack})
+  >
+  _fetch(String query) async {
     final kept = (await copy?.read())?.salesPeople?.value;
     final result = await searchContacts(
       client,
@@ -165,9 +172,58 @@ class SalesPickerController extends ChangeNotifier with RequestGuard {
       cached: kept,
     );
     if (query.isEmpty && result.fellBack == null) {
-      unawaited(copy?.keep(salesPeople: result.contacts));
+      unawaited(_keepAll(result.contacts, result.nextCursor));
     }
     return result;
+  }
+
+  /// Pages of [_keptPageSize] read after the first one: two thousand people. A company with more
+  /// keeps the first ones and finds the rest online.
+  static const _keptPages = 10;
+  static const _keptPageSize = 200;
+
+  int _keeping = 0;
+
+  /// Keeps everybody who can be picked, from [first] and the pages after it. All of them or, when
+  /// one cannot be read, what was kept before: a shorter list would hide people it used to offer.
+  ///
+  /// One request after another, since each page names the cursor of the next.
+  Future<void> _keepAll(List<Contact> first, String? next) async {
+    final copy = this.copy;
+    if (copy == null) return;
+    final run = ++_keeping;
+    final people = [...first];
+    var cursor = next;
+    for (var page = 0; cursor != null && page < _keptPages; page++) {
+      final asked = cursor;
+      try {
+        final answer = await MasterApi.contactsList(
+          client,
+          cursor: asked,
+          query: {'type': ContactType.sales.wire, 'page_size': _keptPageSize},
+        );
+        people.addAll(answer.items);
+        cursor = answer.nextCursor == asked ? null : answer.nextCursor;
+      } on Object catch (error) {
+        if (!isServerOrNetworkFailure(error)) rethrow;
+        if ((await copy.read()).salesPeople != null) return;
+        // Nothing was kept yet: some of them is better than nobody.
+        cursor = null;
+      }
+      // The till is gone, or a newer read keeps its own list.
+      if (_disposed || run != _keeping) return;
+    }
+    await copy.keep(
+      salesPeople: [
+        for (final person in _activeOnly(people))
+          Contact(
+            id: person.id,
+            name: person.name,
+            code: person.code,
+            type: person.type,
+          ),
+      ],
+    );
   }
 
   /// Hides a salesperson the back office switched off. A record without the flag reads

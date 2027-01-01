@@ -142,7 +142,8 @@ final class InvoiceItems extends UnmodifiableListView<InvoiceItem> {
       : _menus = const {},
         _addons = const {},
         _ticketModes = const {},
-        _choices = const {};
+        _choices = const {},
+        _sold = const {};
 
   InvoiceItems._(
     super.source, {
@@ -150,16 +151,19 @@ final class InvoiceItems extends UnmodifiableListView<InvoiceItem> {
     required Map<String, List<InvoiceItem>> addons,
     required Map<String, AddonTicketMode> ticketModes,
     required Map<String, List<MenuChoice>> choices,
+    required Map<String, SalesInvoiceItem> sold,
   })  : _menus = menus,
         _addons = addons,
         _ticketModes = ticketModes,
-        _choices = choices;
+        _choices = choices,
+        _sold = sold;
 
   // All by line id.
   final Map<String, InvoiceItem> _menus;
   final Map<String, List<InvoiceItem>> _addons;
   final Map<String, AddonTicketMode> _ticketModes;
   final Map<String, List<MenuChoice>> _choices;
+  final Map<String, SalesInvoiceItem> _sold;
 
   /// The menu [item] is an add-on of; null for any other line, and for an add-on whose menu is not
   /// in the sale any more (a corrected invoice), which is a line like any other.
@@ -174,6 +178,12 @@ final class InvoiceItems extends UnmodifiableListView<InvoiceItem> {
 
   /// The text choices of a menu, quantities per menu.
   List<MenuChoice> choicesOf(InvoiceItem item) => _choices[item.id] ?? const [];
+
+  /// The lines as sold, in the order of the sale, for what only a receipt layout prints: the
+  /// salesperson, the code and the category. Empty for [InvoiceItems.plain].
+  Iterable<SalesInvoiceItem> get soldLines => _sold.values;
+
+  SalesInvoiceItem? soldLine(String lineId) => _sold[lineId];
 }
 
 /// The lines of a sale in the shape a receipt reads ([invoiceItemOf]), add-ons tied to their menus.
@@ -213,6 +223,7 @@ InvoiceItems invoiceItemsOf(Iterable<SalesInvoiceItem> items) {
     addons: addons,
     ticketModes: ticketModes,
     choices: choices,
+    sold: {for (final l in lines) l.item.id: l.stored},
   );
 }
 
@@ -580,10 +591,14 @@ List<POSSerialAssignment>? _ownedSerials(SalesInvoiceItem item) {
 ///
 /// [serials] false while the serial number add-on is off: the sale sends no numbers
 /// (`posCheckoutItem`), so the paper prints none either.
+///
+/// [sales] is who the line will be booked to ([cartReceiptFigures] works it out); null while the
+/// commission add-on is off.
 SalesInvoiceItem cartReceiptItem(
   CartLine line, {
   POSPreferences? preferences,
   bool serials = true,
+  NamedRef? sales,
 }) {
   final amounts = calcLineAmounts(
     toCartMathLine(line, preferences: preferences),
@@ -609,7 +624,9 @@ SalesInvoiceItem cartReceiptItem(
       name: line.product.name,
       category: line.product.category,
       unitId: unit.isOwn ? null : line.product.unitId,
+      sku: orAbsent(line.product.sku),
     ),
+    sales: sales,
     // Only another unit is written, so a queued receipt in the own unit stays as it always was.
     unitId: unit.isOwn ? null : unit.unitId,
     unitFactor: unit.isOwn ? null : unit.factor,

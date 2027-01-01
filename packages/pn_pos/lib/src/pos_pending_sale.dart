@@ -17,6 +17,7 @@ import 'pos_calculations.dart';
 import 'pos_cart.dart';
 import 'pos_checkout.dart';
 import 'pos_promotion.dart';
+import 'pos_tender.dart';
 
 part 'pos_pending_sale.freezed.dart';
 part 'pos_pending_sale.g.dart';
@@ -121,6 +122,14 @@ abstract class PendingSaleReceipt with _$PendingSaleReceipt {
 
     /// The transaction promotions, by name, in their order, for the temporary receipt.
     List<SalesInvoicePromotion>? promotions,
+
+    /// The customer the cashier picked, for the queue to list. Null when nobody was picked.
+    String? customerName,
+
+    /// Who the server will book the sale to, for a receipt layout: the customer picked, else the
+    /// company's default one. Null when its name was never read.
+    String? soldToName,
+    String? salesChannelName,
   }) = _PendingSaleReceipt;
 
   factory PendingSaleReceipt.fromJson(Map<String, dynamic> json) =>
@@ -196,6 +205,13 @@ abstract class PendingSale with _$PendingSale {
 
   factory PendingSale.fromJson(Map<String, dynamic> json) =>
       _$PendingSaleFromJson(json);
+}
+
+/// How a queued sale reads on the tablet, next to what is sent for it.
+extension PendingSalePayments on PendingSale {
+  /// The payments as the server will record them: without the change ([settledTenders]).
+  List<POSTenderDTO> get recordedPayments =>
+      settledTenders(payload.payments, receipt.grandTotal);
 }
 
 /// The checkout payload to post for [sale].
@@ -325,6 +341,11 @@ PendingSale buildPendingSale({
   String? queueNumber,
   String? outletName,
   String? cashierName,
+  String? customerName,
+
+  /// The name the receipt gives the customer; see [PendingSaleReceipt.soldToName].
+  String? soldToName,
+  String? salesChannelName,
   DateTime? now,
 
   /// The transaction promotions the cart landed, in order; queued so the replay posts them.
@@ -345,6 +366,9 @@ PendingSale buildPendingSale({
   /// The bill's salesperson; see `buildCheckoutPayload`. Queued inside the payload, so the
   /// replay posts the sale it was rung up with.
   String? salesId,
+
+  /// Their name, for the temporary receipt.
+  String? salesName,
 
   /// Whether the sales commission add-on is on at this till; see `buildCheckoutPayload`.
   bool salesCommission = false,
@@ -381,6 +405,9 @@ PendingSale buildPendingSale({
     summary: summary,
     preferences: preferences,
     serials: serials,
+    salesCommission: salesCommission,
+    salesId: salesId,
+    salesName: salesName,
   );
 
   return PendingSale(
@@ -435,6 +462,9 @@ PendingSale buildPendingSale({
       items: figures.items,
       promotionDiscountAmount: figures.promotionDiscountAmount,
       promotions: figures.promotions,
+      customerName: orAbsent(customerName),
+      soldToName: orAbsent(soldToName),
+      salesChannelName: orAbsent(salesChannelName),
     ),
   );
 }

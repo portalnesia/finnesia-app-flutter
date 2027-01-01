@@ -15,6 +15,7 @@ import 'package:pos/printer/printer_service.dart';
 import 'package:pos/screens/menu/lan_printer_sheet.dart';
 
 import '../../support/boot_rig.dart';
+import '../../support/real_text.dart';
 import 'menu_screen_test.dart' show pumpMenu;
 
 // The printer card on Android: Bluetooth, a USB cable, or the network.
@@ -253,6 +254,7 @@ void main() {
     (const Size(800, 1280), 1.0),
   ]) {
     testWidgets('everything fits at $size, text x$scale', (tester) async {
+      await loadRealFonts(tester);
       await pumpMenu(tester, size: size, textScale: scale);
 
       await tap(tester, find.text('LAN'));

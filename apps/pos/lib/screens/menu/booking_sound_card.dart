@@ -13,6 +13,7 @@ import 'package:pos/booking/booking_chime.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/preferences/app_preferences.dart';
 import 'package:pos/preferences/enum_preference.dart';
+import 'package:pos/screens/common/large_text.dart';
 
 /// The sound of a new online booking on this device: on or off, which one, how loud, and a button
 /// to hear it.
@@ -120,12 +121,8 @@ class _Choice<T extends Enum> extends StatelessWidget {
         style: Theme.of(context).textTheme.bodyMedium!
             .copyWith(color: enabled ? null : context.pn.inkMuted),
       ),
-      SegmentedButton<T>(
-        showSelectedIcon: false,
-        segments: [
-          for (final MapEntry(key: value, value: name) in names.entries)
-            ButtonSegment(value: value, label: Text(name)),
-        ],
+      ChoiceButtons<T>(
+        choices: names,
         selected: {preference.value},
         onSelectionChanged: enabled
             ? (picked) => preference.select(picked.single)

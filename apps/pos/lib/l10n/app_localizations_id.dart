@@ -1568,6 +1568,11 @@ class L10nId extends L10n {
   String get posReceiptTemporary => 'SEMENTARA';
 
   @override
+  String posReceiptTemporaryCode(String code) {
+    return 'SEMENTARA - Kode $code';
+  }
+
+  @override
   String get posQueuedRef => 'Kode';
 
   @override
@@ -1609,6 +1614,9 @@ class L10nId extends L10n {
   @override
   String get queueDiscardDesc =>
       'Barang sudah keluar dari toko. Membuang tanpa mengirim membuat catatan kas berkurang dari uang yang sebenarnya diterima.';
+
+  @override
+  String get queueOpenDetail => 'Lihat rincian';
 
   @override
   String get menuQueueTitle => 'Penjualan tertunda';
@@ -2905,6 +2913,10 @@ class L10nId extends L10n {
 
   @override
   String get salesPersonEmpty => 'Tidak ada sales yang cocok';
+
+  @override
+  String get salesPersonOffline =>
+      'Daftar sales belum bisa dimuat karena sedang offline. Sambungkan ke internet, lalu coba lagi.';
 
   @override
   String detailSales(String name) {

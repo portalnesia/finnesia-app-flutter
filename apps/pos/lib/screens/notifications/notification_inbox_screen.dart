@@ -104,8 +104,8 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
           children: [
             ScreenHeader(
               title: l10n.notificationInboxTitle,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              trailing: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   TextButton(
                     onPressed: _isBusy ? null : _toggleSelectionMode,

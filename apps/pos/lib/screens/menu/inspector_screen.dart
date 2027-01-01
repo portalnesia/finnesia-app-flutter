@@ -36,8 +36,8 @@ class _InspectorScreenState extends State<InspectorScreen> {
           children: [
             ScreenHeader(
               title: l10n.inspectorTitle,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              trailing: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   // The list is a snapshot taken at build: a request made while it is open shows
                   // up when asked for, and not by moving the rows under a finger.

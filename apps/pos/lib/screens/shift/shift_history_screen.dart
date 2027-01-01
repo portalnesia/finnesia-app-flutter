@@ -17,6 +17,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/entry_row.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/common/paged_list.dart';
 import 'package:pos/screens/common/screen_header.dart';
 import 'package:pos/screens/shift/shift_screen.dart';
@@ -115,25 +116,15 @@ class _ShiftHistoryScreenState extends State<ShiftHistoryScreen> {
     ShiftHistoryController controller, {
     required bool wide,
   }) {
-    final status = SegmentedButton<ShiftHistoryFilter>(
-      showSelectedIcon: false,
+    final status = ChoiceButtons<ShiftHistoryFilter>(
       style: const ButtonStyle(
         minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
       ),
-      segments: [
-        ButtonSegment(
-          value: ShiftHistoryFilter.all,
-          label: Text(l10n.shiftHistoryAll),
-        ),
-        ButtonSegment(
-          value: ShiftHistoryFilter.open,
-          label: Text(l10n.shiftDetailOpen),
-        ),
-        ButtonSegment(
-          value: ShiftHistoryFilter.closed,
-          label: Text(l10n.shiftDetailClosed),
-        ),
-      ],
+      choices: {
+        ShiftHistoryFilter.all: l10n.shiftHistoryAll,
+        ShiftHistoryFilter.open: l10n.shiftDetailOpen,
+        ShiftHistoryFilter.closed: l10n.shiftDetailClosed,
+      },
       selected: {controller.filter},
       onSelectionChanged: (next) => controller.setFilter(next.single),
     );

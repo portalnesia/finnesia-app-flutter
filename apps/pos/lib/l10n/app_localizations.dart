@@ -2752,6 +2752,12 @@ abstract class L10n {
   /// **'SEMENTARA'**
   String get posReceiptTemporary;
 
+  /// No description provided for @posReceiptTemporaryCode.
+  ///
+  /// In id, this message translates to:
+  /// **'SEMENTARA - Kode {code}'**
+  String posReceiptTemporaryCode(String code);
+
   /// No description provided for @posQueuedRef.
   ///
   /// In id, this message translates to:
@@ -2829,6 +2835,12 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Barang sudah keluar dari toko. Membuang tanpa mengirim membuat catatan kas berkurang dari uang yang sebenarnya diterima.'**
   String get queueDiscardDesc;
+
+  /// No description provided for @queueOpenDetail.
+  ///
+  /// In id, this message translates to:
+  /// **'Lihat rincian'**
+  String get queueOpenDetail;
 
   /// No description provided for @menuQueueTitle.
   ///
@@ -4921,6 +4933,12 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Tidak ada sales yang cocok'**
   String get salesPersonEmpty;
+
+  /// No description provided for @salesPersonOffline.
+  ///
+  /// In id, this message translates to:
+  /// **'Daftar sales belum bisa dimuat karena sedang offline. Sambungkan ke internet, lalu coba lagi.'**
+  String get salesPersonOffline;
 
   /// No description provided for @detailSales.
   ///

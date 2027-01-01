@@ -133,6 +133,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
         _detail.customerId == (_idOrNull(_defaultCustomerId) ?? '');
     _defaultCustomerId = next;
     _default = null;
+    _keptDefaultName = null;
     _defaultUnread = false;
     if (!onOldDefault) return;
     _detail = _detail.withCustomerOf(
@@ -159,6 +160,25 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   /// The default customer's name once a read has found it, else null. For a held basket's bill,
   /// which names its customer from what the till already knows rather than with a request.
   String? get defaultCustomerName => _default?.customerName;
+
+  /// Who the server will book the sale to, by name; null when that name was never read.
+  String? get soldToName {
+    final onDefault =
+        _detail.customerId.isEmpty || _detail.customerId == defaultCustomerId;
+    return orAbsent(_detail.customerName ?? '') ??
+        (onDefault ? defaultCustomerName ?? _keptDefaultName : null);
+  }
+
+  /// The default customer's name in the copy kept on the tablet, for a sale paid before the server
+  /// answered who that is.
+  String? _keptDefaultName;
+
+  Future<void> _readKeptDefaultName(String id) async {
+    final kept = (await copy?.read())?.defaultCustomer?.value;
+    if (kept?.id == id && id == defaultCustomerId)
+      _keptDefaultName = kept?.name;
+  }
+
   Timer? _debounceTimer;
   bool _opened = false;
 
@@ -218,6 +238,7 @@ class TransactionDetailController extends ChangeNotifier with RequestGuard {
   Future<Object?> loadDefault() async {
     final id = defaultCustomerId;
     if (id == null || id.isEmpty) return null;
+    unawaited(_readKeptDefaultName(id));
     final read = await _readContact(id);
     if (id != defaultCustomerId) return null;
     _defaultUnread = read.retry;

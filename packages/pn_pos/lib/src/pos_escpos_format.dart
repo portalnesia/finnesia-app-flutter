@@ -47,6 +47,7 @@ import 'format.dart';
 import 'js_compat.dart';
 import 'pos_print_category.dart';
 import 'pos_receipt.dart';
+import 'pos_receipt_layout.dart';
 import 'pos_tender.dart';
 import 'tax_presentation.dart';
 
@@ -368,9 +369,55 @@ List<Uint8List> _saleTitleRows(String title, String? outletName) => [
       if (outletName != null && outletName.isNotEmpty) cmdText(outletName),
     ];
 
+/// A row a receipt layout adds. It states its own alignment and ends unbolded; the caller puts the
+/// alignment back.
+List<Uint8List> _layoutRows(
+  List<ReceiptLayoutRow> rows,
+  int columns, [
+  String indent = '',
+]) =>
+    [
+      for (final row in rows) ...[
+        cmdAlign(switch (row.align) {
+          POSReceiptAlign.left => EscPosAlign.left,
+          POSReceiptAlign.center => EscPosAlign.center,
+          POSReceiptAlign.right => EscPosAlign.right,
+        }),
+        if (row.bold) cmdBold(true),
+        ...cmdTextWrapped(row.text, columns, indent),
+        if (row.bold) cmdBold(false),
+      ],
+    ];
+
+/// The rows a layout adds above or below the goods, back at the left after them; nothing without
+/// any, so the standard receipt keeps its bytes.
+List<Uint8List> _layoutBlock(List<ReceiptLayoutRow> rows, int columns) => [
+      if (rows.isNotEmpty) ...[
+        ..._layoutRows(rows, columns),
+        cmdAlign(EscPosAlign.left),
+      ],
+    ];
+
 /// "Label: value", or nothing for a value that is absent or empty (the source's `if (value)`).
 List<Uint8List> _namedRow(String label, String? value) => [
       if (value != null && value.isNotEmpty) cmdText('$label: $value'),
+    ];
+
+/// The cashier, the table and the queue number of a customer slip, without those the layout hides.
+List<Uint8List> _whoRows(
+  String? cashier,
+  String? table,
+  String? queue, {
+  required ReceiptEscPosLabels labels,
+  required ReceiptContent content,
+}) =>
+    [
+      for (final (part, label, value) in [
+        (POSReceiptPart.cashier, labels.cashier, cashier),
+        (POSReceiptPart.table, labels.tableNumber, table),
+        (POSReceiptPart.queue, labels.queueNumber, queue),
+      ])
+        ..._namedRow(label, content.shown(part, value)),
     ];
 
 /// The goods of a customer slip: each line with its note, its quantity and price, and every
@@ -379,6 +426,7 @@ List<Uint8List> _saleLineRows(
   List<ReceiptLine> lines,
   ReceiptEscPosLabels labels,
   int columns,
+  ReceiptContent content,
 ) {
   if (lines.isEmpty) return [cmdText(labels.noItems)];
   final ops = <Uint8List>[];
@@ -388,7 +436,7 @@ List<Uint8List> _saleLineRows(
       continue;
     }
     ops.add(cmdText(line.name));
-    final note = line.note;
+    final note = content.shown(POSReceiptPart.itemNote, line.note);
     if (note != null) {
       ops.addAll(cmdTextWrapped(note, columns, '  ${labels.note}: ', '  '));
     }
@@ -403,6 +451,7 @@ List<Uint8List> _saleLineRows(
     }
     ops.addAll(_lineAmountRows(line, labels, columns));
     ops.addAll(_choiceRows(line.choices, columns));
+    ops.addAll(_layoutRows(content.under(line.id), columns, '  '));
   }
   return ops;
 }
@@ -475,7 +524,8 @@ List<Uint8List> _saleTotalRows(
 /// Builds the customer receipt.
 ///
 /// [footerText] is the tenant's receipt footer, printed one line per `\n`. [showBranding]
-/// adds the Finnesia line for tenants on a plan that shows it.
+/// adds the Finnesia line for tenants on a plan that shows it. [layout] is what the company adds
+/// and hides at this place; without one the receipt is the standard one.
 ///
 /// ## The date chain
 ///
@@ -506,21 +556,32 @@ Uint8List formatReceiptEscPos(
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
   Uint8List? logo,
+  ReceiptLayoutUse? layout,
 ]) {
   final payments = sale.payments ?? const <PaymentLine>[];
   final singleMethod = payments.length == 1;
+  final date =
+      formatDateTime(firstNonEmpty([sale.createdAt, sale.transactionDate]));
+  final content = receiptContent(layout, (
+    outletName: sale.outletName,
+    cashierName: sale.cashierName,
+    tableNumber: sale.tableNumber,
+    queueNumber: sale.queueNumber,
+    date: date,
+    items: sale.invoiceItems,
+  ));
   final ops = <Uint8List>[
     ..._ticketStart(autoCutter, logo),
-    ..._saleTitleRows(labels.title, sale.outletName),
+    ..._saleTitleRows(
+      labels.title,
+      content.shown(POSReceiptPart.outlet, sale.outletName),
+    ),
   ];
   ops.add(cmdText(sale.number));
   ops.add(cmdAlign(EscPosAlign.left));
-  ops.add(cmdText(formatDateTime(
-    firstNonEmpty([sale.createdAt, sale.transactionDate]),
-  )));
-  ops.addAll(_namedRow(labels.cashier, sale.cashierName));
-  ops.addAll(_namedRow(labels.tableNumber, sale.tableNumber));
-  ops.addAll(_namedRow(labels.queueNumber, sale.queueNumber));
+  ops.add(cmdText(date));
+  ops.addAll(_whoRows(sale.cashierName, sale.tableNumber, sale.queueNumber,
+      labels: labels, content: content));
   if (singleMethod) {
     final first = payments.first;
     ops.add(cmdText(
@@ -528,6 +589,7 @@ Uint8List formatReceiptEscPos(
       '${labels.tenderMethod(first.method, first.methodName)}',
     ));
   }
+  ops.addAll(_layoutBlock(content.top, columns));
   ops.add(cmdDivider(columns));
   ops.addAll(_saleLineRows(
     posReceiptLines(
@@ -536,6 +598,7 @@ Uint8List formatReceiptEscPos(
     ),
     labels,
     columns,
+    content,
   ));
   ops.add(cmdDivider(columns));
   ops.addAll(_saleTotalRows(
@@ -585,6 +648,7 @@ Uint8List formatReceiptEscPos(
     ops.add(cmdText(labels.voided));
     ops.add(cmdBold(false));
   }
+  ops.addAll(_layoutBlock(content.bottom, columns));
 
   if (_hasFooter(footerText, showBranding)) {
     _addFooter(
@@ -655,18 +719,31 @@ Uint8List formatBillEscPos(
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
   Uint8List? logo,
+  ReceiptLayoutUse? layout,
 }) {
   final words = labels.receipt;
+  final date = formatDateTime(bill.printedAt);
+  final content = receiptContent(layout, (
+    outletName: bill.outletName,
+    cashierName: bill.cashierName,
+    tableNumber: bill.tableNumber,
+    queueNumber: bill.queueNumber,
+    date: date,
+    items: bill.invoiceItems,
+  ));
   final ops = <Uint8List>[
     ..._ticketStart(autoCutter, logo),
-    ..._saleTitleRows(labels.title, bill.outletName),
+    ..._saleTitleRows(
+      labels.title,
+      content.shown(POSReceiptPart.outlet, bill.outletName),
+    ),
     cmdAlign(EscPosAlign.left),
-    cmdText(formatDateTime(bill.printedAt)),
-    ..._namedRow(words.cashier, bill.cashierName),
-    ..._namedRow(words.tableNumber, bill.tableNumber),
-    ..._namedRow(words.queueNumber, bill.queueNumber),
+    cmdText(date),
+    ..._whoRows(bill.cashierName, bill.tableNumber, bill.queueNumber,
+        labels: words, content: content),
     // Last of the details, where the web's bill names the customer too.
     ..._namedRow(labels.customer, bill.customerName),
+    ..._layoutBlock(content.top, columns),
     cmdDivider(columns),
     ..._saleLineRows(
       posReceiptLines(
@@ -675,6 +752,7 @@ Uint8List formatBillEscPos(
       ),
       words,
       columns,
+      content,
     ),
     cmdDivider(columns),
     ..._saleTotalRows(
@@ -692,6 +770,7 @@ Uint8List formatBillEscPos(
       columns,
     ),
     cmdText(''),
+    ..._layoutBlock(content.bottom, columns),
   ];
   if (_hasFooter(footerText, showBranding)) {
     _addFooter(

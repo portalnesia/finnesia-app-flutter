@@ -8,7 +8,9 @@
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/format.dart';
+import 'package:pn_pos/src/js_compat.dart';
 import 'package:pn_pos/src/pos_pending_sale.dart';
+import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_serial_warning.dart';
 import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
@@ -16,9 +18,12 @@ import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/printer/print_receipt.dart' show shortRef;
 import 'package:pos/queue/pending_sales_controller.dart';
 import 'package:pos/screens/common/screen_header.dart';
 import 'package:pos/screens/common/serial_warnings.dart';
+import 'package:pos/screens/common/tender_label.dart';
+import 'package:pos/screens/queue/pending_sale_detail_sheet.dart';
 import 'package:pos/state/loadable.dart';
 
 /// S17: every sale this tablet has taken money for and not yet had confirmed
@@ -113,8 +118,8 @@ class _PendingSalesScreenState extends State<PendingSalesScreen> {
           children: [
             ScreenHeader(
               title: l10n.queueTitle,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              trailing: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   // Wrapped, not replaced: the button keeps its place and its enabled state, and
                   // the avatar goes after it.
@@ -184,53 +189,43 @@ class _PendingSaleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final theme = Theme.of(context).textTheme;
     final pn = context.pn;
     final failed = entry.status == PendingSaleStatus.failed;
-    final error = entry.error;
 
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: pn.border)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    formatDateTime(entry.paidAt),
-                    style: theme.bodyLarge,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The buttons sit outside the tap area, so pressing one never opens the sale.
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                key: Key('pending-open-${entry.clientRef}'),
+                onTap: () => showPendingSaleDetailSheet(context, entry: entry),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(child: _PendingSaleSummary(entry: entry)),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.chevron_right,
+                        color: pn.inkMuted,
+                        semanticLabel: l10n.queueOpenDetail,
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  formatCurrency(entry.receipt.grandTotal),
-                  style: theme.bodyLarge,
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              failed ? l10n.queueStatusFailed : l10n.queueStatusPending,
-              style: theme.bodyMedium!.copyWith(
-                color: failed ? pn.errorText : pn.inkMuted,
               ),
             ),
-            // The server's own sentence, unchanged: what to fix is often something only it
-            // knows (F14). Shown for a `pending` sale as well as a `failed` one: a sale the
-            // server **blocks** (402, or 403 `outlet_inactive`) stays `pending` while the drain
-            // loop retries it, so this is the only place the cashier can see why it is not
-            // going through (`queue_sync.dart`, spec §3a 5).
-            if (error != null && error.isNotEmpty)
-              Text(
-                error,
-                style: theme.bodyMedium!.copyWith(color: pn.errorText),
-              ),
-            const SizedBox(height: 8),
-            Align(
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Align(
               alignment: Alignment.centerRight,
               child: Wrap(
                 spacing: 8,
@@ -256,9 +251,92 @@ class _PendingSaleRow extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What tells one queued sale from another: when, how much, what was sold, how it was paid, and
+/// why it has not gone through.
+class _PendingSaleSummary extends StatelessWidget {
+  const _PendingSaleSummary({required this.entry});
+
+  final PendingSale entry;
+
+  /// "2x Kopi Susu, +2 lainnya": the first menu and how many other lines follow it. Add-ons are
+  /// part of their menu. Null for an entry that kept no goods.
+  String? _goods(L10n l10n) {
+    final menus = posReceiptLines(
+      invoiceItems: invoiceItemsOf(entry.receipt.items),
+      fallbackName: l10n.saleDetailUnknownProduct,
+    ).where((line) => !line.isAddon).toList();
+    if (menus.isEmpty) return null;
+    final first = '${formatCount(menus.first.quantity)}x ${menus.first.name}';
+    if (menus.length == 1) return first;
+    return '$first, ${l10n.serialLineMore(formatCount(menus.length - 1))}';
+  }
+
+  /// Who bought it, how it was paid, where the guest sits and the code the temporary receipt is matched by.
+  String _facts(BuildContext context, L10n l10n) {
+    final knownNames = AppScope.of(context).tenderMethods.names;
+    final methods = {
+      for (final payment in entry.recordedPayments)
+        tenderMethodLabel(l10n, payment.method, knownNames: knownNames),
+    };
+    final table = orAbsent(entry.payload.tableNumber);
+    final queue = orAbsent(entry.payload.queueNumber);
+    return [
+      ?orAbsent(entry.receipt.customerName),
+      if (methods.isNotEmpty) methods.join(', '),
+      if (table != null) '${l10n.posTableNumber} $table',
+      if (queue != null) '${l10n.posQueueNumber} $queue',
+      '${l10n.posQueuedRef} ${shortRef(entry.clientRef)}',
+    ].join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context).textTheme;
+    final pn = context.pn;
+    final failed = entry.status == PendingSaleStatus.failed;
+    final error = orAbsent(entry.error);
+    final goods = _goods(l10n);
+    final errorStyle = theme.bodyMedium!.copyWith(color: pn.errorText);
+    final mutedStyle = theme.bodyMedium!.copyWith(color: pn.inkMuted);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Wraps instead of squeezing the time when the text is large.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: [
+            Text(formatDateTime(entry.paidAt), style: theme.bodyLarge),
+            Text(
+              formatCurrency(entry.receipt.grandTotal),
+              style: theme.titleMedium,
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 4),
+        if (goods != null) Text(goods, style: theme.bodyLarge),
+        Text(_facts(context, l10n), style: mutedStyle),
+        const SizedBox(height: 4),
+        Text(
+          failed ? l10n.queueStatusFailed : l10n.queueStatusPending,
+          style: failed ? errorStyle : mutedStyle,
+        ),
+        // The server's own sentence, unchanged: what to fix is often something only it knows
+        // (F14). Shown for a `pending` sale as well as a `failed` one: a sale the server
+        // **blocks** (402, or 403 `outlet_inactive`) stays `pending` while the drain loop
+        // retries it, so this is the only place the cashier can see why it is not going through
+        // (`queue_sync.dart`, spec §3a 5).
+        if (error != null) Text(error, style: errorStyle),
+      ],
     );
   }
 }

@@ -1,0 +1,2006 @@
+{
+  "about": "Receipt layouts for both tills. resolve: the layout used at a place. content: `rows` is what each slot says for a sale, `printed` the same as paper lines at `columns` characters; `date` is the text the receipt prints its date as. texts: why a row's text is refused. codes: the code of a sale not sent yet.",
+  "resolve": [
+    {
+      "name": "no layouts",
+      "layouts": [],
+      "outlet_id": "out_1",
+      "branch_id": "br_1",
+      "expected": null
+    },
+    {
+      "name": "null list",
+      "layouts": null,
+      "outlet_id": "out_1",
+      "branch_id": "br_1",
+      "expected": null
+    },
+    {
+      "name": "outlet before branch before everywhere",
+      "layouts": [
+        {
+          "id": "semua",
+          "name": "semua",
+          "branch_ids": [],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "cabang",
+          "name": "cabang",
+          "branch_ids": [
+            "br_1"
+          ],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "outlet",
+          "name": "outlet",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_1",
+      "branch_id": "br_1",
+      "expected": "outlet"
+    },
+    {
+      "name": "branch before everywhere",
+      "layouts": [
+        {
+          "id": "semua",
+          "name": "semua",
+          "branch_ids": [],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "cabang",
+          "name": "cabang",
+          "branch_ids": [
+            "br_1"
+          ],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "outlet",
+          "name": "outlet",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_2",
+      "branch_id": "br_1",
+      "expected": "cabang"
+    },
+    {
+      "name": "everywhere for another place",
+      "layouts": [
+        {
+          "id": "semua",
+          "name": "semua",
+          "branch_ids": [],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "cabang",
+          "name": "cabang",
+          "branch_ids": [
+            "br_1"
+          ],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "outlet",
+          "name": "outlet",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_9",
+      "branch_id": "br_9",
+      "expected": "semua"
+    },
+    {
+      "name": "no layout for this place",
+      "layouts": [
+        {
+          "id": "cabang",
+          "name": "cabang",
+          "branch_ids": [
+            "br_1"
+          ],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "outlet",
+          "name": "outlet",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_9",
+      "branch_id": "br_9",
+      "expected": null
+    },
+    {
+      "name": "first of the list wins a tie",
+      "layouts": [
+        {
+          "id": "a",
+          "name": "a",
+          "branch_ids": [],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "b",
+          "name": "b",
+          "branch_ids": [],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_1",
+      "branch_id": "br_1",
+      "expected": "a"
+    },
+    {
+      "name": "first outlet match wins a tie",
+      "layouts": [
+        {
+          "id": "semua",
+          "name": "semua",
+          "branch_ids": [],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "x",
+          "name": "x",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_2",
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "outlet",
+          "name": "outlet",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_1",
+      "branch_id": "br_1",
+      "expected": "x"
+    },
+    {
+      "name": "a layout naming a branch and an outlet counts for both",
+      "layouts": [
+        {
+          "id": "both",
+          "name": "both",
+          "branch_ids": [
+            "br_1"
+          ],
+          "outlet_ids": [
+            "out_5"
+          ],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "outlet",
+          "name": "outlet",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_5",
+      "branch_id": "br_2",
+      "expected": "both"
+    },
+    {
+      "name": "a layout naming only another outlet is not for everywhere",
+      "layouts": [
+        {
+          "id": "x",
+          "name": "x",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_2"
+          ],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "out_1",
+      "branch_id": "br_1",
+      "expected": null
+    },
+    {
+      "name": "unknown place takes the one for everywhere",
+      "layouts": [
+        {
+          "id": "cabang",
+          "name": "cabang",
+          "branch_ids": [
+            "br_1"
+          ],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "outlet",
+          "name": "outlet",
+          "branch_ids": [],
+          "outlet_ids": [
+            "out_1"
+          ],
+          "hidden": [],
+          "rows": []
+        },
+        {
+          "id": "semua",
+          "name": "semua",
+          "branch_ids": [],
+          "outlet_ids": [],
+          "hidden": [],
+          "rows": []
+        }
+      ],
+      "outlet_id": "",
+      "branch_id": "",
+      "expected": "semua"
+    }
+  ],
+  "content": [
+    {
+      "name": "the salesperson of each line under its item",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "item",
+            "text": "Terapis: {sales}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            },
+            {
+              "id": "i2",
+              "product_id": "p_i2",
+              "product": {
+                "id": "p_i2",
+                "name": "Creambath",
+                "unit_id": "u1",
+                "sku": "CB-02",
+                "category": {
+                  "id": "c",
+                  "name": "Perawatan"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 2,
+              "sales": {
+                "id": "s_budi",
+                "name": "Budi"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [],
+        "items": {
+          "i1": [
+            {
+              "text": "Terapis: Ani",
+              "align": "left",
+              "bold": false
+            }
+          ],
+          "i2": [
+            {
+              "text": "Terapis: Budi",
+              "align": "left",
+              "bold": false
+            }
+          ]
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [],
+        "items": {
+          "i1": [
+            "  Terapis: Ani"
+          ],
+          "i2": [
+            "  Terapis: Budi"
+          ]
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "the different salespeople of every line, in order, above and below",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Terapis: {sales}",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "bottom",
+            "text": "Dilayani {sales}",
+            "align": "center",
+            "bold": true
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i3",
+              "product_id": "p_i3",
+              "product": {
+                "id": "p_i3",
+                "name": "Masker",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 3,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            },
+            {
+              "id": "i2",
+              "product_id": "p_i2",
+              "product": {
+                "id": "p_i2",
+                "name": "Creambath",
+                "unit_id": "u1",
+                "sku": "CB-02",
+                "category": {
+                  "id": "c",
+                  "name": "Perawatan"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 2,
+              "sales": {
+                "id": "s_budi",
+                "name": "Budi"
+              }
+            },
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Terapis: Ani, Budi",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i3": [],
+          "i2": [],
+          "i1": []
+        },
+        "bottom": [
+          {
+            "text": "Dilayani Ani, Budi",
+            "align": "center",
+            "bold": true
+          }
+        ]
+      },
+      "printed": {
+        "top": [
+          "Terapis: Ani, Budi"
+        ],
+        "items": {
+          "i3": [],
+          "i2": [],
+          "i1": []
+        },
+        "bottom": [
+          "Dilayani Ani, Budi"
+        ]
+      }
+    },
+    {
+      "name": "the sale's salesperson when no line has one",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Terapis: {sales}",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "item",
+            "text": "Terapis: {sales}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 0
+            }
+          ],
+          "sales": {
+            "id": "s_ani",
+            "name": "Ani"
+          }
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Terapis: Ani",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "Terapis: Ani"
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "every field of the sale",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "{customer}|{cashier}|{outlet}",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "top",
+            "text": "{number}|{date}",
+            "align": "right",
+            "bold": false
+          },
+          {
+            "slot": "bottom",
+            "text": "{table}|{queue}|{channel}|{note}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            },
+            {
+              "id": "i2",
+              "product_id": "p_i2",
+              "product": {
+                "id": "p_i2",
+                "name": "Creambath",
+                "unit_id": "u1",
+                "sku": "CB-02",
+                "category": {
+                  "id": "c",
+                  "name": "Perawatan"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 2,
+              "sales": {
+                "id": "s_budi",
+                "name": "Budi"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Ibu Sari|Dewi|Salon Sudirman",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "text": "PS/001|1 Jan 2027, 10:30",
+            "align": "right",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": [],
+          "i2": []
+        },
+        "bottom": [
+          {
+            "text": "12|7|GoFood|Bungkus rapi",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "printed": {
+        "top": [
+          "Ibu Sari|Dewi|Salon Sudirman",
+          "PS/001|1 Jan 2027, 10:30"
+        ],
+        "items": {
+          "i1": [],
+          "i2": []
+        },
+        "bottom": [
+          "12|7|GoFood|Bungkus rapi"
+        ]
+      }
+    },
+    {
+      "name": "the fields of an item",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "item",
+            "text": "{sku} / {category}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            },
+            {
+              "id": "i2",
+              "product_id": "p_i2",
+              "product": {
+                "id": "p_i2",
+                "name": "Creambath",
+                "unit_id": "u1",
+                "sku": "CB-02",
+                "category": {
+                  "id": "c",
+                  "name": "Perawatan"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 2,
+              "sales": {
+                "id": "s_budi",
+                "name": "Budi"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [],
+        "items": {
+          "i1": [
+            {
+              "text": "PR-01 / Rambut",
+              "align": "left",
+              "bold": false
+            }
+          ],
+          "i2": [
+            {
+              "text": "CB-02 / Perawatan",
+              "align": "left",
+              "bold": false
+            }
+          ]
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [],
+        "items": {
+          "i1": [
+            "  PR-01 / Rambut"
+          ],
+          "i2": [
+            "  CB-02 / Perawatan"
+          ]
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "a row whose fields are all empty is left out, one without fields is printed",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Terapis: {sales}",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "top",
+            "text": "Meja {table} antrean {queue}",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "top",
+            "text": "Nota {number}",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "item",
+            "text": "Kode {sku}",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "item",
+            "text": "Garansi 7 hari",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "bottom",
+            "text": "Simpan struk ini",
+            "align": "center",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "",
+        "status": "POSTED",
+        "invoice": {
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 0
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [],
+        "items": {
+          "i1": [
+            {
+              "text": "Garansi 7 hari",
+              "align": "left",
+              "bold": false
+            }
+          ]
+        },
+        "bottom": [
+          {
+            "text": "Simpan struk ini",
+            "align": "center",
+            "bold": false
+          }
+        ]
+      },
+      "printed": {
+        "top": [],
+        "items": {
+          "i1": [
+            "  Garansi 7 hari"
+          ]
+        },
+        "bottom": [
+          "Simpan struk ini"
+        ]
+      }
+    },
+    {
+      "name": "a row with one of its fields filled is printed",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Meja {table} antrean {queue}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "",
+        "status": "POSTED",
+        "invoice": {
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 0
+            }
+          ]
+        },
+        "queue_number": "7"
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Meja  antrean 7",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "Meja antrean 7"
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "a value of spaces only is empty",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Catatan: {note}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "",
+        "status": "POSTED",
+        "invoice": {
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 0
+            }
+          ]
+        },
+        "notes": "   "
+      },
+      "rows": {
+        "top": [],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "a name is printed without the spaces around it, once",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "{sales}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "A",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "1",
+                "name": " Ani "
+              }
+            },
+            {
+              "id": "i2",
+              "product_id": "p_i2",
+              "product": {
+                "id": "p_i2",
+                "name": "B",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 2,
+              "sales": {
+                "id": "2",
+                "name": "Ani"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Ani",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": [],
+          "i2": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "Ani"
+        ],
+        "items": {
+          "i1": [],
+          "i2": []
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "other braces are ordinary text",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "{ } {Sales} {Rp 5} {a-b} {",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "item",
+            "text": "{number} {terapis}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "invoice": {
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 0
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "{ } {Sales} {Rp 5} {a-b} {",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": [
+            {
+              "text": "{number} {terapis}",
+              "align": "left",
+              "bold": false
+            }
+          ]
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "{ } {Sales} {Rp 5} {a-b} {"
+        ],
+        "items": {
+          "i1": [
+            "  {number} {terapis}"
+          ]
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "a row under an item is always on the left",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "item",
+            "text": "Terapis: {sales}",
+            "align": "center",
+            "bold": true
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [],
+        "items": {
+          "i1": [
+            {
+              "text": "Terapis: Ani",
+              "align": "left",
+              "bold": true
+            }
+          ]
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [],
+        "items": {
+          "i1": [
+            "  Terapis: Ani"
+          ]
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "nothing is printed under an add-on",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "item",
+            "text": "Terapis: {sales}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            },
+            {
+              "id": "i1a",
+              "product_id": "p_i1a",
+              "product": {
+                "id": "p_i1a",
+                "name": "Vitamin",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 2,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              },
+              "parent_item_id": "i1"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [],
+        "items": {
+          "i1": [
+            {
+              "text": "Terapis: Ani",
+              "align": "left",
+              "bold": false
+            }
+          ],
+          "i1a": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [],
+        "items": {
+          "i1": [
+            "  Terapis: Ani"
+          ],
+          "i1a": []
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "an add-on's salesperson still counts above",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "{sales}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            },
+            {
+              "id": "i1a",
+              "product_id": "p_i1a",
+              "product": {
+                "id": "p_i1a",
+                "name": "Vitamin",
+                "unit_id": "u1"
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 2,
+              "sales": {
+                "id": "s_budi",
+                "name": "Budi"
+              },
+              "parent_item_id": "i1"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Ani, Budi",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": [],
+          "i1a": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "Ani, Budi"
+        ],
+        "items": {
+          "i1": [],
+          "i1a": []
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "long text goes on by word, under an item with the same indent",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Terapis {sales} siap membantu Anda kembali bulan depan",
+            "align": "left",
+            "bold": false
+          },
+          {
+            "slot": "item",
+            "text": "Terapis {sales} siap membantu Anda kembali bulan depan",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Terapis Ani siap membantu Anda kembali bulan depan",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": [
+            {
+              "text": "Terapis Ani siap membantu Anda kembali bulan depan",
+              "align": "left",
+              "bold": false
+            }
+          ]
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "Terapis Ani siap membantu Anda",
+          "kembali bulan depan"
+        ],
+        "items": {
+          "i1": [
+            "  Terapis Ani siap membantu Anda",
+            "  kembali bulan depan"
+          ]
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "the same text on a wider paper",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Terapis {sales} siap membantu Anda kembali bulan depan",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 48,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Terapis Ani siap membantu Anda kembali bulan depan",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "Terapis Ani siap membantu Anda kembali bulan",
+          "depan"
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      }
+    },
+    {
+      "name": "a hidden part can still be named in a row",
+      "layout": {
+        "id": "l",
+        "name": "l",
+        "branch_ids": [],
+        "outlet_ids": [],
+        "hidden": [
+          "cashier"
+        ],
+        "rows": [
+          {
+            "slot": "top",
+            "text": "Dilayani {cashier}",
+            "align": "left",
+            "bold": false
+          }
+        ]
+      },
+      "date": "1 Jan 2027, 10:30",
+      "columns": 32,
+      "sale": {
+        "number": "PS/001",
+        "status": "POSTED",
+        "table_number": "12",
+        "queue_number": "7",
+        "notes": "Bungkus rapi",
+        "cashier": {
+          "id": "u",
+          "name": "Dewi"
+        },
+        "outlet": {
+          "id": "out_1",
+          "name": "Salon Sudirman"
+        },
+        "sales_channel": {
+          "id": "ch",
+          "name": "GoFood"
+        },
+        "invoice": {
+          "customer": {
+            "id": "c1",
+            "name": "Ibu Sari"
+          },
+          "items": [
+            {
+              "id": "i1",
+              "product_id": "p_i1",
+              "product": {
+                "id": "p_i1",
+                "name": "Potong Rambut",
+                "unit_id": "u1",
+                "sku": "PR-01",
+                "category": {
+                  "id": "c",
+                  "name": "Rambut"
+                }
+              },
+              "quantity": 1,
+              "price": 50000,
+              "line_order": 1,
+              "sales": {
+                "id": "s_ani",
+                "name": "Ani"
+              }
+            }
+          ]
+        }
+      },
+      "rows": {
+        "top": [
+          {
+            "text": "Dilayani Dewi",
+            "align": "left",
+            "bold": false
+          }
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      },
+      "printed": {
+        "top": [
+          "Dilayani Dewi"
+        ],
+        "items": {
+          "i1": []
+        },
+        "bottom": []
+      }
+    }
+  ],
+  "texts": [
+    {
+      "slot": "top",
+      "text": "",
+      "problem": {
+        "kind": "required"
+      }
+    },
+    {
+      "slot": "top",
+      "text": "   ",
+      "problem": {
+        "kind": "required"
+      }
+    },
+    {
+      "slot": "top",
+      "text": "a\nb",
+      "problem": {
+        "kind": "newline"
+      }
+    },
+    {
+      "slot": "top",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "problem": null
+    },
+    {
+      "slot": "top",
+      "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "problem": null
+    },
+    {
+      "slot": "top",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "problem": {
+        "kind": "tooLong"
+      }
+    },
+    {
+      "slot": "top",
+      "text": "{terapis}",
+      "problem": {
+        "kind": "unknownField",
+        "field": "{terapis}"
+      }
+    },
+    {
+      "slot": "item",
+      "text": "{sales} {number}",
+      "problem": {
+        "kind": "notItem",
+        "field": "{number}"
+      }
+    },
+    {
+      "slot": "bottom",
+      "text": "{sku}",
+      "problem": {
+        "kind": "onlyItem",
+        "field": "{sku}"
+      }
+    },
+    {
+      "slot": "top",
+      "text": "{Sales} { } {Rp 5}",
+      "problem": null
+    },
+    {
+      "slot": "item",
+      "text": "{sales} {sku} {category}",
+      "problem": null
+    },
+    {
+      "slot": "bottom",
+      "text": "{sales} {customer} {cashier} {outlet} {number} {date} {table} {queue} {channel} {note}",
+      "problem": null
+    }
+  ],
+  "codes": [
+    {
+      "client_ref": "01M1RE8XFTVQR7ET9BGJGWABC123",
+      "code": "ABC123"
+    },
+    {
+      "client_ref": "01m1re8xftvqr7et9bgjgwabc123",
+      "code": "ABC123"
+    },
+    {
+      "client_ref": "x1",
+      "code": "X1"
+    }
+  ]
+}

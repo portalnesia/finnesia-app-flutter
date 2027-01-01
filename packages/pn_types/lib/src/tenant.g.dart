@@ -53,12 +53,14 @@ _Outlet _$OutletFromJson(Map<String, dynamic> json) => _Outlet(
     json['shift_mode'],
     unknownValue: JsonKey.nullForUndefinedEnumValue,
   ),
+  branchId: json['branch_id'] as String?,
 );
 
 Map<String, dynamic> _$OutletToJson(_Outlet instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
   'shift_mode': _$OutletShiftModeEnumMap[instance.shiftMode],
+  'branch_id': instance.branchId,
 };
 
 const _$OutletShiftModeEnumMap = {

@@ -19,6 +19,7 @@ import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/serial_warnings.dart';
 import 'package:pos/screens/queue/pending_sales_screen.dart';
+import 'package:pos/screens/till/pos_sheet.dart';
 
 import '../../support/boot_rig.dart';
 
@@ -76,6 +77,83 @@ PendingSale entry({
     items: [],
   ),
 );
+
+const detailedItems = [
+  SalesInvoiceItem(
+    id: 'l1',
+    quantity: 2,
+    price: 15000,
+    lineSubtotal: 30000,
+    lineTotal: 30000,
+    note: 'kurang manis',
+    product: SalesInvoiceItemProduct(id: 'p1', name: 'Kopi Susu'),
+  ),
+  SalesInvoiceItem(
+    id: 'a1',
+    parentItemId: 'l1',
+    quantity: 2,
+    price: 0,
+    lineSubtotal: 0,
+    lineTotal: 0,
+    product: SalesInvoiceItemProduct(id: 'p9', name: 'Gula Aren'),
+  ),
+  SalesInvoiceItem(
+    id: 'l2',
+    quantity: 1,
+    price: 10000,
+    lineSubtotal: 10000,
+    lineTotal: 10000,
+    product: SalesInvoiceItemProduct(id: 'p2', name: 'Roti Bakar'),
+  ),
+  SalesInvoiceItem(
+    id: 'l3',
+    quantity: 1,
+    price: 5000,
+    lineSubtotal: 5000,
+    lineTotal: 5000,
+    product: SalesInvoiceItemProduct(id: 'p3', name: 'Air Mineral'),
+  ),
+];
+
+PendingSale detailed({
+  PendingSaleStatus status = PendingSaleStatus.pending,
+  String? error,
+}) => entry(ref: '01JQ0000000000000000ABC123', status: status, error: error)
+    .copyWith(
+      payload: draft.copyWith(
+        tableNumber: '12',
+        queueNumber: '45',
+        notes: 'Dibawa pulang',
+        customerId: 'cust_secret',
+        payments: const [POSTenderDTO(method: 'CASH', amount: 50000)],
+      ),
+      receipt: const PendingSaleReceipt(
+        cashierName: 'Sari',
+        subtotal: 45000,
+        discountAmount: 5000,
+        taxAmount: 4000,
+        grandTotal: 44000,
+        tenderedAmount: 50000,
+        changeAmount: 6000,
+        items: detailedItems,
+      ),
+    );
+
+Finder inSheet(Finder finder) =>
+    find.descendant(of: find.byType(BottomSheet), matching: finder);
+
+Future<void> openDetail(WidgetTester tester, {String ref = 'REF-1'}) async {
+  await tester.ensureVisible(find.byKey(Key('pending-open-$ref')));
+  await tester.pumpAndSettle();
+  // Near its top: a tall row's centre can be below the screen.
+  await tester.tapAt(
+    tester.getTopLeft(find.byKey(Key('pending-open-$ref'))) +
+        const Offset(40, 24),
+  );
+  await tester.pumpAndSettle();
+}
+
+const detailedRef = '01JQ0000000000000000ABC123';
 
 Widget _openButton(BuildContext context) => Center(
   child: TextButton(
@@ -276,6 +354,333 @@ void main() {
 
       expect(find.text(l10n.queueLoadFailed), findsOneWidget);
       expect(find.text(l10n.queueEmpty), findsNothing);
+    });
+  });
+
+  group('telling one sale from another', () {
+    testWidgets('names the goods, the method, table, queue and code', (
+      tester,
+    ) async {
+      await pumpQueue(tester, seed: [detailed()]);
+
+      // The add-on is not counted: three menu lines, the first named.
+      expect(
+        find.text('2x Kopi Susu, ${l10n.serialLineMore('2')}'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          '${l10n.posTenderMethodCASH} · ${l10n.posTableNumber} 12 · '
+          '${l10n.posQueueNumber} 45 · ${l10n.posQueuedRef} ABC123',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('cust_secret'), findsNothing);
+    });
+
+    testWidgets('one line of goods says no "more"', (tester) async {
+      final sale = detailed();
+      await pumpQueue(
+        tester,
+        seed: [
+          sale.copyWith(
+            receipt: sale.receipt.copyWith(items: [detailedItems.first]),
+          ),
+        ],
+      );
+
+      expect(find.text('2x Kopi Susu'), findsOneWidget);
+    });
+
+    testWidgets('a method the company added is named', (tester) async {
+      final sale = detailed();
+      await pumpQueue(
+        tester,
+        seed: [
+          sale.copyWith(
+            payload: sale.payload.copyWith(
+              payments: const [
+                POSTenderDTO(method: 'CASH', amount: 20000),
+                POSTenderDTO(method: 'QRIS', amount: 24000, reference: 'R-9'),
+              ],
+            ),
+          ),
+        ],
+      );
+
+      expect(
+        find.textContaining(
+          '${l10n.posTenderMethodCASH}, ${l10n.posTenderMethodQRIS}',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('tapping the row opens everything the entry holds', (
+      tester,
+    ) async {
+      // Tall enough that the whole sheet is laid out at once.
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpQueue(
+        tester,
+        seed: [detailed(status: PendingSaleStatus.failed, error: 'Stok habis')],
+      );
+      await openDetail(tester, ref: detailedRef);
+
+      expect(inSheet(find.byType(PosSheetHeader)), findsOneWidget);
+      for (final text in [
+        '${l10n.posQueuedRef} ABC123',
+        l10n.queueStatusFailed,
+        'Stok habis',
+        'Sari',
+        '12',
+        '45',
+        'Kopi Susu',
+        '+ 2x Gula Aren',
+        'Roti Bakar',
+        'Air Mineral',
+        l10n.tillSubtotal,
+        'Rp 45.000',
+        l10n.tillDiscount,
+        '-Rp 5.000',
+        l10n.saleDetailTax,
+        'Rp 4.000',
+        'Rp 44.000',
+        l10n.saleDetailPayments,
+        l10n.posTenderMethodCASH,
+        l10n.saleDetailTendered,
+        l10n.posChangeDue,
+        'Rp 6.000',
+        'Dibawa pulang',
+      ]) {
+        expect(inSheet(find.text(text)), findsWidgets, reason: text);
+      }
+      expect(find.textContaining('cust_secret'), findsNothing);
+    });
+
+    testWidgets('tax inside the prices is told as included', (tester) async {
+      final sale = detailed();
+      await pumpQueue(
+        tester,
+        seed: [
+          sale.copyWith(
+            receipt: sale.receipt.copyWith(
+              items: [
+                detailedItems.first.copyWith(
+                  isTaxInclusive: true,
+                  lineTax: 4000,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      await openDetail(tester, ref: detailedRef);
+      await tester.scrollUntilVisible(
+        inSheet(find.text(l10n.receiptTaxIncludedNote)),
+        100,
+        scrollable: inSheet(find.byType(Scrollable)).first,
+      );
+
+      expect(inSheet(find.text(l10n.saleDetailTax)), findsNothing);
+    });
+
+    testWidgets('a payment reads as the server will record it, without the '
+        'change, and cash given back whole is not one', (tester) async {
+      final sale = detailed();
+      await pumpQueue(
+        tester,
+        seed: [
+          sale.copyWith(
+            payload: sale.payload.copyWith(
+              payments: const [
+                POSTenderDTO(method: 'CASH', amount: 5000),
+                POSTenderDTO(method: 'QRIS', amount: 40000),
+                POSTenderDTO(method: 'CASH', amount: 7000),
+              ],
+            ),
+            receipt: sale.receipt.copyWith(
+              tenderedAmount: 52000,
+              changeAmount: 8000,
+            ),
+          ),
+        ],
+      );
+      await openDetail(tester, ref: detailedRef);
+      await tester.scrollUntilVisible(
+        inSheet(find.text('Rp 8.000')),
+        100,
+        scrollable: inSheet(find.byType(Scrollable)).first,
+      );
+
+      expect(inSheet(find.text('Rp 40.000')), findsOneWidget);
+      expect(inSheet(find.text('Rp 4.000')), findsWidgets);
+      expect(inSheet(find.text('Rp 7.000')), findsNothing);
+      expect(inSheet(find.text(l10n.posTenderMethodCASH)), findsOneWidget);
+    });
+
+    testWidgets('the detail names who served, each once', (tester) async {
+      const ani = NamedRef(id: 's1', name: 'Ani');
+      const dewi = NamedRef(id: 's2', name: 'Dewi');
+      final sale = detailed();
+      await pumpQueue(
+        tester,
+        seed: [
+          sale.copyWith(
+            receipt: sale.receipt.copyWith(
+              items: [
+                for (final (i, item) in detailedItems.indexed)
+                  item.copyWith(sales: i == 2 ? dewi : ani),
+              ],
+            ),
+          ),
+        ],
+      );
+      await openDetail(tester, ref: detailedRef);
+
+      expect(inSheet(find.text(l10n.salesPerson)), findsOneWidget);
+      expect(inSheet(find.text('Ani, Dewi')), findsOneWidget);
+    });
+
+    testWidgets('the row says it opens, on a 48 dp target at least', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpQueue(tester, seed: [entry()]);
+
+      final row = find.byKey(const Key('pending-open-REF-1'));
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(
+        tester.getSemantics(row),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(tester.getSemantics(row).label, contains(l10n.queueOpenDetail));
+      semantics.dispose();
+    });
+
+    testWidgets('Ulangi and Buang do not open the detail', (tester) async {
+      await pumpQueue(
+        tester,
+        seed: [entry(status: PendingSaleStatus.failed, error: 'no')],
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, l10n.queueDiscard));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, l10n.commonCancel));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, l10n.queueRetry));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(l10n.queueStatusPending), findsOneWidget);
+    });
+
+    testWidgets('an old entry without goods has no summary, and reads its '
+        'payload', (tester) async {
+      await pumpQueue(tester, seed: [entry()]);
+
+      expect(find.textContaining('x '), findsNothing);
+      expect(_blankText(), findsNothing);
+      await openDetail(tester);
+
+      expect(inSheet(find.text(l10n.saleDetailUnknownProduct)), findsOneWidget);
+      expect(inSheet(find.text('1 x Rp 15.000')), findsOneWidget);
+      expect(inSheet(find.text(l10n.saleDetailCashier)), findsNothing);
+      expect(inSheet(find.text(l10n.posTableNumber)), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an entry with no goods anywhere says so', (tester) async {
+      await pumpQueue(
+        tester,
+        seed: [
+          entry().copyWith(
+            payload: draft.copyWith(items: const [], payments: const []),
+          ),
+        ],
+      );
+      await openDetail(tester);
+
+      expect(inSheet(find.text(l10n.saleDetailNoItems)), findsOneWidget);
+      expect(inSheet(find.text(l10n.saleDetailPayments)), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (size, scale) in [
+      (const Size(360, 780), 1.0),
+      (const Size(360, 780), 2.0),
+      (const Size(1280, 800), 1.0),
+    ]) {
+      testWidgets('long text does not overflow at $size, text x$scale', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final sale = detailed(
+          status: PendingSaleStatus.failed,
+          error:
+              'Stok barang tidak mencukupi di gudang outlet ini untuk dijual',
+        );
+        await pumpQueue(
+          tester,
+          seed: [
+            sale.copyWith(
+              payload: sale.payload.copyWith(
+                tableNumber: 'Teras belakang dekat kolam nomor 12',
+              ),
+              receipt: sale.receipt.copyWith(
+                customerName: 'Ibu Sri Rahayu Wulandari Kusumawardani',
+                grandTotal: 987654321,
+                items: [
+                  detailedItems.first.copyWith(
+                    quantity: 1000,
+                    product: const SalesInvoiceItemProduct(
+                      id: 'p1',
+                      name:
+                          'Kopi Susu Gula Aren Ukuran Besar Dengan Es Terpisah',
+                    ),
+                  ),
+                  ...detailedItems.skip(1),
+                ],
+              ),
+            ),
+          ],
+        );
+
+        await openDetail(tester, ref: detailedRef);
+        await tester.drag(
+          inSheet(find.byType(ListView)),
+          const Offset(0, -3000),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('names the customer in the list and in the sheet, when known', (
+      tester,
+    ) async {
+      final sale = detailed();
+      await pumpQueue(
+        tester,
+        seed: [
+          sale.copyWith(
+            receipt: sale.receipt.copyWith(customerName: 'Ibu Sri'),
+          ),
+        ],
+      );
+      expect(find.textContaining('Ibu Sri · '), findsOneWidget);
+
+      await openDetail(tester, ref: detailedRef);
+      expect(inSheet(find.text(l10n.posCustomer)), findsOneWidget);
+      expect(inSheet(find.text('Ibu Sri')), findsOneWidget);
     });
   });
 

@@ -88,6 +88,9 @@ abstract class Outlet with _$Outlet {
       unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
     )
     OutletShiftMode? shiftMode,
+
+    /// The branch it belongs to, which a receipt layout may name.
+    @JsonKey(name: 'branch_id') String? branchId,
   }) = _Outlet;
 
   factory Outlet.fromJson(Map<String, dynamic> json) => _$OutletFromJson(json);
