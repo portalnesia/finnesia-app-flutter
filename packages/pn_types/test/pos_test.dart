@@ -522,6 +522,47 @@ void main() {
       expect(jsonDecode(jsonEncode(layout)), salon);
     });
 
+    test('the names under the title: what the server sends, and the outlet or '
+        'the general choice for anything else', () {
+      const modes = {
+        'OUTLET': POSReceiptNameMode.outlet,
+        'COMPANY': POSReceiptNameMode.company,
+        'BOTH': POSReceiptNameMode.both,
+        'BRANCH': POSReceiptNameMode.outlet,
+        3: POSReceiptNameMode.outlet,
+        '': null,
+        null: null,
+      };
+      for (final MapEntry(key: sent, value: read) in modes.entries) {
+        final settings = POSPreferences.fromJson({
+          'require_shift': true,
+          'receipt_name_mode': sent,
+          'receipt_layouts': [
+            {...salon, 'name_mode': sent},
+          ],
+        });
+        expect(
+          settings.receiptNameMode,
+          read ?? POSReceiptNameMode.outlet,
+          reason: '$sent',
+        );
+        expect(settings.receiptLayouts.single.nameMode, read, reason: '$sent');
+        // As the tablet keeps it.
+        expect(
+          POSPreferences.fromJson(
+            jsonDecode(jsonEncode(settings)) as Map<String, dynamic>,
+          ),
+          settings,
+        );
+      }
+      final older = POSPreferences.fromJson(const {
+        'require_shift': true,
+        'receipt_layouts': [salon],
+      });
+      expect(older.receiptNameMode, POSReceiptNameMode.outlet);
+      expect(older.receiptLayouts.single.nameMode, isNull);
+    });
+
     test('absent, null, empty and unreadable lists read as the standard '
         'receipt', () {
       expect(

@@ -679,6 +679,15 @@ abstract class POSPreferences with _$POSPreferences {
     @JsonKey(name: 'default_customer_id') String? defaultCustomerId,
     @JsonKey(name: 'receipt_footer_text') String? receiptFooterText,
 
+    /// The names under a receipt's title where its layout does not choose its own. A server that
+    /// does not know the setting yet prints the outlet, as a choice this build cannot read does.
+    @JsonKey(
+      name: 'receipt_name_mode',
+      unknownEnumValue: POSReceiptNameMode.outlet,
+    )
+    @Default(POSReceiptNameMode.outlet)
+    POSReceiptNameMode receiptNameMode,
+
     /// The company's additions to the receipt, by place; empty is the standard receipt.
     @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)
     @Default(<POSReceiptLayout>[])
@@ -726,6 +735,18 @@ enum POSReceiptAlign {
   final String wire;
 }
 
+/// Which names stand under a receipt's title.
+@JsonEnum(valueField: 'wire')
+enum POSReceiptNameMode {
+  outlet('OUTLET'),
+  company('COMPANY'),
+  both('BOTH');
+
+  const POSReceiptNameMode(this.wire);
+
+  final String wire;
+}
+
 /// One extra row of a receipt: [text] with placeholders such as `{sales}`.
 @freezed
 abstract class POSReceiptRow with _$POSReceiptRow {
@@ -757,6 +778,10 @@ abstract class POSReceiptLayout with _$POSReceiptLayout {
     @JsonKey(fromJson: _readParts)
     @Default(<POSReceiptPart>[])
     List<POSReceiptPart> hidden,
+
+    /// The names printed at these places; null follows [POSPreferences.receiptNameMode].
+    @JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode)
+    POSReceiptNameMode? nameMode,
     @JsonKey(fromJson: _readRows)
     @Default(<POSReceiptRow>[])
     List<POSReceiptRow> rows,
@@ -777,6 +802,13 @@ List<POSReceiptPart> _readParts(Object? json) => [
     for (final part in POSReceiptPart.values)
       if (json.contains(part.wire)) part,
 ];
+
+/// Empty and absent both follow the company's setting; a choice this build cannot read does not, it
+/// is the outlet, so the two tills print the same.
+POSReceiptNameMode? _readNameMode(Object? json) => json == null || json == ''
+    ? null
+    : POSReceiptNameMode.values.where((m) => m.wire == json).firstOrNull ??
+          POSReceiptNameMode.outlet;
 
 /// The entries of [json] this build can read. One it cannot (a newer server's) is left out alone:
 /// a receipt setting must never keep the till from opening.

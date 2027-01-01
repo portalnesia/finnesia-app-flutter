@@ -1079,6 +1079,27 @@ void main() {
       expect(find.text(l10n.receiptSent), findsOneWidget);
     });
 
+    testWidgets('names the company where the shop chose to', (tester) async {
+      final http = RoutedHttp()
+        ..respond(salePath, ok(sale()))
+        ..respond(
+          settingsPath,
+          ok({'require_shift': true, 'receipt_name_mode': 'BOTH'}),
+        )
+        ..respond(outletPath, ok({'id': 'out_1', 'name': 'Outlet Pusat'}));
+
+      final rig = await openSheet(
+        tester,
+        http,
+        savedPrinter: kitchen,
+        session: signedIn.copyWith(companyName: 'PT Melati Jaya'),
+      );
+      await tester.tap(printButton());
+      await tester.pumpAndSettle();
+
+      expect(paper(rig), contains('PT Melati Jaya\nOutlet Pusat\n'));
+    });
+
     testWidgets('logs receipt_printed', (tester) async {
       final http = RoutedHttp()
         ..respond(salePath, ok(sale()))

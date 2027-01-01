@@ -50,7 +50,7 @@ class FixedLayout implements ReceiptLayoutSource {
   }
 
   @override
-  Future<String?> keptFooter() async => null;
+  Future<POSPreferences?> kept() async => null;
 }
 
 const everyField = POSReceiptLayout(
@@ -189,6 +189,7 @@ void main() {
       l10n: l10n ?? id,
       platform: TargetPlatform.android,
       receiptLayouts: layouts,
+      companyName: null,
     );
     return paper(printer.written.last);
   }
@@ -223,6 +224,7 @@ void main() {
       l10n: id,
       platform: TargetPlatform.android,
       receiptLayouts: source,
+      companyName: null,
     );
 
     final asked = source.asked.single;
@@ -275,6 +277,7 @@ void main() {
       l10n: id,
       platform: TargetPlatform.android,
       receiptLayouts: source,
+      companyName: null,
     );
     expect(source.asked.single.outletId, 'out_1');
     final rows = paper(printer.written.single);
@@ -307,6 +310,7 @@ void main() {
         l10n: id,
         platform: TargetPlatform.windows,
         receiptLayouts: layouts,
+        companyName: null,
       );
       return queue.printed.last.bytes.length;
     }

@@ -609,6 +609,33 @@ void main() {
         },
       );
 
+      testWidgets('names the company where the shop chose to', (tester) async {
+        final http = RoutedHttp();
+        catalog(http);
+        final rig = Rig({
+          ...storedSession(signedIn.copyWith(companyName: 'PT Melati Jaya')),
+          printerKey: jsonEncode({'address': 'AA:BB', 'name': 'Kasir'}),
+        });
+        await saveOutletName(rig.store, 'out_1', 'Outlet Kuta');
+        await pumpTill(
+          tester,
+          http,
+          rig: rig,
+          preferences: const POSPreferences(
+            requireShift: false,
+            receiptNameMode: POSReceiptNameMode.both,
+          ),
+        );
+        await tapProduct(tester, 'Kopi');
+
+        await printBill(tester);
+
+        expect(
+          utf8.decode(rig.printer.written.single),
+          contains('PT Melati Jaya\nOutlet Kuta\n'),
+        );
+      });
+
       testWidgets('prints without an outlet name it has never read', (
         tester,
       ) async {

@@ -97,6 +97,7 @@ class DoneScreen extends StatelessWidget {
           methodNames: services.tenderMethods.names,
           receiptLogo: services.receiptLogo,
           receiptLayouts: services.receiptLayouts,
+          companyName: services.session.current?.pairedCompanyName,
         ),
       );
     }
@@ -116,6 +117,7 @@ class DoneScreen extends StatelessWidget {
         methodNames: services.tenderMethods.names,
         receiptLogo: services.receiptLogo,
         receiptLayouts: services.receiptLayouts,
+        companyName: services.session.current?.pairedCompanyName,
       ),
     );
   }

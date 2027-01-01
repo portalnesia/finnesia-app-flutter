@@ -252,6 +252,9 @@ class _Tablet {
   );
   final l10n = lookupL10n(const Locale('id'));
 
+  /// The name the session has for the company.
+  String? company;
+
   late final client = ApiClient(transport: transport, language: () => 'id');
 
   /// A new source over the same tablet: the app opened again.
@@ -273,6 +276,7 @@ class _Tablet {
       platform: TargetPlatform.android,
       methodNames: _methodNames,
       receiptLayouts: open(),
+      companyName: company,
     );
     return printer.written.last;
   }
@@ -288,6 +292,7 @@ class _Tablet {
       platform: TargetPlatform.android,
       methodNames: _methodNames,
       receiptLayouts: open(),
+      companyName: company,
     );
     return printer.written.last;
   }
@@ -303,6 +308,7 @@ class _Tablet {
       l10n: l10n,
       platform: TargetPlatform.android,
       receiptLayouts: open(),
+      companyName: company,
     );
     return printer.written.last;
   }
@@ -412,6 +418,69 @@ void main() {
     );
   });
 
+  group('the names under the title', () {
+    const company = 'PT Melati Jaya';
+    Matcher names(String expected) => predicate<List<int>>(
+      (bytes) => utf8.decode(bytes).contains('\x1bE\x00$expected'),
+      'prints "$expected" under the title',
+    );
+    final both = names('$company\nSalon Pusat\n');
+    const settings = POSPreferences(
+      requireShift: true,
+      receiptNameMode: POSReceiptNameMode.both,
+    );
+
+    test('follow the kept choice on a temporary receipt and a bill, with no '
+        'layout at all and without a request', () async {
+      final tablet = _Tablet()..company = company;
+      await tablet.open().keep(settings);
+
+      expect(await tablet.temporary(entry), both);
+      expect(await tablet.bill(), both);
+      expect(await tablet.bill(footerText: 'Kaki'), both);
+      expect(tablet.transport.requests, isEmpty);
+    });
+
+    test('follow the choice just read, else the kept one, on a recorded '
+        'receipt', () async {
+      final tablet = _Tablet()..company = company;
+      final sale = _recorded(entry, salesCommission: true);
+      tablet.transport
+        ..respond(_ok(settings.toJson()))
+        ..respond(_ok({'id': 'out_1', 'name': 'Salon Pusat'}))
+        ..fail(TransportException('offline'))
+        ..respond(_ok({'id': 'out_1', 'name': 'Salon Pusat'}))
+        ..respond(_ok({'require_shift': true}))
+        ..respond(_ok({'id': 'out_1', 'name': 'Salon Pusat'}));
+
+      expect(await tablet.recorded(sale), both);
+      expect(await tablet.recorded(sale), both);
+      expect(await tablet.recorded(sale), names('Salon Pusat\n'));
+    });
+
+    test('are those of the layout where it chooses', () async {
+      final tablet = _Tablet()..company = company;
+      await tablet.open().keep(
+        settings.copyWith(
+          receiptLayouts: const [
+            POSReceiptLayout(id: 'L', nameMode: POSReceiptNameMode.company),
+          ],
+        ),
+      );
+      final only = names('$company\nSEMENTARA');
+      expect(await tablet.temporary(entry), only);
+    });
+
+    test('are the outlet while the company is not known, or nothing was ever '
+        'read', () async {
+      final tablet = _Tablet();
+      await tablet.open().keep(settings);
+      expect(await tablet.temporary(entry), names('Salon Pusat\n'));
+      final never = _Tablet()..company = company;
+      expect(await never.temporary(entry), names('Salon Pusat\n'));
+    });
+  });
+
   group('is the recorded receipt but for the number', () {
     const taxAdded = POSPreferences(requireShift: true, taxEnabled: true);
     const taxInside = POSPreferences(
@@ -498,8 +567,11 @@ void main() {
         [_layout],
       ]) {
         test('$name${layouts.isEmpty ? '' : ', with a layout'}', () async {
-          final tablet = _Tablet();
-          final settings = _settings.copyWith(receiptLayouts: layouts);
+          final tablet = _Tablet()..company = 'PT Melati Jaya';
+          final settings = _settings.copyWith(
+            receiptLayouts: layouts,
+            receiptNameMode: POSReceiptNameMode.both,
+          );
           await tablet.open().keep(settings);
           final temporary = await tablet.temporary(
             // As the queue gives it back.

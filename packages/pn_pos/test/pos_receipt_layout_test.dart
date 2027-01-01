@@ -141,6 +141,43 @@ Uint8List receiptOf(
     formatReceiptEscPos(of ?? sale(), 'Barang', goldenReceiptLabels, footer,
         true, columns, false, defaultTearFeedLines, null, layout);
 
+Uint8List named(
+  ReceiptNameUse? name, {
+  ReceiptLayoutUse? layout,
+  int columns = 32,
+}) =>
+    formatReceiptEscPos(sale(), 'Barang', goldenReceiptLabels, 'Terima kasih',
+        true, columns, false, defaultTearFeedLines, null, layout, name);
+
+Uint8List namedBill(ReceiptNameUse? name, {int columns = 32}) =>
+    formatBillEscPos(
+      (
+        printedAt: '2027-01-01T03:00:00Z',
+        outletName: 'Salon Pusat',
+        cashierName: 'Citra',
+        customerName: null,
+        tableNumber: null,
+        queueNumber: null,
+        subtotal: 1000,
+        discountAmount: 0,
+        discountPercent: 0,
+        taxAmount: 0,
+        grandTotal: 1000,
+        invoiceItems: null,
+        taxItems: null,
+        promotionDiscountAmount: null,
+        promotions: null,
+      ),
+      'Barang',
+      const BillEscPosLabels(
+        title: 'TAGIHAN',
+        customer: 'Pelanggan',
+        receipt: goldenReceiptLabels,
+      ),
+      columns: columns,
+      name: name,
+    );
+
 /// The rows as they land on paper, without the style commands.
 List<String> paper(Uint8List bytes) => utf8
     .decode(bytes)
@@ -173,9 +210,60 @@ void main() {
       }
     });
 
+    test('the outlet as the name prints the same bytes, known company or not',
+        () {
+      for (final companyName in ['PT Melati Jaya', null]) {
+        final name =
+            (mode: POSReceiptNameMode.outlet, companyName: companyName);
+        expect(named(name), receiptOf(null));
+        expect(namedBill(name), namedBill(null));
+      }
+      const unknown = (mode: POSReceiptNameMode.both, companyName: null);
+      expect(named(unknown), receiptOf(null));
+    });
+
     test('a layout that changes nothing prints the same bytes', () {
       expect(receiptOf(use(const [])), receiptOf(null));
     });
+  });
+
+  test(
+      'the names stand centred and unbolded under the title, the company '
+      'wrapped by word to the paper', () {
+    const long = (
+      mode: POSReceiptNameMode.both,
+      companyName: 'PT Melati Jaya Sejahtera Abadi Nusantara',
+    );
+    const centred = '\x1ba\x01\x1bE\x01';
+    for (final (columns, company) in [
+      (32, 'PT Melati Jaya Sejahtera Abadi\nNusantara'),
+      (48, 'PT Melati Jaya Sejahtera Abadi Nusantara'),
+    ]) {
+      final names = '\x1bE\x00$company\nSalon Pusat\n';
+      final receipt = utf8.decode(named(long, columns: columns));
+      final title = receipt.substring(
+        receipt.indexOf(centred) + centred.length,
+        receipt.indexOf('\x1bE\x00'),
+      );
+      expect(receipt, contains('$centred$title$names'));
+      expect(
+        utf8.decode(namedBill(long, columns: columns)),
+        contains('${centred}TAGIHAN\n$names\x1ba\x00'),
+      );
+    }
+  });
+
+  test('a layout that hides the outlet prints no name at all', () {
+    const both = (
+      mode: POSReceiptNameMode.both,
+      companyName: 'PT Melati Jaya',
+    );
+    List<String> rows(ReceiptLayoutUse layout) =>
+        paper(named(both, layout: layout));
+    expect(rows(use(const [])), contains('PT Melati Jaya'));
+    final hidden = rows(use(const [], hidden: [POSReceiptPart.outlet]));
+    expect(hidden, isNot(contains('PT Melati Jaya')));
+    expect(hidden, isNot(contains('Salon Pusat')));
   });
 
   // The web's own file, copied byte for byte: one rule, two tills.
@@ -199,6 +287,25 @@ void main() {
           branchId: c['branch_id'] as String?,
         );
         expect(picked?.id, c['expected']);
+      });
+    }
+
+    for (final c in of('names')) {
+      test('names: ${c['name']}', () {
+        final settings = POSPreferences.fromJson({
+          'require_shift': false,
+          'receipt_name_mode': c['general'],
+        });
+        final layout = c['layout'] as Map<String, dynamic>?;
+        final names = receiptNames(
+          layout == null ? null : POSReceiptLayout.fromJson(layout),
+          (
+            mode: settings.receiptNameMode,
+            companyName: c['company'] as String?,
+          ),
+          outletName: c['outlet'] as String?,
+        );
+        expect([names.company, names.outlet].nonNulls, c['expect']);
       });
     }
 

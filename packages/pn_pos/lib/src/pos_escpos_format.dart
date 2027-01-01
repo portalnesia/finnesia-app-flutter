@@ -359,14 +359,18 @@ List<Uint8List> _addonRows(
             ..._lineAmountRows(line, labels, columns, _underAddon),
           ];
 
-/// The centred, bold title of a customer slip, and the outlet under it when the caller has its
-/// name. Shared by the receipt and the bill so the two open the same way.
-List<Uint8List> _saleTitleRows(String title, String? outletName) => [
+/// The centred, bold title of a customer slip, and the shop's [names] under it. Shared by the
+/// receipt and the bill so the two open the same way. The outlet keeps the one row it always had;
+/// only the company is wrapped.
+List<Uint8List> _saleTitleRows(String title, ReceiptNames names, int columns) =>
+    [
       cmdAlign(EscPosAlign.center),
       cmdBold(true),
       cmdText(title),
       cmdBold(false),
-      if (outletName != null && outletName.isNotEmpty) cmdText(outletName),
+      if (names.company case final company?)
+        ...cmdTextWrapped(company, columns),
+      if (names.outlet case final outlet?) cmdText(outlet),
     ];
 
 /// A row a receipt layout adds. It states its own alignment and ends unbolded; the caller puts the
@@ -525,7 +529,8 @@ List<Uint8List> _saleTotalRows(
 ///
 /// [footerText] is the tenant's receipt footer, printed one line per `\n`. [showBranding]
 /// adds the Finnesia line for tenants on a plan that shows it. [layout] is what the company adds
-/// and hides at this place; without one the receipt is the standard one.
+/// and hides at this place; without one the receipt is the standard one. [name] is which names stand
+/// under the title ([receiptNames]); without it the outlet does.
 ///
 /// ## The date chain
 ///
@@ -557,6 +562,7 @@ Uint8List formatReceiptEscPos(
   int tearFeedLines = defaultTearFeedLines,
   Uint8List? logo,
   ReceiptLayoutUse? layout,
+  ReceiptNameUse? name,
 ]) {
   final payments = sale.payments ?? const <PaymentLine>[];
   final singleMethod = payments.length == 1;
@@ -574,7 +580,8 @@ Uint8List formatReceiptEscPos(
     ..._ticketStart(autoCutter, logo),
     ..._saleTitleRows(
       labels.title,
-      content.shown(POSReceiptPart.outlet, sale.outletName),
+      receiptNames(layout?.layout, name, outletName: sale.outletName),
+      columns,
     ),
   ];
   ops.add(cmdText(sale.number));
@@ -720,6 +727,7 @@ Uint8List formatBillEscPos(
   int tearFeedLines = defaultTearFeedLines,
   Uint8List? logo,
   ReceiptLayoutUse? layout,
+  ReceiptNameUse? name,
 }) {
   final words = labels.receipt;
   final date = formatDateTime(bill.printedAt);
@@ -735,7 +743,8 @@ Uint8List formatBillEscPos(
     ..._ticketStart(autoCutter, logo),
     ..._saleTitleRows(
       labels.title,
-      content.shown(POSReceiptPart.outlet, bill.outletName),
+      receiptNames(layout?.layout, name, outletName: bill.outletName),
+      columns,
     ),
     cmdAlign(EscPosAlign.left),
     cmdText(date),

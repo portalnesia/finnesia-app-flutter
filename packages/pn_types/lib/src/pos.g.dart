@@ -593,6 +593,13 @@ _POSPreferences _$POSPreferencesFromJson(Map<String, dynamic> json) =>
       cashAccountId: json['cash_account_id'] as String?,
       defaultCustomerId: json['default_customer_id'] as String?,
       receiptFooterText: json['receipt_footer_text'] as String?,
+      receiptNameMode:
+          $enumDecodeNullable(
+            _$POSReceiptNameModeEnumMap,
+            json['receipt_name_mode'],
+            unknownValue: POSReceiptNameMode.outlet,
+          ) ??
+          POSReceiptNameMode.outlet,
       receiptLayouts: json['receipt_layouts'] == null
           ? const <POSReceiptLayout>[]
           : _readLayouts(json['receipt_layouts']),
@@ -611,7 +618,14 @@ Map<String, dynamic> _$POSPreferencesToJson(
   'cash_account_id': instance.cashAccountId,
   'default_customer_id': instance.defaultCustomerId,
   'receipt_footer_text': instance.receiptFooterText,
+  'receipt_name_mode': _$POSReceiptNameModeEnumMap[instance.receiptNameMode]!,
   'receipt_layouts': instance.receiptLayouts.map((e) => e.toJson()).toList(),
+};
+
+const _$POSReceiptNameModeEnumMap = {
+  POSReceiptNameMode.outlet: 'OUTLET',
+  POSReceiptNameMode.company: 'COMPANY',
+  POSReceiptNameMode.both: 'BOTH',
 };
 
 _POSReceiptRow _$POSReceiptRowFromJson(Map<String, dynamic> json) =>
@@ -665,6 +679,7 @@ _POSReceiptLayout _$POSReceiptLayoutFromJson(Map<String, dynamic> json) =>
       hidden: json['hidden'] == null
           ? const <POSReceiptPart>[]
           : _readParts(json['hidden']),
+      nameMode: _readNameMode(json['name_mode']),
       rows: json['rows'] == null
           ? const <POSReceiptRow>[]
           : _readRows(json['rows']),
@@ -678,6 +693,7 @@ Map<String, dynamic> _$POSReceiptLayoutToJson(
   'branch_ids': instance.branchIds,
   'outlet_ids': instance.outletIds,
   'hidden': instance.hidden.map((e) => _$POSReceiptPartEnumMap[e]!).toList(),
+  'name_mode': ?_$POSReceiptNameModeEnumMap[instance.nameMode],
   'rows': instance.rows.map((e) => e.toJson()).toList(),
 };
 

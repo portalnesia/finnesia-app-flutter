@@ -48,6 +48,36 @@ typedef ReceiptLayoutUse = ({
   String? salesName,
 });
 
+/// The company's choice of the names under the title, and its name as far as the tablet knows it.
+typedef ReceiptNameUse = ({POSReceiptNameMode mode, String? companyName});
+
+/// The names printed under the title, the company's above the outlet's; null is not printed.
+typedef ReceiptNames = ({String? company, String? outlet});
+
+/// [layout]'s own choice, else the [general] one, else the outlet. A company not known yet prints
+/// the outlet, and the same name twice is one line, as the company writes it. The outlet is left
+/// as it came.
+ReceiptNames receiptNames(
+  POSReceiptLayout? layout,
+  ReceiptNameUse? general, {
+  required String? outletName,
+}) {
+  if (layout?.hidden.contains(POSReceiptPart.outlet) ?? false) {
+    return (company: null, outlet: null);
+  }
+  final company = orAbsent(general?.companyName?.trim());
+  final outlet = orAbsent(outletName);
+  final mode = layout?.nameMode ?? general?.mode ?? POSReceiptNameMode.outlet;
+  if (company == null || mode == POSReceiptNameMode.outlet) {
+    return (company: null, outlet: outlet);
+  }
+  final same = outlet?.trim().toLowerCase() == company.toLowerCase();
+  return (
+    company: company,
+    outlet: mode == POSReceiptNameMode.company || same ? null : outlet,
+  );
+}
+
 /// What the slip prints of the sale by itself, which a row may name as well.
 typedef ReceiptSlipFacts = ({
   String? outletName,

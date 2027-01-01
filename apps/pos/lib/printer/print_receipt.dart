@@ -11,7 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:pn_pos/src/pos_escpos_format.dart' show BillSale;
 import 'package:pn_pos/src/pos_pending_sale.dart';
 import 'package:pn_pos/src/pos_receipt.dart' show invoiceItemsOf;
-import 'package:pn_pos/src/pos_receipt_layout.dart' show ReceiptLayoutUse;
+import 'package:pn_pos/src/pos_receipt_layout.dart'
+    show ReceiptLayoutUse, ReceiptNameUse;
 import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
 import 'package:pn_types/src/api/api_error.dart';
 import 'package:pn_types/src/api/client.dart';
@@ -47,7 +48,8 @@ import 'package:pos/printer/windows_receipt_pdf.dart';
 /// name (an older server). [receiptLogo] gives the company's receipt logo from the copy kept on the
 /// tablet; without it, or without a logo kept, the receipt prints as it did before logos existed.
 /// [receiptLayouts] gives what the company adds and hides at the sale's outlet; the settings read
-/// here win over the ones kept, which stand in while they cannot be read, for the footer too.
+/// here win over the ones kept, which stand in while they cannot be read, for the footer and for the
+/// names under the title too. [companyName] is the paired company's, null while it is not known.
 Future<void> printReceipt(
   POSSale sale, {
   required ApiClient client,
@@ -59,6 +61,7 @@ Future<void> printReceipt(
   Map<String, String> methodNames = const {},
   ReceiptLogoSource? receiptLogo,
   ReceiptLayoutSource? receiptLayouts,
+  required String? companyName,
 }) async {
   final complete = sale.invoice != null && sale.payments != null
       ? sale
@@ -82,19 +85,18 @@ Future<void> printReceipt(
     note: complete.notes,
     salesName: complete.invoice?.sales?.name,
   );
-  final footerText = settings == null
-      ? await receiptLayouts?.keptFooter()
-      : settings.receiptFooterText;
+  final shop = settings ?? await receiptLayouts?.kept();
   Uint8List bytes(Uint8List? logoCommand) => receiptBytesFor(
     receipt,
     l10n: l10n,
-    footerText: footerText,
+    footerText: shop?.receiptFooterText,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
     methodNames: methodNames,
     logo: logoCommand,
     layout: layout,
+    name: _nameUse(shop, companyName),
   );
   await printSelectedDocument(
     bluetoothBytes: bytes(logo?.escpos),
@@ -113,6 +115,12 @@ Future<void> printReceipt(
     platform: platform,
   );
 }
+
+/// The names under the title, by the choice in [settings]; never read, the outlet.
+ReceiptNameUse _nameUse(POSPreferences? settings, String? companyName) => (
+  mode: settings?.receiptNameMode ?? POSReceiptNameMode.outlet,
+  companyName: companyName,
+);
 
 /// [layout] with what the sale knows, or null for the standard receipt.
 ReceiptLayoutUse? _layoutUse(
@@ -207,7 +215,7 @@ Future<String?> readCachedOutletName(StorePort store, String outletId) async {
 /// printer's, reported by the caller exactly as for a receipt (`runPrint`). The logo comes from the
 /// copy kept on the tablet ([receiptLogo]), so it prints offline too, and so does the layout of
 /// [outletId] ([receiptLayouts]), whose rows may name the basket's [channelName] and [note]; the
-/// standard bill prints neither.
+/// standard bill prints neither. [companyName] prints where the kept settings choose it.
 Future<void> printBill(
   BillSale bill, {
   required String outletId,
@@ -221,6 +229,7 @@ Future<void> printBill(
   required TargetPlatform platform,
   ReceiptLogoSource? receiptLogo,
   ReceiptLayoutSource? receiptLayouts,
+  required String? companyName,
 }) async {
   final printerFormat = await readPrinterFormatSettings(store);
   final logo = await receiptLogo?.forPrint(printerFormat);
@@ -230,16 +239,17 @@ Future<void> printBill(
     channelName: channelName,
     note: note,
   );
-  final footer = footerText ?? await receiptLayouts?.keptFooter();
+  final kept = await receiptLayouts?.kept();
   Uint8List bytes(Uint8List? logoCommand) => billBytesFor(
     bill,
     l10n: l10n,
-    footerText: footer,
+    footerText: footerText ?? kept?.receiptFooterText,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
     logo: logoCommand,
     layout: layout,
+    name: _nameUse(kept, companyName),
   );
   await printSelectedDocument(
     bluetoothBytes: bytes(logo?.escpos),
@@ -283,7 +293,7 @@ String shortRef(String clientRef) =>
 /// The queued payments carry codes only, so a method the company added is named from [methodNames],
 /// the till's last loaded list; without it the code prints as it is. The logo comes from the copy
 /// kept on the tablet ([receiptLogo]), and the layout and the shop's footer from the settings kept
-/// there ([receiptLayouts]).
+/// there ([receiptLayouts]), as do the names under the title, with [companyName] for the company's.
 Future<void> printPendingReceipt(
   PendingSale entry, {
   required PrinterPort printer,
@@ -294,6 +304,7 @@ Future<void> printPendingReceipt(
   Map<String, String> methodNames = const {},
   ReceiptLogoSource? receiptLogo,
   ReceiptLayoutSource? receiptLayouts,
+  required String? companyName,
 }) async {
   final printerFormat = await readPrinterFormatSettings(store);
   final logo = await receiptLogo?.forPrint(printerFormat);
@@ -328,17 +339,18 @@ Future<void> printPendingReceipt(
     channelName: entry.receipt.salesChannelName,
     note: entry.payload.notes,
   );
-  final footerText = await receiptLayouts?.keptFooter();
+  final kept = await receiptLayouts?.kept();
   Uint8List bytes(Uint8List? logoCommand) => receiptBytesFor(
     receipt,
     l10n: l10n,
-    footerText: footerText,
+    footerText: kept?.receiptFooterText,
     columns: printerFormat.columns,
     autoCutter: printerFormat.autoCutter,
     tearFeedLines: printerFormat.tearFeedLines,
     methodNames: methodNames,
     logo: logoCommand,
     layout: layout,
+    name: _nameUse(kept, companyName),
   );
   await printSelectedDocument(
     bluetoothBytes: bytes(logo?.escpos),

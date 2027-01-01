@@ -1,5 +1,5 @@
 {
-  "about": "Receipt layouts for both tills. resolve: the layout used at a place. content: `rows` is what each slot says for a sale, `printed` the same as paper lines at `columns` characters; `date` is the text the receipt prints its date as. texts: why a row's text is refused. codes: the code of a sale not sent yet.",
+  "about": "Receipt layouts for both tills. resolve: the layout used at a place. content: `rows` is what each slot says for a sale, `printed` the same as paper lines at `columns` characters; `date` is the text the receipt prints its date as. texts: why a row's text is refused. codes: the code of a sale not sent yet. names: the lines under the title, before they are wrapped to the paper.",
   "resolve": [
     {
       "name": "no layouts",
@@ -2001,6 +2001,264 @@
     {
       "client_ref": "x1",
       "code": "X1"
+    }
+  ],
+  "names": [
+    {
+      "name": "never set is the outlet",
+      "general": null,
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "general outlet",
+      "general": "OUTLET",
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "general company",
+      "general": "COMPANY",
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "PT Melati Jaya"
+      ]
+    },
+    {
+      "name": "general both, the company first",
+      "general": "BOTH",
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "PT Melati Jaya",
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "a layout without its own choice follows the general one",
+      "general": "BOTH",
+      "layout": {
+        "hidden": [],
+        "name_mode": ""
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "PT Melati Jaya",
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "a layout saved before the choice existed follows the general one",
+      "general": "COMPANY",
+      "layout": {
+        "hidden": []
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "PT Melati Jaya"
+      ]
+    },
+    {
+      "name": "the choice of the layout wins",
+      "general": "COMPANY",
+      "layout": {
+        "hidden": [],
+        "name_mode": "OUTLET"
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "the layout chooses both",
+      "general": "OUTLET",
+      "layout": {
+        "hidden": [],
+        "name_mode": "BOTH"
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "PT Melati Jaya",
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "hidden outlet prints no name at all",
+      "general": "BOTH",
+      "layout": {
+        "hidden": [
+          "outlet"
+        ],
+        "name_mode": ""
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": []
+    },
+    {
+      "name": "hidden outlet wins over a choice left in the layout",
+      "general": "OUTLET",
+      "layout": {
+        "hidden": [
+          "outlet"
+        ],
+        "name_mode": "COMPANY"
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": []
+    },
+    {
+      "name": "hiding another part leaves the names",
+      "general": "BOTH",
+      "layout": {
+        "hidden": [
+          "cashier"
+        ],
+        "name_mode": ""
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "PT Melati Jaya",
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "an unknown general choice is the outlet",
+      "general": "BRANCH",
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "an unknown layout choice is the outlet, not the general one",
+      "general": "COMPANY",
+      "layout": {
+        "hidden": [],
+        "name_mode": "BRANCH"
+      },
+      "company": "PT Melati Jaya",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "company not known yet falls back to the outlet",
+      "general": "COMPANY",
+      "layout": null,
+      "company": null,
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "a blank company name is not known",
+      "general": "COMPANY",
+      "layout": null,
+      "company": "  ",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "both without a company is the outlet",
+      "general": "BOTH",
+      "layout": null,
+      "company": "",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "both without an outlet is the company",
+      "general": "BOTH",
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": null,
+      "expect": [
+        "PT Melati Jaya"
+      ]
+    },
+    {
+      "name": "the company alone needs no outlet",
+      "general": "COMPANY",
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": null,
+      "expect": [
+        "PT Melati Jaya"
+      ]
+    },
+    {
+      "name": "nothing known prints nothing",
+      "general": "BOTH",
+      "layout": null,
+      "company": null,
+      "outlet": null,
+      "expect": []
+    },
+    {
+      "name": "the outlet alone, not known",
+      "general": "OUTLET",
+      "layout": null,
+      "company": "PT Melati Jaya",
+      "outlet": null,
+      "expect": []
+    },
+    {
+      "name": "both with the same name is one line",
+      "general": "BOTH",
+      "layout": null,
+      "company": "Salon Melati",
+      "outlet": "Salon Melati",
+      "expect": [
+        "Salon Melati"
+      ]
+    },
+    {
+      "name": "the same name in other letter case and edge spaces is one line, as the company writes it",
+      "general": "BOTH",
+      "layout": null,
+      "company": " SALON MELATI ",
+      "outlet": "Salon Melati",
+      "expect": [
+        "SALON MELATI"
+      ]
+    },
+    {
+      "name": "spaces around the company name are left out",
+      "general": "BOTH",
+      "layout": null,
+      "company": " PT Melati Jaya ",
+      "outlet": "Salon Melati",
+      "expect": [
+        "PT Melati Jaya",
+        "Salon Melati"
+      ]
     }
   ]
 }

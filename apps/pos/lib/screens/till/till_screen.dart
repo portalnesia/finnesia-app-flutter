@@ -953,6 +953,7 @@ class _TillScreenState extends State<TillScreen> {
         platform: defaultTargetPlatform,
         receiptLogo: services.receiptLogo,
         receiptLayouts: services.receiptLayouts,
+        companyName: session?.pairedCompanyName,
       ),
     );
   }

@@ -30,9 +30,10 @@ abstract interface class ReceiptLayoutSource {
     POSPreferences? read,
   });
 
-  /// The shop's footer in the settings kept on the tablet, or null when they have none or were never
-  /// read. Never waits for the network and never throws.
-  Future<String?> keptFooter();
+  /// The settings kept on the tablet, for what every slip takes from them whether or not a layout
+  /// applies: the footer, and the names under the title. Null when they were never read. Never waits
+  /// for the network and never throws.
+  Future<POSPreferences?> kept();
 }
 
 /// The receipt layouts and footer on the tablet (`plan/struk-kustom/KONTRAK.md` §6 in `finnesia-monorepo`).
@@ -125,9 +126,9 @@ class ReceiptLayoutKeeper implements ReceiptLayoutSource {
   }
 
   @override
-  Future<String?> keptFooter() async {
+  Future<POSPreferences?> kept() async {
     final place = _place();
-    return place == null ? null : (await _settingsOf(place))?.receiptFooterText;
+    return place == null ? null : _settingsOf(place);
   }
 
   Future<POSPreferences?> _settingsOf(ReceiptLogoPlace place) async {

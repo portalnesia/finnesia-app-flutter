@@ -5202,7 +5202,9 @@ mixin _$POSPreferences {
 /// back to this, and refuses the sale with `pos_customer_required` when this is empty too
 /// (`pos_service.go:1506-1513`). The till reads it so the cashier can **see** who the sale
 /// is for, rather than being shown "no customer" for a sale that has one.
-@JsonKey(name: 'default_customer_id') String? get defaultCustomerId;@JsonKey(name: 'receipt_footer_text') String? get receiptFooterText;/// The company's additions to the receipt, by place; empty is the standard receipt.
+@JsonKey(name: 'default_customer_id') String? get defaultCustomerId;@JsonKey(name: 'receipt_footer_text') String? get receiptFooterText;/// The names under a receipt's title where its layout does not choose its own. A server that
+/// does not know the setting yet prints the outlet, as a choice this build cannot read does.
+@JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet) POSReceiptNameMode get receiptNameMode;/// The company's additions to the receipt, by place; empty is the standard receipt.
 @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts) List<POSReceiptLayout> get receiptLayouts;
 /// Create a copy of POSPreferences
 /// with the given fields replaced by the non-null parameter values.
@@ -5217,20 +5219,20 @@ $POSPreferencesCopyWith<POSPreferences> get copyWith => _$POSPreferencesCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as POSPreferences;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPreferences&&(identical(other.requireShift, _this.requireShift) || other.requireShift == _this.requireShift)&&(identical(other.taxEnabled, _this.taxEnabled) || other.taxEnabled == _this.taxEnabled)&&(identical(other.priceIncludesTax, _this.priceIncludesTax) || other.priceIncludesTax == _this.priceIncludesTax)&&(identical(other.showTableNumber, _this.showTableNumber) || other.showTableNumber == _this.showTableNumber)&&(identical(other.showQueueNumber, _this.showQueueNumber) || other.showQueueNumber == _this.showQueueNumber)&&(identical(other.queueNumberAuto, _this.queueNumberAuto) || other.queueNumberAuto == _this.queueNumberAuto)&&(identical(other.showProductSalesSummary, _this.showProductSalesSummary) || other.showProductSalesSummary == _this.showProductSalesSummary)&&(identical(other.cashAccountId, _this.cashAccountId) || other.cashAccountId == _this.cashAccountId)&&(identical(other.defaultCustomerId, _this.defaultCustomerId) || other.defaultCustomerId == _this.defaultCustomerId)&&(identical(other.receiptFooterText, _this.receiptFooterText) || other.receiptFooterText == _this.receiptFooterText)&&const DeepCollectionEquality().equals(other.receiptLayouts, _this.receiptLayouts));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSPreferences&&(identical(other.requireShift, _this.requireShift) || other.requireShift == _this.requireShift)&&(identical(other.taxEnabled, _this.taxEnabled) || other.taxEnabled == _this.taxEnabled)&&(identical(other.priceIncludesTax, _this.priceIncludesTax) || other.priceIncludesTax == _this.priceIncludesTax)&&(identical(other.showTableNumber, _this.showTableNumber) || other.showTableNumber == _this.showTableNumber)&&(identical(other.showQueueNumber, _this.showQueueNumber) || other.showQueueNumber == _this.showQueueNumber)&&(identical(other.queueNumberAuto, _this.queueNumberAuto) || other.queueNumberAuto == _this.queueNumberAuto)&&(identical(other.showProductSalesSummary, _this.showProductSalesSummary) || other.showProductSalesSummary == _this.showProductSalesSummary)&&(identical(other.cashAccountId, _this.cashAccountId) || other.cashAccountId == _this.cashAccountId)&&(identical(other.defaultCustomerId, _this.defaultCustomerId) || other.defaultCustomerId == _this.defaultCustomerId)&&(identical(other.receiptFooterText, _this.receiptFooterText) || other.receiptFooterText == _this.receiptFooterText)&&(identical(other.receiptNameMode, _this.receiptNameMode) || other.receiptNameMode == _this.receiptNameMode)&&const DeepCollectionEquality().equals(other.receiptLayouts, _this.receiptLayouts));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSPreferences;
-  return Object.hash(runtimeType,_this.requireShift,_this.taxEnabled,_this.priceIncludesTax,_this.showTableNumber,_this.showQueueNumber,_this.queueNumberAuto,_this.showProductSalesSummary,_this.cashAccountId,_this.defaultCustomerId,_this.receiptFooterText,const DeepCollectionEquality().hash(_this.receiptLayouts));
+  return Object.hash(runtimeType,_this.requireShift,_this.taxEnabled,_this.priceIncludesTax,_this.showTableNumber,_this.showQueueNumber,_this.queueNumberAuto,_this.showProductSalesSummary,_this.cashAccountId,_this.defaultCustomerId,_this.receiptFooterText,_this.receiptNameMode,const DeepCollectionEquality().hash(_this.receiptLayouts));
 }
 
 @override
 String toString() {
   final _this = this as POSPreferences;
-  return 'POSPreferences(requireShift: ${_this.requireShift}, taxEnabled: ${_this.taxEnabled}, priceIncludesTax: ${_this.priceIncludesTax}, showTableNumber: ${_this.showTableNumber}, showQueueNumber: ${_this.showQueueNumber}, queueNumberAuto: ${_this.queueNumberAuto}, showProductSalesSummary: ${_this.showProductSalesSummary}, cashAccountId: ${_this.cashAccountId}, defaultCustomerId: ${_this.defaultCustomerId}, receiptFooterText: ${_this.receiptFooterText}, receiptLayouts: ${_this.receiptLayouts})';
+  return 'POSPreferences(requireShift: ${_this.requireShift}, taxEnabled: ${_this.taxEnabled}, priceIncludesTax: ${_this.priceIncludesTax}, showTableNumber: ${_this.showTableNumber}, showQueueNumber: ${_this.showQueueNumber}, queueNumberAuto: ${_this.queueNumberAuto}, showProductSalesSummary: ${_this.showProductSalesSummary}, cashAccountId: ${_this.cashAccountId}, defaultCustomerId: ${_this.defaultCustomerId}, receiptFooterText: ${_this.receiptFooterText}, receiptNameMode: ${_this.receiptNameMode}, receiptLayouts: ${_this.receiptLayouts})';
 }
 
 
@@ -5241,7 +5243,7 @@ abstract mixin class $POSPreferencesCopyWith<$Res>  {
   factory $POSPreferencesCopyWith(POSPreferences value, $Res Function(POSPreferences) _then) = _$POSPreferencesCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'require_shift') bool requireShift,@JsonKey(name: 'tax_enabled') bool taxEnabled,@JsonKey(name: 'price_includes_tax') bool priceIncludesTax,@JsonKey(name: 'show_table_number') bool showTableNumber,@JsonKey(name: 'show_queue_number') bool showQueueNumber,@JsonKey(name: 'queue_number_auto') bool queueNumberAuto,@JsonKey(name: 'show_product_sales_summary') bool showProductSalesSummary,@JsonKey(name: 'cash_account_id') String? cashAccountId,@JsonKey(name: 'default_customer_id') String? defaultCustomerId,@JsonKey(name: 'receipt_footer_text') String? receiptFooterText,@JsonKey(name: 'receipt_layouts', fromJson: _readLayouts) List<POSReceiptLayout> receiptLayouts
+@JsonKey(name: 'require_shift') bool requireShift,@JsonKey(name: 'tax_enabled') bool taxEnabled,@JsonKey(name: 'price_includes_tax') bool priceIncludesTax,@JsonKey(name: 'show_table_number') bool showTableNumber,@JsonKey(name: 'show_queue_number') bool showQueueNumber,@JsonKey(name: 'queue_number_auto') bool queueNumberAuto,@JsonKey(name: 'show_product_sales_summary') bool showProductSalesSummary,@JsonKey(name: 'cash_account_id') String? cashAccountId,@JsonKey(name: 'default_customer_id') String? defaultCustomerId,@JsonKey(name: 'receipt_footer_text') String? receiptFooterText,@JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet) POSReceiptNameMode receiptNameMode,@JsonKey(name: 'receipt_layouts', fromJson: _readLayouts) List<POSReceiptLayout> receiptLayouts
 });
 
 
@@ -5258,7 +5260,7 @@ class _$POSPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of POSPreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? requireShift = null,Object? taxEnabled = null,Object? priceIncludesTax = null,Object? showTableNumber = null,Object? showQueueNumber = null,Object? queueNumberAuto = null,Object? showProductSalesSummary = null,Object? cashAccountId = freezed,Object? defaultCustomerId = freezed,Object? receiptFooterText = freezed,Object? receiptLayouts = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? requireShift = null,Object? taxEnabled = null,Object? priceIncludesTax = null,Object? showTableNumber = null,Object? showQueueNumber = null,Object? queueNumberAuto = null,Object? showProductSalesSummary = null,Object? cashAccountId = freezed,Object? defaultCustomerId = freezed,Object? receiptFooterText = freezed,Object? receiptNameMode = null,Object? receiptLayouts = null,}) {
   return _then(POSPreferences(
 requireShift: null == requireShift ? _self.requireShift : requireShift // ignore: cast_nullable_to_non_nullable
 as bool,taxEnabled: null == taxEnabled ? _self.taxEnabled : taxEnabled // ignore: cast_nullable_to_non_nullable
@@ -5270,7 +5272,8 @@ as bool,showProductSalesSummary: null == showProductSalesSummary ? _self.showPro
 as bool,cashAccountId: freezed == cashAccountId ? _self.cashAccountId : cashAccountId // ignore: cast_nullable_to_non_nullable
 as String?,defaultCustomerId: freezed == defaultCustomerId ? _self.defaultCustomerId : defaultCustomerId // ignore: cast_nullable_to_non_nullable
 as String?,receiptFooterText: freezed == receiptFooterText ? _self.receiptFooterText : receiptFooterText // ignore: cast_nullable_to_non_nullable
-as String?,receiptLayouts: null == receiptLayouts ? _self.receiptLayouts : receiptLayouts // ignore: cast_nullable_to_non_nullable
+as String?,receiptNameMode: null == receiptNameMode ? _self.receiptNameMode : receiptNameMode // ignore: cast_nullable_to_non_nullable
+as POSReceiptNameMode,receiptLayouts: null == receiptLayouts ? _self.receiptLayouts : receiptLayouts // ignore: cast_nullable_to_non_nullable
 as List<POSReceiptLayout>,
   ));
 }
@@ -5356,10 +5359,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'require_shift')  bool requireShift, @JsonKey(name: 'tax_enabled')  bool taxEnabled, @JsonKey(name: 'price_includes_tax')  bool priceIncludesTax, @JsonKey(name: 'show_table_number')  bool showTableNumber, @JsonKey(name: 'show_queue_number')  bool showQueueNumber, @JsonKey(name: 'queue_number_auto')  bool queueNumberAuto, @JsonKey(name: 'show_product_sales_summary')  bool showProductSalesSummary, @JsonKey(name: 'cash_account_id')  String? cashAccountId, @JsonKey(name: 'default_customer_id')  String? defaultCustomerId, @JsonKey(name: 'receipt_footer_text')  String? receiptFooterText, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'require_shift')  bool requireShift, @JsonKey(name: 'tax_enabled')  bool taxEnabled, @JsonKey(name: 'price_includes_tax')  bool priceIncludesTax, @JsonKey(name: 'show_table_number')  bool showTableNumber, @JsonKey(name: 'show_queue_number')  bool showQueueNumber, @JsonKey(name: 'queue_number_auto')  bool queueNumberAuto, @JsonKey(name: 'show_product_sales_summary')  bool showProductSalesSummary, @JsonKey(name: 'cash_account_id')  String? cashAccountId, @JsonKey(name: 'default_customer_id')  String? defaultCustomerId, @JsonKey(name: 'receipt_footer_text')  String? receiptFooterText, @JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet)  POSReceiptNameMode receiptNameMode, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSPreferences() when $default != null:
-return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that.showTableNumber,_that.showQueueNumber,_that.queueNumberAuto,_that.showProductSalesSummary,_that.cashAccountId,_that.defaultCustomerId,_that.receiptFooterText,_that.receiptLayouts);case _:
+return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that.showTableNumber,_that.showQueueNumber,_that.queueNumberAuto,_that.showProductSalesSummary,_that.cashAccountId,_that.defaultCustomerId,_that.receiptFooterText,_that.receiptNameMode,_that.receiptLayouts);case _:
   return orElse();
 
 }
@@ -5377,10 +5380,10 @@ return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'require_shift')  bool requireShift, @JsonKey(name: 'tax_enabled')  bool taxEnabled, @JsonKey(name: 'price_includes_tax')  bool priceIncludesTax, @JsonKey(name: 'show_table_number')  bool showTableNumber, @JsonKey(name: 'show_queue_number')  bool showQueueNumber, @JsonKey(name: 'queue_number_auto')  bool queueNumberAuto, @JsonKey(name: 'show_product_sales_summary')  bool showProductSalesSummary, @JsonKey(name: 'cash_account_id')  String? cashAccountId, @JsonKey(name: 'default_customer_id')  String? defaultCustomerId, @JsonKey(name: 'receipt_footer_text')  String? receiptFooterText, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'require_shift')  bool requireShift, @JsonKey(name: 'tax_enabled')  bool taxEnabled, @JsonKey(name: 'price_includes_tax')  bool priceIncludesTax, @JsonKey(name: 'show_table_number')  bool showTableNumber, @JsonKey(name: 'show_queue_number')  bool showQueueNumber, @JsonKey(name: 'queue_number_auto')  bool queueNumberAuto, @JsonKey(name: 'show_product_sales_summary')  bool showProductSalesSummary, @JsonKey(name: 'cash_account_id')  String? cashAccountId, @JsonKey(name: 'default_customer_id')  String? defaultCustomerId, @JsonKey(name: 'receipt_footer_text')  String? receiptFooterText, @JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet)  POSReceiptNameMode receiptNameMode, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts)  $default,) {final _that = this;
 switch (_that) {
 case _POSPreferences():
-return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that.showTableNumber,_that.showQueueNumber,_that.queueNumberAuto,_that.showProductSalesSummary,_that.cashAccountId,_that.defaultCustomerId,_that.receiptFooterText,_that.receiptLayouts);case _:
+return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that.showTableNumber,_that.showQueueNumber,_that.queueNumberAuto,_that.showProductSalesSummary,_that.cashAccountId,_that.defaultCustomerId,_that.receiptFooterText,_that.receiptNameMode,_that.receiptLayouts);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -5397,10 +5400,10 @@ return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'require_shift')  bool requireShift, @JsonKey(name: 'tax_enabled')  bool taxEnabled, @JsonKey(name: 'price_includes_tax')  bool priceIncludesTax, @JsonKey(name: 'show_table_number')  bool showTableNumber, @JsonKey(name: 'show_queue_number')  bool showQueueNumber, @JsonKey(name: 'queue_number_auto')  bool queueNumberAuto, @JsonKey(name: 'show_product_sales_summary')  bool showProductSalesSummary, @JsonKey(name: 'cash_account_id')  String? cashAccountId, @JsonKey(name: 'default_customer_id')  String? defaultCustomerId, @JsonKey(name: 'receipt_footer_text')  String? receiptFooterText, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'require_shift')  bool requireShift, @JsonKey(name: 'tax_enabled')  bool taxEnabled, @JsonKey(name: 'price_includes_tax')  bool priceIncludesTax, @JsonKey(name: 'show_table_number')  bool showTableNumber, @JsonKey(name: 'show_queue_number')  bool showQueueNumber, @JsonKey(name: 'queue_number_auto')  bool queueNumberAuto, @JsonKey(name: 'show_product_sales_summary')  bool showProductSalesSummary, @JsonKey(name: 'cash_account_id')  String? cashAccountId, @JsonKey(name: 'default_customer_id')  String? defaultCustomerId, @JsonKey(name: 'receipt_footer_text')  String? receiptFooterText, @JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet)  POSReceiptNameMode receiptNameMode, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts)?  $default,) {final _that = this;
 switch (_that) {
 case _POSPreferences() when $default != null:
-return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that.showTableNumber,_that.showQueueNumber,_that.queueNumberAuto,_that.showProductSalesSummary,_that.cashAccountId,_that.defaultCustomerId,_that.receiptFooterText,_that.receiptLayouts);case _:
+return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that.showTableNumber,_that.showQueueNumber,_that.queueNumberAuto,_that.showProductSalesSummary,_that.cashAccountId,_that.defaultCustomerId,_that.receiptFooterText,_that.receiptNameMode,_that.receiptLayouts);case _:
   return null;
 
 }
@@ -5412,7 +5415,7 @@ return $default(_that.requireShift,_that.taxEnabled,_that.priceIncludesTax,_that
 
 @JsonSerializable(explicitToJson: true)
 class _POSPreferences implements POSPreferences {
-  const _POSPreferences({@JsonKey(name: 'require_shift') required this.requireShift, @JsonKey(name: 'tax_enabled') this.taxEnabled = false, @JsonKey(name: 'price_includes_tax') this.priceIncludesTax = false, @JsonKey(name: 'show_table_number') this.showTableNumber = false, @JsonKey(name: 'show_queue_number') this.showQueueNumber = false, @JsonKey(name: 'queue_number_auto') this.queueNumberAuto = false, @JsonKey(name: 'show_product_sales_summary') this.showProductSalesSummary = false, @JsonKey(name: 'cash_account_id') this.cashAccountId, @JsonKey(name: 'default_customer_id') this.defaultCustomerId, @JsonKey(name: 'receipt_footer_text') this.receiptFooterText, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts = const <POSReceiptLayout>[]}): _receiptLayouts = receiptLayouts;
+  const _POSPreferences({@JsonKey(name: 'require_shift') required this.requireShift, @JsonKey(name: 'tax_enabled') this.taxEnabled = false, @JsonKey(name: 'price_includes_tax') this.priceIncludesTax = false, @JsonKey(name: 'show_table_number') this.showTableNumber = false, @JsonKey(name: 'show_queue_number') this.showQueueNumber = false, @JsonKey(name: 'queue_number_auto') this.queueNumberAuto = false, @JsonKey(name: 'show_product_sales_summary') this.showProductSalesSummary = false, @JsonKey(name: 'cash_account_id') this.cashAccountId, @JsonKey(name: 'default_customer_id') this.defaultCustomerId, @JsonKey(name: 'receipt_footer_text') this.receiptFooterText, @JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet) this.receiptNameMode = POSReceiptNameMode.outlet, @JsonKey(name: 'receipt_layouts', fromJson: _readLayouts)  List<POSReceiptLayout> receiptLayouts = const <POSReceiptLayout>[]}): _receiptLayouts = receiptLayouts;
   factory _POSPreferences.fromJson(Map<String, dynamic> json) => _$POSPreferencesFromJson(json);
 
 @override@JsonKey(name: 'require_shift') final  bool requireShift;
@@ -5433,6 +5436,9 @@ class _POSPreferences implements POSPreferences {
 /// is for, rather than being shown "no customer" for a sale that has one.
 @override@JsonKey(name: 'default_customer_id') final  String? defaultCustomerId;
 @override@JsonKey(name: 'receipt_footer_text') final  String? receiptFooterText;
+/// The names under a receipt's title where its layout does not choose its own. A server that
+/// does not know the setting yet prints the outlet, as a choice this build cannot read does.
+@override@JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet) final  POSReceiptNameMode receiptNameMode;
 /// The company's additions to the receipt, by place; empty is the standard receipt.
  final  List<POSReceiptLayout> _receiptLayouts;
 /// The company's additions to the receipt, by place; empty is the standard receipt.
@@ -5456,18 +5462,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPreferences&&(identical(other.requireShift, requireShift) || other.requireShift == requireShift)&&(identical(other.taxEnabled, taxEnabled) || other.taxEnabled == taxEnabled)&&(identical(other.priceIncludesTax, priceIncludesTax) || other.priceIncludesTax == priceIncludesTax)&&(identical(other.showTableNumber, showTableNumber) || other.showTableNumber == showTableNumber)&&(identical(other.showQueueNumber, showQueueNumber) || other.showQueueNumber == showQueueNumber)&&(identical(other.queueNumberAuto, queueNumberAuto) || other.queueNumberAuto == queueNumberAuto)&&(identical(other.showProductSalesSummary, showProductSalesSummary) || other.showProductSalesSummary == showProductSalesSummary)&&(identical(other.cashAccountId, cashAccountId) || other.cashAccountId == cashAccountId)&&(identical(other.defaultCustomerId, defaultCustomerId) || other.defaultCustomerId == defaultCustomerId)&&(identical(other.receiptFooterText, receiptFooterText) || other.receiptFooterText == receiptFooterText)&&const DeepCollectionEquality().equals(other.receiptLayouts, _receiptLayouts));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSPreferences&&(identical(other.requireShift, requireShift) || other.requireShift == requireShift)&&(identical(other.taxEnabled, taxEnabled) || other.taxEnabled == taxEnabled)&&(identical(other.priceIncludesTax, priceIncludesTax) || other.priceIncludesTax == priceIncludesTax)&&(identical(other.showTableNumber, showTableNumber) || other.showTableNumber == showTableNumber)&&(identical(other.showQueueNumber, showQueueNumber) || other.showQueueNumber == showQueueNumber)&&(identical(other.queueNumberAuto, queueNumberAuto) || other.queueNumberAuto == queueNumberAuto)&&(identical(other.showProductSalesSummary, showProductSalesSummary) || other.showProductSalesSummary == showProductSalesSummary)&&(identical(other.cashAccountId, cashAccountId) || other.cashAccountId == cashAccountId)&&(identical(other.defaultCustomerId, defaultCustomerId) || other.defaultCustomerId == defaultCustomerId)&&(identical(other.receiptFooterText, receiptFooterText) || other.receiptFooterText == receiptFooterText)&&(identical(other.receiptNameMode, receiptNameMode) || other.receiptNameMode == receiptNameMode)&&const DeepCollectionEquality().equals(other.receiptLayouts, _receiptLayouts));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,requireShift,taxEnabled,priceIncludesTax,showTableNumber,showQueueNumber,queueNumberAuto,showProductSalesSummary,cashAccountId,defaultCustomerId,receiptFooterText,const DeepCollectionEquality().hash(_receiptLayouts));
+    return Object.hash(runtimeType,requireShift,taxEnabled,priceIncludesTax,showTableNumber,showQueueNumber,queueNumberAuto,showProductSalesSummary,cashAccountId,defaultCustomerId,receiptFooterText,receiptNameMode,const DeepCollectionEquality().hash(_receiptLayouts));
 }
 
 @override
 String toString() {
-    return 'POSPreferences(requireShift: $requireShift, taxEnabled: $taxEnabled, priceIncludesTax: $priceIncludesTax, showTableNumber: $showTableNumber, showQueueNumber: $showQueueNumber, queueNumberAuto: $queueNumberAuto, showProductSalesSummary: $showProductSalesSummary, cashAccountId: $cashAccountId, defaultCustomerId: $defaultCustomerId, receiptFooterText: $receiptFooterText, receiptLayouts: $receiptLayouts)';
+    return 'POSPreferences(requireShift: $requireShift, taxEnabled: $taxEnabled, priceIncludesTax: $priceIncludesTax, showTableNumber: $showTableNumber, showQueueNumber: $showQueueNumber, queueNumberAuto: $queueNumberAuto, showProductSalesSummary: $showProductSalesSummary, cashAccountId: $cashAccountId, defaultCustomerId: $defaultCustomerId, receiptFooterText: $receiptFooterText, receiptNameMode: $receiptNameMode, receiptLayouts: $receiptLayouts)';
 }
 
 
@@ -5478,7 +5484,7 @@ abstract mixin class _$POSPreferencesCopyWith<$Res> implements $POSPreferencesCo
   factory _$POSPreferencesCopyWith(_POSPreferences value, $Res Function(_POSPreferences) _then) = __$POSPreferencesCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'require_shift') bool requireShift,@JsonKey(name: 'tax_enabled') bool taxEnabled,@JsonKey(name: 'price_includes_tax') bool priceIncludesTax,@JsonKey(name: 'show_table_number') bool showTableNumber,@JsonKey(name: 'show_queue_number') bool showQueueNumber,@JsonKey(name: 'queue_number_auto') bool queueNumberAuto,@JsonKey(name: 'show_product_sales_summary') bool showProductSalesSummary,@JsonKey(name: 'cash_account_id') String? cashAccountId,@JsonKey(name: 'default_customer_id') String? defaultCustomerId,@JsonKey(name: 'receipt_footer_text') String? receiptFooterText,@JsonKey(name: 'receipt_layouts', fromJson: _readLayouts) List<POSReceiptLayout> receiptLayouts
+@JsonKey(name: 'require_shift') bool requireShift,@JsonKey(name: 'tax_enabled') bool taxEnabled,@JsonKey(name: 'price_includes_tax') bool priceIncludesTax,@JsonKey(name: 'show_table_number') bool showTableNumber,@JsonKey(name: 'show_queue_number') bool showQueueNumber,@JsonKey(name: 'queue_number_auto') bool queueNumberAuto,@JsonKey(name: 'show_product_sales_summary') bool showProductSalesSummary,@JsonKey(name: 'cash_account_id') String? cashAccountId,@JsonKey(name: 'default_customer_id') String? defaultCustomerId,@JsonKey(name: 'receipt_footer_text') String? receiptFooterText,@JsonKey(name: 'receipt_name_mode', unknownEnumValue: POSReceiptNameMode.outlet) POSReceiptNameMode receiptNameMode,@JsonKey(name: 'receipt_layouts', fromJson: _readLayouts) List<POSReceiptLayout> receiptLayouts
 });
 
 
@@ -5495,7 +5501,7 @@ class __$POSPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of POSPreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? requireShift = null,Object? taxEnabled = null,Object? priceIncludesTax = null,Object? showTableNumber = null,Object? showQueueNumber = null,Object? queueNumberAuto = null,Object? showProductSalesSummary = null,Object? cashAccountId = freezed,Object? defaultCustomerId = freezed,Object? receiptFooterText = freezed,Object? receiptLayouts = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? requireShift = null,Object? taxEnabled = null,Object? priceIncludesTax = null,Object? showTableNumber = null,Object? showQueueNumber = null,Object? queueNumberAuto = null,Object? showProductSalesSummary = null,Object? cashAccountId = freezed,Object? defaultCustomerId = freezed,Object? receiptFooterText = freezed,Object? receiptNameMode = null,Object? receiptLayouts = null,}) {
   return _then(_POSPreferences(
 requireShift: null == requireShift ? _self.requireShift : requireShift // ignore: cast_nullable_to_non_nullable
 as bool,taxEnabled: null == taxEnabled ? _self.taxEnabled : taxEnabled // ignore: cast_nullable_to_non_nullable
@@ -5507,7 +5513,8 @@ as bool,showProductSalesSummary: null == showProductSalesSummary ? _self.showPro
 as bool,cashAccountId: freezed == cashAccountId ? _self.cashAccountId : cashAccountId // ignore: cast_nullable_to_non_nullable
 as String?,defaultCustomerId: freezed == defaultCustomerId ? _self.defaultCustomerId : defaultCustomerId // ignore: cast_nullable_to_non_nullable
 as String?,receiptFooterText: freezed == receiptFooterText ? _self.receiptFooterText : receiptFooterText // ignore: cast_nullable_to_non_nullable
-as String?,receiptLayouts: null == receiptLayouts ? _self._receiptLayouts : receiptLayouts // ignore: cast_nullable_to_non_nullable
+as String?,receiptNameMode: null == receiptNameMode ? _self.receiptNameMode : receiptNameMode // ignore: cast_nullable_to_non_nullable
+as POSReceiptNameMode,receiptLayouts: null == receiptLayouts ? _self._receiptLayouts : receiptLayouts // ignore: cast_nullable_to_non_nullable
 as List<POSReceiptLayout>,
   ));
 }
@@ -5798,7 +5805,8 @@ as bool,
 /// @nodoc
 mixin _$POSReceiptLayout {
 
- String get id; String get name;@JsonKey(name: 'branch_ids') List<String> get branchIds;@JsonKey(name: 'outlet_ids') List<String> get outletIds;@JsonKey(fromJson: _readParts) List<POSReceiptPart> get hidden;@JsonKey(fromJson: _readRows) List<POSReceiptRow> get rows;
+ String get id; String get name;@JsonKey(name: 'branch_ids') List<String> get branchIds;@JsonKey(name: 'outlet_ids') List<String> get outletIds;@JsonKey(fromJson: _readParts) List<POSReceiptPart> get hidden;/// The names printed at these places; null follows [POSPreferences.receiptNameMode].
+@JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode) POSReceiptNameMode? get nameMode;@JsonKey(fromJson: _readRows) List<POSReceiptRow> get rows;
 /// Create a copy of POSReceiptLayout
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -5812,20 +5820,20 @@ $POSReceiptLayoutCopyWith<POSReceiptLayout> get copyWith => _$POSReceiptLayoutCo
 @override
 bool operator ==(Object other) {
   final _this = this as POSReceiptLayout;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSReceiptLayout&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.branchIds, _this.branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _this.outletIds)&&const DeepCollectionEquality().equals(other.hidden, _this.hidden)&&const DeepCollectionEquality().equals(other.rows, _this.rows));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is POSReceiptLayout&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.branchIds, _this.branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _this.outletIds)&&const DeepCollectionEquality().equals(other.hidden, _this.hidden)&&(identical(other.nameMode, _this.nameMode) || other.nameMode == _this.nameMode)&&const DeepCollectionEquality().equals(other.rows, _this.rows));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as POSReceiptLayout;
-  return Object.hash(runtimeType,_this.id,_this.name,const DeepCollectionEquality().hash(_this.branchIds),const DeepCollectionEquality().hash(_this.outletIds),const DeepCollectionEquality().hash(_this.hidden),const DeepCollectionEquality().hash(_this.rows));
+  return Object.hash(runtimeType,_this.id,_this.name,const DeepCollectionEquality().hash(_this.branchIds),const DeepCollectionEquality().hash(_this.outletIds),const DeepCollectionEquality().hash(_this.hidden),_this.nameMode,const DeepCollectionEquality().hash(_this.rows));
 }
 
 @override
 String toString() {
   final _this = this as POSReceiptLayout;
-  return 'POSReceiptLayout(id: ${_this.id}, name: ${_this.name}, branchIds: ${_this.branchIds}, outletIds: ${_this.outletIds}, hidden: ${_this.hidden}, rows: ${_this.rows})';
+  return 'POSReceiptLayout(id: ${_this.id}, name: ${_this.name}, branchIds: ${_this.branchIds}, outletIds: ${_this.outletIds}, hidden: ${_this.hidden}, nameMode: ${_this.nameMode}, rows: ${_this.rows})';
 }
 
 
@@ -5836,7 +5844,7 @@ abstract mixin class $POSReceiptLayoutCopyWith<$Res>  {
   factory $POSReceiptLayoutCopyWith(POSReceiptLayout value, $Res Function(POSReceiptLayout) _then) = _$POSReceiptLayoutCopyWithImpl;
 @useResult
 $Res call({
- String id, String name,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds,@JsonKey(fromJson: _readParts) List<POSReceiptPart> hidden,@JsonKey(fromJson: _readRows) List<POSReceiptRow> rows
+ String id, String name,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds,@JsonKey(fromJson: _readParts) List<POSReceiptPart> hidden,@JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode) POSReceiptNameMode? nameMode,@JsonKey(fromJson: _readRows) List<POSReceiptRow> rows
 });
 
 
@@ -5853,14 +5861,15 @@ class _$POSReceiptLayoutCopyWithImpl<$Res>
 
 /// Create a copy of POSReceiptLayout
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? branchIds = null,Object? outletIds = null,Object? hidden = null,Object? rows = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? branchIds = null,Object? outletIds = null,Object? hidden = null,Object? nameMode = freezed,Object? rows = null,}) {
   return _then(POSReceiptLayout(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,branchIds: null == branchIds ? _self.branchIds : branchIds // ignore: cast_nullable_to_non_nullable
 as List<String>,outletIds: null == outletIds ? _self.outletIds : outletIds // ignore: cast_nullable_to_non_nullable
 as List<String>,hidden: null == hidden ? _self.hidden : hidden // ignore: cast_nullable_to_non_nullable
-as List<POSReceiptPart>,rows: null == rows ? _self.rows : rows // ignore: cast_nullable_to_non_nullable
+as List<POSReceiptPart>,nameMode: freezed == nameMode ? _self.nameMode : nameMode // ignore: cast_nullable_to_non_nullable
+as POSReceiptNameMode?,rows: null == rows ? _self.rows : rows // ignore: cast_nullable_to_non_nullable
 as List<POSReceiptRow>,
   ));
 }
@@ -5946,10 +5955,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden, @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden, @JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode)  POSReceiptNameMode? nameMode, @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _POSReceiptLayout() when $default != null:
-return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden,_that.rows);case _:
+return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden,_that.nameMode,_that.rows);case _:
   return orElse();
 
 }
@@ -5967,10 +5976,10 @@ return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden, @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden, @JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode)  POSReceiptNameMode? nameMode, @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows)  $default,) {final _that = this;
 switch (_that) {
 case _POSReceiptLayout():
-return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden,_that.rows);case _:
+return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden,_that.nameMode,_that.rows);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -5987,10 +5996,10 @@ return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden, @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'branch_ids')  List<String> branchIds, @JsonKey(name: 'outlet_ids')  List<String> outletIds, @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden, @JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode)  POSReceiptNameMode? nameMode, @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows)?  $default,) {final _that = this;
 switch (_that) {
 case _POSReceiptLayout() when $default != null:
-return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden,_that.rows);case _:
+return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden,_that.nameMode,_that.rows);case _:
   return null;
 
 }
@@ -6002,7 +6011,7 @@ return $default(_that.id,_that.name,_that.branchIds,_that.outletIds,_that.hidden
 
 @JsonSerializable(explicitToJson: true)
 class _POSReceiptLayout implements POSReceiptLayout {
-  const _POSReceiptLayout({this.id = '', this.name = '', @JsonKey(name: 'branch_ids')  List<String> branchIds = const <String>[], @JsonKey(name: 'outlet_ids')  List<String> outletIds = const <String>[], @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden = const <POSReceiptPart>[], @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows = const <POSReceiptRow>[]}): _branchIds = branchIds,_outletIds = outletIds,_hidden = hidden,_rows = rows;
+  const _POSReceiptLayout({this.id = '', this.name = '', @JsonKey(name: 'branch_ids')  List<String> branchIds = const <String>[], @JsonKey(name: 'outlet_ids')  List<String> outletIds = const <String>[], @JsonKey(fromJson: _readParts)  List<POSReceiptPart> hidden = const <POSReceiptPart>[], @JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode) this.nameMode, @JsonKey(fromJson: _readRows)  List<POSReceiptRow> rows = const <POSReceiptRow>[]}): _branchIds = branchIds,_outletIds = outletIds,_hidden = hidden,_rows = rows;
   factory _POSReceiptLayout.fromJson(Map<String, dynamic> json) => _$POSReceiptLayoutFromJson(json);
 
 @override@JsonKey() final  String id;
@@ -6028,6 +6037,8 @@ class _POSReceiptLayout implements POSReceiptLayout {
   return EqualUnmodifiableListView(_hidden);
 }
 
+/// The names printed at these places; null follows [POSPreferences.receiptNameMode].
+@override@JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode) final  POSReceiptNameMode? nameMode;
  final  List<POSReceiptRow> _rows;
 @override@JsonKey(fromJson: _readRows) List<POSReceiptRow> get rows {
   if (_rows is EqualUnmodifiableListView) return _rows;
@@ -6049,18 +6060,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSReceiptLayout&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.branchIds, _branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _outletIds)&&const DeepCollectionEquality().equals(other.hidden, _hidden)&&const DeepCollectionEquality().equals(other.rows, _rows));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _POSReceiptLayout&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.branchIds, _branchIds)&&const DeepCollectionEquality().equals(other.outletIds, _outletIds)&&const DeepCollectionEquality().equals(other.hidden, _hidden)&&(identical(other.nameMode, nameMode) || other.nameMode == nameMode)&&const DeepCollectionEquality().equals(other.rows, _rows));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,const DeepCollectionEquality().hash(_branchIds),const DeepCollectionEquality().hash(_outletIds),const DeepCollectionEquality().hash(_hidden),const DeepCollectionEquality().hash(_rows));
+    return Object.hash(runtimeType,id,name,const DeepCollectionEquality().hash(_branchIds),const DeepCollectionEquality().hash(_outletIds),const DeepCollectionEquality().hash(_hidden),nameMode,const DeepCollectionEquality().hash(_rows));
 }
 
 @override
 String toString() {
-    return 'POSReceiptLayout(id: $id, name: $name, branchIds: $branchIds, outletIds: $outletIds, hidden: $hidden, rows: $rows)';
+    return 'POSReceiptLayout(id: $id, name: $name, branchIds: $branchIds, outletIds: $outletIds, hidden: $hidden, nameMode: $nameMode, rows: $rows)';
 }
 
 
@@ -6071,7 +6082,7 @@ abstract mixin class _$POSReceiptLayoutCopyWith<$Res> implements $POSReceiptLayo
   factory _$POSReceiptLayoutCopyWith(_POSReceiptLayout value, $Res Function(_POSReceiptLayout) _then) = __$POSReceiptLayoutCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds,@JsonKey(fromJson: _readParts) List<POSReceiptPart> hidden,@JsonKey(fromJson: _readRows) List<POSReceiptRow> rows
+ String id, String name,@JsonKey(name: 'branch_ids') List<String> branchIds,@JsonKey(name: 'outlet_ids') List<String> outletIds,@JsonKey(fromJson: _readParts) List<POSReceiptPart> hidden,@JsonKey(name: 'name_mode', includeIfNull: false, fromJson: _readNameMode) POSReceiptNameMode? nameMode,@JsonKey(fromJson: _readRows) List<POSReceiptRow> rows
 });
 
 
@@ -6088,14 +6099,15 @@ class __$POSReceiptLayoutCopyWithImpl<$Res>
 
 /// Create a copy of POSReceiptLayout
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? branchIds = null,Object? outletIds = null,Object? hidden = null,Object? rows = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? branchIds = null,Object? outletIds = null,Object? hidden = null,Object? nameMode = freezed,Object? rows = null,}) {
   return _then(_POSReceiptLayout(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,branchIds: null == branchIds ? _self._branchIds : branchIds // ignore: cast_nullable_to_non_nullable
 as List<String>,outletIds: null == outletIds ? _self._outletIds : outletIds // ignore: cast_nullable_to_non_nullable
 as List<String>,hidden: null == hidden ? _self._hidden : hidden // ignore: cast_nullable_to_non_nullable
-as List<POSReceiptPart>,rows: null == rows ? _self._rows : rows // ignore: cast_nullable_to_non_nullable
+as List<POSReceiptPart>,nameMode: freezed == nameMode ? _self.nameMode : nameMode // ignore: cast_nullable_to_non_nullable
+as POSReceiptNameMode?,rows: null == rows ? _self._rows : rows // ignore: cast_nullable_to_non_nullable
 as List<POSReceiptRow>,
   ));
 }
