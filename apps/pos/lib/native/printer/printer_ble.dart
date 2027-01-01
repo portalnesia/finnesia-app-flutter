@@ -27,6 +27,7 @@ class BlePrinter implements PrinterPort {
   @override
   Future<List<PrinterDevice>> scan({
     Duration duration = defaultPrinterScanDuration,
+    PrinterLink link = PrinterLink.bluetooth,
   }) async {
     await ensureBluetoothPermission();
     await _ensureBluetoothOn(otherwise: PrinterFailure.scanFailed);

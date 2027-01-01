@@ -46,6 +46,14 @@ void main() {
           'scanFailed',
           'permissionDenied',
           'bluetoothOff',
+          'usbNotFound',
+          'usbPermissionDenied',
+          'usbBusy',
+          'usbNotPrinter',
+          'usbPrintFailed',
+          'lanUnreachable',
+          'lanRefused',
+          'lanPrintFailed',
         ]),
       );
     });

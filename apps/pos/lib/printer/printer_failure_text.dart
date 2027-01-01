@@ -11,9 +11,9 @@ import 'package:pos/l10n/app_localizations.dart';
 /// The sentence for a printer that would not do what was asked, or [fallback] when none of the
 /// reasons that have a cure of their own is the one.
 ///
-/// Three reasons read the same wherever they happen, because the cure is the same: allow
-/// Bluetooth in Settings, switch it on, or accept that this tablet cannot. The rest depend on
-/// what was being attempted, so the caller says it: "could not scan" is no help to someone whose
+/// Most reasons read the same wherever they happen, because the cure is the same: allow
+/// Bluetooth in Settings, plug the USB cable in, check the address. The rest depend on what was
+/// being attempted, so the caller says it: "could not scan" is no help to someone whose
 /// printer refused to connect.
 String printerFailureText(
   L10n l10n,
@@ -23,7 +23,17 @@ String printerFailureText(
   PrinterFailure.permissionDenied => l10n.printerPermissionDenied,
   PrinterFailure.bluetoothOff => l10n.printerBluetoothOff,
   PrinterFailure.unsupported => l10n.printerUnsupported,
-  _ => fallback,
+  PrinterFailure.usbNotFound => l10n.printerUsbNotFound,
+  PrinterFailure.usbPermissionDenied => l10n.printerUsbPermissionDenied,
+  PrinterFailure.usbBusy => l10n.printerUsbBusy,
+  PrinterFailure.usbNotPrinter => l10n.printerUsbNotPrinter,
+  PrinterFailure.usbPrintFailed => l10n.printerUsbPrintFailed,
+  PrinterFailure.lanUnreachable => l10n.printerLanUnreachable,
+  PrinterFailure.lanRefused => l10n.printerLanRefused,
+  PrinterFailure.lanPrintFailed => l10n.printerLanPrintFailed,
+  PrinterFailure.notConnected ||
+  PrinterFailure.printFailed ||
+  PrinterFailure.scanFailed => fallback,
 };
 
 /// The sentence for a print that did not come out, whatever was being printed.

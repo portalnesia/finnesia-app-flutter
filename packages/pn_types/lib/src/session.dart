@@ -115,9 +115,26 @@ abstract class PosSession with _$PosSession {
     /// memberships, which is a different fact.
     List<UserCompany>? companies,
 
+    /// The paired company's name, kept when the cashier signs out and [companies] goes, so the
+    /// login screen can say where this device sells. Read it through [pairedCompanyName].
+    String? companyName,
+
     /// Tenant branding from the activation response.
     PosBranding? branding,
   }) = _PosSession;
+
+  /// The name of the company pairing locked, or `null` while no login has told it.
+  ///
+  /// The membership first: it is as fresh as the last login, where [companyName] may be older.
+  String? get pairedCompanyName {
+    final membership = companies
+        ?.where((entry) => entry.companyId == companyId)
+        .firstOrNull;
+    for (final name in [membership?.company?.name, companyName]) {
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+    }
+    return null;
+  }
 
   // The generated `toString` prints every field, and three of them are credentials (and
   // `user` is personal data). A session that reaches a log line or a crash report must not

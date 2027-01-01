@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -16,7 +17,12 @@ import 'package:pn_types/src/native/store_port.dart';
 /// Where the paired printer lives in the local store.
 const printerKey = 'printer_device';
 
-/// The Windows-only output mode. Missing values remain compatible with saved BLE printers.
+/// The USB and the network printer, each in a place of its own so choosing another kind forgets
+/// neither.
+const usbPrinterKey = 'printer_usb_device';
+const lanPrinterKey = 'printer_lan_device';
+
+/// Which kind of printer is used. Missing values remain compatible with saved BLE printers.
 const printerOutputModeKey = 'printer_output_mode';
 
 /// The installed Windows queue, stored separately from the legacy BLE identity.
@@ -25,8 +31,8 @@ const windowsPrinterQueueKey = 'printer_windows_queue';
 /// How a job reaches the saved Windows queue; missing or unknown values mean ESC/POS.
 const windowsQueueFormatKey = 'printer_windows_queue_format';
 
-/// Saved text columns, auto-cutter and tear margin shape the ESC/POS bytes sent over BLE or RAW
-/// to a Windows queue; the PDF route only takes the columns. [printLogo] is whether this printer
+/// Saved text columns, auto-cutter and tear margin shape the ESC/POS bytes sent over BLE, USB, the
+/// network or RAW to a Windows queue; the PDF route only takes the columns. [printLogo] is whether this printer
 /// gets the company's receipt logo: on by default, the way out for a printer that turns the picture
 /// into stray characters or blank paper, or a serial line too slow for it.
 const printerFormatSettingsKey = 'printer_format_settings';
@@ -48,7 +54,8 @@ const defaultPrinterFormatSettings = (
   printLogo: true,
 );
 
-enum PrinterMode { bluetooth, windowsQueue }
+/// [usb] and [lan] exist on Android only, [windowsQueue] on Windows only.
+enum PrinterMode { bluetooth, usb, lan, windowsQueue }
 
 /// ESC/POS hands a receipt printer the same bytes Bluetooth sends, through the spooler's RAW
 /// datatype. PDF lets the driver render the page, for an ordinary office printer.
@@ -131,18 +138,24 @@ Future<void> savePrinterFormatSettings(
   );
 }
 
-/// Reads the output mode, keeping all non-Windows platforms on the existing BLE route.
+/// Reads the output mode. Android uses Bluetooth until the cashier chooses a cable or the network,
+/// so a tablet paired before there was a choice keeps printing.
 ///
-/// A missing mode with a legacy BLE printer is the migration path: it keeps that printer selected
+/// A missing mode with a legacy BLE printer is the migration path on Windows: it keeps that printer selected
 /// without rewriting or discarding the saved `printer_device` value. A fresh Windows install has
 /// no implicit choice and lets the caller ask the cashier which type to configure.
 Future<PrinterMode?> readPrinterMode(
   StorePort store, {
   required TargetPlatform platform,
 }) async {
-  if (platform != TargetPlatform.windows) return PrinterMode.bluetooth;
-
   final raw = await store.read(printerOutputModeKey);
+  if (platform != TargetPlatform.windows) {
+    return switch (raw) {
+      'usb' => PrinterMode.usb,
+      'lan' => PrinterMode.lan,
+      _ => PrinterMode.bluetooth,
+    };
+  }
   if (raw == 'bluetooth') return PrinterMode.bluetooth;
   if (raw == 'windows_queue') return PrinterMode.windowsQueue;
   return await readSavedPrinter(store) == null ? null : PrinterMode.bluetooth;
@@ -151,6 +164,8 @@ Future<PrinterMode?> readPrinterMode(
 Future<void> savePrinterMode(PrinterMode mode, StorePort store) =>
     store.write(printerOutputModeKey, switch (mode) {
       PrinterMode.bluetooth => 'bluetooth',
+      PrinterMode.usb => 'usb',
+      PrinterMode.lan => 'lan',
       PrinterMode.windowsQueue => 'windows_queue',
     });
 
@@ -188,7 +203,18 @@ Future<void> clearWindowsPrinterQueue(StorePort store) async {
   await store.remove(windowsPrinterQueueKey);
 }
 
-/// The printer this tablet has been paired with, or `null` when there is none.
+String _deviceKey(PrinterMode mode) => switch (mode) {
+  PrinterMode.bluetooth => printerKey,
+  PrinterMode.usb => usbPrinterKey,
+  PrinterMode.lan => lanPrinterKey,
+  PrinterMode.windowsQueue => throw ArgumentError.value(
+    mode,
+    'mode',
+    'A Windows queue is not a printer device',
+  ),
+};
+
+/// The printer this tablet has been paired with over [mode], or `null` when there is none.
 ///
 /// Only the address and the name: the address is the identity a reconnect needs, and the name
 /// is what the Menu shows so a cashier can tell which printer is configured without walking
@@ -202,8 +228,11 @@ Future<void> clearWindowsPrinterQueue(StorePort store) async {
 /// A failing *store* is different and is not swallowed: [StoreException] passes through.
 /// Reading a transient failure as "no printer" would send a cashier to pair one that is in
 /// fact paired.
-Future<PrinterDevice?> readSavedPrinter(StorePort store) async {
-  final raw = await store.read(printerKey);
+Future<PrinterDevice?> readSavedPrinter(
+  StorePort store, {
+  PrinterMode mode = PrinterMode.bluetooth,
+}) async {
+  final raw = await store.read(_deviceKey(mode));
   return raw == null ? null : _decode(raw);
 }
 
@@ -237,25 +266,62 @@ Future<PrinterDevice> pairPrinter(
 
 /// Writes [device] as the paired printer. Split out of [pairPrinter] for a caller that has to
 /// decide, between connecting and remembering, that the pairing is no longer wanted.
-Future<void> rememberPrinter(PrinterDevice device, StorePort store) =>
-    store.write(
-      printerKey,
-      jsonEncode({'address': device.address, 'name': device.name}),
-    );
+///
+/// A USB or network printer is selected along with it, after it is saved, so a failed save never
+/// switches the kind in use. Bluetooth is what a tablet uses when nothing was chosen.
+Future<void> rememberPrinter(
+  PrinterDevice device,
+  StorePort store, {
+  PrinterMode mode = PrinterMode.bluetooth,
+}) async {
+  await store.write(
+    _deviceKey(mode),
+    jsonEncode({'address': device.address, 'name': device.name}),
+  );
+  if (mode != PrinterMode.bluetooth) await savePrinterMode(mode, store);
+}
 
 /// Forgets the paired printer and drops the link to it.
 ///
 /// The link goes too, as the web's `forgetPrinter` does: forgetting a printer while staying
-/// connected to it would leave a link nothing can reach and a GATT slot taken.
+/// connected to it would leave a link nothing can reach and a GATT slot taken. Only Bluetooth holds
+/// one: dropping it for the others would cut off a print that is still running.
 Future<void> clearPrinter({
   required PrinterPort printer,
   required StorePort store,
+  PrinterMode mode = PrinterMode.bluetooth,
 }) async {
-  await printer.disconnect();
-  await store.remove(printerKey);
+  if (mode == PrinterMode.bluetooth) await printer.disconnect();
+  await store.remove(_deviceKey(mode));
 }
 
-/// Prints a document, connecting first: the BLE link does not survive a restart, and
+/// The last job of each printer that is opened per job, for the next one to wait for.
+final _lastJob = Expando<Future<void>>();
+
+/// Opens the USB or network printer at [address], runs [job], and lets go of it whatever happens.
+///
+/// One at a time: a second tap on Cetak would otherwise open the same printer in the middle of the
+/// first slip and mix the two.
+Future<PrinterDevice> usePrinterOnce(
+  PrinterPort printer,
+  String address, [
+  Future<void> Function()? job,
+]) async {
+  final previous = _lastJob[printer];
+  final done = Completer<void>();
+  _lastJob[printer] = done.future;
+  try {
+    await previous;
+    final connected = await printer.connect(address);
+    await job?.call();
+    return connected;
+  } finally {
+    await printer.disconnect();
+    done.complete();
+  }
+}
+
+/// Prints a document on the printer saved for [mode], connecting first: the BLE link does not survive a restart, and
 /// re-pairing on every print would make the button useless, so the saved address is
 /// reconnected on its own.
 ///
@@ -272,9 +338,20 @@ Future<void> printDocument(
   Uint8List bytes, {
   required PrinterPort printer,
   required StorePort store,
+  PrinterMode mode = PrinterMode.bluetooth,
 }) async {
-  final saved = await readSavedPrinter(store);
-  if (saved == null) throw PrinterException(PrinterFailure.notConnected);
+  final saved = await readSavedPrinter(store, mode: mode);
+  if (saved == null) {
+    throw PrinterException(switch (mode) {
+      PrinterMode.usb => PrinterFailure.usbNotFound,
+      PrinterMode.lan => PrinterFailure.lanUnreachable,
+      _ => PrinterFailure.notConnected,
+    });
+  }
+  if (mode != PrinterMode.bluetooth) {
+    await usePrinterOnce(printer, saved.address, () => printer.write(bytes));
+    return;
+  }
 
   await printer.connect(saved.address);
   await printer.write(bytes);

@@ -95,7 +95,7 @@ class HeldByOtherPanel extends StatelessWidget {
           label: l10n.shiftOpenedAtLabel,
           value: formatDateTime(shift.openedAt),
         ),
-        LedgerRow(label: l10n.shiftCashierLabel, value: holder),
+        LedgerRow.text(label: l10n.shiftCashierLabel, value: holder),
       ],
     );
   }

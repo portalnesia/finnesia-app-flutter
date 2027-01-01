@@ -116,7 +116,8 @@ class SessionHolder {
   /// otherwise let a signed-out device renew itself silently — while `baseUrl` and the outlet
   /// it resolved to stay put. The memberships go with the credential: they describe who this
   /// cashier is inside the company, and a device with no cashier must not keep answering
-  /// permission questions with the previous one's role.
+  /// permission questions with the previous one's role. The company's name is kept: it belongs to
+  /// the pairing, and the login screen shows it.
   ///
   /// The device token stays: it identifies the tablet, not the cashier, and the server writes
   /// presence from it on every request. Dropping it here would blank the device in the
@@ -131,6 +132,7 @@ class SessionHolder {
         expiresAt: null,
         user: null,
         companies: null,
+        companyName: current.pairedCompanyName,
       ),
     );
   }

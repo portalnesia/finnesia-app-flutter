@@ -165,9 +165,10 @@ Detail: `.claude/rules/native-ports.md`.
 | Lapisan | Siapa yang mengerjakan |
 | ------- | ---------------------- |
 | Format byte ESC/POS | **formatter yang di-port** dari `apps/web/src/lib/` di repo sumber |
-| Scan, connect, write, MTU | **`universal_ble`** (BSD-3) — jangan ditulis manual |
-| Chunking (cap **180**) | **ditulis sendiri** — paketnya tidak menyediakan ini |
+| Scan, connect, write, MTU (BLE) | **`universal_ble`** (BSD-3) — jangan ditulis manual |
+| Chunking BLE (cap **180**) | **ditulis sendiri** — paketnya tidak menyediakan ini |
 | Urutan tulis | `await` di atas `write`, yang sudah punya antrian global sendiri |
+| USB dan LAN (Android) | `printer_usb.dart` + `UsbPrinterChannel.kt`, `printer_lan.dart`; `AndroidPrinter` memilih jalur dari alamatnya |
 | Pemilihan perangkat & koneksi | port `PrinterPort`, implementasi di `apps/pos` |
 
 **Library BLE-nya `universal_ble`, bukan `flutter_blue_plus`.** `flutter_blue_plus` 2.x

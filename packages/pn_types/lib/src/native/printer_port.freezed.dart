@@ -15,8 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PrinterDevice {
 
-/// The printer's stable identity: its MAC address on Android. This is what gets saved, so
-/// a reconnect after a restart does not depend on the printer still advertising a name.
+/// The printer's stable identity, and the link it is on: a MAC address for Bluetooth on
+/// Android, `usb:…` or `lan:…` for the others. This is what gets saved, so a reconnect after
+/// a restart does not depend on the printer still advertising a name.
  String get address;/// What the Menu shows, so a cashier can tell which printer is configured without
 /// walking over to read its label. May be empty.
  String get name;
@@ -220,8 +221,9 @@ class _PrinterDevice implements PrinterDevice {
   const _PrinterDevice({required this.address, required this.name});
   
 
-/// The printer's stable identity: its MAC address on Android. This is what gets saved, so
-/// a reconnect after a restart does not depend on the printer still advertising a name.
+/// The printer's stable identity, and the link it is on: a MAC address for Bluetooth on
+/// Android, `usb:…` or `lan:…` for the others. This is what gets saved, so a reconnect after
+/// a restart does not depend on the printer still advertising a name.
 @override final  String address;
 /// What the Menu shows, so a cashier can tell which printer is configured without
 /// walking over to read its label. May be empty.

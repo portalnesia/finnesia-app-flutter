@@ -648,6 +648,9 @@ class L10nEn extends L10n {
   String get menuDeviceLabel => 'Device';
 
   @override
+  String get companyLabel => 'Company';
+
+  @override
   String get menuOutletLabel => 'Outlet';
 
   @override
@@ -764,7 +767,7 @@ class L10nEn extends L10n {
 
   @override
   String get printerLineColumnsHelp =>
-      'Choose the width that fits your paper. Print the ruler to check it.';
+      'Choose the width that fits your paper. Print the ruler to check it. 58 mm paper is usually 32, 80 mm paper usually 48.';
 
   @override
   String printerLineColumnsOption(int columns) {
@@ -988,6 +991,84 @@ class L10nEn extends L10n {
   @override
   String get printerPrintFailed =>
       'The print did not reach the printer in full. Check the printer’s battery, then turn it off and on before printing again. If it keeps failing and \"Print the logo\" is on, try turning it off.';
+
+  @override
+  String get printerOutputUsb => 'USB cable';
+
+  @override
+  String get printerOutputLan => 'LAN';
+
+  @override
+  String get printerUsbTitle => 'Choose a USB printer';
+
+  @override
+  String get printerUsbDesc =>
+      'Plug the printer into the tablet with a USB cable, turn it on, then pick it from the list. Choose OK when Android asks for USB access. Android may ask again after the cable is pulled or the tablet is turned off.';
+
+  @override
+  String get printerUsbRefresh => 'Refresh the list';
+
+  @override
+  String get printerUsbNoneFound =>
+      'No USB printer was found. Check that the cable is in and the printer is on, then refresh the list. If it stays empty, try another cable and make sure the tablet port supports USB OTG.';
+
+  @override
+  String get printerUsbUnnamed => 'USB printer';
+
+  @override
+  String get printerUsbNotFound =>
+      'The USB printer was not found. Check that the cable is in and the printer is on, then try again. If it still is not found, choose the printer again in Menu > Printer.';
+
+  @override
+  String get printerUsbPermissionDenied =>
+      'Access to the USB printer was refused. Try again and choose OK when Android asks for USB access.';
+
+  @override
+  String get printerUsbBusy =>
+      'The USB printer was found but could not be opened. Close any other cashier app using this printer, then unplug the cable and plug it back in.';
+
+  @override
+  String get printerUsbNotPrinter =>
+      'This USB device is not a receipt printer. Pick another device from the list.';
+
+  @override
+  String get printerUsbPrintFailed =>
+      'The print did not fully reach the USB printer. Check the paper and the cover, then turn the printer off and on before printing again. If it keeps failing and \"Print the logo\" is on, try turning it off.';
+
+  @override
+  String get printerLanTitle => 'Connect a LAN printer';
+
+  @override
+  String get printerLanDesc =>
+      'The tablet and the printer must be on the same network, for example the same router. The printer’s IP address is usually on its own self-test page. Give the printer a fixed IP so the address does not change.';
+
+  @override
+  String get printerLanHost => 'IP address';
+
+  @override
+  String get printerLanPort => 'Port';
+
+  @override
+  String get printerLanHostInvalid => 'Enter an IP address like 192.168.1.50.';
+
+  @override
+  String get printerLanPortInvalid =>
+      'Enter a port from 1 to 65535. Most printers use 9100.';
+
+  @override
+  String get printerLanConnect => 'Connect';
+
+  @override
+  String get printerLanUnreachable =>
+      'The LAN printer did not answer. Check that it is on, its network cable is in, and the tablet is on the same network. If the printer’s IP address changed, change it in Menu > Printer.';
+
+  @override
+  String get printerLanRefused =>
+      'A device at that address refused the connection. Check the IP address and port, make sure no other device is using the printer, then try again.';
+
+  @override
+  String get printerLanPrintFailed =>
+      'The print did not fully reach the LAN printer. Check the paper, the cover and the network cable, then turn the printer off and on before printing again. If it keeps failing and \"Print the logo\" is on, try turning it off.';
 
   @override
   String get printerPrintSuccess => 'Report sent to the printer';

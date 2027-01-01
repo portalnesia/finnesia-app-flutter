@@ -1084,6 +1084,12 @@ abstract class L10n {
   /// **'Perangkat'**
   String get menuDeviceLabel;
 
+  /// No description provided for @companyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Perusahaan'**
+  String get companyLabel;
+
   /// No description provided for @menuOutletLabel.
   ///
   /// In id, this message translates to:
@@ -1279,7 +1285,7 @@ abstract class L10n {
   /// No description provided for @printerLineColumnsHelp.
   ///
   /// In id, this message translates to:
-  /// **'Pilih lebar yang sesuai dengan kertas. Cetak ruler untuk mengeceknya.'**
+  /// **'Pilih lebar yang sesuai dengan kertas. Cetak ruler untuk mengeceknya. Kertas 58 mm biasanya 32, kertas 80 mm biasanya 48.'**
   String get printerLineColumnsHelp;
 
   /// No description provided for @printerLineColumnsOption.
@@ -1659,6 +1665,138 @@ abstract class L10n {
   /// In id, this message translates to:
   /// **'Cetakan gagal terkirim utuh ke printer. Cek baterai printer, lalu matikan dan nyalakan lagi sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.'**
   String get printerPrintFailed;
+
+  /// No description provided for @printerOutputUsb.
+  ///
+  /// In id, this message translates to:
+  /// **'Kabel USB'**
+  String get printerOutputUsb;
+
+  /// No description provided for @printerOutputLan.
+  ///
+  /// In id, this message translates to:
+  /// **'LAN'**
+  String get printerOutputLan;
+
+  /// No description provided for @printerUsbTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih printer USB'**
+  String get printerUsbTitle;
+
+  /// No description provided for @printerUsbDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Colokkan printer ke tablet lewat kabel USB, nyalakan, lalu pilih printernya di daftar. Pilih OK saat Android meminta akses USB. Android bisa memintanya lagi setelah kabel dicabut atau tablet dimatikan.'**
+  String get printerUsbDesc;
+
+  /// No description provided for @printerUsbRefresh.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang daftar'**
+  String get printerUsbRefresh;
+
+  /// No description provided for @printerUsbNoneFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada printer USB yang terbaca. Pastikan kabel tercolok dan printer menyala, lalu muat ulang daftar. Kalau tetap kosong, coba kabel lain dan pastikan port tablet mendukung USB OTG.'**
+  String get printerUsbNoneFound;
+
+  /// No description provided for @printerUsbUnnamed.
+  ///
+  /// In id, this message translates to:
+  /// **'Printer USB'**
+  String get printerUsbUnnamed;
+
+  /// No description provided for @printerUsbNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Printer USB tidak terbaca. Pastikan kabel tercolok dan printer menyala, lalu coba lagi. Kalau tetap tidak terbaca, pilih ulang printernya di Menu > Printer.'**
+  String get printerUsbNotFound;
+
+  /// No description provided for @printerUsbPermissionDenied.
+  ///
+  /// In id, this message translates to:
+  /// **'Akses ke printer USB ditolak. Coba lagi, lalu pilih OK saat Android meminta akses USB.'**
+  String get printerUsbPermissionDenied;
+
+  /// No description provided for @printerUsbBusy.
+  ///
+  /// In id, this message translates to:
+  /// **'Printer USB terbaca, tapi tidak bisa dibuka. Tutup aplikasi kasir lain yang memakai printer ini, lalu cabut dan colok lagi kabelnya.'**
+  String get printerUsbBusy;
+
+  /// No description provided for @printerUsbNotPrinter.
+  ///
+  /// In id, this message translates to:
+  /// **'Perangkat USB ini bukan printer struk. Pilih perangkat lain di daftar.'**
+  String get printerUsbNotPrinter;
+
+  /// No description provided for @printerUsbPrintFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Cetakan gagal terkirim utuh ke printer USB. Cek kertas dan penutup printer, lalu matikan dan nyalakan printer sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.'**
+  String get printerUsbPrintFailed;
+
+  /// No description provided for @printerLanTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Sambungkan printer LAN'**
+  String get printerLanTitle;
+
+  /// No description provided for @printerLanDesc.
+  ///
+  /// In id, this message translates to:
+  /// **'Tablet dan printer harus tersambung ke jaringan yang sama, misalnya router yang sama. Alamat IP printer biasanya tercetak di halaman tes bawaannya. Atur IP tetap di printer supaya alamatnya tidak berubah.'**
+  String get printerLanDesc;
+
+  /// No description provided for @printerLanHost.
+  ///
+  /// In id, this message translates to:
+  /// **'Alamat IP'**
+  String get printerLanHost;
+
+  /// No description provided for @printerLanPort.
+  ///
+  /// In id, this message translates to:
+  /// **'Port'**
+  String get printerLanPort;
+
+  /// No description provided for @printerLanHostInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi alamat IP seperti 192.168.1.50.'**
+  String get printerLanHostInvalid;
+
+  /// No description provided for @printerLanPortInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi port dengan angka 1 sampai 65535. Kebanyakan printer memakai 9100.'**
+  String get printerLanPortInvalid;
+
+  /// No description provided for @printerLanConnect.
+  ///
+  /// In id, this message translates to:
+  /// **'Sambungkan'**
+  String get printerLanConnect;
+
+  /// No description provided for @printerLanUnreachable.
+  ///
+  /// In id, this message translates to:
+  /// **'Printer LAN tidak menjawab. Pastikan printer menyala, kabel jaringannya tercolok, dan tablet ada di jaringan yang sama. Kalau alamat IP printer berubah, ganti di Menu > Printer.'**
+  String get printerLanUnreachable;
+
+  /// No description provided for @printerLanRefused.
+  ///
+  /// In id, this message translates to:
+  /// **'Ada perangkat di alamat itu, tapi sambungannya ditolak. Cek alamat IP dan port, pastikan printer tidak sedang dipakai perangkat lain, lalu coba lagi.'**
+  String get printerLanRefused;
+
+  /// No description provided for @printerLanPrintFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Cetakan gagal terkirim utuh ke printer LAN. Cek kertas, penutup printer, dan kabel jaringan, lalu matikan dan nyalakan printer sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.'**
+  String get printerLanPrintFailed;
 
   /// No description provided for @printerPrintSuccess.
   ///

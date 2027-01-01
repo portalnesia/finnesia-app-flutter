@@ -55,6 +55,7 @@ class _Body extends StatelessWidget {
     final card = _Card(
       appName: appName,
       logo: branding?.logo,
+      companyName: session?.pairedCompanyName,
       deviceName: session?.deviceName,
       controller: controller,
     );
@@ -81,12 +82,16 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.appName,
     required this.logo,
+    required this.companyName,
     required this.deviceName,
     required this.controller,
   });
 
   final String appName;
   final FileRef? logo;
+
+  /// `null` until someone has signed in on this device once.
+  final String? companyName;
   final String? deviceName;
   final LoginController controller;
 
@@ -104,9 +109,13 @@ class _Card extends StatelessWidget {
         _Identity(appName: appName, logo: logo),
         const SizedBox(height: 24),
         Text(l10n.loginSubtitle, style: theme.bodyMedium),
-        if (deviceName != null && deviceName!.isNotEmpty) ...[
+        if (companyName case final name?) ...[
           const SizedBox(height: 16),
-          _DeviceLine(label: l10n.loginDeviceLabel, name: deviceName!),
+          _InfoLine(label: l10n.companyLabel, name: name),
+        ],
+        if (deviceName != null && deviceName!.isNotEmpty) ...[
+          SizedBox(height: companyName == null ? 16 : 8),
+          _InfoLine(label: l10n.loginDeviceLabel, name: deviceName!),
         ],
         const SizedBox(height: 24),
         if (controller.isSigningIn) ...[
@@ -241,8 +250,8 @@ class _Identity extends StatelessWidget {
   }
 }
 
-class _DeviceLine extends StatelessWidget {
-  const _DeviceLine({required this.label, required this.name});
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.label, required this.name});
 
   final String label;
   final String name;
@@ -252,6 +261,7 @@ class _DeviceLine extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     final pn = context.pn;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: theme.bodySmall!.copyWith(color: pn.inkMuted)),
         const SizedBox(width: 12),
@@ -260,7 +270,6 @@ class _DeviceLine extends StatelessWidget {
             name,
             style: theme.bodyMedium,
             textAlign: TextAlign.right,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],

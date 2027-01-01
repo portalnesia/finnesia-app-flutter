@@ -12,9 +12,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/native/print_queue_fake.dart';
 import 'package:pn_types/src/native/print_queue_port.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
+import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/native/store_fake.dart';
 import 'package:pos/printer/printer_output.dart';
 import 'package:pos/printer/printer_service.dart';
+
+class _AddressedPrinter extends FakePrinter {
+  final addresses = <String>[];
+
+  @override
+  Future<PrinterDevice> connect(String address) {
+    addresses.add(address);
+    return super.connect(address);
+  }
+}
 
 void main() {
   const office = (
@@ -190,6 +201,60 @@ void main() {
         PrintQueueOperation.printRaw,
       ]);
     });
+  });
+
+  group('a USB or network printer on Android', () {
+    FakeStorePort chosen(String mode) => FakeStorePort({
+      printerKey: jsonEncode({'address': 'AA:BB', 'name': 'Kitchen BLE'}),
+      usbPrinterKey: jsonEncode({'address': 'usb:0416:5011', 'name': 'USB'}),
+      lanPrinterKey: jsonEncode({'address': 'lan:10.0.0.9:9100', 'name': 'L'}),
+      printerOutputModeKey: mode,
+    });
+
+    Future<void> printTo(
+      FakePrinter printer,
+      FakeStorePort store, {
+      TargetPlatform platform = TargetPlatform.android,
+    }) => printSelectedDocument(
+      bluetoothBytes: escPos,
+      buildWindowsPdf: (_) async => pdf,
+      documentName: 'Receipt',
+      bluetooth: printer,
+      printQueue: FakePrintQueuePort([office]),
+      store: store,
+      platform: platform,
+    );
+
+    for (final (mode, address) in [
+      ('usb', 'usb:0416:5011'),
+      ('lan', 'lan:10.0.0.9:9100'),
+    ]) {
+      test('$mode gets the same bytes, and is let go after', () async {
+        final printer = _AddressedPrinter();
+
+        await printTo(printer, chosen(mode));
+
+        expect(printer.addresses, [address]);
+        expect(printer.written, [escPos]);
+        expect(printer.operations, [
+          PrinterOp.connect,
+          PrinterOp.write,
+          PrinterOp.disconnect,
+        ]);
+      });
+    }
+
+    test(
+      'Windows does not know them: it keeps its Bluetooth printer',
+      () async {
+        final printer = _AddressedPrinter();
+
+        await printTo(printer, chosen('usb'), platform: TargetPlatform.windows);
+
+        expect(printer.addresses, ['AA:BB']);
+        expect(printer.operations, [PrinterOp.connect, PrinterOp.write]);
+      },
+    );
   });
 
   test(

@@ -6,8 +6,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var usbPrinter: UsbPrinterChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        usbPrinter = UsbPrinterChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         // `pos/exit_notice` (`exit_notice_channel.dart`): keeps ShiftReminderService running with
         // the open-shift reminder while there is one, so a swipe from Recents can still post it.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pos/exit_notice")
@@ -40,5 +43,11 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        usbPrinter?.dispose()
+        usbPrinter = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 }

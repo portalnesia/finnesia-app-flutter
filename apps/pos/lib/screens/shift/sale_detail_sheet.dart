@@ -229,13 +229,13 @@ class _SaleBody extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         if (cashier != null && cashier.isNotEmpty)
-          LedgerRow(label: l10n.saleDetailCashier, value: cashier),
+          LedgerRow.text(label: l10n.saleDetailCashier, value: cashier),
         if (table != null && table.isNotEmpty)
-          LedgerRow(label: l10n.posTableNumber, value: table),
+          LedgerRow.text(label: l10n.posTableNumber, value: table),
         if (queue != null && queue.isNotEmpty)
           LedgerRow(label: l10n.posQueueNumber, value: queue),
         if (sale.activityItem case final visit?)
-          LedgerRow(
+          LedgerRow.text(
             label: l10n.visit,
             value: [
               visit.typeName,

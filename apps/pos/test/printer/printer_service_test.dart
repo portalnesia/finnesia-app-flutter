@@ -478,4 +478,151 @@ void main() {
       expect(printer.written, hasLength(2));
     });
   });
+
+  group('each kind of printer', () {
+    const usb = PrinterDevice(address: 'usb:0416:5011', name: 'POS80');
+    const lan = PrinterDevice(address: 'lan:10.0.0.9:9100', name: '10.0.0.9');
+    final bytes = Uint8List.fromList([1, 2, 3]);
+
+    Future<PrinterMode?> modeOf(FakeStorePort store) =>
+        readPrinterMode(store, platform: TargetPlatform.android);
+
+    test(
+      'is remembered on its own, and choosing one forgets no other',
+      () async {
+        final store = FakeStorePort();
+
+        await rememberPrinter(printer1, store);
+        expect(await modeOf(store), PrinterMode.bluetooth);
+        await rememberPrinter(usb, store, mode: PrinterMode.usb);
+        expect(await modeOf(store), PrinterMode.usb);
+        await rememberPrinter(lan, store, mode: PrinterMode.lan);
+        expect(await modeOf(store), PrinterMode.lan);
+
+        expect(await readSavedPrinter(store), printer1);
+        expect(await readSavedPrinter(store, mode: PrinterMode.usb), usb);
+        expect(await readSavedPrinter(store, mode: PrinterMode.lan), lan);
+
+        await savePrinterMode(PrinterMode.bluetooth, store);
+        expect(await readSavedPrinter(store, mode: PrinterMode.usb), usb);
+      },
+    );
+
+    // A tablet paired by an earlier version has the printer and no mode.
+    test('a tablet that only knows Bluetooth stays on it', () async {
+      final store = FakeStorePort({printerKey: saved(printer1)});
+
+      expect(await modeOf(store), PrinterMode.bluetooth);
+      expect(
+        await modeOf(FakeStorePort({printerOutputModeKey: 'later'})),
+        PrinterMode.bluetooth,
+      );
+    });
+
+    test(
+      'a printer that could not be saved does not become the one in use',
+      () async {
+        final store = FakeStorePort()..failNext(StoreException('disk'));
+
+        await expectLater(
+          rememberPrinter(usb, store, mode: PrinterMode.usb),
+          throwsA(isA<StoreException>()),
+        );
+        expect(await modeOf(store), PrinterMode.bluetooth);
+      },
+    );
+
+    test('forgetting one leaves the others, and cuts no print off', () async {
+      final store = FakeStorePort();
+      await rememberPrinter(usb, store, mode: PrinterMode.usb);
+      await rememberPrinter(lan, store, mode: PrinterMode.lan);
+      final printer = FakePrinter();
+
+      await clearPrinter(printer: printer, store: store, mode: PrinterMode.lan);
+
+      expect(await readSavedPrinter(store, mode: PrinterMode.lan), isNull);
+      expect(await readSavedPrinter(store, mode: PrinterMode.usb), usb);
+      expect(printer.operations, isEmpty);
+    });
+
+    test('with none saved, the reason is its own', () async {
+      for (final (mode, reason) in [
+        (PrinterMode.usb, PrinterFailure.usbNotFound),
+        (PrinterMode.lan, PrinterFailure.lanUnreachable),
+        (PrinterMode.bluetooth, PrinterFailure.notConnected),
+      ]) {
+        await expectLater(
+          printDocument(
+            bytes,
+            printer: FakePrinter(),
+            store: FakeStorePort(),
+            mode: mode,
+          ),
+          throwsPrinter(reason),
+        );
+      }
+    });
+
+    test('two prints at once come out one after the other', () async {
+      final store = FakeStorePort();
+      await rememberPrinter(usb, store, mode: PrinterMode.usb);
+      final printer = _SlowPrinter();
+
+      await Future.wait([
+        for (var i = 0; i < 2; i++)
+          printDocument(
+            bytes,
+            printer: printer,
+            store: store,
+            mode: PrinterMode.usb,
+          ),
+      ]);
+
+      const slip = [PrinterOp.connect, PrinterOp.write, PrinterOp.disconnect];
+      expect(printer.operations, [...slip, ...slip]);
+      expect(printer.written, hasLength(2));
+    });
+
+    test('a print that fails lets go, and the next one prints', () async {
+      final store = FakeStorePort();
+      await rememberPrinter(usb, store, mode: PrinterMode.usb);
+      for (final op in [PrinterOp.connect, PrinterOp.write]) {
+        final printer = FakePrinter()
+          ..failNext(op, PrinterException(PrinterFailure.usbBusy));
+        Future<void> print() => printDocument(
+          bytes,
+          printer: printer,
+          store: store,
+          mode: PrinterMode.usb,
+        );
+
+        final first = expectLater(
+          print(),
+          throwsPrinter(PrinterFailure.usbBusy),
+        );
+        final second = print();
+        await first;
+        await second;
+
+        expect(printer.written, hasLength(1));
+        expect(printer.operations.last, PrinterOp.disconnect);
+      }
+    });
+  });
+}
+
+/// Takes its time over every call, so two prints would mix if nothing kept them apart.
+class _SlowPrinter extends FakePrinter {
+  @override
+  Future<PrinterDevice> connect(String address) async {
+    final connected = await super.connect(address);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    return connected;
+  }
+
+  @override
+  Future<void> write(Uint8List bytes) async {
+    await super.write(bytes);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
 }

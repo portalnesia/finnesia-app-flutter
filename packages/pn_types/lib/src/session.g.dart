@@ -54,6 +54,7 @@ _PosSession _$PosSessionFromJson(Map<String, dynamic> json) => _PosSession(
   companies: (json['companies'] as List<dynamic>?)
       ?.map((e) => UserCompany.fromJson(e as Map<String, dynamic>))
       .toList(),
+  companyName: json['companyName'] as String?,
   branding: json['branding'] == null
       ? null
       : PosBranding.fromJson(json['branding'] as Map<String, dynamic>),
@@ -72,5 +73,6 @@ Map<String, dynamic> _$PosSessionToJson(_PosSession instance) =>
       'expiresAt': instance.expiresAt,
       'user': instance.user,
       'companies': instance.companies,
+      'companyName': instance.companyName,
       'branding': instance.branding,
     };

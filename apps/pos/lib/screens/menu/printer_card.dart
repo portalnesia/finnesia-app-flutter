@@ -26,10 +26,15 @@ typedef _WindowsPrinterCardState = ({
   WindowsQueueFormat format,
 });
 
+typedef _AndroidPrinterCardState = ({
+  PrinterMode mode,
+  Map<PrinterMode, PrinterDevice?> saved,
+});
+
 /// Which printer this device prints to, and the way to change that.
 ///
-/// Android keeps its existing BLE-only card. Windows can select a BLE printer or an installed
-/// Windows queue; those settings are stored independently so switching does not forget either.
+/// Android chooses between Bluetooth, a USB cable and the network; Windows between a BLE printer and
+/// an installed Windows queue. Each is stored on its own, so switching does not forget the others.
 class PrinterCard extends StatefulWidget {
   const PrinterCard({super.key});
 
@@ -38,7 +43,7 @@ class PrinterCard extends StatefulWidget {
 }
 
 class _PrinterCardState extends State<PrinterCard> {
-  Future<PrinterDevice?>? _saved;
+  Future<_AndroidPrinterCardState>? _androidSaved;
   Future<_WindowsPrinterCardState>? _windowsSaved;
 
   @override
@@ -47,7 +52,7 @@ class _PrinterCardState extends State<PrinterCard> {
     if (defaultTargetPlatform == TargetPlatform.windows) {
       _windowsSaved ??= _loadWindowsState();
     } else {
-      _saved ??= readSavedPrinter(AppScope.of(context).store);
+      _androidSaved ??= _loadAndroidState();
     }
   }
 
@@ -62,21 +67,49 @@ class _PrinterCardState extends State<PrinterCard> {
     return (mode: mode, bluetooth: bluetooth, queue: queue, format: format);
   }
 
-  Future<void> _pair() async {
-    final paired = await showPrinterPairingSheet(context);
+  Future<_AndroidPrinterCardState> _loadAndroidState() async {
+    final store = AppScope.of(context).store;
+    final (mode, bluetooth, usb, lan) = await (
+      readPrinterMode(store, platform: TargetPlatform.android),
+      readSavedPrinter(store),
+      readSavedPrinter(store, mode: PrinterMode.usb),
+      readSavedPrinter(store, mode: PrinterMode.lan),
+    ).wait;
+    return (
+      mode: mode ?? PrinterMode.bluetooth,
+      saved: {
+        PrinterMode.bluetooth: bluetooth,
+        PrinterMode.usb: usb,
+        PrinterMode.lan: lan,
+      },
+    );
+  }
+
+  Future<void> _pair(PrinterMode mode) async {
+    final paired = await showPrinterPairingSheet(context, mode: mode);
     if (!paired || !mounted) return;
     _reload();
   }
 
-  Future<void> _selectMode(
-    PrinterMode mode,
-    _WindowsPrinterCardState state,
-  ) async {
+  Future<void> _selectMode(PrinterMode mode, _WindowsPrinterCardState state) =>
+      _useMode(
+        mode,
+        choose: mode == PrinterMode.windowsQueue && state.queue == null
+            ? () => showWindowsPrinterQueueSheet(context)
+            : null,
+      );
+
+  /// Makes [mode] the one in use. With no printer of that kind yet, [choose] asks for one and
+  /// selects it; closing it keeps the kind that was in use.
+  Future<void> _useMode(
+    PrinterMode mode, {
+    Future<bool> Function()? choose,
+  }) async {
     final l10n = L10n.of(context);
     final store = AppScope.of(context).store;
     try {
-      if (mode == PrinterMode.windowsQueue && state.queue == null) {
-        final selected = await showWindowsPrinterQueueSheet(context);
+      if (choose != null) {
+        final selected = await choose();
         if (!selected || !mounted) return;
       } else {
         await savePrinterMode(mode, store);
@@ -103,7 +136,7 @@ class _PrinterCardState extends State<PrinterCard> {
     if (mounted) _reload();
   }
 
-  Future<void> _forgetBluetooth() async {
+  Future<void> _forget(PrinterMode mode) async {
     final l10n = L10n.of(context);
     final services = AppScope.of(context);
     final confirmed = await showDialog<bool>(
@@ -125,7 +158,11 @@ class _PrinterCardState extends State<PrinterCard> {
     );
     if (confirmed != true) return;
     try {
-      await clearPrinter(printer: services.printer, store: services.store);
+      await clearPrinter(
+        printer: services.printer,
+        store: services.store,
+        mode: mode,
+      );
     } on StoreException {
       if (mounted) {
         showTopNotice(context, message: l10n.menuPrinterForgetFailed);
@@ -175,9 +212,9 @@ class _PrinterCardState extends State<PrinterCard> {
         _windowsSaved = read;
       });
     } else {
-      final read = readSavedPrinter(AppScope.of(context).store);
+      final read = _loadAndroidState();
       setState(() {
-        _saved = read;
+        _androidSaved = read;
       });
     }
   }
@@ -200,54 +237,70 @@ class _PrinterCardState extends State<PrinterCard> {
       );
     }
 
-    return FutureBuilder<PrinterDevice?>(
-      future: _saved,
+    return FutureBuilder<_AndroidPrinterCardState>(
+      future: _androidSaved,
       builder: (context, snapshot) {
-        // Preserve the Android BLE card and its no-printer/error behavior.
         if (snapshot.connectionState != ConnectionState.done) {
           return const SizedBox.shrink();
         }
-        final saved = snapshot.data;
-        return _cardFrame(
-          l10n,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                snapshot.hasError
-                    ? l10n.menuPrinterUnreadable
-                    : saved?.name ?? l10n.menuPrinterNone,
+        return _androidCard(l10n, snapshot.data);
+      },
+    );
+  }
+
+  /// [state] is null when what is saved cannot be read. Pairing overwrites it, so that is still
+  /// offered.
+  Widget _androidCard(L10n l10n, _AndroidPrinterCardState? state) {
+    final mode = state?.mode ?? PrinterMode.bluetooth;
+    return _cardFrame(
+      l10n,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<PrinterMode>(
+              showSelectedIcon: false,
+              style: const ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: PnTouch.min,
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: _pair,
-                  child: Text(
-                    saved == null
-                        ? l10n.menuPrinterPair
-                        : l10n.menuPrinterChange,
-                  ),
+              selected: {mode},
+              segments: [
+                ButtonSegment(
+                  value: PrinterMode.bluetooth,
+                  label: Text(l10n.printerOutputBluetooth),
                 ),
-              ),
-              if (saved != null) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: PnTouch.min,
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: _forgetBluetooth,
-                    child: Text(l10n.menuPrinterForget),
-                  ),
+                ButtonSegment(
+                  value: PrinterMode.usb,
+                  label: Text(l10n.printerOutputUsb),
+                ),
+                ButtonSegment(
+                  value: PrinterMode.lan,
+                  label: Text(l10n.printerOutputLan),
                 ),
               ],
-              const SizedBox(height: 16),
-              PrinterFormatControls(showTestPrint: saved != null),
-            ],
+              onSelectionChanged: (values) {
+                final next = values.first;
+                _useMode(
+                  next,
+                  choose:
+                      next == PrinterMode.bluetooth ||
+                          state?.saved[next] != null
+                      ? null
+                      : () => showPrinterPairingSheet(context, mode: next),
+                );
+              },
+            ),
           ),
-        );
-      },
+          const SizedBox(height: 12),
+          _deviceControls(
+            l10n,
+            mode,
+            state?.saved[mode],
+            unreadable: state == null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -287,23 +340,34 @@ class _PrinterCardState extends State<PrinterCard> {
         if (state.mode == null)
           Text(l10n.printerOutputChooseHint)
         else if (state.mode == PrinterMode.bluetooth)
-          _bluetoothControls(l10n, state.bluetooth)
+          _deviceControls(l10n, PrinterMode.bluetooth, state.bluetooth)
         else
           _windowsQueueControls(l10n, state.queue, state.format),
       ],
     ),
   );
 
-  Widget _bluetoothControls(L10n l10n, PrinterDevice? saved) => Column(
+  Widget _deviceControls(
+    L10n l10n,
+    PrinterMode mode,
+    PrinterDevice? saved, {
+    bool unreadable = false,
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(saved?.name ?? l10n.menuPrinterNone),
+      Text(
+        unreadable
+            ? l10n.menuPrinterUnreadable
+            : saved == null
+            ? l10n.menuPrinterNone
+            : printerDisplayName(l10n, saved, mode),
+      ),
       const SizedBox(height: 12),
       SizedBox(
         height: PnTouch.min,
         width: double.infinity,
         child: OutlinedButton(
-          onPressed: _pair,
+          onPressed: () => _pair(mode),
           child: Text(
             saved == null ? l10n.menuPrinterPair : l10n.menuPrinterChange,
           ),
@@ -315,7 +379,7 @@ class _PrinterCardState extends State<PrinterCard> {
           height: PnTouch.min,
           width: double.infinity,
           child: OutlinedButton(
-            onPressed: _forgetBluetooth,
+            onPressed: () => _forget(mode),
             child: Text(l10n.menuPrinterForget),
           ),
         ),

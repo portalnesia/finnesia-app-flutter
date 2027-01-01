@@ -644,6 +644,9 @@ class L10nId extends L10n {
   String get menuDeviceLabel => 'Perangkat';
 
   @override
+  String get companyLabel => 'Perusahaan';
+
+  @override
   String get menuOutletLabel => 'Outlet';
 
   @override
@@ -757,7 +760,7 @@ class L10nId extends L10n {
 
   @override
   String get printerLineColumnsHelp =>
-      'Pilih lebar yang sesuai dengan kertas. Cetak ruler untuk mengeceknya.';
+      'Pilih lebar yang sesuai dengan kertas. Cetak ruler untuk mengeceknya. Kertas 58 mm biasanya 32, kertas 80 mm biasanya 48.';
 
   @override
   String printerLineColumnsOption(int columns) {
@@ -981,6 +984,84 @@ class L10nId extends L10n {
   @override
   String get printerPrintFailed =>
       'Cetakan gagal terkirim utuh ke printer. Cek baterai printer, lalu matikan dan nyalakan lagi sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.';
+
+  @override
+  String get printerOutputUsb => 'Kabel USB';
+
+  @override
+  String get printerOutputLan => 'LAN';
+
+  @override
+  String get printerUsbTitle => 'Pilih printer USB';
+
+  @override
+  String get printerUsbDesc =>
+      'Colokkan printer ke tablet lewat kabel USB, nyalakan, lalu pilih printernya di daftar. Pilih OK saat Android meminta akses USB. Android bisa memintanya lagi setelah kabel dicabut atau tablet dimatikan.';
+
+  @override
+  String get printerUsbRefresh => 'Muat ulang daftar';
+
+  @override
+  String get printerUsbNoneFound =>
+      'Tidak ada printer USB yang terbaca. Pastikan kabel tercolok dan printer menyala, lalu muat ulang daftar. Kalau tetap kosong, coba kabel lain dan pastikan port tablet mendukung USB OTG.';
+
+  @override
+  String get printerUsbUnnamed => 'Printer USB';
+
+  @override
+  String get printerUsbNotFound =>
+      'Printer USB tidak terbaca. Pastikan kabel tercolok dan printer menyala, lalu coba lagi. Kalau tetap tidak terbaca, pilih ulang printernya di Menu > Printer.';
+
+  @override
+  String get printerUsbPermissionDenied =>
+      'Akses ke printer USB ditolak. Coba lagi, lalu pilih OK saat Android meminta akses USB.';
+
+  @override
+  String get printerUsbBusy =>
+      'Printer USB terbaca, tapi tidak bisa dibuka. Tutup aplikasi kasir lain yang memakai printer ini, lalu cabut dan colok lagi kabelnya.';
+
+  @override
+  String get printerUsbNotPrinter =>
+      'Perangkat USB ini bukan printer struk. Pilih perangkat lain di daftar.';
+
+  @override
+  String get printerUsbPrintFailed =>
+      'Cetakan gagal terkirim utuh ke printer USB. Cek kertas dan penutup printer, lalu matikan dan nyalakan printer sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.';
+
+  @override
+  String get printerLanTitle => 'Sambungkan printer LAN';
+
+  @override
+  String get printerLanDesc =>
+      'Tablet dan printer harus tersambung ke jaringan yang sama, misalnya router yang sama. Alamat IP printer biasanya tercetak di halaman tes bawaannya. Atur IP tetap di printer supaya alamatnya tidak berubah.';
+
+  @override
+  String get printerLanHost => 'Alamat IP';
+
+  @override
+  String get printerLanPort => 'Port';
+
+  @override
+  String get printerLanHostInvalid => 'Isi alamat IP seperti 192.168.1.50.';
+
+  @override
+  String get printerLanPortInvalid =>
+      'Isi port dengan angka 1 sampai 65535. Kebanyakan printer memakai 9100.';
+
+  @override
+  String get printerLanConnect => 'Sambungkan';
+
+  @override
+  String get printerLanUnreachable =>
+      'Printer LAN tidak menjawab. Pastikan printer menyala, kabel jaringannya tercolok, dan tablet ada di jaringan yang sama. Kalau alamat IP printer berubah, ganti di Menu > Printer.';
+
+  @override
+  String get printerLanRefused =>
+      'Ada perangkat di alamat itu, tapi sambungannya ditolak. Cek alamat IP dan port, pastikan printer tidak sedang dipakai perangkat lain, lalu coba lagi.';
+
+  @override
+  String get printerLanPrintFailed =>
+      'Cetakan gagal terkirim utuh ke printer LAN. Cek kertas, penutup printer, dan kabel jaringan, lalu matikan dan nyalakan printer sebelum mencetak ulang. Kalau terus gagal dan \"Cetak logo\" menyala, coba matikan.';
 
   @override
   String get printerPrintSuccess => 'Laporan terkirim ke printer';

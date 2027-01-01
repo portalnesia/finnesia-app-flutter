@@ -24,7 +24,14 @@ class LedgerRow extends StatelessWidget {
     required this.value,
     this.detail,
     this.emphasized = false,
-  });
+  }) : _wraps = false;
+
+  /// A row whose value is words: a name, a place. An amount is shrunk to stay on one line, which
+  /// leaves a long name too small to read, so this one wraps instead.
+  const LedgerRow.text({super.key, required this.label, required this.value})
+      : detail = null,
+        emphasized = false,
+        _wraps = true;
 
   final String label;
 
@@ -36,6 +43,8 @@ class LedgerRow extends StatelessWidget {
 
   /// The total of a group: bigger and bolder than the rows above it.
   final bool emphasized;
+
+  final bool _wraps;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +86,12 @@ class LedgerRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 16),
-              Expanded(flex: 2, child: MoneyText(value, style: main)),
+              Expanded(
+                flex: _wraps ? 3 : 2,
+                child: _wraps
+                    ? Text(value, textAlign: TextAlign.end, style: main)
+                    : MoneyText(value, style: main),
+              ),
             ],
           ),
         ),

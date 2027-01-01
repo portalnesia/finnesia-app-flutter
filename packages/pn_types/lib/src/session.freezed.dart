@@ -617,7 +617,9 @@ mixin _$PosSession {
 /// round trip: the membership holds the role, and the role is what decides. `null` on a
 /// device that is paired but not signed in — an empty list means the login returned no
 /// memberships, which is a different fact.
- List<UserCompany>? get companies;/// Tenant branding from the activation response.
+ List<UserCompany>? get companies;/// The paired company's name, kept when the cashier signs out and [companies] goes, so the
+/// login screen can say where this device sells. Read it through [pairedCompanyName].
+ String? get companyName;/// Tenant branding from the activation response.
  PosBranding? get branding;
 /// Create a copy of PosSession
 /// with the given fields replaced by the non-null parameter values.
@@ -632,14 +634,14 @@ $PosSessionCopyWith<PosSession> get copyWith => _$PosSessionCopyWithImpl<PosSess
 @override
 bool operator ==(Object other) {
   final _this = this as PosSession;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PosSession&&(identical(other.baseUrl, _this.baseUrl) || other.baseUrl == _this.baseUrl)&&(identical(other.companyId, _this.companyId) || other.companyId == _this.companyId)&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.deviceName, _this.deviceName) || other.deviceName == _this.deviceName)&&(identical(other.deviceToken, _this.deviceToken) || other.deviceToken == _this.deviceToken)&&(identical(other.deviceRevoked, _this.deviceRevoked) || other.deviceRevoked == _this.deviceRevoked)&&(identical(other.sessionToken, _this.sessionToken) || other.sessionToken == _this.sessionToken)&&(identical(other.sessionRefreshToken, _this.sessionRefreshToken) || other.sessionRefreshToken == _this.sessionRefreshToken)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.user, _this.user) || other.user == _this.user)&&const DeepCollectionEquality().equals(other.companies, _this.companies)&&(identical(other.branding, _this.branding) || other.branding == _this.branding));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PosSession&&(identical(other.baseUrl, _this.baseUrl) || other.baseUrl == _this.baseUrl)&&(identical(other.companyId, _this.companyId) || other.companyId == _this.companyId)&&(identical(other.outletId, _this.outletId) || other.outletId == _this.outletId)&&(identical(other.deviceName, _this.deviceName) || other.deviceName == _this.deviceName)&&(identical(other.deviceToken, _this.deviceToken) || other.deviceToken == _this.deviceToken)&&(identical(other.deviceRevoked, _this.deviceRevoked) || other.deviceRevoked == _this.deviceRevoked)&&(identical(other.sessionToken, _this.sessionToken) || other.sessionToken == _this.sessionToken)&&(identical(other.sessionRefreshToken, _this.sessionRefreshToken) || other.sessionRefreshToken == _this.sessionRefreshToken)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt)&&(identical(other.user, _this.user) || other.user == _this.user)&&const DeepCollectionEquality().equals(other.companies, _this.companies)&&(identical(other.companyName, _this.companyName) || other.companyName == _this.companyName)&&(identical(other.branding, _this.branding) || other.branding == _this.branding));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PosSession;
-  return Object.hash(runtimeType,_this.baseUrl,_this.companyId,_this.outletId,_this.deviceName,_this.deviceToken,_this.deviceRevoked,_this.sessionToken,_this.sessionRefreshToken,_this.expiresAt,_this.user,const DeepCollectionEquality().hash(_this.companies),_this.branding);
+  return Object.hash(runtimeType,_this.baseUrl,_this.companyId,_this.outletId,_this.deviceName,_this.deviceToken,_this.deviceRevoked,_this.sessionToken,_this.sessionRefreshToken,_this.expiresAt,_this.user,const DeepCollectionEquality().hash(_this.companies),_this.companyName,_this.branding);
 }
 
 
@@ -651,7 +653,7 @@ abstract mixin class $PosSessionCopyWith<$Res>  {
   factory $PosSessionCopyWith(PosSession value, $Res Function(PosSession) _then) = _$PosSessionCopyWithImpl;
 @useResult
 $Res call({
- String baseUrl, String companyId, String outletId, String? deviceName, String? deviceToken, bool deviceRevoked, String sessionToken, String? sessionRefreshToken, String? expiresAt, SessionUser? user, List<UserCompany>? companies, PosBranding? branding
+ String baseUrl, String companyId, String outletId, String? deviceName, String? deviceToken, bool deviceRevoked, String sessionToken, String? sessionRefreshToken, String? expiresAt, SessionUser? user, List<UserCompany>? companies, String? companyName, PosBranding? branding
 });
 
 
@@ -668,7 +670,7 @@ class _$PosSessionCopyWithImpl<$Res>
 
 /// Create a copy of PosSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? baseUrl = null,Object? companyId = null,Object? outletId = null,Object? deviceName = freezed,Object? deviceToken = freezed,Object? deviceRevoked = null,Object? sessionToken = null,Object? sessionRefreshToken = freezed,Object? expiresAt = freezed,Object? user = freezed,Object? companies = freezed,Object? branding = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? baseUrl = null,Object? companyId = null,Object? outletId = null,Object? deviceName = freezed,Object? deviceToken = freezed,Object? deviceRevoked = null,Object? sessionToken = null,Object? sessionRefreshToken = freezed,Object? expiresAt = freezed,Object? user = freezed,Object? companies = freezed,Object? companyName = freezed,Object? branding = freezed,}) {
   return _then(PosSession(
 baseUrl: null == baseUrl ? _self.baseUrl : baseUrl // ignore: cast_nullable_to_non_nullable
 as String,companyId: null == companyId ? _self.companyId : companyId // ignore: cast_nullable_to_non_nullable
@@ -681,7 +683,8 @@ as String,sessionRefreshToken: freezed == sessionRefreshToken ? _self.sessionRef
 as String?,expiresAt: freezed == expiresAt ? _self.expiresAt : expiresAt // ignore: cast_nullable_to_non_nullable
 as String?,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as SessionUser?,companies: freezed == companies ? _self.companies : companies // ignore: cast_nullable_to_non_nullable
-as List<UserCompany>?,branding: freezed == branding ? _self.branding : branding // ignore: cast_nullable_to_non_nullable
+as List<UserCompany>?,companyName: freezed == companyName ? _self.companyName : companyName // ignore: cast_nullable_to_non_nullable
+as String?,branding: freezed == branding ? _self.branding : branding // ignore: cast_nullable_to_non_nullable
 as PosBranding?,
   ));
 }
@@ -791,10 +794,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String baseUrl,  String companyId,  String outletId,  String? deviceName,  String? deviceToken,  bool deviceRevoked,  String sessionToken,  String? sessionRefreshToken,  String? expiresAt,  SessionUser? user,  List<UserCompany>? companies,  PosBranding? branding)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String baseUrl,  String companyId,  String outletId,  String? deviceName,  String? deviceToken,  bool deviceRevoked,  String sessionToken,  String? sessionRefreshToken,  String? expiresAt,  SessionUser? user,  List<UserCompany>? companies,  String? companyName,  PosBranding? branding)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PosSession() when $default != null:
-return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_that.deviceToken,_that.deviceRevoked,_that.sessionToken,_that.sessionRefreshToken,_that.expiresAt,_that.user,_that.companies,_that.branding);case _:
+return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_that.deviceToken,_that.deviceRevoked,_that.sessionToken,_that.sessionRefreshToken,_that.expiresAt,_that.user,_that.companies,_that.companyName,_that.branding);case _:
   return orElse();
 
 }
@@ -812,10 +815,10 @@ return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String baseUrl,  String companyId,  String outletId,  String? deviceName,  String? deviceToken,  bool deviceRevoked,  String sessionToken,  String? sessionRefreshToken,  String? expiresAt,  SessionUser? user,  List<UserCompany>? companies,  PosBranding? branding)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String baseUrl,  String companyId,  String outletId,  String? deviceName,  String? deviceToken,  bool deviceRevoked,  String sessionToken,  String? sessionRefreshToken,  String? expiresAt,  SessionUser? user,  List<UserCompany>? companies,  String? companyName,  PosBranding? branding)  $default,) {final _that = this;
 switch (_that) {
 case _PosSession():
-return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_that.deviceToken,_that.deviceRevoked,_that.sessionToken,_that.sessionRefreshToken,_that.expiresAt,_that.user,_that.companies,_that.branding);case _:
+return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_that.deviceToken,_that.deviceRevoked,_that.sessionToken,_that.sessionRefreshToken,_that.expiresAt,_that.user,_that.companies,_that.companyName,_that.branding);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -832,10 +835,10 @@ return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String baseUrl,  String companyId,  String outletId,  String? deviceName,  String? deviceToken,  bool deviceRevoked,  String sessionToken,  String? sessionRefreshToken,  String? expiresAt,  SessionUser? user,  List<UserCompany>? companies,  PosBranding? branding)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String baseUrl,  String companyId,  String outletId,  String? deviceName,  String? deviceToken,  bool deviceRevoked,  String sessionToken,  String? sessionRefreshToken,  String? expiresAt,  SessionUser? user,  List<UserCompany>? companies,  String? companyName,  PosBranding? branding)?  $default,) {final _that = this;
 switch (_that) {
 case _PosSession() when $default != null:
-return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_that.deviceToken,_that.deviceRevoked,_that.sessionToken,_that.sessionRefreshToken,_that.expiresAt,_that.user,_that.companies,_that.branding);case _:
+return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_that.deviceToken,_that.deviceRevoked,_that.sessionToken,_that.sessionRefreshToken,_that.expiresAt,_that.user,_that.companies,_that.companyName,_that.branding);case _:
   return null;
 
 }
@@ -847,7 +850,7 @@ return $default(_that.baseUrl,_that.companyId,_that.outletId,_that.deviceName,_t
 @JsonSerializable()
 
 class _PosSession extends PosSession {
-  const _PosSession({required this.baseUrl, required this.companyId, required this.outletId, this.deviceName, this.deviceToken, this.deviceRevoked = false, required this.sessionToken, this.sessionRefreshToken, this.expiresAt, this.user,  List<UserCompany>? companies, this.branding}): _companies = companies,super._();
+  const _PosSession({required this.baseUrl, required this.companyId, required this.outletId, this.deviceName, this.deviceToken, this.deviceRevoked = false, required this.sessionToken, this.sessionRefreshToken, this.expiresAt, this.user,  List<UserCompany>? companies, this.companyName, this.branding}): _companies = companies,super._();
   factory _PosSession.fromJson(Map<String, dynamic> json) => _$PosSessionFromJson(json);
 
 /// Tenant origin, locked from pairing. Example: https://erp.perusahaan.com
@@ -899,6 +902,9 @@ class _PosSession extends PosSession {
   return EqualUnmodifiableListView(value);
 }
 
+/// The paired company's name, kept when the cashier signs out and [companies] goes, so the
+/// login screen can say where this device sells. Read it through [pairedCompanyName].
+@override final  String? companyName;
 /// Tenant branding from the activation response.
 @override final  PosBranding? branding;
 
@@ -915,13 +921,13 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PosSession&&(identical(other.baseUrl, baseUrl) || other.baseUrl == baseUrl)&&(identical(other.companyId, companyId) || other.companyId == companyId)&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.deviceName, deviceName) || other.deviceName == deviceName)&&(identical(other.deviceToken, deviceToken) || other.deviceToken == deviceToken)&&(identical(other.deviceRevoked, deviceRevoked) || other.deviceRevoked == deviceRevoked)&&(identical(other.sessionToken, sessionToken) || other.sessionToken == sessionToken)&&(identical(other.sessionRefreshToken, sessionRefreshToken) || other.sessionRefreshToken == sessionRefreshToken)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt)&&(identical(other.user, user) || other.user == user)&&const DeepCollectionEquality().equals(other.companies, _companies)&&(identical(other.branding, branding) || other.branding == branding));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PosSession&&(identical(other.baseUrl, baseUrl) || other.baseUrl == baseUrl)&&(identical(other.companyId, companyId) || other.companyId == companyId)&&(identical(other.outletId, outletId) || other.outletId == outletId)&&(identical(other.deviceName, deviceName) || other.deviceName == deviceName)&&(identical(other.deviceToken, deviceToken) || other.deviceToken == deviceToken)&&(identical(other.deviceRevoked, deviceRevoked) || other.deviceRevoked == deviceRevoked)&&(identical(other.sessionToken, sessionToken) || other.sessionToken == sessionToken)&&(identical(other.sessionRefreshToken, sessionRefreshToken) || other.sessionRefreshToken == sessionRefreshToken)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt)&&(identical(other.user, user) || other.user == user)&&const DeepCollectionEquality().equals(other.companies, _companies)&&(identical(other.companyName, companyName) || other.companyName == companyName)&&(identical(other.branding, branding) || other.branding == branding));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,baseUrl,companyId,outletId,deviceName,deviceToken,deviceRevoked,sessionToken,sessionRefreshToken,expiresAt,user,const DeepCollectionEquality().hash(_companies),branding);
+    return Object.hash(runtimeType,baseUrl,companyId,outletId,deviceName,deviceToken,deviceRevoked,sessionToken,sessionRefreshToken,expiresAt,user,const DeepCollectionEquality().hash(_companies),companyName,branding);
 }
 
 
@@ -933,7 +939,7 @@ abstract mixin class _$PosSessionCopyWith<$Res> implements $PosSessionCopyWith<$
   factory _$PosSessionCopyWith(_PosSession value, $Res Function(_PosSession) _then) = __$PosSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String baseUrl, String companyId, String outletId, String? deviceName, String? deviceToken, bool deviceRevoked, String sessionToken, String? sessionRefreshToken, String? expiresAt, SessionUser? user, List<UserCompany>? companies, PosBranding? branding
+ String baseUrl, String companyId, String outletId, String? deviceName, String? deviceToken, bool deviceRevoked, String sessionToken, String? sessionRefreshToken, String? expiresAt, SessionUser? user, List<UserCompany>? companies, String? companyName, PosBranding? branding
 });
 
 
@@ -950,7 +956,7 @@ class __$PosSessionCopyWithImpl<$Res>
 
 /// Create a copy of PosSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? baseUrl = null,Object? companyId = null,Object? outletId = null,Object? deviceName = freezed,Object? deviceToken = freezed,Object? deviceRevoked = null,Object? sessionToken = null,Object? sessionRefreshToken = freezed,Object? expiresAt = freezed,Object? user = freezed,Object? companies = freezed,Object? branding = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? baseUrl = null,Object? companyId = null,Object? outletId = null,Object? deviceName = freezed,Object? deviceToken = freezed,Object? deviceRevoked = null,Object? sessionToken = null,Object? sessionRefreshToken = freezed,Object? expiresAt = freezed,Object? user = freezed,Object? companies = freezed,Object? companyName = freezed,Object? branding = freezed,}) {
   return _then(_PosSession(
 baseUrl: null == baseUrl ? _self.baseUrl : baseUrl // ignore: cast_nullable_to_non_nullable
 as String,companyId: null == companyId ? _self.companyId : companyId // ignore: cast_nullable_to_non_nullable
@@ -963,7 +969,8 @@ as String,sessionRefreshToken: freezed == sessionRefreshToken ? _self.sessionRef
 as String?,expiresAt: freezed == expiresAt ? _self.expiresAt : expiresAt // ignore: cast_nullable_to_non_nullable
 as String?,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as SessionUser?,companies: freezed == companies ? _self._companies : companies // ignore: cast_nullable_to_non_nullable
-as List<UserCompany>?,branding: freezed == branding ? _self.branding : branding // ignore: cast_nullable_to_non_nullable
+as List<UserCompany>?,companyName: freezed == companyName ? _self.companyName : companyName // ignore: cast_nullable_to_non_nullable
+as String?,branding: freezed == branding ? _self.branding : branding // ignore: cast_nullable_to_non_nullable
 as PosBranding?,
   ));
 }

@@ -49,6 +49,8 @@ tanpa perangkat, dan logika uang yang kebetulan lewat jalur itu ikut tidak bisa 
 | Kemampuan | Plugin / API | Port | Kontrak ada di |
 | --------- | ------------ | ---- | -------------- |
 | Cetak BLE | `universal_ble` | `PrinterPort` | `pn_types` |
+| Cetak USB (Android) | `UsbPrinterChannel.kt` (USB Host API) | `PrinterPort` | `pn_types` |
+| Cetak LAN (Android) | `dart:io` `Socket` | `PrinterPort` | `pn_types` |
 | Buka URL eksternal | `url_launcher` | `OpenerPort` | `pn_types` |
 | Preferensi ringan | `shared_preferences` | `PreferencesPort` | `pn_types` |
 | Info perangkat | `device_info_plus` | `DeviceInfoPort` | `pn_types` |

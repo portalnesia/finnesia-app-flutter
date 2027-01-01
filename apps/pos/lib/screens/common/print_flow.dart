@@ -22,8 +22,8 @@ import 'package:pos/screens/menu/printer_pairing_sheet.dart';
 import 'package:pos/screens/menu/windows_printer_queue_sheet.dart';
 
 /// What a print button does once it is pressed: configure the selected transport if needed, then
-/// [print]. Windows can choose a BLE printer or an installed system queue; all other platforms
-/// keep the original BLE pairing flow.
+/// [print]. Windows can choose a BLE printer or an installed system queue; Android asks for a printer
+/// of the kind chosen in the Menu.
 ///
 /// Every expected failure ends as a cashier-facing sentence. When [print] reads from the server,
 /// the caller supplies [loadFailedMessage] so API failures keep their existing meaning.
@@ -77,9 +77,9 @@ Future<void> runPrint(
         final paired = await showPrinterPairingSheet(context);
         if (!paired || !context.mounted) return;
       }
-    } else if (await readSavedPrinter(store) == null) {
+    } else if (await readSavedPrinter(store, mode: mode!) == null) {
       if (!context.mounted) return;
-      final paired = await showPrinterPairingSheet(context);
+      final paired = await showPrinterPairingSheet(context, mode: mode);
       if (!paired || !context.mounted) return;
     }
 
