@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
@@ -108,6 +109,7 @@ Widget paymentScreen({
   String? salesId,
   bool salesCommission = false,
   TransactionDetail detail = TransactionDetail.empty,
+  VoidCallback? onCancel,
 }) => harness(
   PaymentScreen(
     salesId: salesId,
@@ -127,7 +129,7 @@ Widget paymentScreen({
     outletName: 'Outlet Pusat',
     cashierName: 'Putu',
     transactionDate: '2026-09-20',
-    onCancel: () {},
+    onCancel: onCancel ?? () {},
     submit: submit ?? (payload, {required entry}) async => CheckoutSynced(sale),
     onSent: onSent,
     onDone: onDone,
@@ -468,6 +470,83 @@ void main() {
 
         second.complete(CheckoutSynced(sale));
         await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'nothing can be changed or closed while the sale is being sent',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var cancelled = 0;
+        final answer = Completer<CheckoutOutcome>();
+        await tester.pumpWidget(
+          paymentScreen(
+            methods: const [
+              TenderMethodOption(code: 'CASH', name: 'Tunai'),
+              TenderMethodOption(code: 'QRIS', name: 'QRIS'),
+            ],
+            onCancel: () => cancelled++,
+            submit: (_, {required entry}) => answer.future,
+          ),
+        );
+        await tester.pumpAndSettle();
+        // Two rows, cash and QRIS, so every control of the screen is there.
+        await type(tester, '5000');
+        await tester.tap(find.text('Tambah Metode'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm-payment')));
+        await tester.pump();
+
+        for (final button in tester.widgetList<ButtonStyleButton>(
+          find.bySubtype<ButtonStyleButton>(),
+        )) {
+          expect(button.onPressed, isNull, reason: '${button.child}');
+        }
+        expect(
+          tester.widget<IconButton>(find.byType(IconButton).first).onPressed,
+          isNull,
+        );
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).enabled,
+          isFalse,
+        );
+
+        // The ways around the buttons: the close icon, a keyboard, and Android's back.
+        final before = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data)
+            .toList();
+        await tester.tap(find.byIcon(Icons.close), warnIfMissed: false);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit7);
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(cancelled, 0);
+        expect(
+          tester.widgetList<Text>(find.byType(Text)).map((t) => t.data),
+          before,
+        );
+        expect(
+          tester
+              .widget<PopScope<Object?>>(find.byType(PopScope<Object?>).last)
+              .canPop,
+          isFalse,
+        );
+
+        // Refused: everything is the cashier's again.
+        answer.complete(CheckoutRejected('ditolak', 422));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Uang Pas'));
+        await tester.tap(find.byIcon(Icons.close));
+        expect(cancelled, 1);
+        expect(
+          tester
+              .widget<PopScope<Object?>>(find.byType(PopScope<Object?>).last)
+              .canPop,
+          isTrue,
+        );
       },
     );
 

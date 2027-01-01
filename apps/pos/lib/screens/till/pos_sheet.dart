@@ -59,7 +59,7 @@ class PosSheetHeader extends StatelessWidget {
               ),
             ),
             IconButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context).maybePop(),
               tooltip: l10n.commonClose,
               icon: const Icon(Icons.close),
             ),

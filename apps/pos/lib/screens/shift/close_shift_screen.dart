@@ -20,6 +20,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
+import 'package:pos/screens/common/busy_guard.dart';
 import 'package:pos/screens/common/screen_header.dart';
 import 'package:pos/screens/shift/shift_forms_section.dart';
 import 'package:pos/screens/shift/shift_panes.dart';
@@ -183,52 +184,52 @@ class _CloseFormState extends State<_CloseForm> {
     final forms = _forms!;
     final counting = [
       ..._counting(l10n, controller),
-      ListenableBuilder(
-        listenable: controller,
-        builder: (context, child) =>
-            AbsorbPointer(absorbing: controller.isClosing, child: child),
-        child: ShiftFormsSection(forms: forms),
-      ),
+      ShiftFormsSection(forms: forms),
     ];
 
     // Side by side when there is room: the figures stay in view while the drawer is counted, which
     // is the point of having them on this screen. One column on a narrow one.
     final sideBySide = context.windowClass != WindowClass.compact;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: sideBySide
-              ? Row(
-                  children: [
-                    SizedBox(
-                      width: context.windowClass == WindowClass.wide
-                          ? 440
-                          : 400,
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
-                        children: figures,
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, child) =>
+          BusyGuard(busy: controller.isClosing, child: child!),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: sideBySide
+                ? Row(
+                    children: [
+                      SizedBox(
+                        width: context.windowClass == WindowClass.wide
+                            ? 440
+                            : 400,
+                        child: ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: figures,
+                        ),
                       ),
-                    ),
-                    VerticalDivider(width: 1, color: context.pn.border),
-                    Expanded(child: _Scrolled(children: counting)),
-                  ],
-                )
-              : _Scrolled(children: [...figures, ...counting]),
-        ),
-        ListenableBuilder(
-          listenable: Listenable.merge([controller, forms]),
-          builder: (context, _) => _CloseBar(
-            // Pressable before the note is written: pressing is what turns the note's reason into
-            // an error on the field.
-            enabled: !controller.isClosing && forms.isReady,
-            forms: forms,
-            isClosing: controller.isClosing,
-            problem: controller.problem,
-            onClose: _close,
+                      VerticalDivider(width: 1, color: context.pn.border),
+                      Expanded(child: _Scrolled(children: counting)),
+                    ],
+                  )
+                : _Scrolled(children: [...figures, ...counting]),
           ),
-        ),
-      ],
+          ListenableBuilder(
+            listenable: Listenable.merge([controller, forms]),
+            builder: (context, _) => _CloseBar(
+              // Pressable before the note is written: pressing is what turns the note's reason into
+              // an error on the field.
+              enabled: !controller.isClosing && forms.isReady,
+              forms: forms,
+              isClosing: controller.isClosing,
+              problem: controller.problem,
+              onClose: _close,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -277,6 +278,7 @@ class _CloseFormState extends State<_CloseForm> {
       builder: (context, _) => AmountEntry(
         label: l10n.shiftDetailCountedCash,
         backspaceLabel: l10n.shiftKeypadBackspace,
+        enabled: !controller.isClosing,
         onChanged: controller.setCountedCash,
         errorText: controller.fieldErrors['counted_cash'],
       ),
@@ -336,6 +338,7 @@ class _Notes extends StatelessWidget {
       padding: const EdgeInsets.only(top: 16),
       child: TextField(
         key: const Key('close-notes'),
+        enabled: !controller.isClosing,
         minLines: 1,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,

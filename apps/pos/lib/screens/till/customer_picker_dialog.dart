@@ -14,6 +14,7 @@ import 'package:pn_ui/src/theme/app_theme.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/state_view.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/busy_guard.dart';
 import 'package:pos/screens/till/customer_attribute_fields.dart';
 import 'package:pos/shift/submit_problem.dart';
 import 'package:pos/state/loadable.dart';
@@ -288,105 +289,114 @@ class _NewCustomerState extends State<_NewCustomer> {
     final form = _form;
     final problem = form.problem;
     final saving = form.isSaving;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Title(text: l10n.quickCustomerTitle),
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Not when every part of a refusal is already under a field.
-                if (problem != null && problem.showsMessage) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      problem.mayHaveSucceeded
-                          ? l10n.tillDetailCreateNoAnswer
-                          : (problem.message ?? l10n.tillDetailCreateNoAnswer),
-                      style: Theme.of(context).textTheme.bodyMedium!
-                          .copyWith(color: context.pn.errorText),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
-                  key: const Key('new-customer-name'),
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.quickCustomerNameRequired,
-                    hintText: l10n.quickCustomerNamePh,
-                    errorText:
-                        form.fieldErrors['name'] ??
-                        (form.nameMissing ? l10n.quickNameRequired : null),
-                    errorMaxLines: 3,
-                  ),
-                  onChanged: form.setName,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('new-customer-phone'),
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  decoration: InputDecoration(
-                    labelText: l10n.quickCustomerPhone,
-                    hintText: l10n.quickCustomerPhonePh,
-                    errorText: form.fieldErrors['phone'],
-                    errorMaxLines: 3,
-                  ),
-                  onChanged: form.setPhone,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('new-customer-email'),
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: InputDecoration(
-                    labelText: l10n.quickCustomerEmail,
-                    hintText: l10n.quickCustomerEmailPh,
-                    errorText: form.fieldErrors['email'],
-                    errorMaxLines: 3,
-                  ),
-                  onChanged: form.setEmail,
-                ),
-                CustomerAttributeFields(form: form.attributes),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: PnTouch.min,
-                        child: OutlinedButton(
-                          onPressed: saving ? null : widget.onCancel,
-                          child: Text(l10n.commonCancel),
-                        ),
+    return BusyGuard(
+      busy: saving,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Title(text: l10n.quickCustomerTitle),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Not when every part of a refusal is already under a field.
+                  if (problem != null && problem.showsMessage) ...[
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        problem.mayHaveSucceeded
+                            ? l10n.tillDetailCreateNoAnswer
+                            : (problem.message ??
+                                  l10n.tillDetailCreateNoAnswer),
+                        style: Theme.of(context).textTheme.bodyMedium!
+                            .copyWith(color: context.pn.errorText),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SizedBox(
-                        height: PnTouch.min,
-                        child: FilledButton(
-                          key: const Key('save-customer'),
-                          onPressed: saving ? null : _save,
-                          child: Text(
-                            saving ? l10n.commonSaving : l10n.quickCustomerSave,
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(
+                    key: const Key('new-customer-name'),
+                    enabled: !saving,
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: l10n.quickCustomerNameRequired,
+                      hintText: l10n.quickCustomerNamePh,
+                      errorText:
+                          form.fieldErrors['name'] ??
+                          (form.nameMissing ? l10n.quickNameRequired : null),
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: form.setName,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('new-customer-phone'),
+                    enabled: !saving,
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    autofillHints: const [AutofillHints.telephoneNumber],
+                    decoration: InputDecoration(
+                      labelText: l10n.quickCustomerPhone,
+                      hintText: l10n.quickCustomerPhonePh,
+                      errorText: form.fieldErrors['phone'],
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: form.setPhone,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('new-customer-email'),
+                    enabled: !saving,
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: InputDecoration(
+                      labelText: l10n.quickCustomerEmail,
+                      hintText: l10n.quickCustomerEmailPh,
+                      errorText: form.fieldErrors['email'],
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: form.setEmail,
+                  ),
+                  CustomerAttributeFields(form: form.attributes),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: PnTouch.min,
+                          child: OutlinedButton(
+                            onPressed: saving ? null : widget.onCancel,
+                            child: Text(l10n.commonCancel),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SizedBox(
+                          height: PnTouch.min,
+                          child: FilledButton(
+                            key: const Key('save-customer'),
+                            onPressed: saving ? null : _save,
+                            child: Text(
+                              saving
+                                  ? l10n.commonSaving
+                                  : l10n.quickCustomerSave,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
