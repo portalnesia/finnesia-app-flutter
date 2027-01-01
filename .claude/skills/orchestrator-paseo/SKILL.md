@@ -298,7 +298,7 @@ bisnis PO sendiri.
    > **menulis**, bukan **menghitung**.
 6. **Disiplin build/test (hemat resource).** Terukur di repo ini: `flutter test` di `apps/pos`
    **6–12 menit**; `dart test` di `pn_pos`/`pn_types` milidetik. Saat mengerjakan satu task: **berkas
-   test yang disentuh saja** + `dart analyze`. **Dilarang** suite penuh setelah setiap edit (cukup
+   test yang disentuh saja** lewat `./dev test <path dari root>` (`testing.md` §7.4) + `dart analyze`. **Dilarang** suite penuh setelah setiap edit (cukup
    **sekali** di akhir lane). **Dilarang** `flutter build apk`/`windows` kecuali menyentuh native
    (`.claude/rules/testing.md` §7.2). **Dilarang** `flutter run`/dev server di dalam lane (§10.11).
 7. **Batas waktu per perintah:** tidak ada output dalam ~3 menit → hentikan dan laporkan.
@@ -556,7 +556,7 @@ tidak tumpang tindih** dan file spec-nya berbeda.
 ### Gerbang fase: langkah wajib
 
 1. Jalankan verifikasi penuh (`.claude/rules/testing.md` §7.1: `dart pub get` → `dart format .` →
-   `dart analyze` → `dart test` → `flutter test` → `rule_lint`).
+   `dart analyze` → `./dev test` → `rule_lint`).
 2. Periksa batas file (`git status --short`) — setiap file yang berubah harus milik lane itu.
 3. Periksa tidak ada file yang dilarang (mis. berkas sensitif, `keystore.properties`).
 4. Laporan ke pemilik: **angka** pass/fail, penyimpangan, pemisahan **Dikerjakan / Belum dikerjakan**.

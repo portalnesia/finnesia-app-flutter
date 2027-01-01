@@ -106,14 +106,16 @@ berguna untuk Dart, `plan/` dan `.claude/` tidak ter-index — ada di
 dart pub get
 dart format .
 dart analyze
-dart test
-flutter test
+./dev test
 dart run tools/rule_lint/bin/rule_lint.dart
 ```
 
+Test **selalu** lewat `./dev test`, bukan `dart test` dari root:
+[`testing.md`](.claude/rules/testing.md) §7.4.
+
 `./dev check` menjalankan urutan yang sama plus `gen-check` dan `guard`
 (`no-flutter-imports`) — lihat `tools/dev/lib/dev.dart`. Pakai itu kalau tidak ingin
-menulis enam perintah.
+menulis lima perintah.
 
 `flutter build apk --debug` / `flutter build windows --debug` hanya bila menyentuh
 native/plugin (`testing.md` §7.2).
