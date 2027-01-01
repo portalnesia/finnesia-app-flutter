@@ -74,11 +74,15 @@ class PrinterPairingController extends ChangeNotifier {
   PrinterPairingController({
     required this.printer,
     required this.store,
+    this.mode = PrinterMode.bluetooth,
     required this._analytics,
   });
 
   final PrinterPort printer;
   final StorePort store;
+
+  /// The kind of printer being paired: where it is looked for and where it is remembered.
+  final PrinterMode mode;
   final AnalyticsPort _analytics;
 
   PairingState _state = const PairingIdle();
@@ -110,7 +114,15 @@ class PrinterPairingController extends ChangeNotifier {
     if (isBusy) return;
     _set(const PairingScanning());
     try {
-      _set(PairingFound(await printer.scan()));
+      _set(
+        PairingFound(
+          await printer.scan(
+            link: mode == PrinterMode.usb
+                ? PrinterLink.usb
+                : PrinterLink.bluetooth,
+          ),
+        ),
+      );
     } on PrinterException catch (failure) {
       _set(PairingFailed(failure.reason, PairingStep.scan));
     }
@@ -121,14 +133,17 @@ class PrinterPairingController extends ChangeNotifier {
     _set(PairingConnecting(device));
     await _analytics.logEvent('printer_pairing_started');
     try {
-      final connected = await printer.connect(device.address);
+      // A USB or network printer is opened to see that it prints, and let go at once.
+      final connected = mode == PrinterMode.bluetooth
+          ? await printer.connect(device.address)
+          : await usePrinterOnce(printer, device.address);
       if (_disposed) {
         // The cashier closed the sheet while it connected: they walked away from this printer, so
         // it is not remembered, and the link is not left open to a printer nobody has chosen.
-        await printer.disconnect();
+        if (mode == PrinterMode.bluetooth) await printer.disconnect();
         return;
       }
-      await rememberPrinter(connected, store);
+      await rememberPrinter(connected, store, mode: mode);
       _set(PairingDone(connected));
       await _analytics.logEvent('printer_paired');
     } on PrinterException catch (failure) {

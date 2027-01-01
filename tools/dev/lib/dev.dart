@@ -117,7 +117,9 @@ Usage: ./dev <task> [args...]        (Windows: .\dev <task> [args...])
                         so the dispatcher job can gate the build on it; an accepted one
                         exits 0 silently. The rules live in lib/dispatch.dart and are tested
                         in test/dispatch_test.dart (plan/release-dispatch/SPEC.md §2a, §3.1).
-  test [package]        Run the tests: pn_types, pn_pos, pn_ui, pos. No name runs all of them.
+  test [package|path..] Run the tests: pn_types, pn_pos, pn_ui, pos, or files and folders by their
+                        path from the repo root. Nothing named runs all of them. Each runs from
+                        its own package, which `dart test` from the root does not.
   format                Just the format check, which is what CI runs as its own step. The source
                         roots come from the tool, not from the caller: `dart format` has no
                         exclusion flag and does not read `.gitignore`, so `dart format .` walks
@@ -369,27 +371,50 @@ List<Step> _dispatch(List<String> rest) {
   return const [];
 }
 
+/// Whole packages by name, or files and folders by their path from the repo root, each run from its
+/// own package: the tests read fixtures relative to it. From the first flag on, everything goes to
+/// the test runner.
 List<Step> _tests(List<String> rest, bool Function(String) hasTests) {
-  if (rest.isEmpty) {
+  final targets = rest.takeWhile((word) => !word.startsWith('-')).toList();
+  final flags = rest.sublist(targets.length);
+  if (targets.isEmpty) {
     return [
       for (final package in packages)
-        if (hasTests(package.directory)) _testStep(package),
+        if (hasTests(package.directory)) _testStep(package, flags),
     ];
   }
 
-  final name = rest.first;
-  final matching = packages.where((package) => package.name == name);
-  if (matching.isEmpty) {
-    final known = packages.map((package) => package.name).join(', ');
-    throw UsageException('unknown package "$name" (one of: $known)');
+  final whole = <String>{};
+  final paths = <String, List<String>>{};
+  for (final target in targets) {
+    final path = target.replaceAll(r'\', '/').replaceFirst(RegExp(r'^\./'), '');
+    final package = packages
+        .where((p) => p.name == path || path.startsWith('${p.directory}/'))
+        .firstOrNull;
+    if (package == null) {
+      final known = packages.map((p) => p.name).join(', ');
+      throw UsageException('unknown package or path "$target" (one of: $known; '
+          'or a path from the repo root, like packages/pn_pos/test/x_test.dart)');
+    }
+    if (!hasTests(package.directory)) {
+      throw UsageException('${package.name} has no tests yet '
+          '(${package.directory}/test does not exist)');
+    }
+    final within = path == package.name
+        ? ''
+        : path.substring(package.directory.length + 1);
+    if (within.isEmpty) whole.add(package.name);
+    (paths[package.name] ??= []).add(within);
   }
-  final package = matching.single;
-  if (!hasTests(package.directory)) {
-    throw UsageException(
-        '$name has no tests yet (${package.directory}/test does not exist)');
-  }
-  return [_testStep(package)];
+  return [
+    for (final package in packages)
+      if (paths[package.name] case final asked?)
+        _testStep(package, [
+          if (!whole.contains(package.name)) ...asked,
+          ...flags,
+        ]),
+  ];
 }
 
-Step _testStep(Package package) => Step(
-    package.flutter ? 'flutter' : 'dart', const ['test'], package.directory);
+Step _testStep(Package package, List<String> args) => Step(
+    package.flutter ? 'flutter' : 'dart', ['test', ...args], package.directory);

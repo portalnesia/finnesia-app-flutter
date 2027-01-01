@@ -11,8 +11,9 @@ import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/native/store_port.dart';
 import 'package:pos/printer/printer_service.dart';
 
-/// Sends the same logical document over the existing BLE port or to a saved Windows system queue,
-/// as RAW ESC/POS bytes or as a generated PDF. Non-Windows platforms always retain BLE.
+/// Sends the same logical document to the chosen printer: the ESC/POS bytes over Bluetooth, a USB
+/// cable or the network, or a saved Windows system queue as the same bytes RAW or as a generated
+/// PDF. [bluetooth] is the port that carries the first three.
 Future<void> printSelectedDocument({
   required Uint8List bluetoothBytes,
   required WindowsPrintPdfBuilder buildWindowsPdf,
@@ -24,7 +25,12 @@ Future<void> printSelectedDocument({
 }) async {
   final mode = await readPrinterMode(store, platform: platform);
   if (mode != PrinterMode.windowsQueue) {
-    await printDocument(bluetoothBytes, printer: bluetooth, store: store);
+    await printDocument(
+      bluetoothBytes,
+      printer: bluetooth,
+      store: store,
+      mode: mode ?? PrinterMode.bluetooth,
+    );
     return;
   }
 

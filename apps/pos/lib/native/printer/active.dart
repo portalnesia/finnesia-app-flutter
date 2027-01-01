@@ -5,15 +5,26 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:flutter/foundation.dart';
 import 'package:pn_types/src/native/print_queue_port.dart';
 import 'package:pn_types/src/native/printer_port.dart';
+import 'package:pos/native/printer/printer_android.dart';
 import 'package:pos/native/printer/printer_ble.dart';
+import 'package:pos/native/printer/printer_lan.dart';
+import 'package:pos/native/printer/printer_usb.dart';
+import 'package:pos/native/printer/usb_host_channel.dart';
 import 'package:pos/native/printer/windows_print_queue.dart';
 
-/// The thermal printer, over BLE. Widgets and `printer_service` use this, never the plugin
-/// (`.claude/rules/native-ports.md` §1.1).
+/// The thermal printer: BLE, and on Android a USB cable or the network too. Widgets and
+/// `printer_service` use this, never the plugin (`.claude/rules/native-ports.md` §1.1).
 PrinterPort get printer => _printer;
-PrinterPort _printer = BlePrinter();
+PrinterPort _printer = defaultTargetPlatform == TargetPlatform.windows
+    ? BlePrinter()
+    : AndroidPrinter(
+        bluetooth: BlePrinter(),
+        usb: UsbPrinter(ChannelUsbHost()),
+        lan: LanPrinter(),
+      );
 
 /// Replaces the implementation. Called by a test with a fake; not by the app
 /// (`.claude/rules/native-ports.md` §2.4).

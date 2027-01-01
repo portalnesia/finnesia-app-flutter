@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
@@ -108,8 +109,13 @@ Widget paymentScreen({
   String? salesId,
   bool salesCommission = false,
   TransactionDetail detail = TransactionDetail.empty,
+  String? soldToName,
+  POSPreferences? preferences,
+  VoidCallback? onCancel,
 }) => harness(
   PaymentScreen(
+    soldToName: soldToName,
+    preferences: preferences,
     salesId: salesId,
     salesCommission: salesCommission,
     detail: detail,
@@ -127,13 +133,54 @@ Widget paymentScreen({
     outletName: 'Outlet Pusat',
     cashierName: 'Putu',
     transactionDate: '2026-09-20',
-    onCancel: () {},
+    onCancel: onCancel ?? () {},
     submit: submit ?? (payload, {required entry}) async => CheckoutSynced(sale),
     onSent: onSent,
     onDone: onDone,
     serials: serials ?? false,
   ),
 );
+
+/// Registers what a queued sale says about its customer: the name the queue lists, and the one the
+/// receipt prints.
+void customerNames() {
+  const settings = POSPreferences(requireShift: false, defaultCustomerId: 'c1');
+  for (final (name, detail, listed) in const [
+    ('nobody', TransactionDetail.empty, null),
+    (
+      'the default one',
+      TransactionDetail(customerId: 'c1', customerName: 'UMUM'),
+      null,
+    ),
+    (
+      'one of their own',
+      TransactionDetail(customerId: 'c2', customerName: 'Ibu Sri'),
+      'Ibu Sri',
+    ),
+  ]) {
+    testWidgets(
+      'a queued sale to $name lists only a customer that was picked',
+      (tester) async {
+        PendingSale? queued;
+        await tester.pumpWidget(
+          paymentScreen(
+            detail: detail,
+            soldToName: listed ?? 'UMUM',
+            preferences: settings,
+            submit: (payload, {required entry}) async =>
+                CheckoutQueued(queued = entry('REF-1')),
+          ),
+        );
+        await type(tester, '15000');
+        await tester.tap(find.text('Selesaikan'));
+        await tester.pumpAndSettle();
+
+        expect(queued!.receipt.customerName, listed);
+        expect(queued!.receipt.soldToName, listed ?? 'UMUM');
+      },
+    );
+  }
+}
 
 /// Types digits into the payment keypad, the way a cashier does.
 Future<void> type(WidgetTester tester, String digits) async {
@@ -144,6 +191,7 @@ Future<void> type(WidgetTester tester, String digits) async {
 }
 
 void main() {
+  customerNames();
   group('what the cashier sees', () {
     testWidgets('shows the total, and starts on one cash row for it', (
       tester,
@@ -468,6 +516,83 @@ void main() {
 
         second.complete(CheckoutSynced(sale));
         await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'nothing can be changed or closed while the sale is being sent',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var cancelled = 0;
+        final answer = Completer<CheckoutOutcome>();
+        await tester.pumpWidget(
+          paymentScreen(
+            methods: const [
+              TenderMethodOption(code: 'CASH', name: 'Tunai'),
+              TenderMethodOption(code: 'QRIS', name: 'QRIS'),
+            ],
+            onCancel: () => cancelled++,
+            submit: (_, {required entry}) => answer.future,
+          ),
+        );
+        await tester.pumpAndSettle();
+        // Two rows, cash and QRIS, so every control of the screen is there.
+        await type(tester, '5000');
+        await tester.tap(find.text('Tambah Metode'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm-payment')));
+        await tester.pump();
+
+        for (final button in tester.widgetList<ButtonStyleButton>(
+          find.bySubtype<ButtonStyleButton>(),
+        )) {
+          expect(button.onPressed, isNull, reason: '${button.child}');
+        }
+        expect(
+          tester.widget<IconButton>(find.byType(IconButton).first).onPressed,
+          isNull,
+        );
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).enabled,
+          isFalse,
+        );
+
+        // The ways around the buttons: the close icon, a keyboard, and Android's back.
+        final before = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data)
+            .toList();
+        await tester.tap(find.byIcon(Icons.close), warnIfMissed: false);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit7);
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(cancelled, 0);
+        expect(
+          tester.widgetList<Text>(find.byType(Text)).map((t) => t.data),
+          before,
+        );
+        expect(
+          tester
+              .widget<PopScope<Object?>>(find.byType(PopScope<Object?>).last)
+              .canPop,
+          isFalse,
+        );
+
+        // Refused: everything is the cashier's again.
+        answer.complete(CheckoutRejected('ditolak', 422));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Uang Pas'));
+        await tester.tap(find.byIcon(Icons.close));
+        expect(cancelled, 1);
+        expect(
+          tester
+              .widget<PopScope<Object?>>(find.byType(PopScope<Object?>).last)
+              .canPop,
+          isTrue,
+        );
       },
     );
 

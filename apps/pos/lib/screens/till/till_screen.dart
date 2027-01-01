@@ -234,6 +234,7 @@ class _TillScreenState extends State<TillScreen> {
     _copy = copy;
     if (_preferences case final read?) {
       unawaited(copy.keep(preferences: read));
+      unawaited(services.receiptLayouts.keep(read));
     } else {
       unawaited(_preferencesFromCopy());
     }
@@ -248,7 +249,7 @@ class _TillScreenState extends State<TillScreen> {
     );
     _salesFeature = salesFeature;
     _salesPicker = SalesPickerController(client: services.client, copy: copy);
-    unawaited(salesFeature.read(now: DateTime.now()));
+    unawaited(_readSales(salesFeature, _salesPicker!));
     final visits = ActivityItemsController(
       api: services.client,
       outletId: outletId,
@@ -376,6 +377,16 @@ class _TillScreenState extends State<TillScreen> {
     _bookingChime = services.bookingChime?..addListener(_onBookingArrived);
   }
 
+  /// Reads whether Komisi Sales is on and, when it is, the salespeople: they are kept on the tablet,
+  /// so the picker has them once the connection is gone.
+  Future<void> _readSales(
+    SalesCommissionFeature feature,
+    SalesPickerController picker,
+  ) async {
+    final on = await feature.read(now: DateTime.now());
+    if (on && mounted) await picker.open();
+  }
+
   BookingChime? _bookingChime;
 
   /// Names what the sound was about, or stands in for it on a muted device. Over whatever screen
@@ -476,6 +487,7 @@ class _TillScreenState extends State<TillScreen> {
         if (!mounted) return null;
         _applyPreferences(next);
         unawaited(_copy?.keep(preferences: next));
+        unawaited(services.receiptLayouts.keep(next));
         return null;
       });
       final parts = <(String, Future<Object?>)>[
@@ -848,7 +860,12 @@ class _TillScreenState extends State<TillScreen> {
         queueNumber: detail.queueNumber,
         // Off: a basket held while it was on still carries numbers, and they are not printed.
         serials: _serialsOn,
+        salesCommission: _salesOn,
+        salesId: detail.salesId,
+        salesName: detail.salesName,
       ),
+      channelId: cart.salesChannelId,
+      note: detail.customerMemo,
     );
   }
 
@@ -872,9 +889,23 @@ class _TillScreenState extends State<TillScreen> {
         tableNumber: held.tableNumber,
         queueNumber: held.queueNumber,
         serials: _serialsOn,
+        salesCommission: _salesOn,
+        salesId: held.salesId,
+        salesName: held.salesName,
       ),
+      channelId: _cart!.channelOf(held.salesChannelId),
+      note: held.customerMemo,
     );
   }
+
+  /// Whether the sales commission add-on is on: with it off no slip names a salesperson.
+  bool get _salesOn => _salesFeature?.isOn.value ?? false;
+
+  /// The name of a channel the sync lists, for a receipt layout that prints it.
+  String? _channelName(String id) => _cart!.salesChannels
+      .where((channel) => channel.id == id)
+      .firstOrNull
+      ?.name;
 
   /// The device's clock, which is what a bill is stamped with; tests hand in their own.
   DateTime _deviceNow() => (widget.now ?? DateTime.now)();
@@ -884,13 +915,15 @@ class _TillScreenState extends State<TillScreen> {
   ///
   /// [build] gets the header the till knows without a request: the print time, the cashier, and
   /// the outlet's name kept on the tablet from a receipt (none when it was never read). The shop's
-  /// receipt footer comes from the settings the till opened with.
+  /// receipt footer comes from the settings the till read last, else the ones kept on the tablet.
   Future<void> _runBillPrint(
     BillSale Function(
       ({String printedAt, String? outletName, String? cashierName}) header,
     )
-    build,
-  ) {
+    build, {
+    required String channelId,
+    required String note,
+  }) {
     final services = AppScope.of(context);
     final l10n = L10n.of(context);
     final session = services.session.current;
@@ -899,6 +932,9 @@ class _TillScreenState extends State<TillScreen> {
       successMessage: l10n.billSent,
       analyticsEvent: 'tenant_bill_printed',
       print: () async => printBill(
+        outletId: session?.outletId ?? '',
+        channelName: _channelName(channelId),
+        note: note,
         build((
           // In UTC with its zone marked, as a queued sale's `paid_at`: the slip shows it in the
           // device's zone, never a local time read as another zone's.
@@ -916,6 +952,8 @@ class _TillScreenState extends State<TillScreen> {
         l10n: l10n,
         platform: defaultTargetPlatform,
         receiptLogo: services.receiptLogo,
+        receiptLayouts: services.receiptLayouts,
+        companyName: session?.pairedCompanyName,
       ),
     );
   }
@@ -1450,10 +1488,12 @@ class _TillScreenState extends State<TillScreen> {
           cashierName: current.user?.name,
           outletName: outletName,
           detail: _detail!.detail,
+          soldToName: _detail!.soldToName,
           salesId: _detail!.detail.salesId,
-          salesCommission: _salesFeature?.isOn.value ?? false,
+          salesCommission: _salesOn,
           // The effective channel, the outlet's default included: what the basket was priced on.
           salesChannelId: cart.salesChannelId,
+          salesChannelName: _channelName(cart.salesChannelId),
           onCancel: () => Navigator.of(context).pop(),
           submit: (draft, {required entry}) async {
             final outcome = await _checkout!.submit(draft, entry: entry);

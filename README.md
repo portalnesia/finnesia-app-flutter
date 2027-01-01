@@ -2,12 +2,12 @@
 
 Aplikasi **POS (Kasir) Finnesia** untuk **tablet Android dan desktop Windows**, ditulis dengan Flutter.
 Ia client tambahan di samping web app: logika bisnis ada di backend Go (`finnesia-monorepo/apps/api`),
-repo ini menyajikan UI, transport, dan integrasi perangkat (printer BLE, printer Windows melalui
-driver sistem, antrian offline).
+repo ini menyajikan UI, transport, dan integrasi perangkat (printer Bluetooth, USB, dan LAN,
+printer Windows melalui driver sistem, antrian offline).
 
-Pada Android, printer tetap menggunakan Bluetooth BLE. Di Windows, pengguna dapat memilih Bluetooth
+Pada Android, pengguna memilih printer Bluetooth, kabel USB, atau LAN. Di Windows, pengguna dapat memilih Bluetooth
 atau printer biasa yang terpasang sebagai Windows print queue; struk dan laporan dikirim sebagai PDF
-melalui driver printer. USB/serial langsung, Print Agent, dan dialog cetak browser belum tersedia di
+melalui driver printer. Serial langsung, Print Agent, dan dialog cetak browser belum tersedia di
 Flutter. Rincian dan batas validasinya ada di [`docs/windows-printer-output.md`](./docs/windows-printer-output.md).
 
 Dokumen ini untuk **developer yang mau berkontribusi**: dari clone sampai menjalankan dan membangun app.
@@ -20,7 +20,7 @@ Aturan kode, arsitektur, dan alasan di baliknya ada di [`AGENTS.md`](./AGENTS.md
 
 ```
 finnesia-pos-flutter/
-├── apps/pos/        aplikasi POS (Android BLE + Windows BLE/driver queue)
+├── apps/pos/        aplikasi POS (Android Bluetooth/USB/LAN + Windows BLE/driver queue)
 ├── packages/
 │   ├── pn_types/    tipe dan client API murni     → diuji dengan `dart test`
 │   ├── pn_pos/      logika POS murni (uang, ESC/POS) → `dart test`, DILARANG mengimpor flutter
@@ -148,7 +148,7 @@ flutter devices                 # emulator muncul sebagai emulator-5554
 ./dev run -d emulator-5554
 ```
 
-> Emulator **tidak bisa** dipakai untuk menguji printer BLE.
+> Emulator **tidak bisa** dipakai untuk menguji printer Bluetooth atau USB.
 
 ### B. Perangkat asli (USB atau nirkabel)
 
@@ -169,7 +169,7 @@ adb pair <ip>:<port-pairing>        # masukkan kode pairing yang tampil di peran
 adb connect <ip>:<port-debugging>   # port di layar utama Wireless debugging (berbeda dari port pairing)
 ```
 
-Lalu `./dev run -d <id>`. Ini satu-satunya target yang bisa menguji **printer BLE** dan Keystore nyata.
+Lalu `./dev run -d <id>`. Ini satu-satunya target yang bisa menguji **printer Bluetooth dan USB** serta Keystore nyata.
 Untuk backend lokal di perangkat asli, jalankan `./dev reverse` (§5).
 
 ### C. Windows Subsystem for Android (WSA / WSABuilds)

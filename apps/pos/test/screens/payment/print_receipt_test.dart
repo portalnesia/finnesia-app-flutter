@@ -20,6 +20,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
+import 'package:pos/app/app_scope.dart';
 import 'package:pos/app/pos_app.dart';
 import 'package:pos/printer/print_receipt.dart'
     show readCachedOutletName, saveOutletName;
@@ -120,12 +121,17 @@ void backend(
   bool settingsReadable = true,
   bool outletReadable = true,
   bool saleReadable = true,
+  String? nameMode,
 }) {
   for (var i = 0; i < 4; i++) {
     if (settingsReadable) {
       http.respond(
         settingsPath,
-        ok({'require_shift': true, 'receipt_footer_text': 'Terima kasih'}),
+        ok({
+          'require_shift': true,
+          'receipt_footer_text': 'Terima kasih',
+          'receipt_name_mode': ?nameMode,
+        }),
       );
     } else {
       http.fail(settingsPath);
@@ -152,6 +158,8 @@ Future<({Rig rig, RoutedHttp http})> pumpDone(
   bool settingsReadable = true,
   bool outletReadable = true,
   bool saleReadable = true,
+  PosSession? session,
+  String? nameMode,
   Size size = const Size(1280, 800),
   double textScale = 1,
   VoidCallback? onNewSale,
@@ -167,9 +175,10 @@ Future<({Rig rig, RoutedHttp http})> pumpDone(
     settingsReadable: settingsReadable,
     outletReadable: outletReadable,
     saleReadable: saleReadable,
+    nameMode: nameMode,
   );
   final rig = Rig({
-    ...storedSession(signedIn),
+    ...storedSession(session ?? signedIn),
     if (paired)
       printerKey: jsonEncode({
         'address': kitchen.address,
@@ -382,6 +391,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(paper(rig), contains('Outlet Pusat'));
+    });
+
+    // The session knows the company; the choice comes with the settings read for the slip, and is
+    // kept for the temporary one.
+    testWidgets('names the company where the shop chose to, recorded or not', (
+      tester,
+    ) async {
+      for (final pending in [null, pendingSale()]) {
+        final (:rig, :http) = await pumpDone(
+          tester,
+          pending: pending,
+          session: signedIn.copyWith(companyName: 'PT Melati Jaya'),
+          nameMode: 'COMPANY',
+        );
+        if (pending != null) {
+          await AppScope.of(tester.element(find.byType(DoneScreen)))
+              .receiptLayouts
+              .keep(
+                const POSPreferences(
+                  requireShift: true,
+                  receiptNameMode: POSReceiptNameMode.company,
+                ),
+              );
+        }
+
+        await tester.tap(printButton);
+        await tester.pumpAndSettle();
+
+        expect(paper(rig), contains('PT Melati Jaya\n'));
+        expect(paper(rig), isNot(contains('Outlet Pusat')));
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('logs receipt_printed', (tester) async {

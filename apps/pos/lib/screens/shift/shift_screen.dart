@@ -19,6 +19,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/branding/user_avatar.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_shift_report.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/common/print_flow.dart';
 import 'package:pos/screens/common/screen_header.dart';
 import 'package:pos/screens/common/serial_warnings.dart';
@@ -107,8 +108,8 @@ class _ShiftScreenState extends State<ShiftScreen> {
               listenable: controller.summary,
               builder: (context, _) => ScreenHeader(
                 title: l10n.shiftDetailTitle,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
+                trailing: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     // Wrapped, not replaced: the shift's own status stays where it was, and the
                     // avatar sits after it. A null status (nothing read yet) draws nothing at
@@ -422,32 +423,21 @@ class _ActionBar extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
               ],
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: PnTouch.primary,
-                      child: OutlinedButton(
-                        onPressed: onCash,
-                        child: Text(cashLabel),
-                      ),
-                    ),
+              ButtonPair(
+                labels: [cashLabel, closeLabel],
+                height: PnTouch.primary,
+                first: OutlinedButton(
+                  onPressed: onCash,
+                  child: ButtonText(cashLabel),
+                ),
+                second: FilledButton(
+                  onPressed: notice == null ? onClose : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.error,
+                    foregroundColor: scheme.onError,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SizedBox(
-                      height: PnTouch.primary,
-                      child: FilledButton(
-                        onPressed: notice == null ? onClose : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.error,
-                          foregroundColor: scheme.onError,
-                        ),
-                        child: Text(closeLabel),
-                      ),
-                    ),
-                  ),
-                ],
+                  child: ButtonText(closeLabel),
+                ),
               ),
             ],
           ],
@@ -483,15 +473,11 @@ class _Tabs extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: SizedBox(
         width: double.infinity,
-        child: SegmentedButton<_Tab>(
-          showSelectedIcon: false,
+        child: ChoiceButtons<_Tab>(
           style: const ButtonStyle(
             minimumSize: WidgetStatePropertyAll(Size(0, PnTouch.min)),
           ),
-          segments: [
-            for (final tab in tabs)
-              ButtonSegment(value: tab, label: Text(label(tab))),
-          ],
+          choices: {for (final tab in tabs) tab: label(tab)},
           selected: {selected},
           onSelectionChanged: (next) => onSelected(next.single),
         ),

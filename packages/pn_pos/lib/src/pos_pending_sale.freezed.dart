@@ -355,6 +355,14 @@ mixin _$PendingSaleReceipt {
   /// The transaction promotions, by name, in their order, for the temporary receipt.
   List<SalesInvoicePromotion>? get promotions;
 
+  /// The customer the cashier picked, for the queue to list. Null when nobody was picked.
+  String? get customerName;
+
+  /// Who the server will book the sale to, for a receipt layout: the customer picked, else the
+  /// company's default one. Null when its name was never read.
+  String? get soldToName;
+  String? get salesChannelName;
+
   /// Create a copy of PendingSaleReceipt
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -396,7 +404,13 @@ mixin _$PendingSaleReceipt {
                 other.promotionDiscountAmount ==
                     _this.promotionDiscountAmount) &&
             const DeepCollectionEquality()
-                .equals(other.promotions, _this.promotions));
+                .equals(other.promotions, _this.promotions) &&
+            (identical(other.customerName, _this.customerName) ||
+                other.customerName == _this.customerName) &&
+            (identical(other.soldToName, _this.soldToName) ||
+                other.soldToName == _this.soldToName) &&
+            (identical(other.salesChannelName, _this.salesChannelName) ||
+                other.salesChannelName == _this.salesChannelName));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -416,13 +430,16 @@ mixin _$PendingSaleReceipt {
         _this.changeAmount,
         const DeepCollectionEquality().hash(_this.items),
         _this.promotionDiscountAmount,
-        const DeepCollectionEquality().hash(_this.promotions));
+        const DeepCollectionEquality().hash(_this.promotions),
+        _this.customerName,
+        _this.soldToName,
+        _this.salesChannelName);
   }
 
   @override
   String toString() {
     final _this = this as PendingSaleReceipt;
-    return 'PendingSaleReceipt(outletName: ${_this.outletName}, cashierName: ${_this.cashierName}, subtotal: ${_this.subtotal}, discountAmount: ${_this.discountAmount}, discountPercent: ${_this.discountPercent}, taxAmount: ${_this.taxAmount}, grandTotal: ${_this.grandTotal}, tenderedAmount: ${_this.tenderedAmount}, changeAmount: ${_this.changeAmount}, items: ${_this.items}, promotionDiscountAmount: ${_this.promotionDiscountAmount}, promotions: ${_this.promotions})';
+    return 'PendingSaleReceipt(outletName: ${_this.outletName}, cashierName: ${_this.cashierName}, subtotal: ${_this.subtotal}, discountAmount: ${_this.discountAmount}, discountPercent: ${_this.discountPercent}, taxAmount: ${_this.taxAmount}, grandTotal: ${_this.grandTotal}, tenderedAmount: ${_this.tenderedAmount}, changeAmount: ${_this.changeAmount}, items: ${_this.items}, promotionDiscountAmount: ${_this.promotionDiscountAmount}, promotions: ${_this.promotions}, customerName: ${_this.customerName}, soldToName: ${_this.soldToName}, salesChannelName: ${_this.salesChannelName})';
   }
 }
 
@@ -444,7 +461,10 @@ abstract mixin class $PendingSaleReceiptCopyWith<$Res> {
       num changeAmount,
       List<SalesInvoiceItem> items,
       num? promotionDiscountAmount,
-      List<SalesInvoicePromotion>? promotions});
+      List<SalesInvoicePromotion>? promotions,
+      String? customerName,
+      String? soldToName,
+      String? salesChannelName});
 }
 
 /// @nodoc
@@ -472,6 +492,9 @@ class _$PendingSaleReceiptCopyWithImpl<$Res>
     Object? items = null,
     Object? promotionDiscountAmount = freezed,
     Object? promotions = freezed,
+    Object? customerName = freezed,
+    Object? soldToName = freezed,
+    Object? salesChannelName = freezed,
   }) {
     return _then(PendingSaleReceipt(
       outletName: freezed == outletName
@@ -522,6 +545,18 @@ class _$PendingSaleReceiptCopyWithImpl<$Res>
           ? _self.promotions
           : promotions // ignore: cast_nullable_to_non_nullable
               as List<SalesInvoicePromotion>?,
+      customerName: freezed == customerName
+          ? _self.customerName
+          : customerName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      soldToName: freezed == soldToName
+          ? _self.soldToName
+          : soldToName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      salesChannelName: freezed == salesChannelName
+          ? _self.salesChannelName
+          : salesChannelName // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -631,7 +666,10 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             num changeAmount,
             List<SalesInvoiceItem> items,
             num? promotionDiscountAmount,
-            List<SalesInvoicePromotion>? promotions)?
+            List<SalesInvoicePromotion>? promotions,
+            String? customerName,
+            String? soldToName,
+            String? salesChannelName)?
         $default, {
     required TResult orElse(),
   }) {
@@ -650,7 +688,10 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.changeAmount,
             _that.items,
             _that.promotionDiscountAmount,
-            _that.promotions);
+            _that.promotions,
+            _that.customerName,
+            _that.soldToName,
+            _that.salesChannelName);
       case _:
         return orElse();
     }
@@ -683,7 +724,10 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             num changeAmount,
             List<SalesInvoiceItem> items,
             num? promotionDiscountAmount,
-            List<SalesInvoicePromotion>? promotions)
+            List<SalesInvoicePromotion>? promotions,
+            String? customerName,
+            String? soldToName,
+            String? salesChannelName)
         $default,
   ) {
     final _that = this;
@@ -701,7 +745,10 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.changeAmount,
             _that.items,
             _that.promotionDiscountAmount,
-            _that.promotions);
+            _that.promotions,
+            _that.customerName,
+            _that.soldToName,
+            _that.salesChannelName);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -733,7 +780,10 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             num changeAmount,
             List<SalesInvoiceItem> items,
             num? promotionDiscountAmount,
-            List<SalesInvoicePromotion>? promotions)?
+            List<SalesInvoicePromotion>? promotions,
+            String? customerName,
+            String? soldToName,
+            String? salesChannelName)?
         $default,
   ) {
     final _that = this;
@@ -751,7 +801,10 @@ extension PendingSaleReceiptPatterns on PendingSaleReceipt {
             _that.changeAmount,
             _that.items,
             _that.promotionDiscountAmount,
-            _that.promotions);
+            _that.promotions,
+            _that.customerName,
+            _that.soldToName,
+            _that.salesChannelName);
       case _:
         return null;
     }
@@ -774,7 +827,10 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
       required this.changeAmount,
       required List<SalesInvoiceItem> items,
       this.promotionDiscountAmount,
-      List<SalesInvoicePromotion>? promotions})
+      List<SalesInvoicePromotion>? promotions,
+      this.customerName,
+      this.soldToName,
+      this.salesChannelName})
       : _items = items,
         _promotions = promotions;
   factory _PendingSaleReceipt.fromJson(Map<String, dynamic> json) =>
@@ -835,6 +891,17 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
     return EqualUnmodifiableListView(value);
   }
 
+  /// The customer the cashier picked, for the queue to list. Null when nobody was picked.
+  @override
+  final String? customerName;
+
+  /// Who the server will book the sale to, for a receipt layout: the customer picked, else the
+  /// company's default one. Null when its name was never read.
+  @override
+  final String? soldToName;
+  @override
+  final String? salesChannelName;
+
   /// Create a copy of PendingSaleReceipt
   /// with the given fields replaced by the non-null parameter values.
   @override
@@ -878,7 +945,13 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
                     other.promotionDiscountAmount, promotionDiscountAmount) ||
                 other.promotionDiscountAmount == promotionDiscountAmount) &&
             const DeepCollectionEquality()
-                .equals(other.promotions, _promotions));
+                .equals(other.promotions, _promotions) &&
+            (identical(other.customerName, customerName) ||
+                other.customerName == customerName) &&
+            (identical(other.soldToName, soldToName) ||
+                other.soldToName == soldToName) &&
+            (identical(other.salesChannelName, salesChannelName) ||
+                other.salesChannelName == salesChannelName));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -897,12 +970,15 @@ class _PendingSaleReceipt implements PendingSaleReceipt {
         changeAmount,
         const DeepCollectionEquality().hash(_items),
         promotionDiscountAmount,
-        const DeepCollectionEquality().hash(_promotions));
+        const DeepCollectionEquality().hash(_promotions),
+        customerName,
+        soldToName,
+        salesChannelName);
   }
 
   @override
   String toString() {
-    return 'PendingSaleReceipt(outletName: $outletName, cashierName: $cashierName, subtotal: $subtotal, discountAmount: $discountAmount, discountPercent: $discountPercent, taxAmount: $taxAmount, grandTotal: $grandTotal, tenderedAmount: $tenderedAmount, changeAmount: $changeAmount, items: $items, promotionDiscountAmount: $promotionDiscountAmount, promotions: $promotions)';
+    return 'PendingSaleReceipt(outletName: $outletName, cashierName: $cashierName, subtotal: $subtotal, discountAmount: $discountAmount, discountPercent: $discountPercent, taxAmount: $taxAmount, grandTotal: $grandTotal, tenderedAmount: $tenderedAmount, changeAmount: $changeAmount, items: $items, promotionDiscountAmount: $promotionDiscountAmount, promotions: $promotions, customerName: $customerName, soldToName: $soldToName, salesChannelName: $salesChannelName)';
   }
 }
 
@@ -926,7 +1002,10 @@ abstract mixin class _$PendingSaleReceiptCopyWith<$Res>
       num changeAmount,
       List<SalesInvoiceItem> items,
       num? promotionDiscountAmount,
-      List<SalesInvoicePromotion>? promotions});
+      List<SalesInvoicePromotion>? promotions,
+      String? customerName,
+      String? soldToName,
+      String? salesChannelName});
 }
 
 /// @nodoc
@@ -954,6 +1033,9 @@ class __$PendingSaleReceiptCopyWithImpl<$Res>
     Object? items = null,
     Object? promotionDiscountAmount = freezed,
     Object? promotions = freezed,
+    Object? customerName = freezed,
+    Object? soldToName = freezed,
+    Object? salesChannelName = freezed,
   }) {
     return _then(_PendingSaleReceipt(
       outletName: freezed == outletName
@@ -1004,6 +1086,18 @@ class __$PendingSaleReceiptCopyWithImpl<$Res>
           ? _self._promotions
           : promotions // ignore: cast_nullable_to_non_nullable
               as List<SalesInvoicePromotion>?,
+      customerName: freezed == customerName
+          ? _self.customerName
+          : customerName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      soldToName: freezed == soldToName
+          ? _self.soldToName
+          : soldToName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      salesChannelName: freezed == salesChannelName
+          ? _self.salesChannelName
+          : salesChannelName // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }

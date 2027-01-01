@@ -222,6 +222,29 @@ void main() {
 
     // The memberships are who the cashier is inside the company. Leaving them behind would
     // let a signed-out device keep answering "may I?" with the previous cashier's roles.
+    test('keeps the name of the paired company for the login screen', () async {
+      final holder = SessionHolder(FakeStorePort());
+      await holder.save(
+        signedIn.copyWith(
+          companies: const [
+            UserCompany(
+              id: 'uc_1',
+              userId: 'usr_1',
+              companyId: 'comp_1',
+              role: 'cashier',
+              isActive: true,
+              company: CompanyRef(name: 'Toko Budi'),
+            ),
+          ],
+        ),
+      );
+
+      await holder.clearToken();
+      await holder.clearToken();
+
+      expect(holder.current?.pairedCompanyName, 'Toko Budi');
+    });
+
     test('drops the company memberships with the credential', () async {
       final holder = SessionHolder(FakeStorePort());
       await holder.save(signedIn);

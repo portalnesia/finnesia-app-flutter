@@ -118,6 +118,29 @@ void main() {
       );
     });
 
+    testWidgets('wraps a long name at full size instead of shrinking it', (
+      tester,
+    ) async {
+      await tester.useSize(360);
+      await tester.pumpWidget(
+        harness(
+          rows(const [
+            LedgerRow.text(label: 'Outlet', value: 'Pusat'),
+            LedgerRow.text(
+              label: 'Perusahaan',
+              value: 'PT Sumber Rejeki Makmur Sentosa Abadi Nusantara',
+            ),
+          ]),
+        ),
+      );
+
+      // `getRect` is what is painted: a shrunk text would be no taller than the short one.
+      final short = tester.getRect(find.text('Pusat'));
+      final long = tester.getRect(find.textContaining('Nusantara'));
+      expect(long.height, greaterThanOrEqualTo(short.height * 2));
+      expect(long.right, short.right);
+    });
+
     testWidgets('makes the emphasised row bigger and bolder', (tester) async {
       await tester.pumpWidget(
         harness(

@@ -5,6 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/native/analytics_fake.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
@@ -115,6 +116,54 @@ void main() {
       await controller.pair(kitchen);
 
       expect((controller.state as PairingSaveFailed).device, kitchen);
+    });
+  });
+
+  group('a USB printer', () {
+    const usb = PrinterDevice(address: 'usb:0416:5011', name: 'POS80');
+
+    PrinterPairingController pairing(FakePrinter port) {
+      final controller = PrinterPairingController(
+        printer: port,
+        store: store,
+        analytics: analytics,
+        mode: PrinterMode.usb,
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    test('is looked for on the cable, tried, let go and remembered', () async {
+      final port = FakePrinter([usb]);
+      final controller = pairing(port);
+
+      await controller.scan();
+      await controller.pair(usb);
+
+      expect(port.scanLinks, [PrinterLink.usb]);
+      expect(port.operations.last, PrinterOp.disconnect);
+      expect(controller.state, isA<PairingDone>());
+      expect(await readSavedPrinter(store, mode: PrinterMode.usb), usb);
+      expect(await readSavedPrinter(store), isNull);
+      expect(
+        await readPrinterMode(store, platform: TargetPlatform.android),
+        PrinterMode.usb,
+      );
+    });
+
+    test('one that would not open is let go and not remembered', () async {
+      final port = FakePrinter([usb])
+        ..failNext(PrinterOp.connect, PrinterException(PrinterFailure.usbBusy));
+      final controller = pairing(port);
+
+      await controller.pair(usb);
+
+      expect(
+        (controller.state as PairingFailed).reason,
+        PrinterFailure.usbBusy,
+      );
+      expect(port.operations.last, PrinterOp.disconnect);
+      expect(await readSavedPrinter(store, mode: PrinterMode.usb), isNull);
     });
   });
 

@@ -122,7 +122,7 @@ class CartController extends ChangeNotifier {
 
   /// The channel the basket is priced and sold on: the one picked, else the outlet's default.
   /// `''` while customer pricing is off or the sync carries no channels.
-  String get salesChannelId => _resolveChannel(_pickedSalesChannelId);
+  String get salesChannelId => channelOf(_pickedSalesChannelId);
 
   /// The channel's name while it is not the outlet's default, for the mark beside the item
   /// count; `''` on the default and for a channel the sync no longer names.
@@ -139,8 +139,8 @@ class CartController extends ChangeNotifier {
   /// The synced adjustments the cart is priced from; null while customer pricing is off.
   CartPricing? get cartPricing => _cartPricing;
 
-  // [picked] ('' for the outlet's default) as the channel the cart prices with.
-  String _resolveChannel(String picked) => effectiveSalesChannelId(
+  /// [picked] ('' for the outlet's default) as the channel a basket is priced on.
+  String channelOf(String picked) => effectiveSalesChannelId(
     TransactionDetail(salesChannelId: picked),
     _cartPricing,
   );
@@ -316,7 +316,7 @@ class CartController extends ChangeNotifier {
       header,
       customer,
       null,
-      _resolveChannel(salesChannelId),
+      channelOf(salesChannelId),
     );
     return (
       lines: evaluated.lines,

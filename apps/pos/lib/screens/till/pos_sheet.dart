@@ -30,7 +30,8 @@ Future<T?> showPosSheet<T>(
   ),
 );
 
-/// The title bar of a sheet: a heading and a way to close it, one touch target high.
+/// The title bar of a sheet: a heading and a way to close it, at least one touch
+/// target high.
 class PosSheetHeader extends StatelessWidget {
   const PosSheetHeader({super.key, required this.title});
 
@@ -44,22 +45,25 @@ class PosSheetHeader extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: pn.border)),
       ),
-      child: SizedBox(
-        height: PnTouch.primary,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: PnTouch.primary),
         child: Row(
           children: [
             const SizedBox(width: 16),
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               ),
             ),
             IconButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context).maybePop(),
               tooltip: l10n.commonClose,
               icon: const Icon(Icons.close),
             ),

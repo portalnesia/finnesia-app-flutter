@@ -5,7 +5,7 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pn_types/src/pos.dart';
@@ -171,6 +171,33 @@ String? _normalizeReference(String? reference) {
   if (trimmed == null || trimmed.isEmpty) return null;
   return trimmed;
 }
+
+/// The payments as the server books them: the change comes off the cash rows in order, and a row it
+/// uses up is not booked. What is sent to the server stays [tenders] as the cashier took them.
+///
+/// Ported from `settledTenders` in `pos-tender.ts`.
+List<POSTenderDTO> settledTenders(List<POSTenderDTO> tenders, num grandTotal) {
+  var change = -_tenderUnits(grandTotal);
+  for (final t in tenders) {
+    change += _tenderUnits(t.amount);
+  }
+  final settled = <POSTenderDTO>[];
+  for (final t in tenders) {
+    var units = _tenderUnits(t.amount);
+    if (isCashTender(t.method) && change > 0) {
+      final returned = min(units, change);
+      units -= returned;
+      change -= returned;
+    }
+    if (units > 0) settled.add(t.copyWith(amount: units / 10000));
+  }
+  return settled;
+}
+
+/// [amount] in ten-thousandths, the scale the server splits payments at, so the rows carry its
+/// exact amounts.
+int _tenderUnits(num amount) =>
+    amount.isFinite ? (amount * 10000 + 0.5).floor() : 0;
 
 /// Change is only ever handed back from the drawer.
 num tenderChange(List<TenderDraft> tenders, num grandTotal) =>

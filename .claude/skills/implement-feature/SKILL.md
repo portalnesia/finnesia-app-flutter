@@ -104,15 +104,14 @@ Ikuti `.claude/rules/testing.md` §7:
 ```bash
 # Saat bekerja: file yang disentuh saja
 dart analyze
-dart test packages/pn_pos/test/<berkas>_test.dart
-flutter test apps/pos/test/<direktori>/
+./dev test packages/pn_pos/test/<berkas>_test.dart   # path dari root repo (testing.md §7.4)
+./dev test apps/pos/test/<direktori>/
 
 # Sekali, di akhir task
 dart pub get
 dart format .
 dart analyze
-dart test          # pn_types + pn_pos
-flutter test       # apps/pos
+./dev test         # semua package
 dart run tools/rule_lint/bin/rule_lint.dart
 ```
 

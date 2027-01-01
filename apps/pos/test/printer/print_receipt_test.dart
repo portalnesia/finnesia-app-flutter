@@ -147,12 +147,14 @@ void main() {
     TargetPlatform platform = TargetPlatform.android,
   }) => printBill(
     bill,
+    outletId: 'out_1',
     printer: printer ?? FakePrinter(),
     printQueue: printQueue ?? FakePrintQueuePort([office]),
     store: store,
     l10n: l10n,
     platform: platform,
     receiptLogo: receiptLogo,
+    companyName: null,
   );
 
   group('printBill', () {
@@ -261,6 +263,7 @@ void main() {
         l10n: l10n,
         platform: TargetPlatform.android,
         receiptLogo: FixedLogo(logo()),
+        companyName: null,
       );
 
       final sent = printer.written.single;
@@ -279,6 +282,7 @@ void main() {
         l10n: l10n,
         platform: TargetPlatform.windows,
         receiptLogo: FixedLogo(logo()),
+        companyName: null,
       );
 
       expect(hasImage(printQueue.printed.single.bytes), isTrue);

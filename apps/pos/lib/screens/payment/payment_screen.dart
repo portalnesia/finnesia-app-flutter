@@ -52,6 +52,7 @@ class PaymentScreen extends StatefulWidget {
     this.transactionPromotions = const [],
     this.discountOverrides = const [],
     this.detail = TransactionDetail.empty,
+    this.soldToName,
     this.transactionDate,
     this.outletName,
     this.cashierName,
@@ -60,6 +61,7 @@ class PaymentScreen extends StatefulWidget {
     this.serials = false,
     this.methods,
     this.salesChannelId = '',
+    this.salesChannelName,
     this.salesId,
     this.salesCommission = false,
     this.removedChargeIds = const [],
@@ -74,6 +76,9 @@ class PaymentScreen extends StatefulWidget {
   /// is off or the sync carries no channels: no channel is sent and the server books the outlet's
   /// default.
   final String salesChannelId;
+
+  /// Its name, for the temporary receipt.
+  final String? salesChannelName;
 
   /// The bill's salesperson (`TransactionDetail.salesId`). When null, [detail]'s
   /// sales is used, so a caller that already passes the detail needs no second
@@ -113,6 +118,10 @@ class PaymentScreen extends StatefulWidget {
   /// Who the sale is for, and what the floor or the kitchen needs to know about it. Settled
   /// before this screen is opened (S8), and only carried through here.
   final TransactionDetail detail;
+
+  /// The customer's name on the receipt of a sale that is queued: the one on [detail], else the
+  /// company's default customer, whom the server books a sale without one to.
+  final String? soldToName;
 
   /// Null when the company runs without shifts; the server then owns the shift.
   final String? shiftId;
@@ -235,7 +244,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
   /// been typed yet.
   num get _shown => _digits.isEmpty ? _row.amount : num.parse(_digits);
 
+  // The keyboard reaches these while the on-screen keypad is off, hence the check in each.
   void _onDigit(String digit) {
+    if (_controller.isPaying) return;
     // Leading zeros are not money: `00` after nothing is nothing.
     final next = _digits.isEmpty && digit == '0' ? '' : '$_digits$digit';
     setState(() {
@@ -248,7 +259,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   void _onBackspace() {
-    if (_digits.isEmpty) return;
+    if (_controller.isPaying || _digits.isEmpty) return;
     setState(() {
       _digits = _digits.substring(0, _digits.length - 1);
       _refusal = null;
@@ -264,6 +275,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final refusal = _refusal;
     final writeFailed = _writeFailed;
     return () {
+      if (_controller.isPaying) return;
       setState(() {
         _digits = digits;
         _refusal = refusal;
@@ -367,11 +379,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
             discountPercent: bill.percent,
             outletName: widget.outletName,
             cashierName: widget.cashierName,
+            customerName:
+                widget.detail.customerId ==
+                    widget.preferences?.defaultCustomerId
+                ? null
+                : widget.detail.customerName,
+            soldToName: widget.soldToName,
+            salesChannelName: widget.salesChannelName,
             transactionPromotions: widget.transactionPromotions,
             discountOverrides: widget.discountOverrides,
             serials: widget.serials,
             salesChannelId: widget.salesChannelId,
             salesId: widget.salesId ?? widget.detail.salesId,
+            salesName: widget.detail.salesName,
             salesCommission: widget.salesCommission,
             activityItemId: widget.detail.activityItemId,
             removedChargeIds: widget.removedChargeIds,
@@ -420,8 +440,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
+  // The whole screen listens, the close button included: while a sale is out nothing here can be
+  // changed or left, so what is shown stays what was sent.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _controller,
+    builder: (context, _) =>
+        PopScope<Object?>(canPop: !_controller.isPaying, child: _page(context)),
+  );
+
+  Widget _page(BuildContext context) {
     final l10n = L10n.of(context);
     final problem = _controller.problem;
 
@@ -435,107 +463,104 @@ class _PaymentScreenState extends State<PaymentScreen> {
         title: Text(l10n.posPayment),
       ),
       body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (context, _) => LayoutBuilder(
-            builder: (context, constraints) {
-              // Two columns from 840 dp: the figures beside the keypad. Below that the keypad
-              // is the thing the cashier is using, so it gets the bottom of the screen and the
-              // figures scroll above it.
-              final wide = constraints.maxWidth >= 840;
-              final figures = _Figures(
-                controller: _controller,
-                methods:
-                    widget.methods ??
-                    builtinTenderOptions(
-                      (code) => builtinTenderMethodLabel(l10n, code),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Two columns from 840 dp: the figures beside the keypad. Below that the keypad
+            // is the thing the cashier is using, so it gets the bottom of the screen and the
+            // figures scroll above it.
+            final wide = constraints.maxWidth >= 840;
+            final figures = _Figures(
+              controller: _controller,
+              methods:
+                  widget.methods ??
+                  builtinTenderOptions(
+                    (code) => builtinTenderMethodLabel(l10n, code),
+                  ),
+              editing: _row.id,
+              onEdit: _edit,
+              onRemove: _remove,
+              onSuggest: _suggest,
+              shown: _shown,
+            );
+            final pad = KeypadShortcuts(
+              onDigit: _onDigit,
+              onBackspace: _onBackspace,
+              snapshot: _snapshot,
+              onSubmit: _controller.canConfirm ? _confirm : null,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Keypad(
+                  onDigit: _onDigit,
+                  onBackspace: _onBackspace,
+                  backspaceLabel: l10n.commonDelete,
+                  enabled: !_controller.isPaying,
+                ),
+              ),
+            );
+
+            return Column(
+              children: [
+                Expanded(
+                  child: wide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.all(16),
+                                child: figures,
+                              ),
+                            ),
+                            SizedBox(
+                              width: 360,
+                              child: SingleChildScrollView(child: pad),
+                            ),
+                          ],
+                        )
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.all(16),
+                          child: figures,
+                        ),
+                ),
+                if (!wide) pad,
+                // Outside the scroll area, right above the button: on a phone that area ends
+                // around the payment rows, and a message written at its bottom was never seen.
+                // The cashier only saw the button go back to "Selesaikan".
+                _Notices(
+                  problem: problem,
+                  refusal: _refusal,
+                  writeFailed: _writeFailed,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: PnTouch.primary,
+                    child: FilledButton(
+                      key: const Key('confirm-payment'),
+                      onPressed: _controller.canConfirm ? _confirm : null,
+                      child: _controller.isPaying
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(l10n.posPaying),
+                              ],
+                            )
+                          : Text(l10n.posConfirmPayment),
                     ),
-                editing: _row.id,
-                onEdit: _edit,
-                onRemove: _remove,
-                onSuggest: _suggest,
-                shown: _shown,
-              );
-              final pad = KeypadShortcuts(
-                onDigit: _onDigit,
-                onBackspace: _onBackspace,
-                snapshot: _snapshot,
-                onSubmit: _controller.canConfirm ? _confirm : null,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Keypad(
-                    onDigit: _onDigit,
-                    onBackspace: _onBackspace,
-                    backspaceLabel: l10n.commonDelete,
-                    enabled: !_controller.isPaying,
                   ),
                 ),
-              );
-
-              return Column(
-                children: [
-                  Expanded(
-                    child: wide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.all(16),
-                                  child: figures,
-                                ),
-                              ),
-                              SizedBox(
-                                width: 360,
-                                child: SingleChildScrollView(child: pad),
-                              ),
-                            ],
-                          )
-                        : SingleChildScrollView(
-                            padding: const EdgeInsets.all(16),
-                            child: figures,
-                          ),
-                  ),
-                  if (!wide) pad,
-                  // Outside the scroll area, right above the button: on a phone that area ends
-                  // around the payment rows, and a message written at its bottom was never seen.
-                  // The cashier only saw the button go back to "Selesaikan".
-                  _Notices(
-                    problem: problem,
-                    refusal: _refusal,
-                    writeFailed: _writeFailed,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: PnTouch.primary,
-                      child: FilledButton(
-                        key: const Key('confirm-payment'),
-                        onPressed: _controller.canConfirm ? _confirm : null,
-                        child: _controller.isPaying
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Text(l10n.posPaying),
-                                ],
-                              )
-                            : Text(l10n.posConfirmPayment),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -570,6 +595,7 @@ class _Figures extends StatelessWidget {
     final l10n = L10n.of(context);
     final theme = Theme.of(context).textTheme;
     final summary = controller.summary;
+    final locked = controller.isPaying;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -590,6 +616,7 @@ class _Figures extends StatelessWidget {
             isEditing: row.id == editing,
             shown: row.id == editing ? shown : row.amount,
             canRemove: controller.tenders.length > 1,
+            enabled: !locked,
             onTap: () => onEdit(row.id),
             onMethod: (m) => controller.setMethod(row.id, m),
             onReference: (r) => controller.setReference(row.id, r),
@@ -599,7 +626,7 @@ class _Figures extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: controller.addRow,
+            onPressed: locked ? null : controller.addRow,
             icon: const Icon(Icons.add),
             label: Text(l10n.posAddTender),
           ),
@@ -618,11 +645,13 @@ class _Figures extends StatelessWidget {
               children: [
                 for (final amount in _quick)
                   OutlinedButton(
-                    onPressed: () => onSuggest(amount),
+                    onPressed: locked ? null : () => onSuggest(amount),
                     child: Text(formatCurrency(amount)),
                   ),
                 OutlinedButton(
-                  onPressed: () => controller.fillExact(editing),
+                  onPressed: locked
+                      ? null
+                      : () => controller.fillExact(editing),
                   child: Text(l10n.posExactAmount),
                 ),
               ],
@@ -722,6 +751,7 @@ class _TenderRow extends StatelessWidget {
     required this.isEditing,
     required this.shown,
     required this.canRemove,
+    required this.enabled,
     required this.onTap,
     required this.onMethod,
     required this.onReference,
@@ -736,6 +766,9 @@ class _TenderRow extends StatelessWidget {
   final bool isEditing;
   final num shown;
   final bool canRemove;
+
+  /// Off while the sale is being sent.
+  final bool enabled;
   final VoidCallback onTap;
   final ValueChanged<String> onMethod;
   final ValueChanged<String> onReference;
@@ -771,7 +804,7 @@ class _TenderRow extends StatelessWidget {
                 children: [
                   for (final method in methods)
                     OutlinedButton(
-                      onPressed: () => onMethod(method.code),
+                      onPressed: enabled ? () => onMethod(method.code) : null,
                       style: OutlinedButton.styleFrom(
                         backgroundColor: row.method == method.code
                             ? pn.surfaceMuted
@@ -784,7 +817,7 @@ class _TenderRow extends StatelessWidget {
               const SizedBox(height: 8),
               InkWell(
                 key: const Key('tender-amount'),
-                onTap: onTap,
+                onTap: enabled ? onTap : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Row(
@@ -802,6 +835,7 @@ class _TenderRow extends StatelessWidget {
               ),
               if (!cash)
                 TextField(
+                  enabled: enabled,
                   decoration: InputDecoration(
                     labelText: l10n.posTenderReference,
                   ),
@@ -815,7 +849,7 @@ class _TenderRow extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
-                    onPressed: onRemove,
+                    onPressed: enabled ? onRemove : null,
                     icon: const Icon(Icons.delete_outline),
                     label: Text(l10n.posRemoveTender),
                   ),

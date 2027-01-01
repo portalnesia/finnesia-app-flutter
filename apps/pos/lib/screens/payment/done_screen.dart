@@ -19,6 +19,7 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/print_receipt.dart';
 import 'package:pos/screens/common/category_ticket_buttons.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/common/print_flow.dart';
 
 /// S7: the change, after the sale is recorded — or after it has been written to the queue but
@@ -83,9 +84,9 @@ class DoneScreen extends StatelessWidget {
         successMessage: l10n.receiptSent,
         loadFailedMessage: l10n.receiptLoadFailed,
         analyticsEvent: 'tenant_pending_receipt_printed',
-        // The temporary receipt: the same formatter, with the "not sent" marker where the
-        // transaction number goes, and the short `client_ref` so the slip can be matched to the
-        // sale once it does have a number (README D-Q3).
+        // The temporary receipt: the same formatter, with "SEMENTARA - Kode ..." where the
+        // transaction number goes, so the slip can be matched to the sale once it does have a
+        // number (README D-Q3).
         print: () => printPendingReceipt(
           pending!,
           printer: services.printer,
@@ -95,6 +96,8 @@ class DoneScreen extends StatelessWidget {
           platform: defaultTargetPlatform,
           methodNames: services.tenderMethods.names,
           receiptLogo: services.receiptLogo,
+          receiptLayouts: services.receiptLayouts,
+          companyName: services.session.current?.pairedCompanyName,
         ),
       );
     }
@@ -113,13 +116,15 @@ class DoneScreen extends StatelessWidget {
         platform: defaultTargetPlatform,
         methodNames: services.tenderMethods.names,
         receiptLogo: services.receiptLogo,
+        receiptLayouts: services.receiptLayouts,
+        companyName: services.session.current?.pairedCompanyName,
       ),
     );
   }
 
   /// The receipt and the kitchen/bar tickets, in one row as on the web. The tickets come from the
-  /// recorded sale or, before the server has it, from the copy taken at payment with the same
-  /// "not sent" marker the temporary receipt carries.
+  /// recorded sale or, before the server has it, from the copy taken at payment with a
+  /// "not sent" marker for its number; only the receipt carries the code.
   Widget _printActions(BuildContext context, L10n l10n) {
     final recorded = sale;
     final queued = pending;
@@ -236,11 +241,13 @@ class DoneScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   _printActions(context, l10n),
                   const SizedBox(height: 12),
-                  SizedBox(
-                    height: PnTouch.primary,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: PnTouch.primary,
+                    ),
                     child: FilledButton(
                       onPressed: onNewSale,
-                      child: Text(
+                      child: ButtonText(
                         continuesOrder
                             ? l10n.posContinueRemaining
                             : l10n.posNewSale,

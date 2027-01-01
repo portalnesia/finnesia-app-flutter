@@ -13,6 +13,7 @@ import 'package:pn_types/src/pos_shift.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/ledger_row.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/screens/common/large_text.dart';
 
 /// A shift is open at this outlet, and it is the cashier's own.
 ///
@@ -57,11 +58,11 @@ class AlreadyOpenPanel extends StatelessWidget {
           value: formatCurrency(shift.openingCash),
         ),
       ],
-      action: SizedBox(
-        height: PnTouch.primary,
+      action: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: PnTouch.primary),
         child: FilledButton(
           onPressed: onContinue,
-          child: Text(l10n.shiftContinue(shift.number)),
+          child: ButtonText(l10n.shiftContinue(shift.number)),
         ),
       ),
     );
@@ -95,7 +96,7 @@ class HeldByOtherPanel extends StatelessWidget {
           label: l10n.shiftOpenedAtLabel,
           value: formatDateTime(shift.openedAt),
         ),
-        LedgerRow(label: l10n.shiftCashierLabel, value: holder),
+        LedgerRow.text(label: l10n.shiftCashierLabel, value: holder),
       ],
     );
   }

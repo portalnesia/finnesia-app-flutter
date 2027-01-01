@@ -27,6 +27,11 @@
     <!-- Not required: a tablet with no BLE can still ring up sales; it just cannot print. -->
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
 
+    <!-- USB host, for a receipt printer on a cable. Not required: a tablet without it still prints
+         over Bluetooth or the network. There is no USB_DEVICE_ATTACHED filter on purpose: with
+         one, Android opens the app by itself whenever the printer is plugged in. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
+
     <!-- Camera, for reading the pairing QR on the Pairing screen (`mobile_scanner`). It is asked
          for at the moment the cashier taps Pindai QR, never at launch, and refusing it only
          leaves typing the code. The plugin's own manifest declares the same permission and a

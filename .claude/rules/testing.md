@@ -213,7 +213,7 @@ Tiga tingkat. Yang dijalankan tergantung seberapa jauh pekerjaannya:
 | Tingkat | Kapan | Yang dijalankan | Biaya terukur |
 | ------- | ----- | --------------- | ------------- |
 | **Per microstep** | setiap habis mengubah kode | `dart analyze` + **berkas test yang disentuh saja** | detik |
-| **Per fase selesai** | satu fase/tabel di `progress.md` habis | direktori test yang relevan (mis. `flutter test test/branding/`) | < 1 menit |
+| **Per fase selesai** | satu fase/tabel di `progress.md` habis | direktori test yang relevan (mis. `./dev test apps/pos/test/branding/`) | < 1 menit |
 | **Sekali di akhir** | seluruh task selesai, sebelum melapor | urutan penuh di §7.1 | menit |
 
 ### 7.1 Urutan penuh — SEKALI, di akhir task
@@ -221,9 +221,8 @@ Tiga tingkat. Yang dijalankan tergantung seberapa jauh pekerjaannya:
 1. `dart pub get` (root workspace) — resolusi sukses
 2. `dart format .` — terformat
 3. `dart analyze` — **0 issue**
-4. `dart test` di `packages/pn_types` dan `packages/pn_pos`
-5. `flutter test` di `apps/pos`
-6. `dart run tools/rule_lint/bin/rule_lint.dart` — aturan tidak terduplikasi
+4. `./dev test` — semua package, masing-masing dari foldernya sendiri (§7.4)
+5. `dart run tools/rule_lint/bin/rule_lint.dart` — aturan tidak terduplikasi
 
 **Jangan lompat urutan** di tingkat ini. Kalau langkah 3 gagal, perbaiki dulu.
 
@@ -256,6 +255,26 @@ Pelonggaran di atas **tidak** menyentuh tiga hal ini:
 **Jangan hanya mengandalkan `build`.** Build yang lolos tidak membuktikan analyzer bersih,
 test lulus, atau aturan tidak terduplikasi.
 
+### 7.4 Lokasi menjalankan test — WAJIB `./dev test`
+
+Test membaca fixture dan berkas native **relatif terhadap folder package-nya**
+(`test/fixtures/...`, `android/app/...`). `dart test` / `flutter test` dari root repo gagal dengan
+`Cannot open file, path = 'test/fixtures/...'`, lalu seluruh run harus diulang.
+
+```bash
+./dev test                                              # semua package
+./dev test pn_pos                                       # satu package
+./dev test packages/pn_pos/test/pos_tender_test.dart    # satu berkas
+./dev test apps/pos/test/branding/ apps/pos/test/till/  # beberapa berkas atau folder
+./dev test pos --concurrency=3                          # flag ditaruh paling akhir
+```
+
+- Path ditulis **dari root repo**; perintahnya boleh dijalankan dari folder mana pun di repo ini
+  (dari subfolder, panggil `dev` di root dengan path-nya). Di PowerShell: `.\dev test ...`.
+- **Dilarang** `dart test` atau `flutter test` langsung dari root.
+- Muncul `Cannot open file` / `Failed to load` → **salah folder, bukan kode rusak.** Ulangi berkas
+  yang gagal saja lewat `./dev test <path>`, bukan seluruh suite.
+
 ---
 
 ## 8. Known Limitations — Tetap Mock, Jangan Perangkat
@@ -287,7 +306,7 @@ idempotensi antrian, urutan replay, transport seam, parsing respons, perhitungan
 - [ ] Antrian offline punya test in-memory yang membuktikan idempotensi?
 - [ ] Collection flow punya bulk/call-count test?
 - [ ] `dart analyze` **0 issue**?
-- [ ] `dart test` dan `flutter test` PASS (bukan cuma satu test)?
+- [ ] `./dev test` PASS untuk semua package (bukan cuma satu test)?
 - [ ] `rule_lint` PASS?
 - [ ] Tidak ada test yang di-skip tanpa alasan tertulis?
 

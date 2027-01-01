@@ -609,6 +609,33 @@ void main() {
         },
       );
 
+      testWidgets('names the company where the shop chose to', (tester) async {
+        final http = RoutedHttp();
+        catalog(http);
+        final rig = Rig({
+          ...storedSession(signedIn.copyWith(companyName: 'PT Melati Jaya')),
+          printerKey: jsonEncode({'address': 'AA:BB', 'name': 'Kasir'}),
+        });
+        await saveOutletName(rig.store, 'out_1', 'Outlet Kuta');
+        await pumpTill(
+          tester,
+          http,
+          rig: rig,
+          preferences: const POSPreferences(
+            requireShift: false,
+            receiptNameMode: POSReceiptNameMode.both,
+          ),
+        );
+        await tapProduct(tester, 'Kopi');
+
+        await printBill(tester);
+
+        expect(
+          utf8.decode(rig.printer.written.single),
+          contains('PT Melati Jaya\nOutlet Kuta\n'),
+        );
+      });
+
       testWidgets('prints without an outlet name it has never read', (
         tester,
       ) async {
@@ -663,6 +690,130 @@ void main() {
         }
       });
 
+      // `plan/struk-kustom/KONTRAK.md`: a till that is offline from the moment it opens prints the
+      // company's own slips, naming who each line is booked to, and the queued sale keeps the names.
+      testWidgets(
+        "the kept layout is on a held basket's bill, on the till's own "
+        'and in the queued sale',
+        (tester) async {
+          final store = FakeTillCacheStore();
+          final keptAt = DateTime(2027);
+          await store.write(
+            'comp_1',
+            'out_1',
+            TillCache(
+              preferences: TillCachePart(
+                value: const POSPreferences(
+                  requireShift: false,
+                  receiptLayouts: [
+                    POSReceiptLayout(
+                      outletIds: ['out_1'],
+                      hidden: [POSReceiptPart.cashier],
+                      rows: [
+                        POSReceiptRow(
+                          slot: POSReceiptSlot.item,
+                          text: 'Terapis: {sales}',
+                        ),
+                        POSReceiptRow(
+                          slot: POSReceiptSlot.bottom,
+                          text: '{customer}: {note}',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                savedAt: keptAt,
+              ),
+              salesCommission: TillCachePart(value: true, savedAt: keptAt),
+            ),
+          );
+          final rig = printerRig()..tillCacheStore = store;
+          await rig.holdStore.writeAll([
+            HeldOrder(
+              id: 'h1',
+              label: 'Meja 1',
+              outletId: 'out_1',
+              headerDiscount: 0,
+              salesId: 's_1',
+              salesName: 'Ani',
+              customerId: 'c_1',
+              customerName: 'Sri',
+              customerMemo: 'kado',
+              lines: [
+                CartLine(
+                  id: 'l1',
+                  product: model.Product.fromJson(kopi),
+                  qty: 1,
+                ),
+                CartLine(
+                  id: 'l2',
+                  product: model.Product.fromJson(jasa),
+                  qty: 1,
+                  salesId: 's_2',
+                  salesName: 'Dewi',
+                ),
+              ],
+              heldAt: '2026-09-21T01:00:00.000Z',
+            ),
+          ]);
+          final http = RoutedHttp()
+            ..fail(companyFeaturesPath)
+            ..fail(receiptLogoPath)
+            ..fail(contactsPath)
+            ..fail('/api/v1/master/contacts/c_1')
+            ..fail('/api/v1/pos/sales/checkout');
+          // Every slip asks again for the logo it has not got.
+          for (var slip = 0; slip < 3; slip++) {
+            http.fail(receiptLogoPath);
+          }
+          catalog(http);
+          await pumpTill(tester, http, rig: rig);
+
+          void expectCustomized() {
+            final text = utf8.decode(rig.printer.written.last);
+            expect(text, contains('  Terapis: Ani\n'));
+            expect(text, contains('  Terapis: Dewi\n'));
+            expect(text, contains('Sri: kado\n'));
+            expect(text, isNot(contains('Kasir: Budi')));
+          }
+
+          await tester.tap(find.byKey(const Key('held-button')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.billPrint));
+          await tester.pumpAndSettle();
+          expect(rig.printer.written, hasLength(1));
+          expectCustomized();
+
+          await tester.tap(find.text(l10n.heldResume));
+          await tester.pumpAndSettle();
+          await printBill(tester);
+          expect(rig.printer.written, hasLength(2));
+          expectCustomized();
+
+          await tester.tap(find.byKey(const Key('pay')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('confirm-payment')));
+          await tester.pumpAndSettle();
+          final queued = (await rig.pendingSaleStore.readAll()).single;
+          expect(queued.receipt.customerName, 'Sri');
+          expect(queued.receipt.items.map((i) => i.sales?.name), [
+            'Ani',
+            'Dewi',
+          ]);
+
+          await tester.tap(find.text(l10n.receiptPrint));
+          await tester.pumpAndSettle();
+          expectCustomized();
+          expect(
+            utf8.decode(rig.printer.written.last),
+            contains(
+              'SEMENTARA - Kode '
+              '${queued.clientRef.substring(queued.clientRef.length - 6)}\n',
+            ),
+          );
+        },
+      );
+
       testWidgets('without a printer it asks for one first, as the receipt '
           'does', (tester) async {
         final http = RoutedHttp();
@@ -677,6 +828,69 @@ void main() {
         expect(rig.printer.written, isEmpty);
       });
     });
+
+    testWidgets(
+      'the salespeople read when the till opened can be picked when it '
+      'opens again offline, and go with the sale',
+      (tester) async {
+        final store = FakeTillCacheStore();
+        final online = RoutedHttp()
+          ..fail(receiptLogoPath)
+          ..respond(
+            companyFeaturesPath,
+            ok([
+              {'feature_id': 'feat_sales_commission', 'is_active': true},
+            ]),
+          )
+          ..respond(
+            contactsPath,
+            ok([
+              {'id': 's_1', 'name': 'Ani', 'type': 'SALES'},
+            ]),
+          );
+        catalog(online);
+        await pumpTill(
+          tester,
+          online,
+          rig: Rig(storedSession(signedIn))..tillCacheStore = store,
+        );
+        // Nobody opened the picker.
+        expect(
+          (await store.read('comp_1', 'out_1')).salesPeople?.value.single.name,
+          'Ani',
+        );
+        await tester.pumpWidget(const SizedBox());
+
+        final offline = RoutedHttp()
+          ..fail(receiptLogoPath)
+          ..fail(companyFeaturesPath)
+          ..fail(contactsPath)
+          ..fail(contactsPath)
+          ..fail(contactsPath)
+          ..fail('/api/v1/pos/sales/checkout');
+        catalog(offline);
+        final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
+        await pumpTill(tester, offline, rig: rig);
+        await tapProduct(tester, 'Kopi');
+        await tester.tap(find.byKey(const Key('transaction-detail-row')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('sales-field')));
+        await tester.tap(find.byKey(const Key('sales-field')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('sales-s_1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.tillDetailDone));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('pay')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm-payment')));
+        await tester.pumpAndSettle();
+
+        final queued = (await rig.pendingSaleStore.readAll()).single;
+        expect(queued.payload.salesId, 's_1');
+        expect(queued.receipt.items.single.sales?.name, 'Ani');
+      },
+    );
 
     testWidgets('starts empty, and says how to fill it', (tester) async {
       final http = RoutedHttp();

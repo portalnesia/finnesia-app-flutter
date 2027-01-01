@@ -294,6 +294,44 @@ void main() {
       expect(find.text('Laporan terkirim ke printer'), findsOneWidget);
     });
 
+    testWidgets('goes to the USB printer when that is the one in use', (
+      tester,
+    ) async {
+      final (:rig, :http) = await pumpReport(tester);
+      await rememberPrinter(
+        const PrinterDevice(address: 'usb:0416:5011', name: 'EPPOS'),
+        rig.store,
+        mode: PrinterMode.usb,
+      );
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+
+      expect(rig.printer.connectedAddress, isNull, reason: 'let go at the end');
+      expect(rig.printer.operations, [
+        PrinterOp.connect,
+        PrinterOp.write,
+        PrinterOp.disconnect,
+      ]);
+      expect(paper(rig), contains('SH-0001'));
+    });
+
+    testWidgets('asks for the network printer when that is what is missing', (
+      tester,
+    ) async {
+      final (:rig, :http) = await pumpReport(tester);
+      await savePrinterMode(PrinterMode.lan, rig.store);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('lan-host')), '10.0.0.9');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sambungkan'));
+      await tester.pumpAndSettle();
+
+      expect(paper(rig), contains('SH-0001'));
+      expect(find.text('Laporan terkirim ke printer'), findsOneWidget);
+    });
+
     windowsTest('sends a PDF shift report to the selected Windows queue', (
       tester,
     ) async {

@@ -122,35 +122,24 @@ pw.Widget _lineWidget(
     return _blankLine(metrics);
   }
 
-  final (alignment, textAlignment, width) = switch (line.alignment) {
-    EscPosAlign.left => (
-      pw.Alignment.centerLeft,
-      pw.TextAlign.left,
-      metrics.contentWidth,
-    ),
-    EscPosAlign.center => (
-      pw.Alignment.center,
-      pw.TextAlign.center,
-      metrics.availableWidth,
-    ),
-    EscPosAlign.right => (
-      pw.Alignment.centerRight,
-      pw.TextAlign.right,
-      metrics.availableWidth,
-    ),
+  final textAlign = switch (line.alignment) {
+    EscPosAlign.left => pw.TextAlign.left,
+    EscPosAlign.center => pw.TextAlign.center,
+    EscPosAlign.right => pw.TextAlign.right,
   };
   final wrappedText = windowsPrintWrapLine(
     line.text,
     columns: columns,
   ).join('\n');
 
-  return pw.Align(
-    alignment: alignment,
+  // Every row in one block as wide as the columns, in the middle of the page: on paper wider than
+  // that, a centered title stands over the figures it belongs to.
+  return pw.Center(
     child: pw.SizedBox(
-      width: width,
+      width: metrics.contentWidth,
       child: pw.Text(
         wrappedText,
-        textAlign: textAlignment,
+        textAlign: textAlign,
         style: pw.TextStyle(
           font: line.bold ? fonts.bold : fonts.regular,
           fontSize: metrics.fontSize,

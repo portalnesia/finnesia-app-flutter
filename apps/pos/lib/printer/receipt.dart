@@ -16,6 +16,8 @@ import 'package:pn_pos/src/pos_escpos_format.dart'
         defaultTearFeedLines,
         formatBillEscPos,
         formatReceiptEscPos;
+import 'package:pn_pos/src/pos_receipt_layout.dart'
+    show ReceiptLayoutUse, ReceiptNameUse;
 import 'package:pn_pos/src/pos_receipt.dart'
     show ReceiptSerialLabels, invoiceItemsOf;
 import 'package:pn_pos/src/tax_presentation.dart' show taxPresentationItemOf;
@@ -37,7 +39,9 @@ const receiptBrandingText = 'Finnesia.com\nAplikasi Kasir Otomatis';
 /// bought. [outletName] and [footerText] are the shop's; the Finnesia branding always follows any
 /// configured footer. [methodNames] is the till's last loaded method list (code to name), for a
 /// payment the server sent without its name ([tenderMethodLabel]). [logo] is the receipt logo's
-/// printer command, pasted above the title; without one the bytes are the ones printed before.
+/// printer command, pasted above the title, and [layout] what the company adds and hides here;
+/// [name] is which of the company's and the outlet's names stand under the title. Without them the
+/// bytes are the ones printed before.
 Uint8List receiptBytes(
   POSSale sale, {
   required L10n l10n,
@@ -48,6 +52,8 @@ Uint8List receiptBytes(
   int tearFeedLines = defaultTearFeedLines,
   Map<String, String> methodNames = const {},
   Uint8List? logo,
+  ReceiptLayoutUse? layout,
+  ReceiptNameUse? name,
 }) => receiptBytesFor(
   receiptData(sale, outletName: outletName),
   l10n: l10n,
@@ -57,6 +63,8 @@ Uint8List receiptBytes(
   tearFeedLines: tearFeedLines,
   methodNames: methodNames,
   logo: logo,
+  layout: layout,
+  name: name,
 );
 
 /// The normalized receipt fields shared by the ESC/POS and Windows PDF renderers.
@@ -101,6 +109,8 @@ Uint8List receiptBytesFor(
   int tearFeedLines = defaultTearFeedLines,
   Map<String, String> methodNames = const {},
   Uint8List? logo,
+  ReceiptLayoutUse? layout,
+  ReceiptNameUse? name,
 }) => formatReceiptEscPos(
   sale,
   l10n.saleDetailUnknownProduct,
@@ -111,6 +121,8 @@ Uint8List receiptBytesFor(
   autoCutter,
   tearFeedLines,
   logo,
+  layout,
+  name,
 );
 
 /// The bill of a basket not paid yet, as the bytes for the printer (KONTRAK-POS-FLUTTER §12).
@@ -125,6 +137,8 @@ Uint8List billBytesFor(
   bool autoCutter = false,
   int tearFeedLines = defaultTearFeedLines,
   Uint8List? logo,
+  ReceiptLayoutUse? layout,
+  ReceiptNameUse? name,
 }) => formatBillEscPos(
   bill,
   l10n.saleDetailUnknownProduct,
@@ -139,6 +153,8 @@ Uint8List billBytesFor(
   autoCutter: autoCutter,
   tearFeedLines: tearFeedLines,
   logo: logo,
+  layout: layout,
+  name: name,
 );
 
 /// Translated labels shared by ESC/POS and PDF receipt renderers. [methodNames] names a method

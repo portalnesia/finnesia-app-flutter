@@ -264,7 +264,7 @@ class _NotificationInboxCard extends StatelessWidget {
   }
 }
 
-/// Who is signed in and which tablet this is.
+/// Which company this is, who is signed in, and which tablet.
 ///
 /// The cashier row is always drawn, never conditional on the name: a session whose profile
 /// carried no name used to leave the card with no cashier row at all, which reads as "nobody is
@@ -285,6 +285,7 @@ class _AccountCard extends StatelessWidget {
     final name = user?.name;
     final identity = (name != null && name.isNotEmpty) ? name : user?.email;
     final deviceName = session?.deviceName;
+    final companyName = session?.pairedCompanyName;
 
     return _Card(
       child: Column(
@@ -295,7 +296,11 @@ class _AccountCard extends StatelessWidget {
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 12),
-          LedgerRow(
+          if (companyName != null) ...[
+            LedgerRow.text(label: l10n.companyLabel, value: companyName),
+            const SizedBox(height: 8),
+          ],
+          LedgerRow.text(
             label: l10n.menuCashierLabel,
             value: (identity != null && identity.isNotEmpty)
                 ? identity
@@ -303,7 +308,7 @@ class _AccountCard extends StatelessWidget {
           ),
           if (deviceName != null && deviceName.isNotEmpty) ...[
             const SizedBox(height: 8),
-            LedgerRow(label: l10n.menuDeviceLabel, value: deviceName),
+            LedgerRow.text(label: l10n.menuDeviceLabel, value: deviceName),
           ],
         ],
       ),
@@ -360,7 +365,7 @@ class _DeviceCard extends StatelessWidget {
         children: [
           Text(l10n.menuSessionSection, style: theme.titleSmall),
           const SizedBox(height: 12),
-          LedgerRow(
+          LedgerRow.text(
             label: l10n.menuOutletLabel,
             value: outlet ?? l10n.commonLoading,
           ),

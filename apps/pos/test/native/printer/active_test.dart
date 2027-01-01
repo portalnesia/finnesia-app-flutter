@@ -9,12 +9,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pos/native/printer/active.dart';
-import 'package:pos/native/printer/printer_ble.dart';
+import 'package:pos/native/printer/printer_android.dart';
 
 void main() {
   group('active PrinterPort', () {
     test('is the real one until something replaces it', () {
-      expect(printer, isA<BlePrinter>());
+      expect(printer, isA<AndroidPrinter>());
     });
 
     // Tests swap it for the fake through this, not through a mock framework

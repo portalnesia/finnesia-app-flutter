@@ -23,6 +23,14 @@ void main() {
         PrinterFailure.bluetoothOff,
         PrinterFailure.permissionDenied,
         PrinterFailure.unsupported,
+        PrinterFailure.usbNotFound,
+        PrinterFailure.usbPermissionDenied,
+        PrinterFailure.usbBusy,
+        PrinterFailure.usbNotPrinter,
+        PrinterFailure.usbPrintFailed,
+        PrinterFailure.lanUnreachable,
+        PrinterFailure.lanRefused,
+        PrinterFailure.lanPrintFailed,
       ];
 
       expect({
@@ -32,11 +40,33 @@ void main() {
 
     // The way out has to use the name the switch carries, or it cannot be found.
     test('a print that broke off names the logo switch ($language)', () {
-      expect(
-        printFailureText(l10n, PrinterFailure.printFailed),
-        contains(l10n.printerPrintLogo),
-      );
+      for (final reason in [
+        PrinterFailure.printFailed,
+        PrinterFailure.usbPrintFailed,
+        PrinterFailure.lanPrintFailed,
+      ]) {
+        expect(
+          printFailureText(l10n, reason),
+          contains(l10n.printerPrintLogo),
+          reason: '$reason',
+        );
+      }
     });
+
+    // A USB or network printer has no battery and no Bluetooth to check.
+    test(
+      'a cable or network failure gives no Bluetooth advice ($language)',
+      () {
+        for (final reason in PrinterFailure.values) {
+          if (!reason.name.startsWith(RegExp('usb|lan'))) continue;
+          expect(
+            printFailureText(l10n, reason).toLowerCase(),
+            isNot(matches('bluetooth|baterai|battery')),
+            reason: '$reason',
+          );
+        }
+      },
+    );
 
     // Pairing words the same reasons for what was being tried there.
     test('the pairing fallback is left as it is ($language)', () {

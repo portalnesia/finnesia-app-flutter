@@ -328,6 +328,22 @@ void main() {
       expect(find.text('Tablet Kasir'), findsOneWidget);
     });
 
+    testWidgets('the company, whole even when its name is long', (
+      tester,
+    ) async {
+      const name = 'PT Sumber Rejeki Makmur Sentosa Abadi Nusantara';
+      await pumpMenu(
+        tester,
+        size: const Size(360, 740),
+        textScale: 1.3,
+        session: signedIn.copyWith(companyName: name),
+      );
+
+      expect(find.text('Perusahaan'), findsOneWidget);
+      expect(find.text(name), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the outlet name, not its id', (tester) async {
       await pumpMenu(tester);
 

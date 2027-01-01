@@ -1727,6 +1727,45 @@ void restoring() {
       expect(kept.customers?.value.map((c) => c.name), ['UMUM']);
     });
 
+    test('names who the server books the sale to', () async {
+      final store = FakeTillCacheStore();
+      final first = copied(store, defaultCustomerId: 'c1');
+      // Nothing read yet, nothing kept.
+      expect(first.controller.soldToName, isNull);
+      first.transport.respond(ok(contactJson('c1', 'UMUM')));
+      await first.controller.loadDefault();
+      expect(first.controller.soldToName, 'UMUM');
+
+      // Opened again: the copy names it while the read is out, and when the server cannot answer.
+      final again = copied(store, defaultCustomerId: 'c1');
+      again.transport.respond(
+        TransportResponse(status: 500, headers: _json, body: '{}'),
+      );
+      await again.controller.loadDefault();
+      await settle(10);
+      expect(again.controller.detail.customerName, isNull);
+      expect(again.controller.soldToName, 'UMUM');
+
+      again.controller.pickCustomer(TransactionDetail.empty);
+      expect(again.controller.soldToName, 'UMUM');
+      again.controller.pickCustomer(
+        const TransactionDetail(customerId: 'c5', customerName: 'Sari'),
+      );
+      expect(again.controller.soldToName, 'Sari');
+      // A customer of its own whose name is not known is not the default one.
+      again.controller.pickCustomer(const TransactionDetail(customerId: 'c6'));
+      expect(again.controller.soldToName, isNull);
+
+      // The copy of another default says nothing about this one.
+      final other = copied(store, defaultCustomerId: 'c2');
+      other.transport.respond(
+        TransportResponse(status: 500, headers: _json, body: '{}'),
+      );
+      await other.controller.loadDefault();
+      await settle(10);
+      expect(other.controller.soldToName, isNull);
+    });
+
     test('offline, the picker offers the copy, searched by name', () async {
       final store = FakeTillCacheStore();
       await store.write(

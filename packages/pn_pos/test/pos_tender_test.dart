@@ -323,4 +323,45 @@ void main() {
       );
     });
   });
+
+  group('settledTenders', () {
+    List<(String, num)> settled(num total, List<(String, num)> rows) => [
+          for (final t in settledTenders(
+            [for (final (m, a) in rows) POSTenderDTO(method: m, amount: a)],
+            total,
+          ))
+            (t.method, t.amount),
+        ];
+
+    test(
+        'takes the change off the cash rows in order, as the server books them',
+        () {
+      expect(settled(40000, [('CASH', 50000)]), [('CASH', 40000)]);
+      expect(
+        settled(100000, [('QRIS', 60000), ('CASH', 50000)]),
+        [('QRIS', 60000), ('CASH', 40000)],
+      );
+      expect(
+        settled(100000, [('CASH', 30000), ('CASH', 80000)]),
+        [('CASH', 20000), ('CASH', 80000)],
+      );
+    });
+
+    test('leaves out a cash row that is given back whole', () {
+      expect(
+        settled(60000, [('QRIS', 60000), ('CASH', 20000)]),
+        [('QRIS', 60000)],
+      );
+      expect(
+        settled(60000, [('CASH', 20000), ('CASH', 60000)]),
+        [('CASH', 60000)],
+      );
+    });
+
+    test('works in ten-thousandths and keeps the other fields', () {
+      expect(settled(33333.33335, [('CASH', 50000)]), [('CASH', 33333.3334)]);
+      const referred = POSTenderDTO(method: 'QRIS', amount: 5, reference: 'R');
+      expect(settledTenders([referred], 5), [referred]);
+    });
+  });
 }

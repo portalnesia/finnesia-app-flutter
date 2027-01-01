@@ -17,10 +17,10 @@ part 'printer_port.freezed.dart';
 /// One constant for the port and every implementation: two defaults would drift.
 const defaultPrinterScanDuration = Duration(seconds: 6);
 
-/// Thermal printer port (BLE/GATT).
-///
-/// The tablet prints over Bluetooth Low Energy, not SPP: the printers this shop uses expose a
-/// GATT service.
+/// What carries the bytes to the printer.
+enum PrinterLink { bluetooth, usb, lan }
+
+/// Thermal printer port: Bluetooth Low Energy (not SPP), a USB cable, or the network.
 ///
 /// It carries **bytes**, not documents. ESC/POS is built by the formatters in `pn_pos`, so the
 /// tablet and the web app put the same bytes on paper. Only the way those bytes travel
@@ -30,11 +30,14 @@ const defaultPrinterScanDuration = Duration(seconds: 6);
 ///
 /// Pure types — no plugin import may appear here (`.claude/rules/native-ports.md` §2.1).
 abstract interface class PrinterPort {
-  /// Devices advertising nearby, after a scan of [duration].
+  /// Printers that can be reached over [link]: for Bluetooth the ones advertising nearby, after a
+  /// scan of [duration]; for USB the ones plugged in. A network printer is not looked for: its
+  /// address is typed.
   ///
   /// An empty list is a real answer ("no printers nearby"), not a failure.
   Future<List<PrinterDevice>> scan({
     Duration duration = defaultPrinterScanDuration,
+    PrinterLink link = PrinterLink.bluetooth,
   });
 
   /// Opens the link to the printer at [address] and holds it until [disconnect].
@@ -54,8 +57,9 @@ abstract interface class PrinterPort {
 @freezed
 abstract class PrinterDevice with _$PrinterDevice {
   const factory PrinterDevice({
-    /// The printer's stable identity: its MAC address on Android. This is what gets saved, so
-    /// a reconnect after a restart does not depend on the printer still advertising a name.
+    /// The printer's stable identity, and the link it is on: a MAC address for Bluetooth on
+    /// Android, `usb:…` or `lan:…` for the others. This is what gets saved, so a reconnect after
+    /// a restart does not depend on the printer still advertising a name.
     required String address,
 
     /// What the Menu shows, so a cashier can tell which printer is configured without
@@ -86,6 +90,31 @@ enum PrinterFailure {
 
   /// The radio is off. Fixable: switch it on. Needs different advice from [permissionDenied].
   bluetoothOff,
+
+  /// The saved USB printer is not plugged in, or is switched off.
+  usbNotFound,
+
+  /// Android asked whether this app may use the USB printer, and the answer was no.
+  usbPermissionDenied,
+
+  /// The USB printer is there but would not open, usually because another app holds it.
+  usbBusy,
+
+  /// The USB device has nothing a receipt can be sent to.
+  usbNotPrinter,
+
+  /// The USB printer stopped taking the bytes partway: out of paper, or its cover open.
+  usbPrintFailed,
+
+  /// Nothing answered at the network address.
+  lanUnreachable,
+
+  /// Something answered at the network address and turned the connection away: a wrong port, a
+  /// device that is not a printer, or a printer busy with another one.
+  lanRefused,
+
+  /// The network printer stopped taking the bytes partway.
+  lanPrintFailed,
 }
 
 /// Printing could not happen. [reason] is what the UI translates.

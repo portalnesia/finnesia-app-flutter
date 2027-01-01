@@ -61,14 +61,13 @@ menit** → hentikan dan laporkan.
 satu baris adalah pemborosan.
 
 ```bash
-# Saat bekerja: file yang disentuh saja
-dart test packages/pn_pos/test/pos_tender_test.dart
-flutter test apps/pos/test/branding/branding_test.dart
+# Saat bekerja: file yang disentuh saja. Selalu ./dev test, path dari root repo (testing.md §7.4)
+./dev test packages/pn_pos/test/pos_tender_test.dart
+./dev test apps/pos/test/branding/branding_test.dart
 
 # Sekali, di akhir lane
 dart pub get && dart format . && dart analyze
-dart test          # packages/pn_types + packages/pn_pos
-flutter test       # apps/pos
+./dev test         # semua package
 dart run tools/rule_lint/bin/rule_lint.dart
 ```
 
@@ -109,8 +108,7 @@ dua task jadi satu baris. **Verifikasi dulu, baru tandai**; jangan menandai dari
 dart pub get
 dart format .
 dart analyze                                  # harus 0 issue
-dart test                                     # pn_types + pn_pos
-flutter test                                  # apps/pos
+./dev test                                    # semua package
 dart run tools/rule_lint/bin/rule_lint.dart   # harus exit 0
 ```
 

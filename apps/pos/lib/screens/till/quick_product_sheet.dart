@@ -13,6 +13,8 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
+import 'package:pos/screens/common/busy_guard.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/till/quick_create.dart';
 import 'package:pos/till/quick_product_controller.dart';
@@ -104,103 +106,110 @@ class _QuickProductSheetState extends State<QuickProductSheet> {
         builder: (context, _) {
           final saving = controller.isSaving;
           final problem = controller.problem;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PosSheetHeader(title: l10n.quickProductTitle),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    // In the sheet rather than a notice: the cashier has to read why the product
-                    // was refused (a product quota, say) before deciding what to tell the
-                    // customer. Not when every part of it is already under a field.
-                    if (problem != null && problem.showsMessage) ...[
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          problem.mayHaveSucceeded
-                              ? l10n.tillDetailCreateNoAnswer
-                              : (problem.message ??
-                                    l10n.tillDetailCreateNoAnswer),
-                          style: theme.bodyMedium!.copyWith(
-                            color: pn.errorText,
+          return BusyGuard(
+            busy: saving,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PosSheetHeader(title: l10n.quickProductTitle),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      // In the sheet rather than a notice: the cashier has to read why the product
+                      // was refused (a product quota, say) before deciding what to tell the
+                      // customer. Not when every part of it is already under a field.
+                      if (problem != null && problem.showsMessage) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            problem.mayHaveSucceeded
+                                ? l10n.tillDetailCreateNoAnswer
+                                : (problem.message ??
+                                      l10n.tillDetailCreateNoAnswer),
+                            style: theme.bodyMedium!.copyWith(
+                              color: pn.errorText,
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 12),
+                      ],
+                      TextField(
+                        key: const Key('quick-product-name'),
+                        enabled: !saving,
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: l10n.quickProductNameRequired,
+                          hintText: l10n.quickProductNamePh,
+                          errorText:
+                              controller.fieldErrors['name'] ??
+                              (controller.nameMissing
+                                  ? l10n.quickNameRequired
+                                  : null),
+                          errorMaxLines: 3,
+                        ),
+                        onChanged: controller.setName,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
+                      _UnitField(controller: controller),
+                      const SizedBox(height: 16),
+                      TextField(
+                        key: const Key('quick-product-barcode'),
+                        enabled: !saving,
+                        controller: _barcode,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          labelText: l10n.scanBarcodeLabel,
+                          errorText:
+                              controller.fieldErrors['barcode'] ??
+                              (controller.barcodeTooLong
+                                  ? l10n.scanBarcodeTooLong
+                                  : null),
+                          errorMaxLines: 3,
+                        ),
+                        onChanged: controller.setBarcode,
+                      ),
+                      const SizedBox(height: 24),
+                      AmountEntry(
+                        label: l10n.quickProductPrice,
+                        backspaceLabel: l10n.shiftKeypadBackspace,
+                        enabled: !saving,
+                        initial: controller.sellPrice,
+                        onChanged: controller.setSellPrice,
+                        errorText: controller.fieldErrors['sell_price'],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.quickProductHint,
+                        style: theme.bodySmall!.copyWith(color: pn.inkMuted),
+                      ),
                     ],
-                    TextField(
-                      key: const Key('quick-product-name'),
-                      controller: _name,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        labelText: l10n.quickProductNameRequired,
-                        hintText: l10n.quickProductNamePh,
-                        errorText:
-                            controller.fieldErrors['name'] ??
-                            (controller.nameMissing
-                                ? l10n.quickNameRequired
-                                : null),
-                        errorMaxLines: 3,
-                      ),
-                      onChanged: controller.setName,
-                    ),
-                    const SizedBox(height: 16),
-                    _UnitField(controller: controller),
-                    const SizedBox(height: 16),
-                    TextField(
-                      key: const Key('quick-product-barcode'),
-                      controller: _barcode,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      decoration: InputDecoration(
-                        labelText: l10n.scanBarcodeLabel,
-                        errorText:
-                            controller.fieldErrors['barcode'] ??
-                            (controller.barcodeTooLong
-                                ? l10n.scanBarcodeTooLong
-                                : null),
-                        errorMaxLines: 3,
-                      ),
-                      onChanged: controller.setBarcode,
-                    ),
-                    const SizedBox(height: 24),
-                    AmountEntry(
-                      label: l10n.quickProductPrice,
-                      backspaceLabel: l10n.shiftKeypadBackspace,
-                      enabled: !saving,
-                      initial: controller.sellPrice,
-                      onChanged: controller.setSellPrice,
-                      errorText: controller.fieldErrors['sell_price'],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.quickProductHint,
-                      style: theme.bodySmall!.copyWith(color: pn.inkMuted),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: pn.border)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: SizedBox(
-                    height: PnTouch.primary,
-                    child: FilledButton(
-                      key: const Key('quick-product-save'),
-                      onPressed: saving ? null : _save,
-                      child: Text(
-                        saving ? l10n.commonSaving : l10n.quickProductSave,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: pn.border)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: PnTouch.primary,
+                      ),
+                      child: FilledButton(
+                        key: const Key('quick-product-save'),
+                        onPressed: saving ? null : _save,
+                        child: ButtonText(
+                          saving ? l10n.commonSaving : l10n.quickProductSave,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),

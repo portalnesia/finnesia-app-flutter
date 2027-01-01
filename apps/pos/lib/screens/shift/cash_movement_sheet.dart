@@ -13,6 +13,8 @@ import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/common/amount_entry.dart';
+import 'package:pos/screens/common/busy_guard.dart';
+import 'package:pos/screens/common/large_text.dart';
 import 'package:pos/screens/shift/account_picker_dialog.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/shift/cash_movement_controller.dart';
@@ -81,117 +83,117 @@ class _CashMovementSheetState extends State<CashMovementSheet> {
     // field: without this the keyboard sits over the save button.
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PosSheetHeader(title: l10n.cashMovementTitle),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                ListenableBuilder(
-                  listenable: controller.settings,
-                  builder: (context, _) => switch (controller.settings.state) {
-                    Failed(:final error) => _SettingsFailed(
-                      error: error,
-                      onRetry: controller.settings.load,
-                    ),
-                    // Nothing while it loads or once it is read: this is a note under a form that
-                    // is already drawn, not a screen of its own.
-                    _ => const SizedBox.shrink(),
-                  },
-                ),
-                ListenableBuilder(
-                  listenable: controller,
-                  // No border: the buttons are the field. The decorator is only there to put the
-                  // server's message under them the way a text field does.
-                  builder: (context, _) => InputDecorator(
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      errorText: controller.fieldErrors['type'],
-                    ),
-                    child: SegmentedButton<CashMovementType>(
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        minimumSize: WidgetStatePropertyAll(
-                          Size(0, PnTouch.min),
-                        ),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, child) =>
+            BusyGuard(busy: controller.isSubmitting, child: child!),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PosSheetHeader(title: l10n.cashMovementTitle),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  ListenableBuilder(
+                    listenable: controller.settings,
+                    builder: (context, _) =>
+                        switch (controller.settings.state) {
+                          Failed(:final error) => _SettingsFailed(
+                            error: error,
+                            onRetry: controller.settings.load,
+                          ),
+                          // Nothing while it loads or once it is read: this is a note under a form that
+                          // is already drawn, not a screen of its own.
+                          _ => const SizedBox.shrink(),
+                        },
+                  ),
+                  ListenableBuilder(
+                    listenable: controller,
+                    // No border: the buttons are the field. The decorator is only there to put the
+                    // server's message under them the way a text field does.
+                    builder: (context, _) => InputDecorator(
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        errorText: controller.fieldErrors['type'],
                       ),
-                      segments: [
-                        ButtonSegment(
-                          value: CashMovementType.cashIn,
-                          label: Text(l10n.shiftDetailCashIn),
+                      child: ChoiceButtons<CashMovementType>(
+                        style: const ButtonStyle(
+                          minimumSize: WidgetStatePropertyAll(
+                            Size(0, PnTouch.min),
+                          ),
                         ),
-                        ButtonSegment(
-                          value: CashMovementType.cashOut,
-                          label: Text(l10n.shiftDetailCashOut),
-                        ),
-                        ButtonSegment(
-                          value: CashMovementType.drop,
-                          label: Text(l10n.shiftDetailCashDrop),
-                        ),
-                      ],
-                      selected: {controller.type},
-                      onSelectionChanged: (next) =>
-                          controller.setType(next.single),
+                        choices: {
+                          CashMovementType.cashIn: l10n.shiftDetailCashIn,
+                          CashMovementType.cashOut: l10n.shiftDetailCashOut,
+                          CashMovementType.drop: l10n.shiftDetailCashDrop,
+                        },
+                        selected: {controller.type},
+                        onSelectionChanged: (next) =>
+                            controller.setType(next.single),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                ListenableBuilder(
-                  listenable: controller,
-                  builder: (context, _) => AmountEntry(
-                    label: l10n.cashMovementAmountRequired,
-                    backspaceLabel: l10n.shiftKeypadBackspace,
-                    onChanged: controller.setAmount,
-                    errorText:
-                        controller.fieldErrors['amount'] ??
-                        (controller.missing.contains(CashMovementField.amount)
-                            ? l10n.cashMovementAmountMissing
-                            : null),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ListenableBuilder(
-                  listenable: controller,
-                  builder: (context, _) => TextField(
-                    key: const Key('movement-reason'),
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: l10n.cashMovementReasonRequired,
-                      hintText: l10n.cashMovementReasonHint,
+                  const SizedBox(height: 24),
+                  ListenableBuilder(
+                    listenable: controller,
+                    builder: (context, _) => AmountEntry(
+                      label: l10n.cashMovementAmountRequired,
+                      backspaceLabel: l10n.shiftKeypadBackspace,
+                      enabled: !controller.isSubmitting,
+                      onChanged: controller.setAmount,
                       errorText:
-                          controller.fieldErrors['reason'] ??
-                          (controller.missing.contains(CashMovementField.reason)
-                              ? l10n.cashMovementReasonMissing
+                          controller.fieldErrors['amount'] ??
+                          (controller.missing.contains(CashMovementField.amount)
+                              ? l10n.cashMovementAmountMissing
                               : null),
-                      errorMaxLines: 3,
                     ),
-                    onChanged: controller.setReason,
                   ),
-                ),
-                const SizedBox(height: 16),
-                ListenableBuilder(
-                  listenable: controller,
-                  builder: (context, _) =>
-                      _AccountField(controller: controller),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  ListenableBuilder(
+                    listenable: controller,
+                    builder: (context, _) => TextField(
+                      key: const Key('movement-reason'),
+                      enabled: !controller.isSubmitting,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: l10n.cashMovementReasonRequired,
+                        hintText: l10n.cashMovementReasonHint,
+                        errorText:
+                            controller.fieldErrors['reason'] ??
+                            (controller.missing.contains(
+                                  CashMovementField.reason,
+                                )
+                                ? l10n.cashMovementReasonMissing
+                                : null),
+                        errorMaxLines: 3,
+                      ),
+                      onChanged: controller.setReason,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ListenableBuilder(
+                    listenable: controller,
+                    builder: (context, _) =>
+                        _AccountField(controller: controller),
+                  ),
+                ],
+              ),
             ),
-          ),
-          ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => _SaveBar(
-              // Pressable with fields still empty: pressing is what makes each one say what it
-              // needs. Only the settings are waited for, since they decide whether the account is.
-              enabled: controller.isSettingsReady && !controller.isSubmitting,
-              isSaving: controller.isSubmitting,
-              problem: controller.problem,
-              onSave: _save,
+            ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) => _SaveBar(
+                // Pressable with fields still empty: pressing is what makes each one say what it
+                // needs. Only the settings are waited for, since they decide whether the account is.
+                enabled: controller.isSettingsReady && !controller.isSubmitting,
+                isSaving: controller.isSubmitting,
+                problem: controller.problem,
+                onSave: _save,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -26,6 +26,7 @@ import 'package:pos/screens/shift/shift_screen.dart';
 import 'package:pos/shift/shift_history_controller.dart';
 
 import '../../support/boot_rig.dart';
+import '../../support/real_text.dart';
 import '../../support/routed_http.dart';
 import 'shift_screen_test.dart'
     show
@@ -764,6 +765,7 @@ void main() {
       testWidgets('keeps every filter in reach at $size and $scale', (
         tester,
       ) async {
+        await loadRealFonts(tester);
         final http = RoutedHttp()
           ..respond(shiftsPath, page([row('b', status: 'OPEN'), row('a')]))
           ..respond(shiftsPath, page([]));

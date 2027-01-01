@@ -182,6 +182,7 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
+          isExpanded: true,
           initialValue: settings.columns,
           decoration: InputDecoration(labelText: l10n.printerLineColumns),
           items: [
@@ -278,6 +279,7 @@ class _PrinterFormatControlsState extends State<PrinterFormatControls> {
       ),
       const SizedBox(height: 8),
       DropdownButtonFormField<int>(
+        isExpanded: true,
         initialValue: settings.tearFeedLines,
         decoration: InputDecoration(labelText: l10n.printerTearFeed),
         items: [

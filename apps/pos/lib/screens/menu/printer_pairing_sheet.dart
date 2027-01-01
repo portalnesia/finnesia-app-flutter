@@ -11,25 +11,42 @@ import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pn_ui/src/widgets/top_notice.dart';
 import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
+import 'package:pos/native/printer/printer_usb.dart' show usbAddressLabel;
 import 'package:pos/printer/printer_failure_text.dart';
 import 'package:pos/printer/printer_pairing_controller.dart';
+import 'package:pos/printer/printer_service.dart';
+import 'package:pos/screens/menu/lan_printer_sheet.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 
-/// S15: find a printer, choose it, keep it.
+/// S15: find a printer, choose it, keep it. A network printer is typed in instead of found.
 ///
 /// Resolves to true when a printer was paired, so the card that opened it reads what is saved
 /// again.
-Future<bool> showPrinterPairingSheet(BuildContext context) async {
+Future<bool> showPrinterPairingSheet(
+  BuildContext context, {
+  PrinterMode mode = PrinterMode.bluetooth,
+}) async {
   final paired = await showPosSheet<bool>(
     context,
     heightFactor: 0.8,
-    builder: (context) => const PrinterPairingSheet(),
+    builder: (context) => mode == PrinterMode.lan
+        ? const LanPrinterSheet()
+        : PrinterPairingSheet(mode: mode),
   );
   return paired ?? false;
 }
 
+/// A printer's name on screen. Many USB printers do not give one.
+String printerDisplayName(L10n l10n, PrinterDevice device, PrinterMode mode) =>
+    mode == PrinterMode.usb && device.name.isEmpty
+    ? l10n.printerUsbUnnamed
+    : device.name;
+
 class PrinterPairingSheet extends StatefulWidget {
-  const PrinterPairingSheet({super.key});
+  const PrinterPairingSheet({super.key, this.mode = PrinterMode.bluetooth});
+
+  /// Bluetooth or USB.
+  final PrinterMode mode;
 
   @override
   State<PrinterPairingSheet> createState() => _PrinterPairingSheetState();
@@ -38,15 +55,22 @@ class PrinterPairingSheet extends StatefulWidget {
 class _PrinterPairingSheetState extends State<PrinterPairingSheet> {
   PrinterPairingController? _controller;
 
+  bool get _usb => widget.mode == PrinterMode.usb;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_controller != null) return;
     final services = AppScope.of(context);
-    _controller ??= PrinterPairingController(
+    final controller = PrinterPairingController(
       printer: services.printer,
       store: services.store,
       analytics: services.analytics,
+      mode: widget.mode,
     );
+    _controller = controller;
+    // Reading what is plugged in costs nothing, unlike a radio scan.
+    if (_usb) controller.scan();
   }
 
   @override
@@ -62,7 +86,9 @@ class _PrinterPairingSheetState extends State<PrinterPairingSheet> {
     if (state is! PairingDone || !mounted) return;
     showTopNotice(
       context,
-      message: L10n.of(context).printerPaired(state.device.name),
+      message: L10n.of(context).printerPaired(
+        printerDisplayName(L10n.of(context), state.device, widget.mode),
+      ),
     );
     Navigator.of(context).pop(true);
   }
@@ -74,20 +100,24 @@ class _PrinterPairingSheetState extends State<PrinterPairingSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PosSheetHeader(title: l10n.printerPairTitle),
+        PosSheetHeader(
+          title: _usb ? l10n.printerUsbTitle : l10n.printerPairTitle,
+        ),
         Expanded(
           child: ListenableBuilder(
             listenable: controller,
             builder: (context, _) => ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text(l10n.printerPairDesc),
+                Text(_usb ? l10n.printerUsbDesc : l10n.printerPairDesc),
                 const SizedBox(height: 16),
                 SizedBox(
                   height: PnTouch.primary,
                   child: FilledButton(
                     onPressed: controller.isBusy ? null : controller.scan,
-                    child: Text(l10n.printerScanButton),
+                    child: Text(
+                      _usb ? l10n.printerUsbRefresh : l10n.printerScanButton,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -101,17 +131,23 @@ class _PrinterPairingSheetState extends State<PrinterPairingSheet> {
   }
 
   List<Widget> _result(PairingState state, L10n l10n) => switch (state) {
-    PairingScanning() => [_Waiting(l10n.printerScanning)],
-    PairingConnecting() => [_Waiting(l10n.printerPairing)],
+    PairingScanning() => [PairingWait(l10n.printerScanning)],
+    PairingConnecting() => [PairingWait(l10n.printerPairing)],
     PairingFound(:final devices) when devices.isEmpty => [
-      Text(l10n.printerNoneFound),
+      Text(_usb ? l10n.printerUsbNoneFound : l10n.printerNoneFound),
     ],
     PairingFound(:final devices) => [
       for (final device in devices)
         ListTile(
           minVerticalPadding: 12,
-          title: Text(device.name.isEmpty ? l10n.printerUnnamed : device.name),
-          subtitle: Text(device.address),
+          title: Text(
+            device.name.isEmpty && !_usb
+                ? l10n.printerUnnamed
+                : printerDisplayName(l10n, device, widget.mode),
+          ),
+          subtitle: Text(
+            _usb ? usbAddressLabel(device.address) : device.address,
+          ),
           onTap: () => _pair(device),
         ),
     ],
@@ -133,8 +169,8 @@ class _PrinterPairingSheetState extends State<PrinterPairingSheet> {
 }
 
 /// Something is going on and nothing can be pressed until it ends: a spinner and the word for it.
-class _Waiting extends StatelessWidget {
-  const _Waiting(this.label);
+class PairingWait extends StatelessWidget {
+  const PairingWait(this.label, {super.key});
 
   final String label;
 

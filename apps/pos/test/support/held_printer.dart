@@ -21,9 +21,10 @@ class HeldPrinter extends FakePrinter {
   @override
   Future<List<PrinterDevice>> scan({
     Duration duration = defaultPrinterScanDuration,
+    PrinterLink link = PrinterLink.bluetooth,
   }) async {
     await scanning.future;
-    return super.scan(duration: duration);
+    return super.scan(duration: duration, link: link);
   }
 
   @override

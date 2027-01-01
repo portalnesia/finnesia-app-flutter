@@ -283,6 +283,23 @@ void main() {
       expect(find.byKey(const Key('sales-none')), findsOneWidget);
     });
 
+    testWidgets('offline with no list kept says why, not that nobody matches', (
+      tester,
+    ) async {
+      final transport = FakeApiTransport()..fail(TransportException('offline'));
+
+      await openPicker(tester, pickerFor(transport));
+
+      expect(
+        find.text(
+          'Daftar sales belum bisa dimuat karena sedang offline. Sambungkan ke internet, lalu coba lagi.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(idL10n.salesPersonEmpty), findsNothing);
+      expect(find.byKey(const Key('sales-none')), findsOneWidget);
+    });
+
     testWidgets('a failed read is not an empty list, and can be retried', (
       tester,
     ) async {

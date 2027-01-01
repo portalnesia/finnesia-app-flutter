@@ -113,7 +113,7 @@ dipakai produksi; port langsung dari sana. Detail: `.claude/rules/cross-repo.md`
 | Monorepo | **Dart pub workspaces** — `dart pub get` di root menyelesaikan semuanya |
 | Logika POS | `packages/pn_pos` — **tanpa Flutter**, diuji dengan `dart test` |
 | Storage lokal | SQLite (`sqflite`) untuk antrian offline |
-| Printer | `universal_ble` (BLE/GATT), ESC/POS dari formatter yang di-port |
+| Printer | `universal_ble` (BLE/GATT); di Android juga USB dan LAN. ESC/POS dari formatter yang di-port |
 | HTTP | bearer token ke host tenant |
 | Test | **TDD unit test** (`dart test` / `flutter test`). Dependency eksternal di-mock lewat port |
 
@@ -207,7 +207,8 @@ Store baru **tidak** membuka database sendiri: ia menambah tabel dan migrasi di 
 
 ## 6. Printer
 
-- **BLE/GATT**, bukan SPP.
+- **Bluetooth = BLE/GATT**, bukan SPP. Android juga bisa kabel USB dan LAN (TCP); rinciannya di
+  `docs/windows-printer-output.md`.
 - **Byte ESC/POS berasal dari formatter yang di-port** — jangan diimplementasi ulang.
 - Paketnya (`universal_ble`) menyediakan scan, connect, write, dan `requestMtu`. **Chunking dan
   cap 180 ditulis sendiri** — paketnya tidak menyediakannya, dan cap 180 berasal dari sumber

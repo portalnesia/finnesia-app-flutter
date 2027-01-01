@@ -38,6 +38,6 @@ sudah tidak sinkron. `tools/rule_lint` memeriksanya otomatis.
 Verifikasi sebelum menyatakan selesai:
 
 ```bash
-dart pub get && dart analyze && dart test && flutter test
+dart pub get && dart analyze && ./dev test
 dart run tools/rule_lint/bin/rule_lint.dart
 ```

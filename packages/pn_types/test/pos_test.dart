@@ -488,6 +488,181 @@ void main() {
     });
   });
 
+  group('receipt layouts', () {
+    List<POSReceiptLayout> read(Object? layouts) => POSPreferences.fromJson(
+      jsonDecode(
+            jsonEncode({'require_shift': true, 'receipt_layouts': layouts}),
+          )
+          as Map<String, dynamic>,
+    ).receiptLayouts;
+
+    const row = {
+      'slot': 'item',
+      'text': 'Terapis: {sales}',
+      'align': 'left',
+      'bold': false,
+    };
+    const salon = {
+      'id': 'L1',
+      'name': 'Salon',
+      'branch_ids': ['b1'],
+      'outlet_ids': ['o1', 'o2'],
+      'hidden': ['cashier', 'item_note'],
+      'rows': [row],
+    };
+
+    test('reads a layout as the server sends it, and writes it back', () {
+      final layout = read([salon]).single;
+      expect(layout.name, 'Salon');
+      expect(layout.branchIds, ['b1']);
+      expect(layout.outletIds, ['o1', 'o2']);
+      expect(layout.hidden, [POSReceiptPart.cashier, POSReceiptPart.itemNote]);
+      expect(layout.rows.single.slot, POSReceiptSlot.item);
+      expect(layout.rows.single.text, 'Terapis: {sales}');
+      expect(jsonDecode(jsonEncode(layout)), salon);
+    });
+
+    test('the names under the title: what the server sends, and the outlet or '
+        'the general choice for anything else', () {
+      const modes = {
+        'OUTLET': POSReceiptNameMode.outlet,
+        'COMPANY': POSReceiptNameMode.company,
+        'BOTH': POSReceiptNameMode.both,
+        'BRANCH': POSReceiptNameMode.outlet,
+        3: POSReceiptNameMode.outlet,
+        '': null,
+        null: null,
+      };
+      for (final MapEntry(key: sent, value: read) in modes.entries) {
+        final settings = POSPreferences.fromJson({
+          'require_shift': true,
+          'receipt_name_mode': sent,
+          'receipt_layouts': [
+            {...salon, 'name_mode': sent},
+          ],
+        });
+        expect(
+          settings.receiptNameMode,
+          read ?? POSReceiptNameMode.outlet,
+          reason: '$sent',
+        );
+        expect(settings.receiptLayouts.single.nameMode, read, reason: '$sent');
+        // As the tablet keeps it.
+        expect(
+          POSPreferences.fromJson(
+            jsonDecode(jsonEncode(settings)) as Map<String, dynamic>,
+          ),
+          settings,
+        );
+      }
+      final older = POSPreferences.fromJson(const {
+        'require_shift': true,
+        'receipt_layouts': [salon],
+      });
+      expect(older.receiptNameMode, POSReceiptNameMode.outlet);
+      expect(older.receiptLayouts.single.nameMode, isNull);
+    });
+
+    test('absent, null, empty and unreadable lists read as the standard '
+        'receipt', () {
+      expect(
+        POSPreferences.fromJson(const {'require_shift': true}).receiptLayouts,
+        isEmpty,
+      );
+      for (final value in [
+        null,
+        const <Object>[],
+        'x',
+        3,
+        const {'a': 1},
+      ]) {
+        expect(read(value), isEmpty, reason: '$value');
+      }
+    });
+
+    test('null lists in a layout (a Go nil slice) read as empty', () {
+      final layout = read([
+        {
+          'id': 'L1',
+          'name': 'Semua',
+          'branch_ids': null,
+          'outlet_ids': null,
+          'hidden': null,
+          'rows': null,
+        },
+      ]).single;
+      expect(layout.branchIds, isEmpty);
+      expect(layout.outletIds, isEmpty);
+      expect(layout.hidden, isEmpty);
+      expect(layout.rows, isEmpty);
+    });
+
+    test('a layout it cannot read is left out alone', () {
+      // Places that cannot be read must not turn into "every place".
+      final layouts = read([
+        {...salon, 'outlet_ids': 'o1'},
+        null,
+        7,
+        {...salon, 'id': 'L2'},
+      ]);
+      expect(layouts.map((l) => l.id), ['L2']);
+    });
+
+    test('a row or a hidden part it does not know is left out alone', () {
+      final layout = read([
+        {
+          ...salon,
+          'hidden': ['total', 'table', 4],
+          'rows': [
+            {...row, 'slot': 'qr'},
+            {'slot': 'top'},
+            null,
+            {'slot': 'bottom', 'text': 'Sampai jumpa', 'align': 'justify'},
+          ],
+        },
+      ]).single;
+      expect(layout.hidden, [POSReceiptPart.table]);
+      expect(layout.rows.single.text, 'Sampai jumpa');
+      expect(layout.rows.single.align, POSReceiptAlign.left);
+      expect(layout.rows.single.bold, isFalse);
+    });
+  });
+
+  group('who and what a receipt layout names', () {
+    test('a sale carries its salespeople, customer, channel and branch', () {
+      final sale = POSSale.fromJson(
+        jsonDecode('''
+{"id":"s","number":"N","shift_id":"","outlet_id":"o","cashier_id":"u","branch_id":"b1",
+ "transaction_date":"2027-01-01","subtotal":1,"discount_amount":0,"tax_amount":0,
+ "grand_total":1,"tendered_amount":1,"change_amount":0,"created_at":"2027-01-01T00:00:00Z",
+ "sales_channel":{"id":"c1","name":"GoFood"},
+ "invoice":{"sales":{"id":"x","name":"Ani"},"customer":{"id":"k","name":"Ibu Sri"},
+  "items":[{"id":"i","quantity":1,"price":1,"line_subtotal":1,"line_total":1,
+   "sales":{"id":"y","name":"Budi"},"product":{"id":"p","name":"Potong","sku":"PTG"}}]}}''')
+            as Map<String, dynamic>,
+      );
+      expect(sale.branchId, 'b1');
+      expect(sale.salesChannel?.name, 'GoFood');
+      expect(sale.invoice?.sales?.name, 'Ani');
+      expect(sale.invoice?.customer?.name, 'Ibu Sri');
+      expect(sale.invoice?.items.single.sales?.name, 'Budi');
+      expect(sale.invoice?.items.single.product?.sku, 'PTG');
+    });
+
+    test('a line without them writes none of the keys', () {
+      const line = SalesInvoiceItem(
+        id: 'i',
+        quantity: 1,
+        price: 1,
+        lineSubtotal: 1,
+        lineTotal: 1,
+        product: SalesInvoiceItemProduct(id: 'p', name: 'Potong'),
+      );
+      expect(line.toJson().containsKey('sales'), isFalse);
+      expect((line.toJson()['product'] as Map).containsKey('sku'), isFalse);
+    });
+  });
+
   group('POS tax wire fields', () {
     test('reads the company-wide tax settings', () {
       final p = POSPreferences.fromJson(

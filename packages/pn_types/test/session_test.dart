@@ -138,6 +138,43 @@ void main() {
     });
   });
 
+  group('PosSession.pairedCompanyName', () {
+    const other = UserCompany(
+      id: 'uc_9',
+      userId: 'usr_1',
+      companyId: 'comp_9',
+      role: 'cashier',
+      isActive: true,
+      company: CompanyRef(name: 'Toko Lain'),
+    );
+    const own = UserCompany(
+      id: 'uc_1',
+      userId: 'usr_1',
+      companyId: 'comp_1',
+      role: 'cashier',
+      isActive: true,
+      company: CompanyRef(name: ' Toko Budi '),
+    );
+
+    test('is the paired company, not the cashier\'s first one', () {
+      final session = paired.copyWith(companies: [other, own]);
+      expect(session.pairedCompanyName, 'Toko Budi');
+    });
+
+    test('falls back to the name kept from an earlier login', () {
+      expect(paired.pairedCompanyName, isNull);
+      final kept = paired.copyWith(companyName: 'Toko Budi');
+      expect(kept.pairedCompanyName, 'Toko Budi');
+      expect(kept.copyWith(companies: [other]).pairedCompanyName, 'Toko Budi');
+      expect(
+        PosSession.fromJson(
+          jsonDecode(jsonEncode(kept.toJson())) as Map<String, dynamic>,
+        ).pairedCompanyName,
+        'Toko Budi',
+      );
+    });
+  });
+
   group('PosBranding', () {
     // These four names come straight from `companies.branding_config` in the activation
     // response, so they keep the wire's snake_case in the persisted session too.

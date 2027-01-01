@@ -8,16 +8,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pn_pos/src/datetime.dart';
-import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/js_compat.dart';
 import 'package:pn_pos/src/permission_viewer.dart';
-import 'package:pn_pos/src/pos_escpos_format.dart'
-    show ReceiptEscPosLabels, receiptDiscountRowLabel;
 import 'package:pn_pos/src/pos_print_category.dart';
 import 'package:pn_pos/src/pos_receipt.dart';
 import 'package:pn_pos/src/pos_reprint.dart';
 import 'package:pn_pos/src/pos_serial_warning.dart';
-import 'package:pn_pos/src/pos_tender.dart';
 import 'package:pn_pos/src/tax_presentation.dart';
 import 'package:pn_types/src/api/endpoints/pos.dart';
 import 'package:pn_types/src/pos.dart';
@@ -28,12 +24,10 @@ import 'package:pos/app/app_scope.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/screens/till/activity_picker_sheet.dart';
 import 'package:pos/printer/print_receipt.dart';
-import 'package:pos/printer/receipt.dart';
-import 'package:pos/till/menu_options.dart' show menuChoiceText;
 import 'package:pos/screens/common/category_ticket_buttons.dart';
 import 'package:pos/screens/common/print_flow.dart';
+import 'package:pos/screens/common/sale_breakdown.dart';
 import 'package:pos/screens/common/serial_warnings.dart';
-import 'package:pos/screens/common/tender_label.dart';
 import 'package:pos/screens/till/pos_sheet.dart';
 import 'package:pos/state/granted_permissions.dart';
 import 'package:pos/state/loadable.dart';
@@ -175,6 +169,8 @@ class _SaleBody extends StatelessWidget {
         platform: defaultTargetPlatform,
         methodNames: services.tenderMethods.names,
         receiptLogo: services.receiptLogo,
+        receiptLayouts: services.receiptLayouts,
+        companyName: services.session.current?.pairedCompanyName,
       ),
     );
   }
@@ -193,8 +189,6 @@ class _SaleBody extends StatelessWidget {
       invoiceItems: items,
       fallbackName: l10n.saleDetailUnknownProduct,
     );
-    // The words the printed receipt uses, so the sheet and the paper name a discount the same.
-    final labels = receiptLabels(l10n);
     final bill = posReceiptBill(
       discountAmount: sale.discountAmount,
       promotionDiscountAmount: sale.invoice?.promotionDiscountAmount,
@@ -228,14 +222,9 @@ class _SaleBody extends StatelessWidget {
           _WarningCard(entry: warning),
         ],
         const SizedBox(height: 8),
-        if (cashier != null && cashier.isNotEmpty)
-          LedgerRow(label: l10n.saleDetailCashier, value: cashier),
-        if (table != null && table.isNotEmpty)
-          LedgerRow(label: l10n.posTableNumber, value: table),
-        if (queue != null && queue.isNotEmpty)
-          LedgerRow(label: l10n.posQueueNumber, value: queue),
+        ...saleWhoRows(l10n, cashier: cashier, table: table, queue: queue),
         if (sale.activityItem case final visit?)
-          LedgerRow(
+          LedgerRow.text(
             label: l10n.visit,
             value: [
               visit.typeName,
@@ -245,63 +234,31 @@ class _SaleBody extends StatelessWidget {
             ].nonNulls.where((part) => part.isNotEmpty).join(' · '),
           ),
         const SizedBox(height: 16),
-        if (lines.isEmpty)
-          Text(l10n.saleDetailNoItems, style: theme.bodyLarge)
-        else
-          for (final line in lines)
-            if (line.isAddon)
-              _addonRow(l10n, labels, line)
-            else
-              LedgerRow(
-                label: line.name,
-                detail: _lineDetail(l10n, labels, line),
-                value: formatCurrency(line.total),
-              ),
+        ...saleItemRows(l10n, lines),
         const SizedBox(height: 16),
-        LedgerRow(
-          label: l10n.tillSubtotal,
-          value: formatCurrency(sale.subtotal),
+        ...saleTotalRows(
+          l10n,
+          subtotal: sale.subtotal,
+          bill: bill,
+          discountPercent: sale.discountPercent,
+          tax: tax,
+          grandTotal: sale.grandTotal,
         ),
-        // Transaction promotions by name, above what is left of the discount: the cashier's own.
-        for (final promo in bill.promotions)
-          if (promo.amount > 0)
-            LedgerRow(
-              label: promo.name,
-              value: '-${formatCurrency(promo.amount)}',
-            ),
-        if (bill.manualDiscount > 0)
-          LedgerRow(
-            label: sale.discountPercent > 0
-                ? l10n.posDiscountPercent(
-                    formatDiscountPercent(sale.discountPercent),
-                  )
-                : l10n.tillDiscount,
-            value: '-${formatCurrency(bill.manualDiscount)}',
-          ),
-        // The receipt's rule: only the tax added to the prices is a tax row; the tax already
-        // inside a tax-inclusive price is reported as included, so it never reads as charged twice.
-        if (tax.addedTax > 0)
-          LedgerRow(
-            label: l10n.saleDetailTax,
-            value: formatCurrency(tax.addedTax),
-          ),
-        if (tax.hasIncludedTax)
-          LedgerRow(
-            label: l10n.receiptTaxIncludedNote,
-            value: formatCurrency(tax.includedTax),
-          ),
-        LedgerRow(
-          label: l10n.tillTotal,
-          value: formatCurrency(sale.grandTotal),
-          emphasized: true,
+        ...salePaymentRows(
+          context,
+          payments: [
+            for (final payment in sale.payments ?? const [])
+              (
+                method: payment.method,
+                name: payment.methodName,
+                reference: payment.reference,
+                amount: payment.amount,
+              ),
+          ],
+          tendered: sale.tenderedAmount,
+          change: sale.changeAmount,
         ),
-        ..._payments(context, l10n),
-        if (notes != null && notes.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(l10n.saleDetailNotes, style: theme.labelLarge),
-          const SizedBox(height: 4),
-          Text(notes, style: theme.bodyLarge),
-        ],
+        ...saleNoteRows(context, notes),
         const SizedBox(height: 24),
         // The receipt and the kitchen/bar tickets share one row, as on the web.
         CategoryTicketButtons(
@@ -338,92 +295,6 @@ class _SaleBody extends StatelessWidget {
       ],
     );
   }
-
-  /// What was paid with, and what came back.
-  ///
-  /// `tendered_amount` and `change_amount` total **every** method, not cash specifically, so
-  /// "received" is only shown for a sale paid with one method and that method cash: on a split
-  /// sale, or a transfer, it would read as if the customer had handed over cash they did not
-  /// (`pos-receipt.tsx`). The change is shown whenever cash was one of the methods, because only
-  /// the drawer gives change.
-  List<Widget> _payments(BuildContext context, L10n l10n) {
-    final payments = sale.payments;
-    if (payments == null || payments.isEmpty) return const [];
-
-    final hasCash = hasCashTender(payments.map((p) => p.method));
-    final isSingleCash = payments.length == 1 && hasCash;
-    final knownNames = AppScope.of(context).tenderMethods.names;
-    return [
-      const SizedBox(height: 16),
-      Text(
-        l10n.saleDetailPayments,
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-      for (final payment in payments)
-        LedgerRow(
-          label: tenderMethodLabel(
-            l10n,
-            payment.method,
-            name: payment.methodName,
-            knownNames: knownNames,
-          ),
-          detail: payment.reference,
-          value: formatCurrency(payment.amount),
-        ),
-      if (isSingleCash)
-        LedgerRow(
-          label: l10n.saleDetailTendered,
-          value: formatCurrency(sale.tenderedAmount),
-        ),
-      if (hasCash)
-        LedgerRow(
-          label: l10n.posChangeDue,
-          value: formatCurrency(sale.changeAmount),
-        ),
-    ];
-  }
-}
-
-/// An add-on, set in under the menu above it. A free one has no amounts to tell, so its quantity
-/// goes before its name, as on the receipt.
-Widget _addonRow(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
-  final free = line.price == 0;
-  return Padding(
-    padding: const EdgeInsets.only(left: 16),
-    child: LedgerRow(
-      label: free
-          ? '+ ${formatCount(line.quantity)}x ${line.name}'
-          : '+ ${line.name}',
-      detail: free ? null : _lineDetail(l10n, labels, line),
-      value: free ? l10n.menuOptionsFree : formatCurrency(line.total),
-    ),
-  );
-}
-
-/// `quantity x price`, and the discount the customer got on the line when there is one: each
-/// promotion, the starting discount and the cashier's step on a line that carries them, or the
-/// single discount (in words when it was tiered) on an old-style line. Never the formula (T29).
-String _lineDetail(L10n l10n, ReceiptEscPosLabels labels, ReceiptLine line) {
-  final base =
-      '${countWithUnit(line.quantity, line.unit)} x ${formatCurrency(line.price)}';
-  final note = line.note;
-  final rows = [
-    note == null ? base : '$base\n${l10n.posNote}: $note',
-    for (final c in line.choices) '- ${menuChoiceText(c.name, c.quantity)}',
-    for (final row in line.discountRows ?? const <ReceiptDiscountRow>[])
-      if (row.amount > 0)
-        '${receiptDiscountRowLabel(row, labels)} -${formatCurrency(row.amount)}',
-    if (line.discount > 0) _oldStyleDiscount(l10n, line),
-  ];
-  return rows.join('\n');
-}
-
-String _oldStyleDiscount(L10n l10n, ReceiptLine line) {
-  final detail = line.discountDetail;
-  final label = detail == null
-      ? l10n.tillDiscount
-      : l10n.receiptDiscountDetail(detail);
-  return '$label -${formatCurrency(line.discount)}';
 }
 
 /// The numbers that were dropped when the sale was sent, and why: the same words as the queue

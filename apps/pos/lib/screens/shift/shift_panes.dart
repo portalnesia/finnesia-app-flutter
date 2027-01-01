@@ -80,9 +80,9 @@ class FiguresPane extends StatelessWidget {
             value: formatDateTime(closedAt),
           ),
         if (cashier != null && cashier.isNotEmpty)
-          LedgerRow(label: l10n.shiftCashierLabel, value: cashier),
+          LedgerRow.text(label: l10n.shiftCashierLabel, value: cashier),
         if (outlet != null && outlet.isNotEmpty)
-          LedgerRow(label: l10n.menuOutletLabel, value: outlet),
+          LedgerRow.text(label: l10n.menuOutletLabel, value: outlet),
         _Heading(l10n.shiftDetailFiguresTitle),
         LedgerRow(
           label: l10n.shiftDetailTransactions,

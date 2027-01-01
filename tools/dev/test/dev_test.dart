@@ -474,8 +474,58 @@ void main() {
       ]);
     });
 
+    test('takes files and folders from the repo root, each in its own package',
+        () {
+      expect(
+        planFor([
+          'test',
+          'packages/pn_pos/test/pos_tender_test.dart',
+          'apps/pos/test/branding/',
+          r'.\packages\pn_pos\test\pos_cart_test.dart',
+        ]),
+        [
+          isStep(
+            'dart',
+            ['test', 'test/pos_tender_test.dart', 'test/pos_cart_test.dart'],
+            'packages/pn_pos',
+          ),
+          isStep('flutter', ['test', 'test/branding/'], 'apps/pos'),
+        ],
+      );
+    });
+
+    test('a package named whole is not narrowed by a file of it', () {
+      expect(
+        planFor(['test', 'packages/pn_pos/test/a_test.dart', 'pn_pos']),
+        [
+          isStep('dart', ['test'], 'packages/pn_pos'),
+        ],
+      );
+    });
+
+    test('passes the flags on, from the first one', () {
+      expect(planFor(['test', 'pos', '--concurrency=3', '--name', 'refund']), [
+        isStep(
+          'flutter',
+          ['test', '--concurrency=3', '--name', 'refund'],
+          'apps/pos',
+        ),
+      ]);
+    });
+
     test('refuses a package it does not know', () {
       expect(() => planFor(['test', 'nope']), usageError('nope'));
+    });
+
+    test('refuses a path outside the packages, and says what it takes', () {
+      expect(
+        () => planFor(['test', 'test/pos_cart_test.dart']),
+        usageError('packages/pn_pos/test/'),
+      );
+      expect(
+        () => planFor(['test', 'packages/pn_posx/test/a_test.dart']),
+        usageError('packages/pn_posx'),
+      );
     });
 
     test('refuses to narrow to a package that has no tests', () {

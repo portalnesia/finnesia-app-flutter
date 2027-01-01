@@ -691,7 +691,7 @@ void main() {
       http.respond(movementsPath, ok(<Object?>[]));
       http.respond(salesPath, page([saleBody('a')]));
 
-      await pumpShift(tester, http);
+      await pumpShift(tester, http, size: const Size(1280, 1600));
 
       expect(find.text('Gagal'), findsOneWidget);
       expect(find.text('POS-a'), findsOneWidget);

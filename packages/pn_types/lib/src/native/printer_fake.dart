@@ -30,6 +30,9 @@ class FakePrinter implements PrinterPort {
   /// The duration of every scan received, in order.
   final scanDurations = <Duration>[];
 
+  /// The link of every scan received, in order.
+  final scanLinks = <PrinterLink>[];
+
   /// Every call received, in order — the ones that failed too.
   final operations = <PrinterOp>[];
 
@@ -58,9 +61,11 @@ class FakePrinter implements PrinterPort {
   @override
   Future<List<PrinterDevice>> scan({
     Duration duration = defaultPrinterScanDuration,
+    PrinterLink link = PrinterLink.bluetooth,
   }) async {
     operations.add(PrinterOp.scan);
     scanDurations.add(duration);
+    scanLinks.add(link);
     _failIfQueued(PrinterOp.scan);
     return List.unmodifiable(_devices);
   }

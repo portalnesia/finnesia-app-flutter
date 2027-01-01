@@ -281,6 +281,19 @@ void main() {
       expect(find.byType(FinnesiaLogo), findsOneWidget);
     });
 
+    testWidgets('says which company this is, once a login has told it', (
+      tester,
+    ) async {
+      final rig = Rig(
+        storedSession(signedOut().copyWith(companyName: 'PT Sumber Rejeki')),
+      );
+
+      await pumpScreen(tester, rig);
+
+      expect(find.text('Perusahaan'), findsOneWidget);
+      expect(find.text('PT Sumber Rejeki'), findsOneWidget);
+    });
+
     testWidgets('says which tablet this is', (tester) async {
       final rig = Rig(
         storedSession(signedOut().copyWith(deviceName: 'Kasir Depan')),
