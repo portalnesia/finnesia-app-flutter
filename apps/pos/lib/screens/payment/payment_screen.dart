@@ -257,6 +257,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _controller.setAmount(_editing, _digits.isEmpty ? 0 : num.parse(_digits));
   }
 
+  /// The row and what was typed for it, as they are now: a scanned barcode is no amount.
+  VoidCallback _snapshot() {
+    final row = _row;
+    final digits = _digits;
+    final refusal = _refusal;
+    final writeFailed = _writeFailed;
+    return () {
+      setState(() {
+        _digits = digits;
+        _refusal = refusal;
+        _writeFailed = writeFailed;
+      });
+      _controller.setAmount(row.id, row.amount);
+    };
+  }
+
   void _edit(String id) {
     setState(() {
       _editing = id;
@@ -443,6 +459,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               final pad = KeypadShortcuts(
                 onDigit: _onDigit,
                 onBackspace: _onBackspace,
+                snapshot: _snapshot,
                 onSubmit: _controller.canConfirm ? _confirm : null,
                 child: Padding(
                   padding: const EdgeInsets.all(12),

@@ -5,6 +5,8 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'dart:convert';
+
 import 'package:pn_pos/src/format.dart';
 import 'package:pn_pos/src/pos_bundle_serial.dart';
 import 'package:pn_pos/src/pos_cart.dart';
@@ -18,6 +20,7 @@ import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
+import 'mie_cart.dart';
 import 'pizza_cart.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-receipt.test.ts`.
@@ -69,6 +72,7 @@ InvoiceItem invoiceItem({
       initialDiscountSource: initialDiscountSource,
       initialDiscountLabel: initialDiscountLabel,
       serials: serials,
+      soldUnit: null,
     );
 
 /// The receipt rows of a sale without add-ons.
@@ -1106,6 +1110,116 @@ void main() {
       ]) {
         expect(json, isNot(contains(key)));
       }
+    });
+  });
+
+  // Port of `describe('a line in another unit')`.
+  group('a line in another unit', () {
+    const master = SalesInvoiceItemProduct(
+      id: 'mie',
+      name: 'Mie Goreng',
+      unitId: 'bks',
+    );
+    const item = SalesInvoiceItem(
+      id: 'i1',
+      quantity: 2,
+      price: 110000,
+      lineSubtotal: 220000,
+      lineTotal: 220000,
+      product: master,
+      unitId: 'dus',
+      unitFactor: 40,
+      unit: dus,
+    );
+    ReceiptLine posted(SalesInvoiceItem item) => posReceiptLines(
+          invoiceItems: invoiceItemsOf([item]),
+          fallbackName: 'Barang',
+        ).single;
+    List<num> amounts(SalesInvoiceItem item) => [
+          for (final row in posted(item).discountRows!) row.amount,
+        ];
+
+    test('names the unit of a posted line, and none for the own unit', () {
+      expect(posted(item).unit, 'Dus');
+      final own = item.copyWith(unitId: 'bks', unit: bungkus, unitFactor: 1);
+      expect(posted(own).unit, isNull);
+    });
+
+    test('finds the name among the units of the product when it came without',
+        () {
+      final bare = item.copyWith(unit: null);
+      final product = master.copyWith(units: const [
+        ProductOtherUnit(unitId: 'dus', quantity: 48, unit: dus),
+      ]);
+      expect(posted(bare.copyWith(product: product)).unit, 'Dus');
+      expect(posted(bare).unit, isNull);
+      expect(itemSoldUnit(bare), (name: null, factor: 40));
+    });
+
+    test('still names a carton that became the own unit of the product later',
+        () {
+      final now = item.copyWith(product: master.copyWith(unitId: 'dus'));
+      expect(posted(now).unit, 'Dus');
+    });
+
+    test('names another unit that holds one of the own', () {
+      final one = item.copyWith(unitFactor: 1);
+      expect(posted(one).unit, 'Dus');
+      // From a server or a queue that does not say what the own unit is.
+      expect(posted(one.copyWith(product: null)).unit, isNull);
+    });
+
+    test('a line queued before units has none, whatever it says', () {
+      final old = item.copyWith(unitId: null, unitFactor: null, unit: null);
+      expect(itemSoldUnit(old), isNull);
+      expect(itemSoldUnit(old.copyWith(product: null)), isNull);
+      expect(itemSoldUnit(old.copyWith(unitFactor: 0)), isNull);
+    });
+
+    test('names the unit of a cart line only when it is another one', () {
+      expect(cartLineUnitName(mieLine), isNull);
+      expect(cartLineUnitName(dusLine), 'Dus');
+      expect(cartLineUnitName(dusLine.copyWith(unitId: 'gone')), isNull);
+    });
+
+    test('takes a discount per unit off every piece in the carton', () {
+      final off = item.copyWith(
+        initialDiscountFormula: '@500',
+        initialDiscountSource: POSInitialDiscountSource.product,
+        discountFormula: '@500+@100',
+      );
+      expect(amounts(off), [40000, 8000]);
+      expect(
+          amounts(off.copyWith(unitId: 'bks', unitFactor: null)), [1000, 200]);
+    });
+
+    test('a cart line keeps the unit through the offline queue', () {
+      final line = dusLine.copyWith(
+        initialDiscount: const LineInitialDiscount(
+          formula: '@500',
+          source: POSInitialDiscountSource.product,
+          label: '',
+        ),
+        discountFormula: '@500',
+      );
+      final json = cartReceiptItem(line).toJson();
+      expect(json['unit_id'], 'dus');
+      expect(json['unit_factor'], 40);
+      expect((json['unit'] as Map)['name'], 'Dus');
+      expect((json['product'] as Map)['unit_id'], 'bks');
+      final back = SalesInvoiceItem.fromJson(
+        jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
+      );
+      expect(amounts(back), [40000]);
+      expect(back.lineTotal, 180000);
+    });
+
+    test('a line in the own unit is stored with none of the unit keys', () {
+      final json = cartReceiptItem(mieLine).toJson();
+      for (final key in ['unit_id', 'unit_factor', 'unit']) {
+        expect(json, isNot(contains(key)));
+      }
+      expect((json['product'] as Map).keys, isNot(contains('unit_id')));
     });
   });
 

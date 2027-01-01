@@ -17,6 +17,7 @@ import 'package:pn_pos/src/js_compat.dart';
 import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_promotion.dart';
+import 'package:pn_pos/src/pos_receipt.dart' show cartLineUnitName;
 import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/product.dart';
 
@@ -166,9 +167,11 @@ MenuSelection menuSelection(
 }
 
 /// What the panel shows: the menu's own price, the unit price of every option that sells a product
-/// (by group and option id), and what the picks come to.
+/// (by group and option id), and what the picks come to. [unit] is the name of the unit the menu is
+/// in, null for its own.
 typedef MenuPanelPrices = ({
   num menu,
+  String? unit,
   Map<(String, String), num> options,
   num total,
 });
@@ -183,6 +186,7 @@ MenuPanelPrices menuPanelPrices(
   List<MenuPick> picks,
   num qty, {
   PriceCartContext? pricing,
+  CartUnit? unit,
 }) {
   List<CartLine> priced(List<MenuPick> chosen) => _inCart(
     addMenuToCart(
@@ -190,6 +194,7 @@ MenuPanelPrices menuPanelPrices(
       product,
       menuSelection(groups, products, chosen),
       qty,
+      unit: unit,
     ),
     pricing,
   );
@@ -206,6 +211,7 @@ MenuPanelPrices menuPanelPrices(
   final chosen = priced(picks);
   return (
     menu: linePrice(chosen.first),
+    unit: cartLineUnitName(chosen.first),
     options: {
       for (final line in priced(everyOption))
         if (line.addon case final addon?)

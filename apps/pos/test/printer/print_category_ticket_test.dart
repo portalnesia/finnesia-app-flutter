@@ -74,6 +74,7 @@ final CategoryGroup group = (
       id: 'l1',
       name: 'Nasi Goreng',
       quantity: 2,
+      unit: null,
       categoryKey: 'c1',
       categoryName: 'Makanan',
       note: null,

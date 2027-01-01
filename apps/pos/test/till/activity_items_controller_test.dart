@@ -133,6 +133,32 @@ void main() {
     expect(r.transport.requests, hasLength(1));
   });
 
+  // Without the marker the server gives a charge in another unit back as pieces.
+  test(
+    'asks for the charges of a visit in the units they were written in',
+    () async {
+      final r = rig();
+      r.transport.respond(
+        _ok({
+          'item': {
+            'id': 'act_1',
+            'type_name': 'Servis',
+            'activity_date': '2026-12-23',
+          },
+          'lines': <Object>[],
+          'unavailable': <Object>[],
+        }),
+      );
+
+      await r.controller.readCharges('act_1');
+
+      expect(
+        r.transport.requests.single.path,
+        '/api/v1/pos/activity-items/act_1?outlet_id=out_1&units=1',
+      );
+    },
+  );
+
   test('reads the unpaid count of the device day, one row of it', () async {
     final r = rig();
     r.transport

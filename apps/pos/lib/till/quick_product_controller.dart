@@ -20,7 +20,10 @@ import 'package:pos/till/quick_create.dart';
 /// company PCS is read on its own in case it is not on this page.
 const _unitPageSize = 50;
 
-/// The product a cashier adds from the till: a name, a price and a unit, nothing else.
+/// The longest barcode the server keeps.
+const _maxBarcodeLength = 100;
+
+/// The product a cashier adds from the till: a name, a price, a unit and its barcode, nothing else.
 ///
 /// The behaviour of `pos-quick-add-product-dialog.tsx` (finnesia-monorepo). The full product form
 /// asks for type, accounts and stock rules, which a cashier serving a queue cannot answer; the
@@ -30,16 +33,31 @@ const _unitPageSize = 50;
 /// The unit always starts on PCS. When the company has no PCS yet, the choice says it will be
 /// created, and the request goes without a unit so the server creates it in the same save.
 class QuickProductController extends ChangeNotifier {
-  QuickProductController({required this.client, String initialName = ''})
-    : name = initialName.trim();
+  QuickProductController({
+    required this.client,
+    String initialName = '',
+    String initialBarcode = '',
+  }) : name = initialName.trim(),
+       barcode = initialBarcode.trim();
 
   final ApiClient client;
 
   /// The server field names the form shows a message under (`POSQuickProductDTO`).
-  static const fields = ['name', 'unit_id', 'sell_price'];
+  static const fields = ['name', 'unit_id', 'sell_price', 'barcode'];
 
   String name;
   int sellPrice = 0;
+
+  /// Of the unit picked. May be left empty.
+  String barcode;
+
+  /// Longer than the server keeps. Said as it is typed: cut short it would be another barcode.
+  bool get barcodeTooLong => barcode.trim().length > _maxBarcodeLength;
+
+  void setBarcode(String value) {
+    barcode = value;
+    _edited('barcode');
+  }
 
   void setName(String value) {
     name = value;
@@ -131,7 +149,8 @@ class QuickProductController extends ChangeNotifier {
   /// ([QuickCreateRunner]).
   Future<QuickCreateOutcome<Product>> submit() async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) {
+    final code = barcode.trim();
+    if (trimmed.isEmpty || barcodeTooLong) {
       showErrors = true;
       notifyListeners();
       return const QuickCreateInvalid();
@@ -143,7 +162,12 @@ class QuickProductController extends ChangeNotifier {
     final outcome = await _creating.run(
       () => PosApi.productsCreate(
         client,
-        POSQuickProductDTO(name: trimmed, sellPrice: sellPrice, unitId: unitId),
+        POSQuickProductDTO(
+          name: trimmed,
+          sellPrice: sellPrice,
+          unitId: unitId,
+          barcode: code.isEmpty ? null : code,
+        ),
       ),
       fields: fields,
     );

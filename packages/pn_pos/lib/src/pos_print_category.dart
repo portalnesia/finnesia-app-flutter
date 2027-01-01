@@ -31,6 +31,9 @@ typedef PrintableLine = ({
   String id,
   String name,
   num quantity,
+
+  /// The name of the unit sold, when it is not the product's own; null otherwise.
+  String? unit,
   String categoryKey,
   String categoryName,
 
@@ -156,12 +159,14 @@ PrintableLine _toPrintableLine({
   required Category? category,
   required String uncategorizedLabel,
   String? note,
+  String? unit,
 }) {
   final top = topLevelCategory(category);
   return (
     id: id,
     name: name,
     quantity: quantity,
+    unit: unit,
     // The sentinel key is the source's, and it is load-bearing: every uncategorized line
     // must land in ONE group, so the key has to be a constant rather than the label. Using
     // the label would merge two different labels into one group and split the same label
@@ -202,6 +207,7 @@ TicketLines receiptLinesWithCategory({
           category: item.category,
           uncategorizedLabel: uncategorizedLabel,
           note: item.note,
+          unit: item.soldUnit?.name,
         ),
         choices: items.choicesOf(item),
         menu: at[items.menuOf(item)?.id],
@@ -232,6 +238,7 @@ TicketLines cartLinesWithCategory(
           category: line.product.category,
           uncategorizedLabel: uncategorizedLabel,
           note: line.note,
+          unit: cartLineUnitName(line),
         ),
         choices: [
           for (final c in line.menuChoices ?? const <CartMenuChoice>[])

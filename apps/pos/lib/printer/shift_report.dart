@@ -12,7 +12,8 @@ import 'package:pn_pos/src/pos_escpos_format.dart'
         ShiftReportEscPosLabels,
         ShiftReportSummary,
         defaultTearFeedLines,
-        formatShiftReportEscPos;
+        formatShiftReportEscPos,
+        salesLineUnit;
 import 'package:pn_types/src/pos_shift.dart';
 import 'package:pos/l10n/app_localizations.dart';
 import 'package:pos/printer/receipt.dart' show receiptBrandingText;
@@ -44,6 +45,10 @@ ShiftReportSummary shiftReportData(ShiftSummaryResponse summary) => (
       (
         productName: product.productName,
         quantity: product.quantity,
+        unit: salesLineUnit(
+          unitName: product.unitName,
+          unitFactor: product.unitFactor,
+        ),
         unitPrice: product.unitPrice,
         total: product.total,
       ),

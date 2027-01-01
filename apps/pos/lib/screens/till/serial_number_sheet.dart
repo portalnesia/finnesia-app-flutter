@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pn_pos/src/datetime.dart';
 import 'package:pn_pos/src/pos_cart.dart';
+import 'package:pn_pos/src/pos_receipt.dart'
+    show cartLineUnitName, countWithUnit;
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/pos_serial_cart.dart';
 import 'package:pn_types/src/pos_serial.dart';
@@ -36,6 +38,9 @@ import 'package:pos/screens/till/pos_sheet.dart';
 /// the shift sells from, from the device's cache. [lookup] asks the server for a number the cache
 /// does not hold; null (offline), or a lookup that fails on the way, takes an unknown number marked
 /// unseen for the server to decide when the sale is sent.
+///
+/// [sold] is the line as the cart sells it. [line] counts the product's own unit, so only this one
+/// can say "2 Dus = 80 Bungkus"; null, or a line in the own unit, says nothing.
 Future<List<CartSerial>?> showSerialNumberDialog(
   BuildContext context, {
   required CartLine line,
@@ -45,9 +50,11 @@ Future<List<CartSerial>?> showSerialNumberDialog(
   Future<List<POSSerialNumber>> Function(String code)? lookup,
   String? title,
   String? today,
+  CartLine? sold,
 }) {
   Widget body(BuildContext _) => SerialNumberSheet(
     line: line,
+    sold: sold,
     lines: lines,
     taken: taken,
     numbers: numbers,
@@ -97,9 +104,13 @@ class SerialNumberSheet extends StatefulWidget {
     required this.today,
     this.lookup,
     this.title,
+    this.sold,
   });
 
   final CartLine line;
+
+  /// [line] as the cart sells it, to name its unit.
+  final CartLine? sold;
   final List<CartLine> lines;
   final List<TakenSerial> taken;
   final List<POSSerialNumber> numbers;
@@ -305,6 +316,19 @@ class _SerialNumberSheetState extends State<SerialNumberSheet> {
       Navigator.of(context)
           .pop(cartSerialsOf(_rows, widget.numbers, widget.line.product.id));
 
+  /// "2 Dus = 80 Bungkus", null for a line in the product's own unit.
+  String? _unitText(L10n l10n) {
+    final sold = widget.sold;
+    final unit = sold == null ? null : cartLineUnitName(sold);
+    final base = sold?.product.unit?.name ?? '';
+    return sold == null || unit == null || base.isEmpty
+        ? null
+        : l10n.unitCount(
+            countWithUnit(sold.qty, unit),
+            countWithUnit(lineBaseQty(sold), base),
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -312,6 +336,7 @@ class _SerialNumberSheetState extends State<SerialNumberSheet> {
     final pn = context.pn;
     final error = Theme.of(context).colorScheme.error;
     final emptyLot = _emptyLot;
+    final unitText = _unitText(l10n);
     final query = serialKey(_search.text);
     final listed = {for (final r in _rows) serialKey(r.number)};
     final options = [
@@ -332,6 +357,15 @@ class _SerialNumberSheetState extends State<SerialNumberSheet> {
           title:
               widget.title ?? l10n.serialDialogTitle(widget.line.product.name),
         ),
+        if (unitText != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              unitText,
+              key: const Key('serial-unit'),
+              style: theme.bodyMedium!.copyWith(color: pn.inkMuted),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Semantics(

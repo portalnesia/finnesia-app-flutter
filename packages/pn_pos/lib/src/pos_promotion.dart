@@ -205,8 +205,8 @@ bool _hasPricing(CartLine l) =>
     l.initialDiscountOverridden != null;
 
 /// Prices every line from the synced adjustments: its unit price and its starting discount. A
-/// starting discount the cashier changed or removed stays as they left it. The line's unit is
-/// the product's own on the till, so its quantity is what the tiers are compared with.
+/// starting discount the cashier changed or removed stays as they left it. The price is per unit of
+/// the line ([CartLine.unitId]).
 ///
 /// [pricing] is null while customer pricing is off; [customer] is null for a walk-in sale.
 /// [salesChannelId] is the cart's channel, already the outlet's default when none was picked;
@@ -234,6 +234,7 @@ List<CartLine> priceCart(
           line.qty,
           customer: customer,
           salesChannelId: salesChannelId,
+          unit: pricedUnit(line.product, line),
         ),
       ),
   ];
@@ -293,8 +294,9 @@ Map<String, List<POSPriceCandidate>> _groupByProduct(
   return out;
 }
 
-/// The price and starting discount of [quantity] units of [product], for the customer and
-/// channel given. The one place production code asks the resolver.
+/// The price and starting discount of a [quantity] of [product], for the customer and channel given.
+/// The quantity and the price are in [unit] (`pricedUnit`), the product's own when left out. The one
+/// place production code asks the resolver.
 PriceQuote quoteProduct(
   CartPricing pricing,
   PriceRowIndex index,
@@ -302,6 +304,7 @@ PriceQuote quoteProduct(
   num quantity, {
   PricingCustomer? customer,
   String salesChannelId = '',
+  PricedUnit unit = (unitId: '', factor: 1, sellPrice: null),
 }) =>
     resolvePrice(
       PriceQuoteInput(
@@ -315,6 +318,9 @@ PriceQuote quoteProduct(
         discountCategoryId: customer?.discountCategoryId ?? '',
         generalCategoryId: pricing.generalCategoryId,
         salesChannelId: salesChannelId,
+        unitId: unit.unitId,
+        unitFactor: unit.factor,
+        unitSellPrice: unit.sellPrice,
       ),
       index.priceRows[product.id] ?? const [],
       index.discountRows[product.id] ?? const [],
@@ -388,6 +394,13 @@ bool promotionScheduleApplies(POSPromotionRule r, PromotionContext ctx) =>
       salesChannelId: ctx.salesChannelId,
     );
 
+/// How many base units one unit of a line holds: its content in own units, times what the own unit
+/// holds of its base unit. Shared with the offers list, which counts what a promotion still needs.
+num lineBaseRatio(CartLine line) {
+  final own = line.product.unit?.conversionRatio ?? 1;
+  return pricedUnit(line.product, line).factor * (own > 0 ? own : 1);
+}
+
 CartLine _withoutPromotions(CartLine line) => line.copyWith(
       promotions: null,
       excludesHeaderDiscount: null,
@@ -431,7 +444,8 @@ CartPromotionResult applyCartPromotions(
               brandId: l.product.merekId ?? '',
               quantity: l.qty,
               price: linePrice(l),
-              baseRatio: l.product.unit?.conversionRatio ?? 1,
+              baseRatio: lineBaseRatio(l),
+              unitFactor: pricedUnit(l.product, l).factor,
               manualFormula:
                   stripped.contains(l.id) ? '' : lineManualFormula(l),
               taxRate: ctx.taxEnabled ? (l.product.tax?.rate ?? 0) : 0,
@@ -788,6 +802,9 @@ bool sendsDiscountParts(CartLine line) =>
 /// add-on is on ([salesCommission]); the others follow the bill's, which the server
 /// applies. With the add-on off the server would drop it, so the till does not send it,
 /// not even from a basket held while it was on. `''` counts as none (JavaScript falsy).
+///
+/// Only another unit names its content (`unit_factor`): the server refuses the sale when the unit
+/// holds another one now.
 POSCheckoutItemDTO posCheckoutItem(
   CartLine line, {
   required bool taxEnabled,
@@ -797,9 +814,11 @@ POSCheckoutItemDTO posCheckoutItem(
   final note = line.note;
   final hasSales =
       salesCommission && line.salesId != null && line.salesId!.isNotEmpty;
+  final unit = lineUnit(line);
   final head = POSCheckoutItemDTO(
     productId: line.product.id,
-    unitId: line.product.unitId,
+    unitId: unit.unitId,
+    unitFactor: unit.isOwn ? null : unit.factor,
     quantity: line.qty,
     price: linePrice(line),
     note: note == null || note.isEmpty ? null : note,

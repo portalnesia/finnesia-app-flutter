@@ -354,6 +354,101 @@ void main() {
       });
     });
 
+    group('other units and barcodes', () {
+      const row = '''
+        {"id":"p","name":"Mie Goreng","unit_id":"bks","sell_price":3000,
+         "is_sellable":true,"variant_sort":2,
+         "unit":{"id":"bks","company_id":"c","name":"Bungkus","symbol":"bks"},
+         "units":[
+           {"id":"pu1","company_id":"c","product_id":"p","unit_id":"dus","quantity":40,
+            "sell_price":110000,"sort":1,"unit":{"id":"dus","name":"Dus","symbol":"dus"}},
+           {"id":"pu2","unit_id":"rtg","quantity":10,"sell_price":null,"sort":0}],
+         "barcodes":[
+           {"id":"b1","product_id":"p","unit_id":"bks","barcode":"899","sort":0},
+           {"id":"b2","product_id":"p","unit_id":"dus","barcode":"DUS-1","sort":1}]}''';
+
+      test('reads them as the product list sends them', () {
+        final p = parse(row);
+
+        expect(p.unit?.name, 'Bungkus');
+        expect(p.unit?.symbol, 'bks');
+        expect(p.unit?.conversionRatio, 1);
+        expect(p.units!.map((u) => u.unitId), ['dus', 'rtg']);
+        expect(p.units!.first.quantity, 40);
+        expect(p.units!.first.sellPrice, 110000);
+        expect(p.units!.first.sort, 1);
+        expect(p.units!.first.unit?.name, 'Dus');
+        expect(p.units!.last.sellPrice, isNull);
+        expect(p.units!.last.unit, isNull);
+        expect(p.barcodes, const [
+          ProductBarcode(unitId: 'bks', barcode: '899'),
+          ProductBarcode(unitId: 'dus', barcode: 'DUS-1'),
+        ]);
+        expect(p.isSellable, isTrue);
+        expect(p.variantSort, 2);
+      });
+
+      test('go through a held basket or the offline copy unchanged', () {
+        final p = parse(row);
+
+        expect(
+          Product.fromJson(jsonDecode(jsonEncode(p)) as Map<String, dynamic>),
+          p,
+        );
+      });
+
+      // Baskets and copies written before units must read back as they were, and a product
+      // without them must be written with the keys it always had.
+      test('a product without them reads as none and writes no key', () {
+        final p = parse(
+          '{"id":"p","name":"n","unit_id":"u","unit":{"id":"u","conversion_ratio":12}}',
+        );
+
+        expect(p.units, isNull);
+        expect(p.barcodes, isNull);
+        expect(p.isSellable, isNull);
+        expect(p.variantSort, isNull);
+        final json = jsonDecode(jsonEncode(p)) as Map<String, dynamic>;
+        for (final key in ['units', 'barcodes', 'is_sellable']) {
+          expect(json.containsKey(key), isFalse, reason: key);
+        }
+        expect(json['unit'], {'id': 'u', 'conversion_ratio': 12});
+        expect(
+          parse(
+            '{"id":"p","name":"n","unit_id":"u","units":null,"barcodes":null}',
+          ),
+          parse('{"id":"p","name":"n","unit_id":"u"}'),
+        );
+      });
+    });
+
+    group('ProductCodeMatch', () {
+      ProductCodeMatch match(String json) =>
+          ProductCodeMatch.fromJson(jsonDecode(json) as Map<String, dynamic>);
+
+      test('reads the product and the unit a barcode stands for', () {
+        final m = match(
+          '{"product":{"id":"p","name":"Mie","unit_id":"bks","is_active":false},'
+          '"unit_id":"dus","unit_factor":40,"barcode":"DUS-1"}',
+        );
+
+        expect(m.product.id, 'p');
+        expect(m.product.isActive, isFalse);
+        expect(m.unitId, 'dus');
+        expect(m.unitFactor, 40);
+        expect(m.barcode, 'DUS-1');
+      });
+
+      test('has no barcode when the code is a SKU', () {
+        final m = match(
+          '{"product":{"id":"p","name":"Mie","unit_id":"bks"},'
+          '"unit_id":"bks","unit_factor":1,"barcode":null}',
+        );
+
+        expect(m.barcode, isNull);
+      });
+    });
+
     test('reads a product without those fields as no pricing data', () {
       final p = parse('{"id":"p1","name":"Kopi","unit_id":"u1"}');
       expect(p.categoryId, isNull);

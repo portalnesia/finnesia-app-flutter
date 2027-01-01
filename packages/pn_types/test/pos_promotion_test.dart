@@ -194,6 +194,24 @@ void main() {
       expect(posSalesChannelsQuery, {'sales_channels': '1'});
     });
 
+    test('asks for the rows of other units with a marker of its own', () {
+      expect(posUnitsQuery, {'units': '1'});
+    });
+
+    test('reads the unit a price row is for, and keeps it in the cache', () {
+      final box = POSPriceCandidate.fromJson(
+        decode('{"product_id":"mie","price":100000,"unit_id":"dus"}'),
+      );
+      expect(box.unitId, 'dus');
+      expect(POSPriceCandidate.fromJson(decode(jsonEncode(box.toJson()))), box);
+
+      final own = POSPriceCandidate.fromJson(
+        decode('{"product_id":"mie","price":2900,"unit_id":null}'),
+      );
+      expect(own.unitId, isNull);
+      expect(own.toJson().containsKey('unit_id'), isFalse);
+    });
+
     test('round-trips channels through toJson, so the cache keeps them', () {
       final r = POSPriceAdjustmentSyncResponse.fromJson(
         decode(

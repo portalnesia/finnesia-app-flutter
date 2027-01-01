@@ -3742,6 +3742,52 @@ void main() {
     );
   });
 
+  testWidgets('a screen reader can tap the rows that open a dialog', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final r = rig();
+    r.cart.setLines([
+      CartLine(
+        id: 'a',
+        product: product('a').copyWith(serialTracking: SerialTracking.unique),
+        qty: 2,
+      ),
+      CartLine(id: 'b', product: product('b'), qty: 1),
+    ]);
+    final opened = <String>[];
+    await tester.useSize(const Size(1000, 1400));
+    await tester.pumpWidget(
+      harness(
+        Scaffold(
+          body: CartPane(
+            cart: r.cart,
+            detail: r.detail,
+            onPay: () {},
+            serial: CartSerialSupport(onOpen: (id) => opened.add('serial $id')),
+            menuOptions: CartMenuOptions(
+              canEdit: (line) => line.id == 'b',
+              onEdit: (id) => opened.add('menu $id'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (final (label, answer) in [
+      (salesL10n.serialLineOpen('IMEI', 'Produk a', '0', '2'), 'serial a'),
+      (salesL10n.menuOptionsEdit('Produk b'), 'menu b'),
+    ]) {
+      // Exactly this label: the row is read apart from the texts of its line.
+      final row = find.semantics.byLabel(label);
+      expect(row, findsOne, reason: label);
+      tester.semantics.tap(row);
+      expect(opened.last, answer);
+    }
+    handle.dispose();
+  });
+
   // SPEC §B.2: the channel is marked beside the item count only when it is not the outlet's
   // default, and the count never gives way to it.
   group('the sales channel mark', () {

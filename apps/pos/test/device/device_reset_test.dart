@@ -32,6 +32,8 @@ import 'package:pn_types/src/native/store_port.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pos/device/device_reset.dart';
+import 'package:pos/native/catalog/catalog_store.dart';
+import 'package:pos/native/catalog/catalog_store_fake.dart';
 import 'package:pos/native/menu_options/menu_options_cache_fake.dart';
 import 'package:pos/session/session_holder.dart';
 
@@ -75,6 +77,7 @@ class Rig {
   final serialWarnings = FakeSerialWarningStore();
   final tillCache = FakeTillCacheStore();
   final menuOptionsCache = FakeMenuOptionsCacheStore();
+  final catalogStore = FakeCatalogStore();
   final analytics = FakeAnalytics();
 
   DeviceResetDeps get deps => (
@@ -88,6 +91,7 @@ class Rig {
     serialWarnings: serialWarnings,
     tillCache: tillCache,
     menuOptionsCache: menuOptionsCache,
+    catalogStore: catalogStore,
     analytics: analytics,
   );
 
@@ -266,6 +270,24 @@ void main() {
       await resetDevice(rig.deps);
 
       expect(await rig.menuOptionsCache.read('comp_1', 'out_1'), isNull);
+    });
+
+    test('the catalogue goes with them', () async {
+      final rig = Rig()..answer();
+      await rig.pair();
+      await rig.catalogStore.write(
+        'comp_1',
+        CatalogCopy(
+          version: 'v1',
+          savedAt: DateTime.utc(2026, 12, 30),
+          products: const [],
+        ),
+      );
+
+      await resetDevice(rig.deps);
+
+      expect(await rig.catalogStore.read('comp_1'), isNull);
+      expect(rig.catalogStore.clears, 1);
     });
 
     test('and they go from a tablet that was never paired', () async {

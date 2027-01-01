@@ -26,6 +26,7 @@ PromoLine lineOf(Object raw) {
     quantity: l['quantity'] as num? ?? 0,
     price: l['price'] as num? ?? 0,
     baseRatio: l['base_ratio'] as num? ?? 0,
+    unitFactor: l['unit_factor'] as num? ?? 1,
     manualFormula: l['manual_formula'] as String? ?? '',
     taxRate: l['tax_rate'] as num? ?? 0,
     isAddon: l['is_addon'] as bool? ?? false,

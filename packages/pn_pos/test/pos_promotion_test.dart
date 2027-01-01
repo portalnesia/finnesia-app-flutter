@@ -152,6 +152,7 @@ POSPriceCandidate row({
   num? price,
   String? discountFormula,
   String? salesChannelId,
+  String? unitId,
 }) =>
     POSPriceCandidate(
       categoryId: categoryId,
@@ -164,7 +165,26 @@ POSPriceCandidate row({
       price: price,
       discountFormula: discountFormula,
       salesChannelId: salesChannelId,
+      unitId: unitId,
     );
+
+// Bungkus 3,000; a dus holds 40 at 110,000, a renteng 10 without a price of its own.
+final bungkus = product(sellPrice: 3000, wholesaleEnabled: true).copyWith(
+  unitId: 'unt_bungkus',
+  units: const [
+    ProductOtherUnit(unitId: 'unt_renteng', quantity: 10, sort: 1),
+    ProductOtherUnit(
+      unitId: 'unt_dus',
+      quantity: 40,
+      sellPrice: 110000,
+      sort: 2,
+    ),
+  ],
+);
+
+CartLine inUnit(String? unitId, num qty, {num? unitFactor}) =>
+    line('a', qty: qty, p: bungkus)
+        .copyWith(unitId: unitId, unitFactor: unitFactor);
 
 // A row that counts the reads of its product id, the source's `Object.defineProperty` getter:
 // grouping reads it once per row, while a filter per line or per card reads every row again for
@@ -201,6 +221,8 @@ final class _CountedRow implements POSPriceCandidate {
   String? get discountFormula => _row.discountFormula;
   @override
   String? get salesChannelId => _row.salesChannelId;
+  @override
+  String? get unitId => _row.unitId;
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -504,6 +526,184 @@ void main() {
           initial('5', POSInitialDiscountSource.adjustment, 'Grosir'),
         );
       });
+    });
+  });
+
+  group('priceCart: a line in another unit', () {
+    CartLine priced(
+      CartLine l, {
+      List<POSPriceCandidate> rows = const [],
+      List<POSPriceCandidate> discounts = const [],
+    }) =>
+        priceCart(
+          [l],
+          date: '2026-12-08',
+          pricing: cartPricingFromSync(
+            sync(priceRows: rows, discountRows: discounts),
+          ),
+        ).single;
+    POSPriceCandidate umum(
+      String id, {
+      num? price,
+      num? minQty,
+      String? unitId,
+      String? formula,
+    }) =>
+        row(
+          categoryId: 'sc_umum',
+          adjustmentId: id,
+          price: price,
+          minQty: minQty,
+          unitId: unitId,
+          discountFormula: formula,
+        );
+    final own = umum('own', price: 2700);
+    final own39 = umum('own39', price: 2600, minQty: 39);
+    final dus = umum('dus', price: 105000, unitId: 'unt_dus');
+    final dus4 = umum('dus4', price: 100000, minQty: 4, unitId: 'unt_dus');
+
+    for (final (name, l, rows, want)
+        in <(String, CartLine, List<POSPriceCandidate>, num)>[
+      ('a dus costs its selling price', inUnit('unt_dus', 1), [own], 110000),
+      ('a renteng costs 10 bungkus', inUnit('unt_renteng', 1), [own], 27000),
+      (
+        '4 renteng pass the threshold of 39 bungkus',
+        inUnit('unt_renteng', 4),
+        [own39],
+        26000,
+      ),
+      ('3 renteng do not', inUnit('unt_renteng', 3), [own39], 30000),
+      (
+        'the dus adjustment prices the dus',
+        inUnit('unt_dus', 1),
+        [own, dus],
+        105000,
+      ),
+      (
+        'the dus threshold counts dus',
+        inUnit('unt_dus', 5),
+        [dus4],
+        100000,
+      ),
+      (
+        'the dus adjustment never prices a bungkus',
+        inUnit(null, 50),
+        [dus, dus4],
+        3000,
+      ),
+      (
+        'the own unit named is the own unit',
+        inUnit('unt_bungkus', 1),
+        [own, dus],
+        2700,
+      ),
+      (
+        'a kept content of 48 is 48 bungkus',
+        inUnit('unt_dus', 1, unitFactor: 48),
+        [dus],
+        144000,
+      ),
+      (
+        'a kept content of 40 is the dus of now',
+        inUnit('unt_dus', 1, unitFactor: 40),
+        [dus],
+        105000,
+      ),
+      (
+        'a unit the product does not have counts as 1',
+        inUnit('unt_kg', 1),
+        [dus],
+        3000,
+      ),
+    ]) {
+      test(name, () => expect(priced(l, rows: rows).unitPrice, want));
+    }
+
+    test('takes the starting discount of the unit first, else the own unit one',
+        () {
+      final own2 = umum('d2', formula: '2');
+      final dus5 = umum('d5', formula: '5', unitId: 'unt_dus');
+      String? formulaOf(CartLine l, List<POSPriceCandidate> rows) =>
+          priced(l, discounts: rows).initialDiscount?.formula;
+      expect(formulaOf(inUnit('unt_dus', 1), [own2, dus5]), '5');
+      expect(formulaOf(inUnit('unt_dus', 1), [own2]), '2');
+      expect(formulaOf(inUnit(null, 1), [own2, dus5]), '2');
+    });
+  });
+
+  group('applyCartPromotions: a line in another unit', () {
+    final min40 = rule(minQty: 40);
+    List<num>? landed(CartLine l) =>
+        applyCartPromotions([l], [min40], ctx()).lines.single.promotions == null
+            ? null
+            : [
+                for (final p in applyCartPromotions([l], [min40], ctx())
+                    .lines
+                    .single
+                    .promotions!)
+                  p.discountAmount,
+              ];
+
+    test('reaches a minimum of 40 bungkus with one dus, not with 3 renteng',
+        () {
+      expect(landed(inUnit('unt_dus', 1)), [11000]);
+      expect(landed(inUnit('unt_renteng', 3)), isNull);
+      expect(landed(inUnit('unt_renteng', 4)), [12000]);
+      expect(landed(inUnit('unt_dus', 1, unitFactor: 30)), isNull);
+    });
+
+    test('counts the content on top of the ratio of the own unit', () {
+      final dozen = inUnit('unt_dus', 1).copyWith(
+        product: bungkus.copyWith(
+          unit: const ProductUnit(id: 'unt_bungkus', conversionRatio: 12),
+        ),
+      );
+      List<AppliedLinePromo>? promotionsAt(num minQty) =>
+          applyCartPromotions([dozen], [rule(minQty: minQty)], ctx())
+              .lines
+              .single
+              .promotions;
+      expect(promotionsAt(480), isNotNull);
+      expect(promotionsAt(481), isNull);
+    });
+
+    test(
+        'takes @500 off every bungkus of the dus, in the cart total and in an amount condition',
+        () {
+      final dus = inUnit('unt_dus', 1).copyWith(
+        initialDiscount: initial('@500', POSInitialDiscountSource.product),
+      );
+      CartPromotionResult spend(num min) => applyCartPromotions(
+            [dus],
+            [
+              rule(
+                conditionType: 'TRANSACTION_AMOUNT',
+                minAmount: min,
+                resultType: 'TRANSACTION_DISCOUNT',
+              ),
+            ],
+            ctx(),
+          );
+      final out = spend(90000);
+      expect(totalsOfLines(out.lines, preferences: noTax).grandTotal, 90000);
+      expect(out.transactionPromotions, hasLength(1));
+      expect(spend(90001).transactionPromotions, isEmpty);
+    });
+
+    test('says how many bungkus a promotion still needs', () {
+      final offers = promotionOffers(
+        applyCartPromotions([inUnit('unt_renteng', 3)], [min40], ctx()),
+        [min40],
+        ctx(),
+      );
+      expect(
+        offers.lines['a']?.first.reason,
+        const PromotionOfferReason.minQty(
+          need: 40,
+          have: 30,
+          productIds: ['prd_kopi'],
+        ),
+      );
     });
   });
 

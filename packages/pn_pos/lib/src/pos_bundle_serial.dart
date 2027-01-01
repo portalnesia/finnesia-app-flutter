@@ -119,13 +119,26 @@ CartLine componentLine(CartLine line, BundleSerialComponent c) => CartLine(
       serials: line.componentSerials?[c.productId] ?? const [],
     );
 
-/// The lines as the number checks see them: a numbered bundle becomes one line per component.
+// A numbered line in the product's own unit, a box of 40 as 40. It names no unit any more, or the
+// number helpers would count its content a second time.
+CartLine _ownUnitLine(CartLine line) =>
+    productTracking(line.product) == null || lineUnit(line).isOwn
+        ? line
+        : line.copyWith(
+            qty: lineBaseQty(line),
+            unitId: null,
+            unitFactor: null,
+          );
+
+/// The lines as the number checks see them: a numbered bundle becomes one line per component, and a
+/// numbered line in another unit counts the product's own. Only for reading numbers: its qty is not
+/// the line's, so nothing but `serials` may be copied back to the cart.
 List<CartLine> serialView(List<CartLine> lines) => [
       for (final l in lines)
         if (numberedBundle(l))
           for (final c in l.bundleComponents!) componentLine(l, c)
         else
-          l,
+          _ownUnitLine(l),
     ];
 
 /// One component's numbers replaced; a component left with none is dropped. The bundle count

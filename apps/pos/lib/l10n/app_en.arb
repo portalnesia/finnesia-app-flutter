@@ -52,7 +52,6 @@
   "tillDiscount": "Discount",
   "tillTotal": "Total",
   "tillUndo": "Undo",
-  "tillLookupFailed": "Could not look that product up. Check the connection and try again.",
   "tillItemCountDecimal": "{count} items",
   "tillItemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@tillItemCount": {
@@ -78,6 +77,18 @@
       }
     }
   },
+  "unitChange": "{price}, change the unit of {product}",
+  "unitPickTitle": "Choose a unit",
+  "unitCount": "{count} = {quantity}",
+  "unitHolds": "holds {quantity} {unit}",
+  "unitBase": "= {quantity} {unit}",
+  "unitNow": "{unit} now holds {quantity} {base}.",
+  "unitTake": "Use {quantity}",
+  "unitNowOwn": "{unit} is now the main unit of this item, no longer a unit holding {quantity}.",
+  "unitTakeOwn": "Use {unit} as the main unit",
+  "unitRemoved": "{unit} is no longer sold. Tap the price to pick another unit.",
+  "unitRemovedUnnamed": "The unit of this line is no longer sold. Tap the price to pick another unit.",
+  "unitRemovedCharge": "The unit of this charge is no longer sold. Pick the visit again to update the sale.",
   "tillRemoveLine": "Remove {name}",
   "@tillRemoveLine": {
     "placeholders": {
@@ -118,14 +129,27 @@
       }
     }
   },
-  "tillCodeNotFound": "No product with code {code}.",
-  "@tillCodeNotFound": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
+  "scanAdded": "{name} added to the cart",
+  "scanAddedUnit": "1 {unit} of {name} added to the cart",
+  "scanUnknown": "Barcode {code} is not registered yet",
+  "scanAddProduct": "Add product",
+  "scanInactive": "{name} is inactive, so it cannot be sold. Activate it on the Products page first.",
+  "scanNotSellable": "{name} is not for sale. If it should be, change that on the Products page first.",
+  "scanNotOnDevice": "The server cannot be reached, and {code} is not in the copy on this device. Search for the item by name, or scan again once the internet is back.",
+  "scanFailed": "{code} could not be checked. Scan it again.",
+  "scanCamera": "Scan with the camera",
+  "scanWaiting": "{count, plural, one{Waiting for {count} scanned item...} other{Waiting for {count} scanned items...}}",
+  "scanTitle": "Scan barcode",
+  "scanReady": "Ready to scan",
+  "scanChecking": "Checking {code}",
+  "scanCameraHint": "Hold the barcode in the middle of the picture.",
+  "scanCount": "{count, plural, one{{count} item added to the cart} other{{count} items added to the cart}}",
+  "scanRefused": "Not added to the cart",
+  "scanDone": "Done",
+  "scanCameraDenied": "Camera access is off. Allow it for this app in Settings, or search for the item by name.",
+  "scanCameraUnavailable": "The camera cannot be used. Use a scanner, or search for the item by name.",
+  "scanBarcodeLabel": "Barcode",
+  "scanBarcodeTooLong": "A barcode can be up to 100 characters.",
   "commonRetry": "Try again",
   "commonLoading": "Loading…",
   "bootFailed": "The device data could not be opened. This tablet's pairing has not been removed. Try again.",

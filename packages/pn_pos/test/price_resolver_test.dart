@@ -25,6 +25,10 @@ PriceQuoteInput inputOf(Map<String, Object?> i) => PriceQuoteInput(
       generalCategoryId: i['general_category_id']! as String,
       // Absent in the cases written before sales channels: read as no channel.
       salesChannelId: i['sales_channel_id'] as String? ?? '',
+      // Absent in the cases written before units: the product's own unit.
+      unitId: i['unit_id'] as String? ?? '',
+      unitFactor: i['unit_factor'] as num? ?? 1,
+      unitSellPrice: i['unit_sell_price'] as num?,
     );
 
 List<POSPriceCandidate> rowsOf(Object? raw) => [
@@ -42,6 +46,7 @@ POSPriceCandidate candidate({
   num? price = 10000,
   String? discountFormula,
   String? salesChannelId,
+  String? unitId,
 }) =>
     POSPriceCandidate(
       categoryId: categoryId,
@@ -54,6 +59,7 @@ POSPriceCandidate candidate({
       price: price,
       discountFormula: discountFormula,
       salesChannelId: salesChannelId,
+      unitId: unitId,
     );
 
 const baseInput = PriceQuoteInput(
@@ -242,6 +248,55 @@ void main() {
         'disc',
       );
     });
+
+    test('keeps the units apart', () {
+      final rows = [
+        candidate(adjustmentId: 'own'),
+        candidate(
+          adjustmentId: 'dus',
+          unitId: 'dus',
+          effectiveDate: '2026-12-05',
+        ),
+        candidate(adjustmentId: 'dus-4', unitId: 'dus', minQty: 4),
+      ];
+      final own = newestTiers(rows, 'grosir', 'p1', discount: false);
+      expect([for (final r in own.values) r.adjustmentId], ['own']);
+      final dus =
+          newestTiers(rows, 'grosir', 'p1', discount: false, unitId: 'dus');
+      expect([for (final r in dus.values) r.adjustmentId], ['dus', 'dus-4']);
+    });
+
+    test('reads a unit written as an empty text as the own unit', () {
+      final rows = [candidate(adjustmentId: 'own', unitId: '')];
+      expect(newestTiers(rows, 'grosir', 'p1', discount: false), hasLength(1));
+    });
+  });
+
+  group('resolvePrice units', () {
+    test('does not round the own unit', () {
+      for (final factor in [1, 0]) {
+        final input =
+            baseInput.copyWith(sellPrice: 1000.123456, unitFactor: factor);
+        expect(resolvePrice(input, const [], const []).price, 1000.123456);
+      }
+    });
+  });
+
+  group('baseQuantity', () {
+    // The same figures as the server's BaseQuantity: a piece out of a box of 30 is stored as 0.0333.
+    for (final (quantity, factor, want) in const <(num, num, num)>[
+      (2, 40, 80),
+      (0.0333, 30, 1),
+      (0.3333, 12, 4),
+      (1.5, 1, 1.5),
+      (3, 0, 3),
+      (2, 0.25, 0.5),
+      (0.1234, 10, 1.234),
+    ]) {
+      test('$quantity units of $factor are $want own units', () {
+        expect(baseQuantity(quantity, factor), want);
+      });
+    }
   });
 
   group('sales channel rows', () {

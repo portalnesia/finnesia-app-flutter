@@ -29,6 +29,17 @@ mixin _$PriceQuoteInput {
   /// only takes the adjustments made for every channel.
   String get salesChannelId;
 
+  /// The unit of the line; '' is the product's own.
+  String get unitId;
+
+  /// How many own units one unit of the line holds (0 reads as 1). A line that keeps another
+  /// content than the product has now comes with an empty [unitId] and its own [unitFactor]: the
+  /// unit's prices are for the content of now.
+  num get unitFactor;
+
+  /// The price the product sets for that unit; null for none.
+  num? get unitSellPrice;
+
   /// Create a copy of PriceQuoteInput
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -65,7 +76,13 @@ mixin _$PriceQuoteInput {
             (identical(other.generalCategoryId, _this.generalCategoryId) ||
                 other.generalCategoryId == _this.generalCategoryId) &&
             (identical(other.salesChannelId, _this.salesChannelId) ||
-                other.salesChannelId == _this.salesChannelId));
+                other.salesChannelId == _this.salesChannelId) &&
+            (identical(other.unitId, _this.unitId) ||
+                other.unitId == _this.unitId) &&
+            (identical(other.unitFactor, _this.unitFactor) ||
+                other.unitFactor == _this.unitFactor) &&
+            (identical(other.unitSellPrice, _this.unitSellPrice) ||
+                other.unitSellPrice == _this.unitSellPrice));
   }
 
   @override
@@ -82,13 +99,16 @@ mixin _$PriceQuoteInput {
         _this.priceCategoryId,
         _this.discountCategoryId,
         _this.generalCategoryId,
-        _this.salesChannelId);
+        _this.salesChannelId,
+        _this.unitId,
+        _this.unitFactor,
+        _this.unitSellPrice);
   }
 
   @override
   String toString() {
     final _this = this as PriceQuoteInput;
-    return 'PriceQuoteInput(productId: ${_this.productId}, quantity: ${_this.quantity}, sellPrice: ${_this.sellPrice}, wholesaleEnabled: ${_this.wholesaleEnabled}, productDiscountFormula: ${_this.productDiscountFormula}, customerDiscountFormula: ${_this.customerDiscountFormula}, priceCategoryId: ${_this.priceCategoryId}, discountCategoryId: ${_this.discountCategoryId}, generalCategoryId: ${_this.generalCategoryId}, salesChannelId: ${_this.salesChannelId})';
+    return 'PriceQuoteInput(productId: ${_this.productId}, quantity: ${_this.quantity}, sellPrice: ${_this.sellPrice}, wholesaleEnabled: ${_this.wholesaleEnabled}, productDiscountFormula: ${_this.productDiscountFormula}, customerDiscountFormula: ${_this.customerDiscountFormula}, priceCategoryId: ${_this.priceCategoryId}, discountCategoryId: ${_this.discountCategoryId}, generalCategoryId: ${_this.generalCategoryId}, salesChannelId: ${_this.salesChannelId}, unitId: ${_this.unitId}, unitFactor: ${_this.unitFactor}, unitSellPrice: ${_this.unitSellPrice})';
   }
 }
 
@@ -108,7 +128,10 @@ abstract mixin class $PriceQuoteInputCopyWith<$Res> {
       String priceCategoryId,
       String discountCategoryId,
       String generalCategoryId,
-      String salesChannelId});
+      String salesChannelId,
+      String unitId,
+      num unitFactor,
+      num? unitSellPrice});
 }
 
 /// @nodoc
@@ -134,6 +157,9 @@ class _$PriceQuoteInputCopyWithImpl<$Res>
     Object? discountCategoryId = null,
     Object? generalCategoryId = null,
     Object? salesChannelId = null,
+    Object? unitId = null,
+    Object? unitFactor = null,
+    Object? unitSellPrice = freezed,
   }) {
     return _then(PriceQuoteInput(
       productId: null == productId
@@ -176,6 +202,18 @@ class _$PriceQuoteInputCopyWithImpl<$Res>
           ? _self.salesChannelId
           : salesChannelId // ignore: cast_nullable_to_non_nullable
               as String,
+      unitId: null == unitId
+          ? _self.unitId
+          : unitId // ignore: cast_nullable_to_non_nullable
+              as String,
+      unitFactor: null == unitFactor
+          ? _self.unitFactor
+          : unitFactor // ignore: cast_nullable_to_non_nullable
+              as num,
+      unitSellPrice: freezed == unitSellPrice
+          ? _self.unitSellPrice
+          : unitSellPrice // ignore: cast_nullable_to_non_nullable
+              as num?,
     ));
   }
 }
@@ -283,7 +321,10 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             String priceCategoryId,
             String discountCategoryId,
             String generalCategoryId,
-            String salesChannelId)?
+            String salesChannelId,
+            String unitId,
+            num unitFactor,
+            num? unitSellPrice)?
         $default, {
     required TResult orElse(),
   }) {
@@ -300,7 +341,10 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             _that.priceCategoryId,
             _that.discountCategoryId,
             _that.generalCategoryId,
-            _that.salesChannelId);
+            _that.salesChannelId,
+            _that.unitId,
+            _that.unitFactor,
+            _that.unitSellPrice);
       case _:
         return orElse();
     }
@@ -331,7 +375,10 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             String priceCategoryId,
             String discountCategoryId,
             String generalCategoryId,
-            String salesChannelId)
+            String salesChannelId,
+            String unitId,
+            num unitFactor,
+            num? unitSellPrice)
         $default,
   ) {
     final _that = this;
@@ -347,7 +394,10 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             _that.priceCategoryId,
             _that.discountCategoryId,
             _that.generalCategoryId,
-            _that.salesChannelId);
+            _that.salesChannelId,
+            _that.unitId,
+            _that.unitFactor,
+            _that.unitSellPrice);
       case _:
         throw StateError('Unexpected subclass');
     }
@@ -377,7 +427,10 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             String priceCategoryId,
             String discountCategoryId,
             String generalCategoryId,
-            String salesChannelId)?
+            String salesChannelId,
+            String unitId,
+            num unitFactor,
+            num? unitSellPrice)?
         $default,
   ) {
     final _that = this;
@@ -393,7 +446,10 @@ extension PriceQuoteInputPatterns on PriceQuoteInput {
             _that.priceCategoryId,
             _that.discountCategoryId,
             _that.generalCategoryId,
-            _that.salesChannelId);
+            _that.salesChannelId,
+            _that.unitId,
+            _that.unitFactor,
+            _that.unitSellPrice);
       case _:
         return null;
     }
@@ -413,7 +469,10 @@ class _PriceQuoteInput implements PriceQuoteInput {
       required this.priceCategoryId,
       required this.discountCategoryId,
       required this.generalCategoryId,
-      required this.salesChannelId});
+      required this.salesChannelId,
+      this.unitId = '',
+      this.unitFactor = 1,
+      this.unitSellPrice});
 
   @override
   final String productId;
@@ -438,6 +497,22 @@ class _PriceQuoteInput implements PriceQuoteInput {
   /// only takes the adjustments made for every channel.
   @override
   final String salesChannelId;
+
+  /// The unit of the line; '' is the product's own.
+  @override
+  @JsonKey()
+  final String unitId;
+
+  /// How many own units one unit of the line holds (0 reads as 1). A line that keeps another
+  /// content than the product has now comes with an empty [unitId] and its own [unitFactor]: the
+  /// unit's prices are for the content of now.
+  @override
+  @JsonKey()
+  final num unitFactor;
+
+  /// The price the product sets for that unit; null for none.
+  @override
+  final num? unitSellPrice;
 
   /// Create a copy of PriceQuoteInput
   /// with the given fields replaced by the non-null parameter values.
@@ -472,7 +547,12 @@ class _PriceQuoteInput implements PriceQuoteInput {
             (identical(other.generalCategoryId, generalCategoryId) ||
                 other.generalCategoryId == generalCategoryId) &&
             (identical(other.salesChannelId, salesChannelId) ||
-                other.salesChannelId == salesChannelId));
+                other.salesChannelId == salesChannelId) &&
+            (identical(other.unitId, unitId) || other.unitId == unitId) &&
+            (identical(other.unitFactor, unitFactor) ||
+                other.unitFactor == unitFactor) &&
+            (identical(other.unitSellPrice, unitSellPrice) ||
+                other.unitSellPrice == unitSellPrice));
   }
 
   @override
@@ -488,12 +568,15 @@ class _PriceQuoteInput implements PriceQuoteInput {
         priceCategoryId,
         discountCategoryId,
         generalCategoryId,
-        salesChannelId);
+        salesChannelId,
+        unitId,
+        unitFactor,
+        unitSellPrice);
   }
 
   @override
   String toString() {
-    return 'PriceQuoteInput(productId: $productId, quantity: $quantity, sellPrice: $sellPrice, wholesaleEnabled: $wholesaleEnabled, productDiscountFormula: $productDiscountFormula, customerDiscountFormula: $customerDiscountFormula, priceCategoryId: $priceCategoryId, discountCategoryId: $discountCategoryId, generalCategoryId: $generalCategoryId, salesChannelId: $salesChannelId)';
+    return 'PriceQuoteInput(productId: $productId, quantity: $quantity, sellPrice: $sellPrice, wholesaleEnabled: $wholesaleEnabled, productDiscountFormula: $productDiscountFormula, customerDiscountFormula: $customerDiscountFormula, priceCategoryId: $priceCategoryId, discountCategoryId: $discountCategoryId, generalCategoryId: $generalCategoryId, salesChannelId: $salesChannelId, unitId: $unitId, unitFactor: $unitFactor, unitSellPrice: $unitSellPrice)';
   }
 }
 
@@ -515,7 +598,10 @@ abstract mixin class _$PriceQuoteInputCopyWith<$Res>
       String priceCategoryId,
       String discountCategoryId,
       String generalCategoryId,
-      String salesChannelId});
+      String salesChannelId,
+      String unitId,
+      num unitFactor,
+      num? unitSellPrice});
 }
 
 /// @nodoc
@@ -541,6 +627,9 @@ class __$PriceQuoteInputCopyWithImpl<$Res>
     Object? discountCategoryId = null,
     Object? generalCategoryId = null,
     Object? salesChannelId = null,
+    Object? unitId = null,
+    Object? unitFactor = null,
+    Object? unitSellPrice = freezed,
   }) {
     return _then(_PriceQuoteInput(
       productId: null == productId
@@ -583,6 +672,18 @@ class __$PriceQuoteInputCopyWithImpl<$Res>
           ? _self.salesChannelId
           : salesChannelId // ignore: cast_nullable_to_non_nullable
               as String,
+      unitId: null == unitId
+          ? _self.unitId
+          : unitId // ignore: cast_nullable_to_non_nullable
+              as String,
+      unitFactor: null == unitFactor
+          ? _self.unitFactor
+          : unitFactor // ignore: cast_nullable_to_non_nullable
+              as num,
+      unitSellPrice: freezed == unitSellPrice
+          ? _self.unitSellPrice
+          : unitSellPrice // ignore: cast_nullable_to_non_nullable
+              as num?,
     ));
   }
 }

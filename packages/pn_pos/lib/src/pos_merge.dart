@@ -67,9 +67,9 @@ bool _addonsFold(List<CartLine> a, List<CartLine> b) {
 
 /// Whether [b] can be added into [a] as one more of the same row (`plan/gabung-nota` K4).
 ///
-/// Same product **and** unit, no note on either, no flat discount on either, the same percent
-/// discount, and the same salesperson (`''` counts as none, as in JavaScript). A noted line is a
-/// specific order and a flat discount belongs to one row's quantity
+/// Same product **and** unit (with the same content), no note on either, no flat discount on either,
+/// the same percent discount, and the same salesperson (`''` counts as none, as in JavaScript). A
+/// noted line is a specific order and a flat discount belongs to one row's quantity
 /// (dividing it back out later would invent or lose rupiah), so neither is ever folded; a
 /// differently-owned line likewise, or the merged row would book two salespeople's goods to one.
 ///
@@ -95,6 +95,7 @@ bool canFoldLines(
     b.charge == null &&
     a.product.id == b.product.id &&
     a.product.unitId == b.product.unitId &&
+    sameLineUnit(a, b) &&
     a.note == null &&
     b.note == null &&
     (a.salesId ?? '') == (b.salesId ?? '') &&

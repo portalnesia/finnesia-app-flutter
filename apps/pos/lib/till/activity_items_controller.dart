@@ -144,7 +144,7 @@ class ActivityItemsController extends ChangeNotifier {
       return await PosApi.activityItem(
         api,
         (id: id),
-        query: {'outlet_id': outletId},
+        query: {'outlet_id': outletId, ...posUnitsQuery},
       );
     } on ApiError catch (error) {
       if (ApiError.isEndpointMissing(error)) return null;

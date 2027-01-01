@@ -16,7 +16,10 @@ enum ScannerFailure {
   unavailable,
 }
 
-/// Reads QR codes with the tablet's camera.
+/// The kinds of code a caller can ask the camera to look for.
+enum ScanFormat { qr, ean13, ean8, upcA, upcE, code128, code39, itf }
+
+/// Reads barcodes and QR codes with the tablet's camera.
 ///
 /// A port because the real one is a platform plugin, which does not exist under `flutter test`
 /// (`.claude/rules/native-ports.md` §1). It is a view rather than a `Future<String>` because a
@@ -30,13 +33,18 @@ abstract interface class ScannerPort {
   /// open it is not shown: a control that leads nowhere is worse than none.
   bool get isAvailable;
 
-  /// A live camera view. [onCode] gets the text of each QR code the camera reads, possibly the
-  /// same one many times over: the caller decides what a code means and when to stop looking.
+  /// A live camera view that looks for [formats] only: a caller that wants one kind has no use for
+  /// the others lying next to it.
+  ///
+  /// [onCodes] gets the texts of each camera frame that holds a code, the one nearest the middle of
+  /// the picture first, and so the same code many times over: the caller decides what a code means
+  /// and when to stop looking. A frame without a code is not reported.
   ///
   /// [failureBuilder] is what the view shows instead of the camera when it cannot have one. The
   /// words are the caller's, because they are the caller's language.
   Widget buildView({
-    required void Function(String code) onCode,
+    required Set<ScanFormat> formats,
+    required void Function(List<String> codes) onCodes,
     required Widget Function(BuildContext context, ScannerFailure failure)
     failureBuilder,
   });

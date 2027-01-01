@@ -108,6 +108,7 @@ ReceiptSale _sale({
             initialDiscountSource: null,
             initialDiscountLabel: null,
             serials: null,
+            soldUnit: null,
           ),
         ],
   ),
@@ -244,6 +245,7 @@ void main() {
             initialDiscountSource: null,
             initialDiscountLabel: null,
             serials: null,
+            soldUnit: null,
           ),
         ],
       );
@@ -339,6 +341,7 @@ void main() {
       initialDiscountSource: null,
       initialDiscountLabel: null,
       serials: null,
+      soldUnit: null,
     );
 
     final promoted = item(

@@ -231,6 +231,113 @@ void main() {
     });
   });
 
+  group('a charge in another unit', () {
+    Product noodles({
+      num content = 40,
+      SerialTracking? tracking,
+      bool sold = true,
+    }) =>
+        product('p1', tracking: tracking).copyWith(
+          units: [
+            if (sold)
+              ProductOtherUnit(
+                unitId: 'dus',
+                quantity: content,
+                sort: 1,
+                unit: const ProductUnit(id: 'dus', name: 'Dus'),
+              ),
+          ],
+        );
+    List<CartLine> inDus([Product? of]) => visitChargeLines('item_a', [
+          row('c1', 'p1', 2, of: of ?? noodles())
+              .copyWith(unitId: 'dus', unitFactor: 40),
+        ]);
+
+    test('comes in the unit and content the worker wrote', () {
+      final l = inDus().single;
+      expect((l.qty, l.unitId, l.unitFactor), (2, 'dus', 40));
+      expect(lineBaseQty(l), 80);
+      final item = posCheckoutItems([l], taxEnabled: false).single;
+      expect((item.quantity, item.unitId, item.unitFactor), (2, 'dus', 40));
+      expect(item.activityChargeId, 'c1');
+    });
+    test('a base charge carries no unit', () {
+      final l = visitChargeLines('item_a', [row('c1', 'p1', 3)]).single;
+      expect((l.unitId, l.unitFactor), (null, null));
+    });
+    test('a charge in the own unit, named with its content, carries no unit',
+        () {
+      final named =
+          row('c1', 'p1', 3).copyWith(unitId: 'unit_1', unitFactor: 1);
+      final l = visitChargeLines('item_a', [named]).single;
+      expect((l.unitId, l.unitFactor), (null, null));
+    });
+    test(
+        'picked again takes the unit the worker changed it to, and drops the price of the old one',
+        () {
+      final before = [
+        visitChargeLines('item_a', [row('c1', 'p1', 80)])
+            .single
+            .copyWith(unitPrice: 900, discountPercent: 10),
+      ];
+      final l = refreshVisitCharges(before, 'item_a', inDus()).single;
+      expect((l.qty, l.unitId, l.unitFactor), (2, 'dus', 40));
+      expect(l.discountPercent, 10);
+      expect(l.unitPrice, isNull);
+    });
+    test(
+        'keeps its content when the product holds another one now, until the cashier takes that',
+        () {
+      final lines = inDus(noodles(content: 48));
+      expect(staleLineUnit(lines[0]), const StaleLineUnit.content(48));
+      final taken = takeChargeContent(
+        [lines[0].copyWith(unitPrice: 40000)],
+        lines[0].id,
+      ).single;
+      expect((taken.qty, taken.unitId, taken.unitFactor), (2, 'dus', 48));
+      expect(taken.charge?.id, 'c1');
+      expect(taken.unitPrice, isNull);
+    });
+    test('only the content can be taken: another unit stays refused', () {
+      final lines = inDus();
+      const own = CartUnit(unitId: 'unit_1', factor: 1);
+      expect(setLineUnit(lines, lines[0].id, own), lines);
+      expect(takeChargeContent(lines, lines[0].id), lines);
+      final removed = inDus(noodles(sold: false));
+      expect(takeChargeContent(removed, removed[0].id), removed);
+    });
+    test(
+        'a smaller content keeps the numbers that fit, and the quantity the worker wrote',
+        () {
+      final line = inDus(noodles(content: 1, tracking: SerialTracking.unique))
+          .single
+          .copyWith(
+        id: 'x',
+        serials: const [
+          CartSerial(number: 'A'),
+          CartSerial(number: 'B'),
+          CartSerial(number: 'C'),
+        ],
+      );
+      final taken = takeChargeContent([line], 'x').single;
+      expect(taken.qty, 2);
+      expect([for (final s in taken.serials!) s.number], ['A', 'B']);
+    });
+    test(
+        'takes the unit of the charge as the server has it now, over one kept from before the own unit was replaced',
+        () {
+      final now = product('p1').copyWith(unitId: 'unit_2');
+      final held = refreshLineUnits([charged('a', 'p1', 2)], [now]);
+      expect((held[0].unitId, held[0].unitFactor), ('unit_1', 1));
+      final out = refreshVisitCharges(
+        held,
+        'item_a',
+        visitChargeLines('item_a', [row('ch_a', 'p1', 2, of: now)]),
+      );
+      expect((out.single.unitId, out.single.unitFactor), (null, null));
+    });
+  });
+
   group('removedCharges', () {
     test('records a charge taken off the cart', () {
       final before = [charged('a', 'p1'), plain('b', 'p2')];

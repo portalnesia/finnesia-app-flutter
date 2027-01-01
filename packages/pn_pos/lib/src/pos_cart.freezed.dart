@@ -3324,6 +3324,13 @@ mixin _$CartLine {
   Product get product;
   num get qty;
 
+  /// The unit [qty] and [unitPrice] are in. Null is the product's own, as on every line stored
+  /// before a product had other units.
+  String? get unitId;
+
+  /// How many own units one [unitId] holds. Null takes it from the product's units.
+  num? get unitFactor;
+
   /// Canonical tiered formula. On a line with promotions or a starting discount it is composed
   /// from them and the cashier's step (promotions, starting discount, cashier) and never edited
   /// directly. A line without either keeps the old fields below and no formula.
@@ -3334,7 +3341,8 @@ mixin _$CartLine {
   num? get discountPercent;
   num? get discountAmount;
 
-  /// The price per unit from the synced adjustments; null while customer pricing is off.
+  /// The price per unit of the line from the synced adjustments; null while customer pricing is
+  /// off.
   num? get unitPrice;
   PriceSource? get priceSource;
   LineInitialDiscount? get initialDiscount;
@@ -3395,6 +3403,10 @@ mixin _$CartLine {
             (identical(other.product, _this.product) ||
                 other.product == _this.product) &&
             (identical(other.qty, _this.qty) || other.qty == _this.qty) &&
+            (identical(other.unitId, _this.unitId) ||
+                other.unitId == _this.unitId) &&
+            (identical(other.unitFactor, _this.unitFactor) ||
+                other.unitFactor == _this.unitFactor) &&
             (identical(other.discountFormula, _this.discountFormula) ||
                 other.discountFormula == _this.discountFormula) &&
             (identical(other.discountPercent, _this.discountPercent) ||
@@ -3443,6 +3455,8 @@ mixin _$CartLine {
       _this.id,
       _this.product,
       _this.qty,
+      _this.unitId,
+      _this.unitFactor,
       _this.discountFormula,
       _this.discountPercent,
       _this.discountAmount,
@@ -3467,7 +3481,7 @@ mixin _$CartLine {
   @override
   String toString() {
     final _this = this as CartLine;
-    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note}, salesId: ${_this.salesId}, salesName: ${_this.salesName}, serials: ${_this.serials}, bundleComponents: ${_this.bundleComponents}, componentSerials: ${_this.componentSerials}, addon: ${_this.addon}, menuChoices: ${_this.menuChoices}, charge: ${_this.charge})';
+    return 'CartLine(id: ${_this.id}, product: ${_this.product}, qty: ${_this.qty}, unitId: ${_this.unitId}, unitFactor: ${_this.unitFactor}, discountFormula: ${_this.discountFormula}, discountPercent: ${_this.discountPercent}, discountAmount: ${_this.discountAmount}, unitPrice: ${_this.unitPrice}, priceSource: ${_this.priceSource}, initialDiscount: ${_this.initialDiscount}, initialDiscountOverridden: ${_this.initialDiscountOverridden}, promotions: ${_this.promotions}, excludesHeaderDiscount: ${_this.excludesHeaderDiscount}, note: ${_this.note}, salesId: ${_this.salesId}, salesName: ${_this.salesName}, serials: ${_this.serials}, bundleComponents: ${_this.bundleComponents}, componentSerials: ${_this.componentSerials}, addon: ${_this.addon}, menuChoices: ${_this.menuChoices}, charge: ${_this.charge})';
   }
 }
 
@@ -3480,6 +3494,8 @@ abstract mixin class $CartLineCopyWith<$Res> {
       {String id,
       Product product,
       num qty,
+      String? unitId,
+      num? unitFactor,
       String? discountFormula,
       num? discountPercent,
       num? discountAmount,
@@ -3520,6 +3536,8 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
     Object? id = null,
     Object? product = null,
     Object? qty = null,
+    Object? unitId = freezed,
+    Object? unitFactor = freezed,
     Object? discountFormula = freezed,
     Object? discountPercent = freezed,
     Object? discountAmount = freezed,
@@ -3552,6 +3570,14 @@ class _$CartLineCopyWithImpl<$Res> implements $CartLineCopyWith<$Res> {
           ? _self.qty
           : qty // ignore: cast_nullable_to_non_nullable
               as num,
+      unitId: freezed == unitId
+          ? _self.unitId
+          : unitId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      unitFactor: freezed == unitFactor
+          ? _self.unitFactor
+          : unitFactor // ignore: cast_nullable_to_non_nullable
+              as num?,
       discountFormula: freezed == discountFormula
           ? _self.discountFormula
           : discountFormula // ignore: cast_nullable_to_non_nullable
@@ -3777,6 +3803,8 @@ extension CartLinePatterns on CartLine {
             String id,
             Product product,
             num qty,
+            String? unitId,
+            num? unitFactor,
             String? discountFormula,
             num? discountPercent,
             num? discountAmount,
@@ -3805,6 +3833,8 @@ extension CartLinePatterns on CartLine {
             _that.id,
             _that.product,
             _that.qty,
+            _that.unitId,
+            _that.unitFactor,
             _that.discountFormula,
             _that.discountPercent,
             _that.discountAmount,
@@ -3847,6 +3877,8 @@ extension CartLinePatterns on CartLine {
             String id,
             Product product,
             num qty,
+            String? unitId,
+            num? unitFactor,
             String? discountFormula,
             num? discountPercent,
             num? discountAmount,
@@ -3874,6 +3906,8 @@ extension CartLinePatterns on CartLine {
             _that.id,
             _that.product,
             _that.qty,
+            _that.unitId,
+            _that.unitFactor,
             _that.discountFormula,
             _that.discountPercent,
             _that.discountAmount,
@@ -3915,6 +3949,8 @@ extension CartLinePatterns on CartLine {
             String id,
             Product product,
             num qty,
+            String? unitId,
+            num? unitFactor,
             String? discountFormula,
             num? discountPercent,
             num? discountAmount,
@@ -3942,6 +3978,8 @@ extension CartLinePatterns on CartLine {
             _that.id,
             _that.product,
             _that.qty,
+            _that.unitId,
+            _that.unitFactor,
             _that.discountFormula,
             _that.discountPercent,
             _that.discountAmount,
@@ -3973,6 +4011,8 @@ class _CartLine implements CartLine {
       {required this.id,
       required this.product,
       required this.qty,
+      this.unitId,
+      this.unitFactor,
       this.discountFormula,
       this.discountPercent,
       this.discountAmount,
@@ -4004,6 +4044,15 @@ class _CartLine implements CartLine {
   @override
   final num qty;
 
+  /// The unit [qty] and [unitPrice] are in. Null is the product's own, as on every line stored
+  /// before a product had other units.
+  @override
+  final String? unitId;
+
+  /// How many own units one [unitId] holds. Null takes it from the product's units.
+  @override
+  final num? unitFactor;
+
   /// Canonical tiered formula. On a line with promotions or a starting discount it is composed
   /// from them and the cashier's step (promotions, starting discount, cashier) and never edited
   /// directly. A line without either keeps the old fields below and no formula.
@@ -4017,7 +4066,8 @@ class _CartLine implements CartLine {
   @override
   final num? discountAmount;
 
-  /// The price per unit from the synced adjustments; null while customer pricing is off.
+  /// The price per unit of the line from the synced adjustments; null while customer pricing is
+  /// off.
   @override
   final num? unitPrice;
   @override
@@ -4139,6 +4189,9 @@ class _CartLine implements CartLine {
             (identical(other.id, id) || other.id == id) &&
             (identical(other.product, product) || other.product == product) &&
             (identical(other.qty, qty) || other.qty == qty) &&
+            (identical(other.unitId, unitId) || other.unitId == unitId) &&
+            (identical(other.unitFactor, unitFactor) ||
+                other.unitFactor == unitFactor) &&
             (identical(other.discountFormula, discountFormula) ||
                 other.discountFormula == discountFormula) &&
             (identical(other.discountPercent, discountPercent) ||
@@ -4180,6 +4233,8 @@ class _CartLine implements CartLine {
       id,
       product,
       qty,
+      unitId,
+      unitFactor,
       discountFormula,
       discountPercent,
       discountAmount,
@@ -4203,7 +4258,7 @@ class _CartLine implements CartLine {
 
   @override
   String toString() {
-    return 'CartLine(id: $id, product: $product, qty: $qty, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note, salesId: $salesId, salesName: $salesName, serials: $serials, bundleComponents: $bundleComponents, componentSerials: $componentSerials, addon: $addon, menuChoices: $menuChoices, charge: $charge)';
+    return 'CartLine(id: $id, product: $product, qty: $qty, unitId: $unitId, unitFactor: $unitFactor, discountFormula: $discountFormula, discountPercent: $discountPercent, discountAmount: $discountAmount, unitPrice: $unitPrice, priceSource: $priceSource, initialDiscount: $initialDiscount, initialDiscountOverridden: $initialDiscountOverridden, promotions: $promotions, excludesHeaderDiscount: $excludesHeaderDiscount, note: $note, salesId: $salesId, salesName: $salesName, serials: $serials, bundleComponents: $bundleComponents, componentSerials: $componentSerials, addon: $addon, menuChoices: $menuChoices, charge: $charge)';
   }
 }
 
@@ -4218,6 +4273,8 @@ abstract mixin class _$CartLineCopyWith<$Res>
       {String id,
       Product product,
       num qty,
+      String? unitId,
+      num? unitFactor,
       String? discountFormula,
       num? discountPercent,
       num? discountAmount,
@@ -4262,6 +4319,8 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
     Object? id = null,
     Object? product = null,
     Object? qty = null,
+    Object? unitId = freezed,
+    Object? unitFactor = freezed,
     Object? discountFormula = freezed,
     Object? discountPercent = freezed,
     Object? discountAmount = freezed,
@@ -4294,6 +4353,14 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
           ? _self.qty
           : qty // ignore: cast_nullable_to_non_nullable
               as num,
+      unitId: freezed == unitId
+          ? _self.unitId
+          : unitId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      unitFactor: freezed == unitFactor
+          ? _self.unitFactor
+          : unitFactor // ignore: cast_nullable_to_non_nullable
+              as num?,
       discountFormula: freezed == discountFormula
           ? _self.discountFormula
           : discountFormula // ignore: cast_nullable_to_non_nullable
@@ -4419,6 +4486,590 @@ class __$CartLineCopyWithImpl<$Res> implements _$CartLineCopyWith<$Res> {
     return $CartChargeCopyWith<$Res>(_self.charge!, (value) {
       return _then(_self.copyWith(charge: value));
     });
+  }
+}
+
+/// @nodoc
+mixin _$CartUnit {
+  String get unitId;
+  num get factor;
+
+  /// Create a copy of CartUnit
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $CartUnitCopyWith<CartUnit> get copyWith =>
+      _$CartUnitCopyWithImpl<CartUnit>(this as CartUnit, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    final _this = this as CartUnit;
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is CartUnit &&
+            (identical(other.unitId, _this.unitId) ||
+                other.unitId == _this.unitId) &&
+            (identical(other.factor, _this.factor) ||
+                other.factor == _this.factor));
+  }
+
+  @override
+  int get hashCode {
+    final _this = this as CartUnit;
+    return Object.hash(runtimeType, _this.unitId, _this.factor);
+  }
+
+  @override
+  String toString() {
+    final _this = this as CartUnit;
+    return 'CartUnit(unitId: ${_this.unitId}, factor: ${_this.factor})';
+  }
+}
+
+/// @nodoc
+abstract mixin class $CartUnitCopyWith<$Res> {
+  factory $CartUnitCopyWith(CartUnit value, $Res Function(CartUnit) _then) =
+      _$CartUnitCopyWithImpl;
+  @useResult
+  $Res call({String unitId, num factor});
+}
+
+/// @nodoc
+class _$CartUnitCopyWithImpl<$Res> implements $CartUnitCopyWith<$Res> {
+  _$CartUnitCopyWithImpl(this._self, this._then);
+
+  final CartUnit _self;
+  final $Res Function(CartUnit) _then;
+
+  /// Create a copy of CartUnit
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? unitId = null,
+    Object? factor = null,
+  }) {
+    return _then(CartUnit(
+      unitId: null == unitId
+          ? _self.unitId
+          : unitId // ignore: cast_nullable_to_non_nullable
+              as String,
+      factor: null == factor
+          ? _self.factor
+          : factor // ignore: cast_nullable_to_non_nullable
+              as num,
+    ));
+  }
+}
+
+/// Adds pattern-matching-related methods to [CartUnit].
+extension CartUnitPatterns on CartUnit {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>(
+    TResult Function(_CartUnit value)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartUnit() when $default != null:
+        return $default(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>(
+    TResult Function(_CartUnit value) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartUnit():
+        return $default(_that);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>(
+    TResult? Function(_CartUnit value)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartUnit() when $default != null:
+        return $default(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>(
+    TResult Function(String unitId, num factor)? $default, {
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case _CartUnit() when $default != null:
+        return $default(_that.unitId, _that.factor);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>(
+    TResult Function(String unitId, num factor) $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartUnit():
+        return $default(_that.unitId, _that.factor);
+      case _:
+        throw StateError('Unexpected subclass');
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>(
+    TResult? Function(String unitId, num factor)? $default,
+  ) {
+    final _that = this;
+    switch (_that) {
+      case _CartUnit() when $default != null:
+        return $default(_that.unitId, _that.factor);
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+
+class _CartUnit implements CartUnit {
+  const _CartUnit({required this.unitId, required this.factor});
+
+  @override
+  final String unitId;
+  @override
+  final num factor;
+
+  /// Create a copy of CartUnit
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  _$CartUnitCopyWith<_CartUnit> get copyWith =>
+      __$CartUnitCopyWithImpl<_CartUnit>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _CartUnit &&
+            (identical(other.unitId, unitId) || other.unitId == unitId) &&
+            (identical(other.factor, factor) || other.factor == factor));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, unitId, factor);
+  }
+
+  @override
+  String toString() {
+    return 'CartUnit(unitId: $unitId, factor: $factor)';
+  }
+}
+
+/// @nodoc
+abstract mixin class _$CartUnitCopyWith<$Res>
+    implements $CartUnitCopyWith<$Res> {
+  factory _$CartUnitCopyWith(_CartUnit value, $Res Function(_CartUnit) _then) =
+      __$CartUnitCopyWithImpl;
+  @override
+  @useResult
+  $Res call({String unitId, num factor});
+}
+
+/// @nodoc
+class __$CartUnitCopyWithImpl<$Res> implements _$CartUnitCopyWith<$Res> {
+  __$CartUnitCopyWithImpl(this._self, this._then);
+
+  final _CartUnit _self;
+  final $Res Function(_CartUnit) _then;
+
+  /// Create a copy of CartUnit
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? unitId = null,
+    Object? factor = null,
+  }) {
+    return _then(_CartUnit(
+      unitId: null == unitId
+          ? _self.unitId
+          : unitId // ignore: cast_nullable_to_non_nullable
+              as String,
+      factor: null == factor
+          ? _self.factor
+          : factor // ignore: cast_nullable_to_non_nullable
+              as num,
+    ));
+  }
+}
+
+/// @nodoc
+mixin _$StaleLineUnit {
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is StaleLineUnit);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'StaleLineUnit()';
+  }
+}
+
+/// @nodoc
+class $StaleLineUnitCopyWith<$Res> {
+  $StaleLineUnitCopyWith(StaleLineUnit _, $Res Function(StaleLineUnit) __);
+}
+
+/// Adds pattern-matching-related methods to [StaleLineUnit].
+extension StaleLineUnitPatterns on StaleLineUnit {
+  /// A variant of `map` that fallback to returning `orElse`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(StaleContent value)? content,
+    TResult Function(StaleRemoved value)? removed,
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StaleContent() when content != null:
+        return content(_that);
+      case StaleRemoved() when removed != null:
+        return removed(_that);
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// Callbacks receives the raw object, upcasted.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case final Subclass2 value:
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(StaleContent value) content,
+    required TResult Function(StaleRemoved value) removed,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StaleContent():
+        return content(_that);
+      case StaleRemoved():
+        return removed(_that);
+    }
+  }
+
+  /// A variant of `map` that fallback to returning `null`.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case final Subclass value:
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(StaleContent value)? content,
+    TResult? Function(StaleRemoved value)? removed,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StaleContent() when content != null:
+        return content(_that);
+      case StaleRemoved() when removed != null:
+        return removed(_that);
+      case _:
+        return null;
+    }
+  }
+
+  /// A variant of `when` that fallback to an `orElse` callback.
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return orElse();
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(num factor)? content,
+    TResult Function()? removed,
+    required TResult orElse(),
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StaleContent() when content != null:
+        return content(_that.factor);
+      case StaleRemoved() when removed != null:
+        return removed();
+      case _:
+        return orElse();
+    }
+  }
+
+  /// A `switch`-like method, using callbacks.
+  ///
+  /// As opposed to `map`, this offers destructuring.
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case Subclass2(:final field2):
+  ///     return ...;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(num factor) content,
+    required TResult Function() removed,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StaleContent():
+        return content(_that.factor);
+      case StaleRemoved():
+        return removed();
+    }
+  }
+
+  /// A variant of `when` that fallback to returning `null`
+  ///
+  /// It is equivalent to doing:
+  /// ```dart
+  /// switch (sealedClass) {
+  ///   case Subclass(:final field):
+  ///     return ...;
+  ///   case _:
+  ///     return null;
+  /// }
+  /// ```
+
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(num factor)? content,
+    TResult? Function()? removed,
+  }) {
+    final _that = this;
+    switch (_that) {
+      case StaleContent() when content != null:
+        return content(_that.factor);
+      case StaleRemoved() when removed != null:
+        return removed();
+      case _:
+        return null;
+    }
+  }
+}
+
+/// @nodoc
+
+class StaleContent implements StaleLineUnit {
+  const StaleContent(this.factor);
+
+  final num factor;
+
+  /// Create a copy of StaleLineUnit
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $StaleContentCopyWith<StaleContent> get copyWith =>
+      _$StaleContentCopyWithImpl<StaleContent>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is StaleContent &&
+            (identical(other.factor, factor) || other.factor == factor));
+  }
+
+  @override
+  int get hashCode {
+    return Object.hash(runtimeType, factor);
+  }
+
+  @override
+  String toString() {
+    return 'StaleLineUnit.content(factor: $factor)';
+  }
+}
+
+/// @nodoc
+abstract mixin class $StaleContentCopyWith<$Res>
+    implements $StaleLineUnitCopyWith<$Res> {
+  factory $StaleContentCopyWith(
+          StaleContent value, $Res Function(StaleContent) _then) =
+      _$StaleContentCopyWithImpl;
+  @useResult
+  $Res call({num factor});
+}
+
+/// @nodoc
+class _$StaleContentCopyWithImpl<$Res> implements $StaleContentCopyWith<$Res> {
+  _$StaleContentCopyWithImpl(this._self, this._then);
+
+  final StaleContent _self;
+  final $Res Function(StaleContent) _then;
+
+  /// Create a copy of StaleLineUnit
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? factor = null,
+  }) {
+    return _then(StaleContent(
+      null == factor
+          ? _self.factor
+          : factor // ignore: cast_nullable_to_non_nullable
+              as num,
+    ));
+  }
+}
+
+/// @nodoc
+
+class StaleRemoved implements StaleLineUnit {
+  const StaleRemoved();
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is StaleRemoved);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'StaleLineUnit.removed()';
   }
 }
 

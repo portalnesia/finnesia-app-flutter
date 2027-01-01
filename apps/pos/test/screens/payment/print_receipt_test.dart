@@ -17,6 +17,7 @@ import 'package:pn_types/src/native/print_queue_port.dart';
 import 'package:pn_types/src/native/printer_fake.dart';
 import 'package:pn_types/src/native/printer_port.dart';
 import 'package:pn_types/src/pos.dart';
+import 'package:pn_types/src/product.dart';
 import 'package:pn_types/src/session.dart';
 import 'package:pn_ui/src/theme/tokens.dart';
 import 'package:pos/app/pos_app.dart';
@@ -943,6 +944,52 @@ void main() {
       expect(text, contains('Outlet Pusat'));
       // No server number yet: the same marker the temporary receipt carries.
       expect(text, contains('SEMENTARA'));
+    });
+
+    testWidgets('a queued sale names the unit on its receipt and its ticket', (
+      tester,
+    ) async {
+      // Read back from its JSON, as the queue gives it.
+      final queued = PendingSale.fromJson(
+        jsonDecode(
+          jsonEncode(
+            pendingSale().copyWith(
+              receipt: pendingSale().receipt.copyWith(
+                items: const [
+                  SalesInvoiceItem(
+                    id: 'l1',
+                    quantity: 2,
+                    price: 110000,
+                    lineSubtotal: 220000,
+                    lineTotal: 220000,
+                    unitId: 'dus',
+                    unitFactor: 40,
+                    unit: ProductUnit(id: 'dus', name: 'Dus'),
+                    product: SalesInvoiceItemProduct(
+                      id: 'mie',
+                      name: 'Mie Goreng',
+                      unitId: 'bks',
+                      category: drinks,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ) as Map<String, dynamic>,
+      );
+      final setup = await pumpDone(tester, pending: queued);
+
+      await tester.tap(printButton);
+      await tester.pumpAndSettle();
+      expect(paper(setup.rig), contains('2 Dus x Rp 110.000    Rp 220.000\n'));
+
+      await tester.tap(find.text('Cetak Minuman'));
+      await tester.pumpAndSettle();
+      expect(
+        String.fromCharCodes(setup.rig.printer.written.last),
+        contains('Mie Goreng                x2 Dus\n'),
+      );
     });
 
     testWidgets('a queued sale prints the note under the item on the ticket', (

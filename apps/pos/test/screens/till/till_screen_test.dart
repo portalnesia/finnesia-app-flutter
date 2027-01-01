@@ -93,6 +93,22 @@ TransportResponse page(List<Map<String, Object?>> items, {String? next}) =>
       }),
     );
 
+const byCodePath = '/api/v1/products/by-code';
+
+/// What the server answers to a code of [product], in its own unit or in [unitId].
+TransportResponse codeOf(
+  Map<String, Object?> product, {
+  String? unitId,
+  num factor = 1,
+}) => ok({
+  'product': product,
+  'unit_id': unitId ?? product['unit_id'],
+  'unit_factor': factor,
+});
+
+/// What it answers to a code nobody registered.
+final noSuchCode = refused(404, 'Not found');
+
 final kopi = product('a', 'Kopi', 15000, sku: 'KOPI-1', barcode: '8991234');
 final teh = product('b', 'Teh', 8000);
 final jasa = product('c', 'Jasa antar', 5000, type: 'NON_INVENTORY');
@@ -907,9 +923,7 @@ void main() {
       final http = RoutedHttp();
       catalog(http);
       await pumpTill(tester, http);
-      // The lookup, and the grid asking again for what was typed once they stop.
-      http.respond(productsPath, page([kopi]));
-      http.respond(productsPath, page([kopi]));
+      http.respond(byCodePath, codeOf(kopi));
 
       await tester.enterText(find.byType(TextField), 'KOPI-1');
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -929,8 +943,7 @@ void main() {
       final http = RoutedHttp();
       catalog(http);
       await pumpTill(tester, http);
-      // The server searches with LIKE, so it answers a partial code with a product.
-      http.respond(productsPath, page([kopi]));
+      http.respond(byCodePath, noSuchCode);
       http.respond(productsPath, page([kopi]));
 
       await tester.enterText(find.byType(TextField), 'KOP');
@@ -938,7 +951,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(line('Kopi'), findsNothing);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(l10n.scanUnknown('KOP')), findsNothing);
+      expect(find.text('KOP'), findsOneWidget);
     });
 
     testWidgets('a lookup that fails says so, and adds nothing', (
@@ -947,18 +961,16 @@ void main() {
       final http = RoutedHttp();
       catalog(http);
       await pumpTill(tester, http);
-      http.respond(productsPath, refused(500, 'boom'));
+      http.respond(byCodePath, refused(500, 'boom'));
       http.respond(productsPath, page([]));
 
       await tester.enterText(find.byType(TextField), 'KOPI-1');
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(
-        find.textContaining('Belum bisa mencari produk itu'),
-        findsOneWidget,
-      );
+      expect(find.text('boom'), findsOneWidget);
       expect(line('Kopi'), findsNothing);
+      await tester.pumpAndSettle();
     });
   });
 
@@ -970,11 +982,13 @@ void main() {
     Future<void> scan(WidgetTester tester, String code, Duration gap) async {
       for (final digit in code.split('')) {
         now += gap;
+        await tester.pump(gap);
         await tester.sendKeyEvent(_digit[digit]!, character: digit);
       }
       now += gap;
+      await tester.pump(gap);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
     }
 
     setUp(() => now = Duration.zero);
@@ -985,12 +999,14 @@ void main() {
       final http = RoutedHttp();
       catalog(http);
       await pumpTill(tester, http, clock: clock);
-      http.respond(productsPath, page([kopi]));
+      http.respond(byCodePath, codeOf(kopi));
 
       await scan(tester, '8991234', const Duration(milliseconds: 8));
 
       expect(line('Kopi'), findsOneWidget);
       expect(find.text('1 item'), findsOneWidget);
+      final asked = http.calls.lastWhere((c) => c.path.startsWith(byCodePath));
+      expect(Uri.parse(asked.path).queryParameters, {'code': '8991234'});
     });
 
     testWidgets('a person typing at their own pace is not a scan', (
@@ -1013,29 +1029,25 @@ void main() {
       final http = RoutedHttp();
       catalog(http);
       await pumpTill(tester, http, clock: clock);
-      http.respond(productsPath, page([]));
+      http.respond(byCodePath, noSuchCode);
 
       await scan(tester, '8990000', const Duration(milliseconds: 8));
 
-      expect(
-        find.text('Produk dengan kode 8990000 tidak ditemukan.'),
-        findsOneWidget,
-      );
+      expect(find.text(l10n.scanUnknown('8990000')), findsOneWidget);
       expect(find.text('Keranjang kosong'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 11));
     });
 
     testWidgets('a lookup that fails says so', (tester) async {
       final http = RoutedHttp();
       catalog(http);
       await pumpTill(tester, http, clock: clock);
-      http.respond(productsPath, refused(500, 'boom'));
+      http.respond(byCodePath, refused(500, 'boom'));
 
       await scan(tester, '8991234', const Duration(milliseconds: 8));
 
-      expect(
-        find.textContaining('Belum bisa mencari produk itu'),
-        findsOneWidget,
-      );
+      expect(find.text('boom'), findsOneWidget);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('two scans are two lookups, one after the other', (
@@ -1044,8 +1056,8 @@ void main() {
       final http = RoutedHttp();
       catalog(http);
       await pumpTill(tester, http, clock: clock);
-      http.respond(productsPath, page([kopi]));
-      http.respond(productsPath, page([kopi]));
+      http.respond(byCodePath, codeOf(kopi));
+      http.respond(byCodePath, codeOf(kopi));
 
       await scan(tester, '8991234', const Duration(milliseconds: 8));
       now += const Duration(seconds: 1);
@@ -1054,24 +1066,35 @@ void main() {
       expect(find.text('2 item'), findsOneWidget);
     });
 
-    testWidgets(
-      'does nothing while the cashier is typing in the search field',
-      (tester) async {
-        final http = RoutedHttp();
-        catalog(http);
-        await pumpTill(tester, http, clock: clock);
-        await tester.tap(find.byType(TextField));
-        await tester.pump();
-        final before = http.calls.length;
+    testWidgets('a scan with the cursor in the search field rings up once', (
+      tester,
+    ) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http, clock: clock);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      http.respond(byCodePath, codeOf(kopi));
 
-        // The field has the keystrokes, and its own Enter does the lookup: the window must not
-        // ring the same product up a second time.
-        await scan(tester, '8991234', const Duration(milliseconds: 8));
+      await scan(tester, '8991234', const Duration(milliseconds: 8));
 
-        expect(line('Kopi'), findsNothing);
-        expect(http.calls.length, before);
-      },
-    );
+      expect(find.text('1 item'), findsOneWidget);
+      expect(http.count(byCodePath), 1);
+    });
+
+    testWidgets('typing in the search field is not a scan', (tester) async {
+      final http = RoutedHttp();
+      catalog(http);
+      await pumpTill(tester, http, clock: clock);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      final before = http.calls.length;
+
+      await scan(tester, '8991234', const Duration(milliseconds: 150));
+
+      expect(line('Kopi'), findsNothing);
+      expect(http.calls.length, before);
+    });
 
     testWidgets('does not add behind a dialog', (tester) async {
       final http = RoutedHttp();
@@ -1093,7 +1116,7 @@ void main() {
       final rig = Rig(storedSession(signedIn));
       catalog(http);
       await pumpTill(tester, http, rig: rig, clock: clock);
-      http.respond(productsPath, page([kopi]));
+      http.respond(byCodePath, codeOf(kopi));
 
       await scan(tester, '8991234', const Duration(milliseconds: 8));
 
@@ -1112,11 +1135,12 @@ void main() {
       final rig = Rig(storedSession(signedIn));
       catalog(http);
       await pumpTill(tester, http, rig: rig, clock: clock);
-      http.respond(productsPath, page([]));
+      http.respond(byCodePath, noSuchCode);
 
       await scan(tester, '8990000', const Duration(milliseconds: 8));
 
       expect(rig.analytics.logged.single.$2, {'found': false});
+      await tester.pumpAndSettle(const Duration(seconds: 11));
     });
 
     testWidgets('does not log for the search field\'s own Enter', (
@@ -1126,7 +1150,7 @@ void main() {
       final rig = Rig(storedSession(signedIn));
       catalog(http);
       await pumpTill(tester, http, rig: rig);
-      http.respond(productsPath, page([kopi]));
+      http.respond(byCodePath, codeOf(kopi));
 
       await tester.enterText(find.byType(TextField), '8991234');
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -3960,22 +3984,16 @@ void main() {
       final rig = Rig(storedSession(signedIn))..tillCacheStore = store;
       final http = RoutedHttp();
       catalog(http);
-      // The copy's own read of up to 500 products, once the grid has its page.
-      http
-        ..respond(productsPath, page([teh, kopi]))
-        ..respond(receiptLogoPath, ok(null));
+      http.respond(receiptLogoPath, ok(null));
 
       await pumpTill(tester, http, rig: rig);
 
       expect(find.textContaining('Data terakhir diperbarui'), findsNothing);
-      // What it read is kept for the next time the server cannot be reached.
+      // What it read is kept for the next time the server cannot be reached. The products are kept
+      // apart, every one of them (`catalog_sync_test.dart`).
       final kept = await store.read('comp_1', 'out_1');
-      expect(kept.products?.value.map((p) => p.name), ['Teh', 'Kopi']);
-      final copyRead = Uri.parse(
-        http.calls.lastWhere((c) => c.path.startsWith(productsPath)).path,
-      ).queryParameters;
-      expect(copyRead['page_size'], '500');
       expect(kept.stock?.value, {'a': 5, 'b': 0});
+      expect(http.count(productsPath), 1);
     });
 
     // The receipt logo is read when the till opens, at this device's paper width, and kept with
@@ -5006,7 +5024,7 @@ void main() {
 
       expect(
         http.calls.map((c) => c.path),
-        contains('$chargesPath?outlet_id=out_1'),
+        contains('$chargesPath?outlet_id=out_1&units=1'),
       );
       expect(
         find.textContaining(
@@ -5359,7 +5377,7 @@ void main() {
           final view = find.byKey(const Key('product-view-list'));
           expect(tester.getCenter(button).dy, tester.getCenter(search).dy);
           expect(tester.getTopLeft(button).dx, tester.getTopRight(view).dx + 8);
-          expect(tester.getSize(search).width, before - 56);
+          expect(tester.getSize(search).width, closeTo(before - 56, 0.001));
         }
       });
     }

@@ -34,6 +34,7 @@ import 'package:pos/screens/common/serial_warnings.dart' show formatSerialCount;
 import 'package:pos/screens/till/discount_input.dart';
 import 'package:pos/screens/till/line_discount_dialog.dart';
 import 'package:pos/screens/till/line_note_dialog.dart';
+import 'package:pos/screens/till/line_unit.dart';
 import 'package:pos/screens/till/promotion_permissions.dart';
 import 'package:pos/screens/till/sales_picker_sheet.dart';
 import 'package:pos/screens/till/transaction_detail_sheet.dart';
@@ -134,10 +135,12 @@ class CartPane extends StatelessWidget {
     this.onHold,
     this.onSplit,
     this.onMove,
+    this.onClear,
     this.onPrintBill,
     this.permissions = PromotionPermissions.none,
     this.serial,
     this.menuOptions,
+    this.units,
     this.payBlockedReason,
     this.salesOn,
     this.salesPicker,
@@ -168,6 +171,10 @@ class CartPane extends StatelessWidget {
   /// "Ubah pilihan" on the menus it applies to. Null, no line offers it: nothing was synced.
   final CartMenuOptions? menuOptions;
 
+  /// The units a product is sold in: a line with a choice opens them from its price. Null, none
+  /// does.
+  final CartUnitOptions? units;
+
   /// Why Pay is closed (numbers missing or too many on a line). Shown above the action row, and
   /// Pay is drawn disabled while it is set. The till works it out (`serialPayGate`); the pane only
   /// shows it.
@@ -197,6 +204,9 @@ class CartPane extends StatelessWidget {
   /// while the cart is empty. Unlike the split it works for one piece: the whole cart can move.
   final VoidCallback? onMove;
 
+  /// Empties the cart, once the cashier has confirmed it. Null: the pane empties it itself.
+  final VoidCallback? onClear;
+
   /// Prints the basket as a bill the guest checks before paying (KONTRAK-POS-FLUTTER §12): the
   /// first item of More. Like every action of that row it is absent while the cart is empty.
   final VoidCallback? onPrintBill;
@@ -215,6 +225,7 @@ class CartPane extends StatelessWidget {
       ]),
       builder: (context, _) {
         final lines = cart.lines;
+        LineUnitNames.of(cart).remember(lines);
         // One tile per menu; its add-ons are drawn inside it.
         final menus = menuLines(lines);
         final addons = addonsByMenu(lines);
@@ -297,6 +308,7 @@ class CartPane extends StatelessWidget {
                         line: menus[i],
                         addons: addons[menus[i].id] ?? const [],
                         menuOptions: menuOptions,
+                        units: units,
                         cart: cart,
                         permissions: permissions,
                         serial: serial,
@@ -422,7 +434,7 @@ class CartPane extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true) cart.clear();
+    if (confirmed == true) (onClear ?? cart.clear)();
   }
 }
 
@@ -676,6 +688,7 @@ class CartLineTile extends StatelessWidget {
     required this.cart,
     this.addons = const [],
     this.menuOptions,
+    this.units,
     this.permissions = PromotionPermissions.none,
     this.serial,
     this.salesOn,
@@ -689,6 +702,7 @@ class CartLineTile extends StatelessWidget {
   /// What the menu was ordered with, in cart order.
   final List<CartLine> addons;
   final CartMenuOptions? menuOptions;
+  final CartUnitOptions? units;
   final PromotionPermissions permissions;
   final CartSerialSupport? serial;
 
@@ -702,6 +716,14 @@ class CartLineTile extends StatelessWidget {
 
   /// The bill's salesperson, as the note dialog names the fallback.
   final ({String? id, String? name})? billSales;
+
+  static const double _qtyWidth = 36;
+
+  // The five buttons and the quantity between them.
+  static const double _controlsWidth = 5 * PnTouch.min + _qtyWidth;
+
+  // "Rp 110.000 / Dus" on one line.
+  static const double _unitPriceWidth = 120;
 
   @override
   Widget build(BuildContext context) {
@@ -721,7 +743,11 @@ class CartLineTile extends StatelessWidget {
         numbered && productTracking(line.product) == SerialTracking.unique;
     // The units of a line a worker charged are theirs, whatever numbers it holds.
     final charge = line.charge;
-    final imeiLocked = unique && charge == null;
+    // A line sold by the box counts boxes, so its quantity stays open.
+    final unit = lineUnit(line);
+    final imeiLocked = unique && charge == null && unit.isOwn;
+    final withUnit = showsLineUnit(line, units);
+    final unitNames = LineUnitNames.of(cart);
     final lockedReason =
         chargeLocked(line, mayEdit: permissions.canEditVisitCharge)
         ? l10n.chargeLocked
@@ -731,6 +757,58 @@ class CartLineTile extends StatelessWidget {
     final worker = charge == null ? '' : line.salesName ?? '';
     final filled = serialsFilled(line.serials);
     final numberRows = numbered ? serialNumberRows(line) : const <SerialRow>[];
+
+    Widget controls(Widget price) => Row(
+      children: [
+        Expanded(child: price),
+        IconButton(
+          tooltip: lockedReason ?? l10n.tillQtyLess(name),
+          icon: const Icon(Icons.remove),
+          // Half a unit has no whole unit to take off.
+          onPressed:
+              locked ||
+                  line.qty < 1 ||
+                  (unique && line.qty <= unitsHolding(filled, unit.factor))
+              ? null
+              : () => cart.setQty(line.id, line.qty - 1),
+        ),
+        SizedBox(
+          width: _qtyWidth,
+          child: Text(
+            formatSerialCount(line.qty),
+            textAlign: TextAlign.center,
+            style: theme.titleMedium,
+          ),
+        ),
+        // Locked, not hidden, and the tooltip says how to add one: a disabled button
+        // with no word is a control that looks broken.
+        IconButton(
+          tooltip:
+              lockedReason ??
+              (imeiLocked
+                  ? l10n.serialStepperLocked(name)
+                  : l10n.tillQtyMore(name)),
+          icon: const Icon(Icons.add),
+          onPressed: locked || imeiLocked
+              ? null
+              : () => cart.setQty(line.id, line.qty + 1),
+        ),
+        _NoteButton(
+          line: line,
+          cart: cart,
+          salesOn: salesOn,
+          salesPicker: salesPicker,
+          billSales: billSales,
+          lockedReason: lockedReason,
+        ),
+        _DiscountButton(line: line, cart: cart, permissions: permissions),
+        IconButton(
+          tooltip: lockedReason ?? l10n.tillRemoveLine(name),
+          icon: const Icon(Icons.delete_outline),
+          onPressed: locked ? null : () => removeWithUndo(context, cart, line),
+        ),
+      ],
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -810,61 +888,33 @@ class CartLineTile extends StatelessWidget {
                 row: row,
                 onOpen: () => serial!.onOpen(row.line.id),
               ),
-            Row(
-              children: [
-                Expanded(child: Text(formatCurrency(price), style: muted)),
-                IconButton(
-                  tooltip: lockedReason ?? l10n.tillQtyLess(name),
-                  icon: const Icon(Icons.remove),
-                  // Half a unit has no whole unit to take off.
-                  onPressed:
-                      locked || line.qty < 1 || (unique && line.qty <= filled)
-                      ? null
-                      : () => cart.setQty(line.id, line.qty - 1),
-                ),
-                SizedBox(
-                  width: 36,
-                  child: Text(
-                    formatSerialCount(line.qty),
-                    textAlign: TextAlign.center,
-                    style: theme.titleMedium,
-                  ),
-                ),
-                // Locked, not hidden, and the tooltip says how to add one: a disabled button
-                // with no word is a control that looks broken.
-                IconButton(
-                  tooltip:
-                      lockedReason ??
-                      (imeiLocked
-                          ? l10n.serialStepperLocked(name)
-                          : l10n.tillQtyMore(name)),
-                  icon: const Icon(Icons.add),
-                  onPressed: locked || imeiLocked
-                      ? null
-                      : () => cart.setQty(line.id, line.qty + 1),
-                ),
-                _NoteButton(
-                  line: line,
-                  cart: cart,
-                  salesOn: salesOn,
-                  salesPicker: salesPicker,
-                  billSales: billSales,
-                  lockedReason: lockedReason,
-                ),
-                _DiscountButton(
-                  line: line,
-                  cart: cart,
-                  permissions: permissions,
-                ),
-                IconButton(
-                  tooltip: lockedReason ?? l10n.tillRemoveLine(name),
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: locked
-                      ? null
-                      : () => removeWithUndo(context, cart, line),
-                ),
-              ],
-            ),
+            LineUnitNotice(line: line, names: unitNames, units: units),
+            if (withUnit)
+              LayoutBuilder(
+                builder: (context, box) {
+                  final unitPrice = LineUnitPrice(
+                    line: line,
+                    cart: cart,
+                    names: unitNames,
+                    units: units,
+                  );
+                  // Beside the buttons a phone leaves it 52 pixels: there it is a row of its own.
+                  final beside =
+                      box.maxWidth - _controlsWidth >=
+                      MediaQuery.textScalerOf(context).scale(_unitPriceWidth);
+                  return beside
+                      ? controls(unitPrice)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            unitPrice,
+                            controls(const SizedBox.shrink()),
+                          ],
+                        );
+                },
+              )
+            else
+              controls(Text(formatCurrency(price), style: muted)),
           ],
         ),
       ),
@@ -931,6 +981,23 @@ class CartMenuOptions {
 
   final bool Function(CartLine line) canEdit;
   final void Function(String lineId) onEdit;
+}
+
+/// What the pane needs to sell a line in another unit; absent, a line only names its unit.
+class CartUnitOptions {
+  const CartUnitOptions({
+    required this.priceOf,
+    required this.onChange,
+    required this.onUseLatest,
+  });
+
+  /// The price of one [CartUnit] of the line for this customer, channel and quantity
+  /// (`CartController.priceOf`). Changes nothing.
+  final num Function(CartLine line, CartUnit unit) priceOf;
+  final void Function(String lineId, CartUnit unit) onChange;
+
+  /// Takes over what the unit of a line holds now, after it changed in the back office.
+  final void Function(String lineId) onUseLatest;
 }
 
 /// One add-on under its menu: how many, its name, what it comes to, and its own discount.
@@ -1005,9 +1072,12 @@ class _MenuOptionsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return Semantics(
+      container: true,
       button: true,
       enabled: onOpen != null,
       label: l10n.menuOptionsEdit(line.product.name),
+      // The tap of the row below is left out with its texts.
+      onTap: onOpen,
       excludeSemantics: true,
       child: InkWell(
         key: Key('menu-options-open-${line.id}'),
@@ -1053,7 +1123,8 @@ class CartSerialSupport {
 typedef SerialRow = ({CartLine line, SerialTracking kind, String? component});
 
 /// The rows of numbers a line shows: its own when it is numbered, one per numbered component for
-/// a bundle, none for any other line.
+/// a bundle, none for any other line. A line sold by the box counts what is in the boxes
+/// (`serialView`).
 List<SerialRow> serialNumberRows(CartLine line) {
   if (numberedBundle(line)) {
     return [
@@ -1062,7 +1133,11 @@ List<SerialRow> serialNumberRows(CartLine line) {
     ];
   }
   final kind = productTracking(line.product);
-  return kind == null ? const [] : [(line: line, kind: kind, component: null)];
+  return [
+    if (kind != null)
+      for (final row in serialView([line]))
+        (line: row, kind: kind, component: null),
+  ];
 }
 
 // How many numbers a row shows before "+n more": the row is one line on a phone sheet.
@@ -1113,6 +1188,7 @@ class _SerialRowButton extends StatelessWidget {
     final component = row.component;
     final missing = filled < line.qty;
     return Semantics(
+      container: true,
       button: true,
       label: l10n.serialLineOpen(
         kind,
@@ -1120,6 +1196,8 @@ class _SerialRowButton extends StatelessWidget {
         formatSerialCount(filled),
         formatSerialCount(line.qty),
       ),
+      // The tap of the row below is left out with its texts.
+      onTap: onOpen,
       excludeSemantics: true,
       child: InkWell(
         key: Key('serial-open-${line.id}'),

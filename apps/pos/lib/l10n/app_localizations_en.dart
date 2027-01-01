@@ -125,10 +125,6 @@ class L10nEn extends L10n {
   String get tillUndo => 'Undo';
 
   @override
-  String get tillLookupFailed =>
-      'Could not look that product up. Check the connection and try again.';
-
-  @override
   String tillItemCountDecimal(String count) {
     return '$count items';
   }
@@ -153,6 +149,62 @@ class L10nEn extends L10n {
   String tillQtyMore(String name) {
     return 'Increase quantity of $name';
   }
+
+  @override
+  String unitChange(String price, String product) {
+    return '$price, change the unit of $product';
+  }
+
+  @override
+  String get unitPickTitle => 'Choose a unit';
+
+  @override
+  String unitCount(String count, String quantity) {
+    return '$count = $quantity';
+  }
+
+  @override
+  String unitHolds(String quantity, String unit) {
+    return 'holds $quantity $unit';
+  }
+
+  @override
+  String unitBase(String quantity, String unit) {
+    return '= $quantity $unit';
+  }
+
+  @override
+  String unitNow(String unit, String quantity, String base) {
+    return '$unit now holds $quantity $base.';
+  }
+
+  @override
+  String unitTake(String quantity) {
+    return 'Use $quantity';
+  }
+
+  @override
+  String unitNowOwn(String unit, String quantity) {
+    return '$unit is now the main unit of this item, no longer a unit holding $quantity.';
+  }
+
+  @override
+  String unitTakeOwn(String unit) {
+    return 'Use $unit as the main unit';
+  }
+
+  @override
+  String unitRemoved(String unit) {
+    return '$unit is no longer sold. Tap the price to pick another unit.';
+  }
+
+  @override
+  String get unitRemovedUnnamed =>
+      'The unit of this line is no longer sold. Tap the price to pick another unit.';
+
+  @override
+  String get unitRemovedCharge =>
+      'The unit of this charge is no longer sold. Pick the visit again to update the sale.';
 
   @override
   String tillRemoveLine(String name) {
@@ -192,9 +244,101 @@ class L10nEn extends L10n {
   }
 
   @override
-  String tillCodeNotFound(String code) {
-    return 'No product with code $code.';
+  String scanAdded(String name) {
+    return '$name added to the cart';
   }
+
+  @override
+  String scanAddedUnit(String unit, String name) {
+    return '1 $unit of $name added to the cart';
+  }
+
+  @override
+  String scanUnknown(String code) {
+    return 'Barcode $code is not registered yet';
+  }
+
+  @override
+  String get scanAddProduct => 'Add product';
+
+  @override
+  String scanInactive(String name) {
+    return '$name is inactive, so it cannot be sold. Activate it on the Products page first.';
+  }
+
+  @override
+  String scanNotSellable(String name) {
+    return '$name is not for sale. If it should be, change that on the Products page first.';
+  }
+
+  @override
+  String scanNotOnDevice(String code) {
+    return 'The server cannot be reached, and $code is not in the copy on this device. Search for the item by name, or scan again once the internet is back.';
+  }
+
+  @override
+  String scanFailed(String code) {
+    return '$code could not be checked. Scan it again.';
+  }
+
+  @override
+  String get scanCamera => 'Scan with the camera';
+
+  @override
+  String scanWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Waiting for $count scanned items...',
+      one: 'Waiting for $count scanned item...',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanTitle => 'Scan barcode';
+
+  @override
+  String get scanReady => 'Ready to scan';
+
+  @override
+  String scanChecking(String code) {
+    return 'Checking $code';
+  }
+
+  @override
+  String get scanCameraHint => 'Hold the barcode in the middle of the picture.';
+
+  @override
+  String scanCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items added to the cart',
+      one: '$count item added to the cart',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanRefused => 'Not added to the cart';
+
+  @override
+  String get scanDone => 'Done';
+
+  @override
+  String get scanCameraDenied =>
+      'Camera access is off. Allow it for this app in Settings, or search for the item by name.';
+
+  @override
+  String get scanCameraUnavailable =>
+      'The camera cannot be used. Use a scanner, or search for the item by name.';
+
+  @override
+  String get scanBarcodeLabel => 'Barcode';
+
+  @override
+  String get scanBarcodeTooLong => 'A barcode can be up to 100 characters.';
 
   @override
   String get commonRetry => 'Try again';

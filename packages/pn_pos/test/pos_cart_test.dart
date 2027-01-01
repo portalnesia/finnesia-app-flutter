@@ -5,13 +5,17 @@
  * Written by Putu Aditya <aditya@portalnesia.com>
  */
 
+import 'package:pn_pos/src/pos_addon.dart';
 import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_serial.dart';
 import 'package:pn_pos/src/price_resolver.dart';
+import 'package:pn_types/src/addon.dart';
 import 'package:pn_types/src/pos_promotion.dart';
 import 'package:pn_types/src/pos_serial.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
+
+import 'cart_unit_fixture.dart';
 
 // Oracle port of `finnesia-monorepo/packages/shared/src/pos/pos-cart.test.ts`.
 // Inputs and expectations are copied unchanged; only the syntax changed
@@ -136,38 +140,6 @@ void main() {
       final next = removeLine(lines, lines[0].id);
       expect(next, hasLength(1));
       expect(next[0].product.id, equals('prd_2'));
-    });
-  });
-
-  group('findProductByCode', () {
-    final catalog = [
-      product(id: 'prd_1', sku: 'KOPI-01', barcode: '8991234567890'),
-      product(id: 'prd_2', sku: 'TEH-01', barcode: '8990000000001'),
-    ];
-
-    test('matches a barcode exactly', () {
-      expect(findProductByCode(catalog, '8991234567890')?.id, equals('prd_1'));
-    });
-
-    test('matches an sku exactly', () {
-      expect(findProductByCode(catalog, 'TEH-01')?.id, equals('prd_2'));
-    });
-
-    // A gun that appends whitespace or a scanner set to upper case must still hit.
-    test('ignores surrounding whitespace and case', () {
-      expect(findProductByCode(catalog, '  kopi-01 ')?.id, equals('prd_1'));
-    });
-
-    test('does not match on a partial code', () {
-      expect(findProductByCode(catalog, '899123'), isNull);
-    });
-
-    test('does not match a product whose sku is empty against an empty scan',
-        () {
-      expect(
-        findProductByCode([product(id: 'prd_3', sku: '', barcode: null)], ''),
-        isNull,
-      );
     });
   });
 
@@ -571,6 +543,205 @@ void main() {
         CartLine(id: 'l1', product: phone, qty: 1, serials: [imei('A1')]),
       ];
       expect(setLineSerials(single, 'l1', const []), isEmpty);
+    });
+  });
+
+  group('linePrice', () {
+    const kopi = Product(
+      id: 'p',
+      name: 'Kopi',
+      sellPrice: 3000,
+      unitId: 'bungkus',
+      units: [
+        ProductOtherUnit(unitId: 'dus', quantity: 40, sellPrice: 110000),
+        ProductOtherUnit(unitId: 'renteng', quantity: 10),
+      ],
+    );
+    num priceOf({String? unitId, num? unitFactor, num? unitPrice}) => linePrice(
+          CartLine(
+            id: 'a',
+            product: kopi,
+            qty: 1,
+            unitId: unitId,
+            unitFactor: unitFactor,
+            unitPrice: unitPrice,
+          ),
+        );
+
+    test('is the price of the unit of the line while nothing priced it', () {
+      expect(priceOf(), 3000);
+      expect(priceOf(unitId: 'bungkus'), 3000);
+      expect(priceOf(unitId: 'dus'), 110000);
+      expect(priceOf(unitId: 'renteng'), 30000);
+      expect(priceOf(unitId: 'dus', unitFactor: 48), 144000);
+      expect(priceOf(unitId: 'dus', unitPrice: 105000), 105000);
+    });
+  });
+
+  group('a product sold in more than one unit', () {
+    final fixture = readUnitFixture();
+    final cases = [
+      for (final c in fixture['cases']! as List) c as Map<String, Object?>,
+    ];
+    test('reads every case of the fixture', () => expect(cases, hasLength(49)));
+    for (final c in cases) {
+      test(c['name'], () {
+        expect(runUnitCase(fixture, c), expectedUnitResult(fixture, c));
+      });
+    }
+
+    final kopi = unitProduct(fixture, 'kopi');
+    final units = kopi.units!;
+    const dus = CartUnit(unitId: 'dus', factor: 40);
+    final own = CartLine(id: 'a', product: kopi, qty: 2);
+
+    test('names the unit of every line, the own one included', () {
+      expect(
+        lineUnit(own),
+        (unitId: 'bungkus', factor: 1, unit: kopi.unit, isOwn: true),
+      );
+      expect(
+        lineUnit(own.copyWith(unitId: 'bungkus', unitFactor: 1)),
+        lineUnit(own),
+      );
+      // The content is the one the line keeps, not the one of now; a line that keeps none reads it.
+      expect(
+        lineUnit(own.copyWith(unitId: 'dus', unitFactor: 48)),
+        (unitId: 'dus', factor: 48, unit: units[0].unit, isOwn: false),
+      );
+      final box = own.copyWith(unitId: 'dus');
+      expect(lineUnit(box).factor, 40);
+      expect(sameLineUnit(box, box.copyWith(unitFactor: 40.00001)), isTrue);
+      expect(
+        sameLineUnit(
+          box.copyWith(unitFactor: 40),
+          box.copyWith(unitFactor: 40.0001),
+        ),
+        isFalse,
+      );
+    });
+
+    test('counts a line in the own unit, and leaves a quantity already in it',
+        () {
+      expect(lineBaseQty(own.copyWith(unitId: 'dus', unitFactor: 40)), 80);
+      // Hours of work are charged as they were written, more decimals than a stored quantity has.
+      expect(lineBaseQty(own.copyWith(qty: 1 / 3)), 1 / 3);
+    });
+
+    test('offers the own unit first and then the others in their order', () {
+      expect(unitsForSale(kopi), [
+        (unitId: 'bungkus', name: 'Bungkus', factor: 1, sellPrice: 3000),
+        (unitId: 'renteng', name: 'Renteng', factor: 10, sellPrice: null),
+        (unitId: 'dus', name: 'Dus', factor: 40, sellPrice: 110000),
+      ]);
+      expect(unitsForSale(product()), hasLength(1));
+    });
+
+    test('offers a bundle in its own unit only', () {
+      final bundle = unitProduct(fixture, 'paket');
+      expect([for (final u in unitsForSale(bundle)) u.unitId], ['pcs']);
+    });
+
+    test('keeps the order of units with the same sort', () {
+      final many = kopi.copyWith(
+        units: [
+          for (var i = 0; i < 60; i++)
+            ProductOtherUnit(unitId: 'u$i', quantity: 2, sort: i % 2),
+        ],
+      );
+      expect(
+        [for (final u in unitsForSale(many).skip(1)) u.unitId],
+        [
+          for (var i = 0; i < 60; i += 2) 'u$i',
+          for (var i = 1; i < 60; i += 2) 'u$i',
+        ],
+      );
+    });
+
+    test('prices a line whose unit changed from that unit', () {
+      final lines = [
+        own.copyWith(
+          qty: 1,
+          unitPrice: 2500,
+          priceSource: PriceSource.adjustment,
+        ),
+      ];
+      expect(linePrice(setLineUnit(lines, 'a', dus).single), 110000);
+    });
+
+    test('keeps the price of a line asked for the unit it already has', () {
+      final lines = [
+        own.copyWith(qty: 1, unitId: 'dus', unitFactor: 40, unitPrice: 99000),
+      ];
+      expect(setLineUnit(lines, 'a', dus).single.unitPrice, 99000);
+    });
+
+    test('leaves an add-on in its unit and in step with its menu', () {
+      final lines = [
+        own.copyWith(qty: 3),
+        CartLine(
+          id: 'b',
+          product: product(id: 'saus'),
+          qty: 6,
+          addon: const CartAddon(
+            parentId: 'a',
+            groupId: 'g',
+            optionId: 'o',
+            perUnit: 2,
+          ),
+        ),
+      ];
+      expect(setLineUnit(lines, 'b', dus), lines);
+      expect(setLineUnit(lines, 'a', dus)[1], lines[1]);
+    });
+
+    test('takes the units of the products read again, and nothing else of them',
+        () {
+      final lines = [
+        own.copyWith(qty: 1, unitId: 'dus', unitFactor: 40),
+        CartLine(id: 'b', product: product(id: 'other'), qty: 1),
+      ];
+      final now = kopi.copyWith(
+        name: 'Kopi Baru',
+        sellPrice: 1,
+        units: [units[0].copyWith(quantity: 48)],
+      );
+      final next = refreshLineUnits(lines, [now]);
+      expect(
+        next[0],
+        lines[0].copyWith(product: kopi.copyWith(units: now.units)),
+      );
+      expect(identical(next[1], lines[1]), isTrue);
+      expect(staleLineUnit(next[0]), const StaleLineUnit.content(48));
+      expect(refreshLineUnits(lines, const []), lines);
+    });
+
+    test('takes an add-on out of step only until its menu is picked again', () {
+      final saus = product(id: 'saus', unitId: 'pcs');
+      final sausNow = saus.copyWith(unitId: 'dus', units: const []);
+      MenuSelection pick(Product p) => (
+            addons: [
+              (
+                group: const AddonGroup(id: 'g', name: 'Saus'),
+                option: const AddonOption(id: 'o', price: 500),
+                product: p,
+                quantity: 1,
+              ),
+            ],
+            choices: const [],
+          );
+      final held = refreshLineUnits(
+        addMenuToCart(const [], kopi, pick(saus), 1),
+        [sausNow],
+      );
+      expect((held[1].unitId, held[1].unitFactor), ('pcs', 1));
+      expect(staleLineUnit(held[1]), const StaleLineUnit.removed());
+      // The same menu rung up again is sold with the new unit, so it does not join.
+      expect(addMenuToCart(held, kopi, pick(sausNow), 1), hasLength(4));
+      final again = replaceMenuSelection(held, held[0].id, pick(sausNow));
+      expect(again[1].id, held[1].id);
+      expect(again[1].product, sausNow);
+      expect((again[1].unitId, again[1].unitFactor), (null, null));
     });
   });
 }

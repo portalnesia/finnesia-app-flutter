@@ -118,6 +118,11 @@ Map<String, Object?> _toRow(HeldOrder o) => {
           'id': l.id,
           'product': l.product.toJson(),
           'qty': l.qty,
+          // The unit the line is sold in and what one held when it was picked. Only written for
+          // another unit than the product's own, which is also what a basket held before units
+          // reads as.
+          'unit_id': ?l.unitId,
+          'unit_factor': ?l.unitFactor,
           'discount_percent': l.discountPercent,
           'discount_amount': l.discountAmount,
           'note': l.note,
@@ -232,6 +237,8 @@ CartLine _readLine(Map<String, Object?> l) {
     id: l['id']! as String,
     product: Product.fromJson(l['product']! as Map<String, dynamic>),
     qty: l['qty']! as num,
+    unitId: l['unit_id'] as String?,
+    unitFactor: l['unit_factor'] as num?,
     discountPercent: l['discount_percent'] as num?,
     discountAmount: l['discount_amount'] as num?,
     note: l['note'] as String?,

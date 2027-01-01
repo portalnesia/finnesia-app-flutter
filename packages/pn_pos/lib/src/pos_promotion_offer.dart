@@ -179,10 +179,7 @@ PromoLine _itemOf(CartLine l) => PromoLine(
       isAddon: isAddonLine(l),
     );
 
-num _baseUnits(CartLine l) {
-  final ratio = l.product.unit?.conversionRatio ?? 1;
-  return l.qty * (ratio > 0 ? ratio : 1);
-}
+num _baseUnits(CartLine l) => l.qty * lineBaseRatio(l);
 
 typedef _Held = ({String promotionId, String name});
 

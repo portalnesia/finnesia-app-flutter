@@ -303,6 +303,36 @@ void main() {
     expect(variantPrices(const [], 1), isEmpty);
   });
 
+  test('a menu rung up in another unit is priced and named in it', () {
+    final boxed = pizza.copyWith(
+      units: const [
+        ProductOtherUnit(
+          unitId: 'u_box',
+          quantity: 4,
+          sellPrice: 180000,
+          unit: ProductUnit(id: 'u_box', name: 'Dus'),
+        ),
+      ],
+    );
+    MenuPanelPrices prices(CartUnit? unit) => menuPanelPrices(
+      boxed,
+      groups,
+      menuOptions.products,
+      const [],
+      2,
+      unit: unit,
+    );
+
+    final box = prices(const CartUnit(unitId: 'u_box', factor: 4));
+    expect(box.menu, 180000);
+    expect(box.unit, 'Dus');
+    expect(box.total, 360000);
+    // An add-on is sold in its own unit, whatever its menu is in.
+    expect(box.options, prices(null).options);
+    expect(prices(null).menu, 50000);
+    expect(prices(null).unit, isNull);
+  });
+
   test('a menu is changed when it offers something or carries something', () {
     final plain = addToCart(
       const [],

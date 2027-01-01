@@ -13,6 +13,7 @@ import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
 import 'package:test/test.dart';
 
+import 'mie_cart.dart';
 import 'pizza_cart.dart';
 
 // Oracle port of `finnesia-monorepo/apps/web/src/lib/pos-print-category.test.ts`.
@@ -71,6 +72,7 @@ void main() {
             id: 'l1',
             name: 'Nasi Goreng Spesial',
             quantity: 2,
+            unit: null,
             categoryKey: 'cat_makanan',
             categoryName: 'Makanan',
             note: null,
@@ -114,6 +116,7 @@ void main() {
             initialDiscountSource: null,
             initialDiscountLabel: null,
             serials: null,
+            soldUnit: null,
           ),
         ]),
         fallbackName: 'Produk',
@@ -126,6 +129,7 @@ void main() {
             id: 'it1',
             name: 'Es Teh',
             quantity: 3,
+            unit: null,
             categoryKey: 'cat_minuman',
             categoryName: 'Minuman',
             note: null,
@@ -153,6 +157,7 @@ void main() {
           id: 'l1',
           name: 'Es Teh',
           quantity: 1,
+          unit: null,
           categoryKey: 'cat_minuman',
           categoryName: 'Minuman',
           note: null,
@@ -161,6 +166,7 @@ void main() {
           id: 'l2',
           name: 'Nasi Goreng',
           quantity: 1,
+          unit: null,
           categoryKey: 'cat_makanan',
           categoryName: 'Makanan',
           note: null,
@@ -169,6 +175,7 @@ void main() {
           id: 'l3',
           name: 'Es Jeruk',
           quantity: 1,
+          unit: null,
           categoryKey: 'cat_minuman',
           categoryName: 'Minuman',
           note: null,
@@ -356,6 +363,7 @@ void main() {
             initialDiscountSource: null,
             initialDiscountLabel: null,
             serials: null,
+            soldUnit: null,
           );
       final lines = receiptLinesWithCategory(
         invoiceItems: InvoiceItems.plain(
@@ -365,6 +373,25 @@ void main() {
       );
       expect(lines[0].note, equals('tanpa es'));
       expect(lines[1].note, isNull);
+    });
+  });
+
+  group('units on kitchen lines', () {
+    test(
+        'names another unit from the cart and from the sale, and leaves the own '
+        'one out', () {
+      const lines = [mieLine, dusLine];
+      expect(
+        [for (final l in cartLinesWithCategory(lines, 'x')) l.unit],
+        [null, 'Dus'],
+      );
+      final sold = receiptLinesWithCategory(
+        invoiceItems: invoiceItemsOf(lines.map(cartReceiptItem)),
+        fallbackName: 'Barang',
+        uncategorizedLabel: 'x',
+      );
+      expect([for (final l in sold) l.unit], [null, 'Dus']);
+      expect([for (final l in sold) l.quantity], [3, 2]);
     });
   });
 }

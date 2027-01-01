@@ -332,17 +332,33 @@ CartLine _withFilled(
   return out;
 }
 
+// The IMEIs [qty] units of a line stand for, whole: 80 for two boxes of 40.
+int _imeisOf(CartLine line, num qty) =>
+    lineBaseQty(line.copyWith(qty: max(0, qty))).floor();
+
+// The units of a UNIQUE line that have no IMEI yet, in the product's own unit.
+int _unfilledOf(CartLine line) =>
+    max(0, _imeisOf(line, line.qty) - (line.serials?.length ?? 0));
+
 /// The IMEIs that move with [qty] units of a UNIQUE line (Pecah Nota, Pindah barang), from what
 /// the cashier ticked. Fewer units than ticks drops the last ticked; more units than the ticks and
-/// the line's units without an IMEI can cover ticks more IMEIs, from the end of the line.
-List<String> fitUniquePick(CartLine line, num qty, List<String> picked) {
+/// the line's units without an IMEI can cover ticks more IMEIs, from the end of the line but [skip].
+/// A box counts for every piece in it.
+List<String> fitUniquePick(
+  CartLine line,
+  num qty,
+  List<String> picked, [
+  String? skip,
+]) {
   final serials = line.serials ?? const <CartSerial>[];
-  final unfilled = max(0, line.qty - serials.length);
-  final out = picked.take(max(0, qty).floor()).toList();
-  var need = qty - out.length - unfilled;
+  final moved = _imeisOf(line, qty);
+  final out = picked.take(moved).toList();
+  var need = moved - out.length - _unfilledOf(line);
   for (var i = serials.length - 1; i >= 0 && need > 0; i--) {
     final number = serials[i].number;
-    if (out.any((p) => serialKey(p) == serialKey(number))) continue;
+    if (number == skip || out.any((p) => serialKey(p) == serialKey(number))) {
+      continue;
+    }
     out.add(number);
     need--;
   }
@@ -350,29 +366,44 @@ List<String> fitUniquePick(CartLine line, num qty, List<String> picked) {
 }
 
 /// Ticks or unticks one IMEI: the unit count follows it, and the units without an IMEI already
-/// picked stay picked.
+/// picked stay picked. On a line sold by the box the boxes stay whole: a tick moves as many boxes as
+/// the ticks need and fills them up, and an unticked IMEI is swapped for another while there is one.
 ({num qty, List<String> numbers}) toggleUniquePick(
   CartLine line,
   num qty,
   List<String> picked,
   String number,
 ) {
-  final serials = line.serials ?? const <CartSerial>[];
-  final unfilled = max(0, line.qty - serials.length);
-  final extra = min(max(0, qty - picked.length), unfilled);
+  final unfilled = _unfilledOf(line);
+  final extra = min(max(0, _imeisOf(line, qty) - picked.length), unfilled);
   final key = serialKey(number);
-  final List<String> numbers;
-  if (picked.any((p) => serialKey(p) == key)) {
-    numbers = [
-      for (final p in picked)
-        if (serialKey(p) != key) p,
-    ];
-  } else {
-    final held =
-        serials.where((s) => serialKey(s.number) == key).firstOrNull?.number;
-    numbers = [...picked, held ?? number.trim()];
+  final spelled = (line.serials ?? const <CartSerial>[])
+          .where((s) => serialKey(s.number) == key)
+          .firstOrNull
+          ?.number ??
+      number.trim();
+  final unticked = picked.any((p) => serialKey(p) == key);
+  final numbers = unticked
+      ? [
+          for (final p in picked)
+            if (serialKey(p) != key) p,
+        ]
+      : [...picked, spelled];
+  final unit = lineUnit(line);
+  if (unit.isOwn) return (qty: numbers.length + extra, numbers: numbers);
+
+  if (!unticked) {
+    final boxes = max(qty, unitsHolding(numbers.length + extra, unit.factor));
+    return (qty: boxes, numbers: fitUniquePick(line, boxes, numbers));
   }
-  return (qty: numbers.length + extra, numbers: numbers);
+  final swapped = fitUniquePick(line, qty, numbers, spelled);
+  if (swapped.length + unfilled >= _imeisOf(line, qty)) {
+    return (qty: qty, numbers: swapped);
+  }
+  return (
+    qty: qty - 1,
+    numbers: fitUniquePick(line, qty - 1, numbers, spelled),
+  );
 }
 
 /// The autofill of the dialog: the units the rows do not cover yet, from the numbers on hand,

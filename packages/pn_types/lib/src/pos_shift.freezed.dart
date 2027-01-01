@@ -300,7 +300,9 @@ as String,
 /// @nodoc
 mixin _$ProductSalesLine {
 
-@JsonKey(name: 'product_id') String get productId;@JsonKey(name: 'product_name') String get productName; num get quantity;@JsonKey(name: 'unit_price') num get unitPrice; num get total;
+@JsonKey(name: 'product_id') String get productId;@JsonKey(name: 'product_name') String get productName;@JsonKey(name: 'unit_id') String get unitId;@JsonKey(name: 'unit_name') String get unitName;/// 1 on the row in the product's own unit. On any other row it is what one unit held at the
+/// sale, in the product's own unit.
+@JsonKey(name: 'unit_factor') num get unitFactor; num get quantity;@JsonKey(name: 'unit_price') num get unitPrice; num get total;
 /// Create a copy of ProductSalesLine
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -314,20 +316,20 @@ $ProductSalesLineCopyWith<ProductSalesLine> get copyWith => _$ProductSalesLineCo
 @override
 bool operator ==(Object other) {
   final _this = this as ProductSalesLine;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProductSalesLine&&(identical(other.productId, _this.productId) || other.productId == _this.productId)&&(identical(other.productName, _this.productName) || other.productName == _this.productName)&&(identical(other.quantity, _this.quantity) || other.quantity == _this.quantity)&&(identical(other.unitPrice, _this.unitPrice) || other.unitPrice == _this.unitPrice)&&(identical(other.total, _this.total) || other.total == _this.total));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProductSalesLine&&(identical(other.productId, _this.productId) || other.productId == _this.productId)&&(identical(other.productName, _this.productName) || other.productName == _this.productName)&&(identical(other.unitId, _this.unitId) || other.unitId == _this.unitId)&&(identical(other.unitName, _this.unitName) || other.unitName == _this.unitName)&&(identical(other.unitFactor, _this.unitFactor) || other.unitFactor == _this.unitFactor)&&(identical(other.quantity, _this.quantity) || other.quantity == _this.quantity)&&(identical(other.unitPrice, _this.unitPrice) || other.unitPrice == _this.unitPrice)&&(identical(other.total, _this.total) || other.total == _this.total));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ProductSalesLine;
-  return Object.hash(runtimeType,_this.productId,_this.productName,_this.quantity,_this.unitPrice,_this.total);
+  return Object.hash(runtimeType,_this.productId,_this.productName,_this.unitId,_this.unitName,_this.unitFactor,_this.quantity,_this.unitPrice,_this.total);
 }
 
 @override
 String toString() {
   final _this = this as ProductSalesLine;
-  return 'ProductSalesLine(productId: ${_this.productId}, productName: ${_this.productName}, quantity: ${_this.quantity}, unitPrice: ${_this.unitPrice}, total: ${_this.total})';
+  return 'ProductSalesLine(productId: ${_this.productId}, productName: ${_this.productName}, unitId: ${_this.unitId}, unitName: ${_this.unitName}, unitFactor: ${_this.unitFactor}, quantity: ${_this.quantity}, unitPrice: ${_this.unitPrice}, total: ${_this.total})';
 }
 
 
@@ -338,7 +340,7 @@ abstract mixin class $ProductSalesLineCopyWith<$Res>  {
   factory $ProductSalesLineCopyWith(ProductSalesLine value, $Res Function(ProductSalesLine) _then) = _$ProductSalesLineCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'product_name') String productName, num quantity,@JsonKey(name: 'unit_price') num unitPrice, num total
+@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'product_name') String productName,@JsonKey(name: 'unit_id') String unitId,@JsonKey(name: 'unit_name') String unitName,@JsonKey(name: 'unit_factor') num unitFactor, num quantity,@JsonKey(name: 'unit_price') num unitPrice, num total
 });
 
 
@@ -355,11 +357,14 @@ class _$ProductSalesLineCopyWithImpl<$Res>
 
 /// Create a copy of ProductSalesLine
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? productId = null,Object? productName = null,Object? quantity = null,Object? unitPrice = null,Object? total = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? productId = null,Object? productName = null,Object? unitId = null,Object? unitName = null,Object? unitFactor = null,Object? quantity = null,Object? unitPrice = null,Object? total = null,}) {
   return _then(ProductSalesLine(
 productId: null == productId ? _self.productId : productId // ignore: cast_nullable_to_non_nullable
 as String,productName: null == productName ? _self.productName : productName // ignore: cast_nullable_to_non_nullable
-as String,quantity: null == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
+as String,unitId: null == unitId ? _self.unitId : unitId // ignore: cast_nullable_to_non_nullable
+as String,unitName: null == unitName ? _self.unitName : unitName // ignore: cast_nullable_to_non_nullable
+as String,unitFactor: null == unitFactor ? _self.unitFactor : unitFactor // ignore: cast_nullable_to_non_nullable
+as num,quantity: null == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
 as num,unitPrice: null == unitPrice ? _self.unitPrice : unitPrice // ignore: cast_nullable_to_non_nullable
 as num,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
 as num,
@@ -447,10 +452,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'product_name')  String productName,  num quantity, @JsonKey(name: 'unit_price')  num unitPrice,  num total)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'product_name')  String productName, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'unit_name')  String unitName, @JsonKey(name: 'unit_factor')  num unitFactor,  num quantity, @JsonKey(name: 'unit_price')  num unitPrice,  num total)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ProductSalesLine() when $default != null:
-return $default(_that.productId,_that.productName,_that.quantity,_that.unitPrice,_that.total);case _:
+return $default(_that.productId,_that.productName,_that.unitId,_that.unitName,_that.unitFactor,_that.quantity,_that.unitPrice,_that.total);case _:
   return orElse();
 
 }
@@ -468,10 +473,10 @@ return $default(_that.productId,_that.productName,_that.quantity,_that.unitPrice
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'product_name')  String productName,  num quantity, @JsonKey(name: 'unit_price')  num unitPrice,  num total)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'product_name')  String productName, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'unit_name')  String unitName, @JsonKey(name: 'unit_factor')  num unitFactor,  num quantity, @JsonKey(name: 'unit_price')  num unitPrice,  num total)  $default,) {final _that = this;
 switch (_that) {
 case _ProductSalesLine():
-return $default(_that.productId,_that.productName,_that.quantity,_that.unitPrice,_that.total);case _:
+return $default(_that.productId,_that.productName,_that.unitId,_that.unitName,_that.unitFactor,_that.quantity,_that.unitPrice,_that.total);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -488,10 +493,10 @@ return $default(_that.productId,_that.productName,_that.quantity,_that.unitPrice
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'product_name')  String productName,  num quantity, @JsonKey(name: 'unit_price')  num unitPrice,  num total)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'product_id')  String productId, @JsonKey(name: 'product_name')  String productName, @JsonKey(name: 'unit_id')  String unitId, @JsonKey(name: 'unit_name')  String unitName, @JsonKey(name: 'unit_factor')  num unitFactor,  num quantity, @JsonKey(name: 'unit_price')  num unitPrice,  num total)?  $default,) {final _that = this;
 switch (_that) {
 case _ProductSalesLine() when $default != null:
-return $default(_that.productId,_that.productName,_that.quantity,_that.unitPrice,_that.total);case _:
+return $default(_that.productId,_that.productName,_that.unitId,_that.unitName,_that.unitFactor,_that.quantity,_that.unitPrice,_that.total);case _:
   return null;
 
 }
@@ -503,11 +508,16 @@ return $default(_that.productId,_that.productName,_that.quantity,_that.unitPrice
 @JsonSerializable()
 
 class _ProductSalesLine implements ProductSalesLine {
-  const _ProductSalesLine({@JsonKey(name: 'product_id') required this.productId, @JsonKey(name: 'product_name') required this.productName, required this.quantity, @JsonKey(name: 'unit_price') required this.unitPrice, required this.total});
+  const _ProductSalesLine({@JsonKey(name: 'product_id') required this.productId, @JsonKey(name: 'product_name') required this.productName, @JsonKey(name: 'unit_id') this.unitId = '', @JsonKey(name: 'unit_name') this.unitName = '', @JsonKey(name: 'unit_factor') this.unitFactor = 1, required this.quantity, @JsonKey(name: 'unit_price') required this.unitPrice, required this.total});
   factory _ProductSalesLine.fromJson(Map<String, dynamic> json) => _$ProductSalesLineFromJson(json);
 
 @override@JsonKey(name: 'product_id') final  String productId;
 @override@JsonKey(name: 'product_name') final  String productName;
+@override@JsonKey(name: 'unit_id') final  String unitId;
+@override@JsonKey(name: 'unit_name') final  String unitName;
+/// 1 on the row in the product's own unit. On any other row it is what one unit held at the
+/// sale, in the product's own unit.
+@override@JsonKey(name: 'unit_factor') final  num unitFactor;
 @override final  num quantity;
 @override@JsonKey(name: 'unit_price') final  num unitPrice;
 @override final  num total;
@@ -525,18 +535,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProductSalesLine&&(identical(other.productId, productId) || other.productId == productId)&&(identical(other.productName, productName) || other.productName == productName)&&(identical(other.quantity, quantity) || other.quantity == quantity)&&(identical(other.unitPrice, unitPrice) || other.unitPrice == unitPrice)&&(identical(other.total, total) || other.total == total));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProductSalesLine&&(identical(other.productId, productId) || other.productId == productId)&&(identical(other.productName, productName) || other.productName == productName)&&(identical(other.unitId, unitId) || other.unitId == unitId)&&(identical(other.unitName, unitName) || other.unitName == unitName)&&(identical(other.unitFactor, unitFactor) || other.unitFactor == unitFactor)&&(identical(other.quantity, quantity) || other.quantity == quantity)&&(identical(other.unitPrice, unitPrice) || other.unitPrice == unitPrice)&&(identical(other.total, total) || other.total == total));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,productId,productName,quantity,unitPrice,total);
+    return Object.hash(runtimeType,productId,productName,unitId,unitName,unitFactor,quantity,unitPrice,total);
 }
 
 @override
 String toString() {
-    return 'ProductSalesLine(productId: $productId, productName: $productName, quantity: $quantity, unitPrice: $unitPrice, total: $total)';
+    return 'ProductSalesLine(productId: $productId, productName: $productName, unitId: $unitId, unitName: $unitName, unitFactor: $unitFactor, quantity: $quantity, unitPrice: $unitPrice, total: $total)';
 }
 
 
@@ -547,7 +557,7 @@ abstract mixin class _$ProductSalesLineCopyWith<$Res> implements $ProductSalesLi
   factory _$ProductSalesLineCopyWith(_ProductSalesLine value, $Res Function(_ProductSalesLine) _then) = __$ProductSalesLineCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'product_name') String productName, num quantity,@JsonKey(name: 'unit_price') num unitPrice, num total
+@JsonKey(name: 'product_id') String productId,@JsonKey(name: 'product_name') String productName,@JsonKey(name: 'unit_id') String unitId,@JsonKey(name: 'unit_name') String unitName,@JsonKey(name: 'unit_factor') num unitFactor, num quantity,@JsonKey(name: 'unit_price') num unitPrice, num total
 });
 
 
@@ -564,11 +574,14 @@ class __$ProductSalesLineCopyWithImpl<$Res>
 
 /// Create a copy of ProductSalesLine
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? productId = null,Object? productName = null,Object? quantity = null,Object? unitPrice = null,Object? total = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? productId = null,Object? productName = null,Object? unitId = null,Object? unitName = null,Object? unitFactor = null,Object? quantity = null,Object? unitPrice = null,Object? total = null,}) {
   return _then(_ProductSalesLine(
 productId: null == productId ? _self.productId : productId // ignore: cast_nullable_to_non_nullable
 as String,productName: null == productName ? _self.productName : productName // ignore: cast_nullable_to_non_nullable
-as String,quantity: null == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
+as String,unitId: null == unitId ? _self.unitId : unitId // ignore: cast_nullable_to_non_nullable
+as String,unitName: null == unitName ? _self.unitName : unitName // ignore: cast_nullable_to_non_nullable
+as String,unitFactor: null == unitFactor ? _self.unitFactor : unitFactor // ignore: cast_nullable_to_non_nullable
+as num,quantity: null == quantity ? _self.quantity : quantity // ignore: cast_nullable_to_non_nullable
 as num,unitPrice: null == unitPrice ? _self.unitPrice : unitPrice // ignore: cast_nullable_to_non_nullable
 as num,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
 as num,

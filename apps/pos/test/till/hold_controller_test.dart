@@ -63,6 +63,7 @@ Rig rig({
   DateTime Function()? clock,
   String? defaultCustomerId,
   SerialRecipes? Function()? serialRecipes,
+  List<Product> Function()? currentProducts,
 }) {
   final store = FakeHoldOrderStore(seed);
   final analytics = FakeAnalytics();
@@ -87,6 +88,7 @@ Rig rig({
     analytics: analytics,
     now: () => now ?? noon,
     serialRecipes: serialRecipes,
+    currentProducts: currentProducts,
     cashierId: cashierId,
   );
   addTearDown(() {
@@ -2358,6 +2360,56 @@ void main() {
         );
       },
     );
+  });
+
+  group('a unit that holds something else since the basket was held', () {
+    Product boxOf(num content) => product('mi').copyWith(
+      units: [ProductOtherUnit(unitId: 'dus', quantity: content)],
+    );
+    HeldOrder boxes() => HeldOrder(
+      id: 'h1',
+      label: 'Meja',
+      outletId: 'out_1',
+      headerDiscount: 0,
+      lines: [
+        CartLine(
+          id: 'l1',
+          product: boxOf(40),
+          qty: 1,
+          unitId: 'dus',
+          unitFactor: 40,
+        ),
+      ],
+      heldAt: '2026-09-21T03:00:00.000Z',
+    );
+    StaleLineUnit? staleOf(Rig r) =>
+        staleLineUnit(r.cart.lines.firstWhere((l) => l.unitId == 'dus'));
+
+    test('shows when the basket is resumed', () async {
+      final r = rig(seed: [boxes()], currentProducts: () => [boxOf(48)]);
+      await r.hold.refresh();
+      await r.hold.resume(r.hold.waiting.single);
+
+      expect(staleOf(r), const StaleLineUnit.content(48));
+      expect(lineBaseQty(r.cart.lines.single), 40);
+    });
+
+    test('shows when the basket is merged in', () async {
+      final r = rig(seed: [boxes()], currentProducts: () => [boxOf(48)]);
+      r.cart.add(product('a'));
+      await r.hold.refresh();
+
+      expect(await r.hold.merge(r.hold.waiting.single), MergeOutcome.merged);
+      expect(staleOf(r), const StaleLineUnit.content(48));
+    });
+
+    test('leaves the basket as held when nothing is known of now', () async {
+      final r = rig(seed: [boxes()]);
+      await r.hold.refresh();
+      await r.hold.resume(r.hold.waiting.single);
+
+      expect(staleOf(r), isNull);
+    });
   });
 
   // `plan/saluran-penjualan` SPEC §A.9, §D.3: a basket keeps its sales channel through a hold, a

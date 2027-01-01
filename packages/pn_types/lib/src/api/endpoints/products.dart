@@ -23,4 +23,11 @@ abstract final class ProductsApi {
     (p) => '/api/v1/products/${Uri.encodeComponent(p.id)}',
     parseObject(Product.fromJson),
   );
+
+  // The product and unit behind a scanned or typed `?code=`: a barcode, or else the SKU. An
+  // unknown code is a 404.
+  static final byCode = ReadEndpoint<ProductCodeMatch>(
+    '/api/v1/products/by-code',
+    parseObject(ProductCodeMatch.fromJson),
+  );
 }

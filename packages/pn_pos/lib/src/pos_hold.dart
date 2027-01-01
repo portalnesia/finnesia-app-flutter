@@ -305,8 +305,7 @@ Future<void> clearHeldOrders(
 /// fall back to creating a fresh one instead of silently losing the edit.
 ///
 /// `null` rather than an exception because the source returns `null` and because "the basket
-/// is gone" is an ordinary state a caller must handle, not a failure. It is the same shape as
-/// `findProductByCode` returning `null` in `pos_cart.dart`.
+/// is gone" is an ordinary state a caller must handle, not a failure.
 Future<HeldOrder?> updateHeldOrder(
   HoldOrderStore store,
   String id,

@@ -54,7 +54,13 @@ final _summary = (
     ),
   ],
   productSales: <ProductSalesLine>[
-    (productName: 'Kopi Susu', quantity: 2, unitPrice: 25000, total: 50000),
+    (
+      productName: 'Kopi Susu',
+      quantity: 2,
+      unit: null,
+      unitPrice: 25000,
+      total: 50000,
+    ),
   ],
 );
 

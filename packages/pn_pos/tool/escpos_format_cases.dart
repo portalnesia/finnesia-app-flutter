@@ -102,6 +102,15 @@ final _shiftLabels = ShiftReportEscPosLabels(
   finnesiaBranding: 'finnesia.com',
 );
 
+ProductSalesLine _sold(String name, num quantity, num price, [String? unit]) =>
+    (
+      productName: name,
+      quantity: quantity,
+      unit: unit,
+      unitPrice: price,
+      total: quantity * price,
+    );
+
 InvoiceItem _item({
   String id = 'itm_1',
   String? productName = 'Kopi Susu',
@@ -118,6 +127,7 @@ InvoiceItem _item({
   String? initialDiscountFormula,
   POSInitialDiscountSource? initialDiscountSource,
   String? initialDiscountLabel,
+  SoldUnit? soldUnit,
 }) =>
     (
       id: id,
@@ -138,6 +148,7 @@ InvoiceItem _item({
       initialDiscountSource: initialDiscountSource,
       initialDiscountLabel: initialDiscountLabel,
       serials: null,
+      soldUnit: soldUnit,
     );
 
 ReceiptSale _sale({
@@ -671,6 +682,7 @@ void main() async {
     id: 'l1',
     name: 'Nasi Goreng',
     quantity: 2,
+    unit: null,
     categoryKey: 'cat_1',
     categoryName: 'Makanan',
     note: null,
@@ -696,6 +708,7 @@ void main() async {
         id: 'l1',
         name: 'Nasi Goreng',
         quantity: 2,
+        unit: null,
         categoryKey: 'cat_1',
         categoryName: 'Makanan',
         note: 'tanpa bawang goreng dan tanpa seledri pedasnya dipisah ya',
@@ -745,6 +758,7 @@ void main() async {
         id: 'l1',
         name: 'Ayam Bakar',
         quantity: 2,
+        unit: null,
         categoryKey: 'c',
         categoryName: 'M',
         note: null,
@@ -764,6 +778,7 @@ void main() async {
         id: 'l1',
         name: 'Nasi Goreng',
         quantity: 0,
+        unit: null,
         categoryKey: 'c',
         categoryName: 'M',
         note: null,
@@ -783,6 +798,7 @@ void main() async {
         id: 'l1',
         name: '',
         quantity: 2,
+        unit: null,
         categoryKey: 'c',
         categoryName: 'M',
         note: null
@@ -802,6 +818,7 @@ void main() async {
         id: 'l1',
         name: 'Nasi Goreng',
         quantity: 2.0,
+        unit: null,
         categoryKey: 'c',
         categoryName: 'M',
         note: null,
@@ -814,6 +831,36 @@ void main() async {
     null,
     frozenNow,
   );
+
+  for (final (key, unit) in [('unit', 'Dus'), ('long_unit', 'Kardus Besar')]) {
+    final item = _item(
+      productName: 'Mie Goreng Rasa Ayam Bawang',
+      quantity: 2,
+      price: 1250000,
+      lineSubtotal: 2460000,
+      lineTotal: 2460000,
+      discountFormula: '@500',
+      initialDiscountFormula: '@500',
+      initialDiscountSource: POSInitialDiscountSource.product,
+      soldUnit: (name: unit, factor: 40),
+    );
+    out['bytes_receipt_$key'] = formatReceiptEscPos(
+        _sale(invoiceItems: [item]), 'Barang', _receiptLabels);
+    out['bytes_category_$key'] = formatCategoryTicketEscPos(
+      'Makanan',
+      receiptLinesWithCategory(
+        invoiceItems: InvoiceItems.plain([item]),
+        fallbackName: 'Barang',
+        uncategorizedLabel: 'Makanan',
+      ),
+      null,
+      null,
+      _categoryLabels,
+      null,
+      null,
+      frozenNow,
+    );
+  }
 
   out['bytes_shift_default'] =
       formatShiftReportEscPos(_summary(), _printedAt, _shiftLabels);
@@ -861,32 +908,42 @@ void main() async {
     _shiftLabels,
   );
   out['bytes_shift_products_off'] = formatShiftReportEscPos(
-    _summary(productSales: const [
-      (productName: 'Kopi Susu', quantity: 3, unitPrice: 15000, total: 45000),
+    _summary(productSales: [
+      _sold('Kopi Susu', 3, 15000),
     ]),
     _printedAt,
     _shiftLabels,
   );
   out['bytes_shift_products_on'] = formatShiftReportEscPos(
-    _summary(productSales: const [
-      (productName: 'Kopi Susu', quantity: 3, unitPrice: 15000, total: 45000),
-      (productName: 'Roti Bakar', quantity: 2, unitPrice: 10000, total: 20000),
+    _summary(productSales: [
+      _sold('Kopi Susu', 3, 15000),
+      _sold('Roti Bakar', 2, 10000),
     ]),
     _printedAt,
     _shiftLabels,
     true,
   );
   out['bytes_shift_products_empty_name'] = formatShiftReportEscPos(
-    _summary(productSales: const [
-      (productName: '', quantity: 1, unitPrice: 1000, total: 1000),
+    _summary(productSales: [
+      _sold('', 1, 1000),
     ]),
     _printedAt,
     _shiftLabels,
     true,
   );
   out['bytes_shift_products_double_qty'] = formatShiftReportEscPos(
-    _summary(productSales: const [
-      (productName: 'Kopi Susu', quantity: 3.0, unitPrice: 15000, total: 45000),
+    _summary(productSales: [
+      _sold('Kopi Susu', 3.0, 15000),
+    ]),
+    _printedAt,
+    _shiftLabels,
+    true,
+  );
+  out['bytes_shift_products_unit'] = formatShiftReportEscPos(
+    _summary(productSales: [
+      _sold('Mie Goreng', 3, 3000),
+      _sold('Mie Goreng', 2, 110000, 'Dus'),
+      _sold('Mie Goreng', 2, 1250000, 'Kardus Besar'),
     ]),
     _printedAt,
     _shiftLabels,

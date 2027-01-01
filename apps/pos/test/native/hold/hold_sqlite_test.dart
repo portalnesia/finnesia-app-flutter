@@ -830,6 +830,66 @@ void main() {
       expect(back.activityItemId, 'ai_1');
     });
   });
+
+  group('the unit of a line', () {
+    final boxed = kopi.copyWith(
+      units: const [
+        ProductOtherUnit(unitId: 'dus', quantity: 40, sellPrice: 110000),
+      ],
+    );
+
+    test('comes back with what it held when it was sold', () async {
+      final s = await store();
+      final held = order(
+        'h',
+        lines: [
+          CartLine(
+            id: 'l1',
+            product: boxed,
+            qty: 2,
+            unitId: 'dus',
+            unitFactor: 40,
+          ),
+          CartLine(id: 'l2', product: boxed, qty: 1),
+        ],
+      );
+
+      await s.writeAll([held]);
+
+      expect(await s.readAll(), [held]);
+    });
+
+    test('is not written for the product\'s own unit', () async {
+      final db = await _database();
+      final s = SqliteHoldOrderStore(() async => db);
+      await s.writeAll([order('h')]);
+
+      final text = (await db.query('held_orders')).single['lines']! as String;
+
+      expect(text, isNot(contains('unit_factor')));
+      expect('"unit_id"'.allMatches(text), hasLength(1)); // The product's.
+    });
+
+    test('is the product\'s own on a basket held before units', () async {
+      final db = await _database();
+      final s = SqliteHoldOrderStore(() async => db);
+      await db.insert('held_orders', {
+        'id': 'old',
+        'label': 'old',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-09-21T03:00:00.000Z',
+        'lines': '{"lines":[{"id":"l1","product":{"id":"p1","name":"Kopi Susu","unit_id":"u1"},"qty":3}]}',
+      });
+
+      final line = (await s.readAll()).single.lines.single;
+
+      expect(line.unitId, isNull);
+      expect(line.unitFactor, isNull);
+      expect(lineUnit(line).isOwn, isTrue);
+      expect(lineBaseQty(line), 3);
+    });
+  });
 }
 
 Future<Database> _database() async {

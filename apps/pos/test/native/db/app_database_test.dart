@@ -12,6 +12,8 @@ import 'package:pn_pos/src/pos_cart.dart';
 import 'package:pn_pos/src/pos_hold.dart';
 import 'package:pn_types/src/pos.dart';
 import 'package:pn_types/src/product.dart';
+import 'package:pos/native/catalog/catalog_store.dart';
+import 'package:pos/native/catalog/catalog_store_sqlite.dart';
 import 'package:pos/native/db/app_database.dart';
 import 'package:pn_pos/src/pos_tender.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
@@ -167,7 +169,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       expect(
         await _tableNames(after),
         containsAll(['serial_cache', 'pos_serial_warnings']),
@@ -188,7 +190,7 @@ void main() {
 
         final after = await reopen();
 
-        expect(await after.getVersion(), 8);
+        expect(await after.getVersion(), 9);
         expect(await after.query('held_orders'), hasLength(1));
         expect(
           await _tableNames(after),
@@ -268,7 +270,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       expect(await _tableNames(after), contains('payment_method_cache'));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -296,7 +298,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       expect(await _tableNames(after), contains('payment_method_cache'));
     });
 
@@ -371,7 +373,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       expect(await _tableNames(after), contains('till_cache'));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -416,7 +418,7 @@ void main() {
 
         final after = await reopen();
 
-        expect(await after.getVersion(), 8);
+        expect(await after.getVersion(), 9);
         expect(await after.query('held_orders'), hasLength(1));
         expect(
           await _tableNames(after),
@@ -500,7 +502,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       expect(await _tableNames(after), contains('shift_gate_cache'));
       final sale = (await after.query('pending_sales')).single;
       expect(sale['shift_id'], 's_1');
@@ -532,7 +534,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       expect(await after.query('held_orders'), hasLength(1));
       expect(
         await _tableNames(after),
@@ -611,7 +613,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       final basket = (await SqliteHoldOrderStore(
         () async => after,
       ).readAll()).single;
@@ -714,7 +716,7 @@ void main() {
 
       final after = await reopen();
 
-      expect(await after.getVersion(), 8);
+      expect(await after.getVersion(), 9);
       expect(await after.query('held_orders'), hasLength(1));
       expect(
         (await after.query('pending_sales')).single['payload'],
@@ -755,7 +757,7 @@ void main() {
 
         final again = await reopen();
 
-        expect(await again.getVersion(), 8);
+        expect(await again.getVersion(), 9);
         expect(await again.query('menu_options_cache'), hasLength(1));
       },
     );
@@ -790,6 +792,124 @@ void main() {
     );
   });
 
+  group('the upgrade to version 9 (the whole catalogue)', () {
+    Future<Database> reopen() async {
+      final after = await openAppDatabase(
+        factory: databaseFactoryFfi,
+        supportDirectory: () async => support,
+      );
+      addTearDown(after.close);
+      return after;
+    }
+
+    final copy = CatalogCopy(
+      version: 'v1',
+      savedAt: DateTime.utc(2026, 12, 31),
+      products: const [Product(id: 'a', name: 'Kopi', unitId: 'pcs')],
+    );
+
+    test('a version 8 file keeps its baskets, queue, warnings and till copy, '
+        'and gains the catalogue', () async {
+      final before = await databaseFactoryFfi.openDatabase(
+        '${support.path}/finnesia_pos.db',
+        options: OpenDatabaseOptions(
+          version: 8,
+          onCreate: (db, _) async {
+            await SqliteHoldOrderStore.createTable(db);
+            await SqlitePendingSaleStore.createTable(db);
+            await SqlitePricingCacheStore.createTable(db);
+            await SqliteSerialCacheStore.createTable(db);
+            await SqliteSerialWarningStore.createTable(db);
+            await SqlitePaymentMethodCacheStore.createTable(db);
+            await SqliteTillCacheStore.createTable(db);
+            await SqliteTillCacheStore.createShiftTable(db);
+            await SqliteMenuOptionsCacheStore.createTable(db);
+            await SqliteSerialWarningStore.addActivityLinkColumn(db);
+          },
+        ),
+      );
+      await before.insert('held_orders', {
+        'id': 'h1',
+        'label': 'Meja 1',
+        'outlet_id': 'out_1',
+        'header_discount': 0,
+        'held_at': '2026-12-30T03:00:00.000Z',
+        'lines': '[]',
+      });
+      await before.insert('pending_sales', {
+        'client_ref': 'ref_1',
+        'company_id': 'co_1',
+        'outlet_id': 'out_1',
+        'cashier_id': 'u_1',
+        'status': 'pending',
+        'paid_at': '2026-12-30T03:00:00.000Z',
+        'created_at': '2026-12-30T03:00:00.000Z',
+        'payload': '{"payments":[{"method":"CASH","amount":1000}]}',
+        'receipt': '{}',
+      });
+      await before.insert('pos_serial_warnings', {
+        'company_id': 'co_1',
+        'client_ref': 'ref_0',
+        'paid_at': '2026-12-30T03:00:00.000Z',
+        'item_names': '["Ponsel"]',
+        'warnings': '[]',
+        'activity_link_warning': 'activity_item_closed',
+      });
+      await before.insert('till_cache', {
+        'company_id': 'co_1',
+        'outlet_id': 'out_1',
+        'part': 'products',
+        'saved_at': '2026-12-30T00:00:00.000Z',
+        'payload': '[{"id":"a","name":"Kopi","unit_id":"pcs"}]',
+      });
+      await before.close();
+
+      final after = await reopen();
+
+      expect(await after.getVersion(), 9);
+      expect(await after.query('held_orders'), hasLength(1));
+      expect(
+        (await after.query('pending_sales')).single['payload'],
+        '{"payments":[{"method":"CASH","amount":1000}]}',
+      );
+      expect(
+        (await after.query('pos_serial_warnings'))
+            .single['activity_link_warning'],
+        'activity_item_closed',
+      );
+      expect(
+        (await SqliteTillCacheStore(
+          () async => after,
+        ).read('co_1', 'out_1')).products?.value.single.name,
+        'Kopi',
+      );
+      final store = SqliteCatalogStore(() async => after);
+      expect(await store.read('co_1'), isNull);
+      await store.write('co_1', copy);
+      expect((await store.read('co_1'))!.products, copy.products);
+    });
+
+    test('a file an older app opened in between can be upgraded again, and '
+        'keeps the catalogue', () async {
+      final first = await reopen();
+      await SqliteCatalogStore(() async => first).write('co_1', copy);
+      await first.close();
+      final older = await databaseFactoryFfi.openDatabase(
+        '${support.path}/finnesia_pos.db',
+        options: OpenDatabaseOptions(version: 8),
+      );
+      await older.close();
+
+      final again = await reopen();
+
+      expect(await again.getVersion(), 9);
+      expect(
+        (await SqliteCatalogStore(() async => again).read('co_1'))!.version,
+        'v1',
+      );
+    });
+  });
+
   group('the pending sales table', () {
     test('a new database has both tables', () async {
       final db = await _inMemory();
@@ -805,6 +925,8 @@ void main() {
           'payment_method_cache',
           'till_cache',
           'menu_options_cache',
+          'catalog_products',
+          'catalog_versions',
         ]),
       );
     });
@@ -1009,7 +1131,7 @@ void main() {
         );
         addTearDown(after.close);
 
-        expect(await after.getVersion(), 8);
+        expect(await after.getVersion(), 9);
         expect(await _tableNames(after), isNot(contains('pending_sales')));
         expect(await _tableNames(after), contains('pricing_cache'));
         expect(await _tableNames(after), contains('serial_cache'));

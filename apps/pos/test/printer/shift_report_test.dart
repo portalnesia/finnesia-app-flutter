@@ -176,6 +176,42 @@ void main() {
       expect(_paper(_summary, showProductSales: true), contains('Kopi Susu'));
     });
 
+    test('names the unit of a product sold in another one', () {
+      List<String> sold(ProductSalesLine line) => _paper(
+        _summary.copyWith(productSales: [line]),
+        showProductSales: true,
+      ).split('\n');
+      const line = ProductSalesLine(
+        productId: 'mie',
+        productName: 'Mie Goreng',
+        unitId: 'dus',
+        unitName: 'Dus',
+        unitFactor: 40,
+        quantity: 2,
+        unitPrice: 110000,
+        total: 220000,
+      );
+
+      expect(sold(line), contains('2 Dus x Rp 110.000    Rp 220.000'));
+      final long = sold(
+        line.copyWith(
+          unitName: 'Kardus Besar',
+          unitFactor: 480,
+          unitPrice: 1250000,
+          total: 2500000,
+        ),
+      );
+      expect(long, contains('2 Kardus Besar x Rp 1.250.000'));
+      expect(long, contains('${' ' * 20}Rp 2.500.000'));
+      // The own unit, and a row whose unit has no name.
+      const plain = '2 x Rp 110.000        Rp 220.000';
+      expect(
+        sold(line.copyWith(unitName: 'Bungkus', unitFactor: 1)),
+        contains(plain),
+      );
+      expect(sold(line.copyWith(unitName: '')), contains(plain));
+    });
+
     test('the footer text is printed when there is one', () {
       expect(_paper(_summary), isNot(contains('Terima kasih')));
       expect(

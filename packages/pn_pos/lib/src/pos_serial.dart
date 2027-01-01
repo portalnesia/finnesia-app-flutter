@@ -13,6 +13,9 @@
 // numbers only say which lot the units came from. A line may hold fewer numbers than units (the
 // company does not require them, or the cashier has not filled them yet), never more.
 //
+// Numbers count the product's own unit: a box of 40 phones takes 40. A line in another unit
+// therefore holds its quantity still, and only a line in the own unit follows its IMEIs.
+//
 // Ported from `finnesia-monorepo/packages/shared/src/pos/pos-serial.ts`. A cart line carries its
 // numbers itself (`CartLine.serials`), so the source's `SerialCartLine` is `CartLine` here.
 
@@ -163,7 +166,8 @@ SerialHeldWhere? _uniqueHeldAt(
 
 // Puts a number on one line. [grow]: the number brings its own units (a scan); otherwise it is
 // given to units the line already has (the dialog). A UNIQUE line always grows to the number of
-// its IMEIs, except one a worker charged: its units are theirs.
+// its IMEIs, except one a worker charged: its units are theirs. No number ever adds a box to a line
+// in another unit.
 AddSerialResult _placeSerial(
   List<CartLine> lines,
   CartLine target,
@@ -200,9 +204,10 @@ AddSerialResult _placeSerial(
       );
     }
   }
-  final fixedUnits =
-      tracking == SerialTracking.unique ? target.charge != null : !grow;
-  if (fixedUnits && filled + serial.quantity > target.qty) {
+  final isOwn = lineUnit(target).isOwn;
+  final fixedUnits = !isOwn ||
+      (tracking == SerialTracking.unique ? target.charge != null : !grow);
+  if (fixedUnits && filled + serial.quantity > lineBaseQty(target)) {
     return AddSerialResult.failed(
       code: SerialErrorCode.countExceeds,
       number: typed,
@@ -222,7 +227,7 @@ AddSerialResult _placeSerial(
                 : current[i],
         ]
       : [...current, serial];
-  final qty = tracking == SerialTracking.unique || grow
+  final qty = isOwn && (tracking == SerialTracking.unique || grow)
       ? max(target.qty, filled + serial.quantity)
       : target.qty;
   return AddSerialResult.ok(
@@ -258,7 +263,8 @@ AddSerialResult addSerialToLine(
 /// before it adds a unit, so a tapped phone followed by its IMEI scan stays one phone. Never an
 /// add-on, nor a menu with picks: the scanned unit was not ordered with them. A line a worker
 /// charged takes the number for a unit still without one (it is that unit being handed over), and
-/// never grows.
+/// never grows. Nor does a box: it takes the number while it has a unit without one, and after that
+/// the number is a unit of its own next to the box.
 AddSerialResult addSerialToCart(
   List<CartLine> lines,
   Product product,
@@ -266,26 +272,31 @@ AddSerialResult addSerialToCart(
   List<TakenSerial> taken = const [],
 }) {
   final withAddons = addonsByMenu(lines);
+  bool hasRoom(CartLine l) =>
+      serialsFilled(l.serials) + _positive(serial.quantity) <= lineBaseQty(l);
   final waiting = lines
       .where(
-        (l) =>
-            l.charge != null &&
-            l.product.id == product.id &&
-            serialsFilled(l.serials) + _positive(serial.quantity) <= l.qty,
+        (l) => l.charge != null && l.product.id == product.id && hasRoom(l),
       )
       .firstOrNull;
+  final plain = [
+    for (final l in lines)
+      if (l.product.id == product.id &&
+          l.charge == null &&
+          !isAddonLine(l) &&
+          (l.menuChoices ?? const []).isEmpty &&
+          !withAddons.containsKey(l.id) &&
+          (l.note ?? '').isEmpty)
+        l,
+  ];
+  final own = plain.where((l) => lineUnit(l).isOwn).firstOrNull;
   final host = waiting ??
-      lines
+      plain
           .where(
-            (l) =>
-                l.product.id == product.id &&
-                l.charge == null &&
-                !isAddonLine(l) &&
-                (l.menuChoices ?? const []).isEmpty &&
-                !withAddons.containsKey(l.id) &&
-                (l.note ?? '').isEmpty,
+            (l) => (identical(l, own) || !lineUnit(l).isOwn) && hasRoom(l),
           )
-          .firstOrNull;
+          .firstOrNull ??
+      own;
   if (host != null) {
     return _placeSerial(lines, host, serial, taken, grow: true);
   }
@@ -297,7 +308,7 @@ AddSerialResult addSerialToCart(
 /// Takes a number off a line. A UNIQUE number takes its unit with it (the quantity stepper is off
 /// for such a line, so this is how the cashier sells one fewer); the line goes when no unit is
 /// left. A BATCH number only stops naming its units, as does any number of a line charged by a
-/// worker.
+/// worker or of a line in another unit.
 List<CartLine> removeSerialFromLine(
   List<CartLine> lines,
   String lineId,
@@ -319,7 +330,8 @@ List<CartLine> removeSerialFromLine(
         if (i != index) serials[i],
     ];
     if (productTracking(l.product) == SerialTracking.unique &&
-        l.charge == null) {
+        l.charge == null &&
+        lineUnit(l).isOwn) {
       final qty = l.qty - 1;
       if (qty > 0) out.add(l.copyWith(qty: qty, serials: kept));
       continue;
@@ -396,7 +408,7 @@ List<CartSerial> sortLotsForAutofill(List<CartSerial> lots, String today) {
     if (t.productId == productId) use(t.number, t.quantity);
   }
 
-  var need = target.qty - serialsFilled(target.serials);
+  var need = lineBaseQty(target) - serialsFilled(target.serials);
   final serials = [...?target.serials];
   for (final lot in sortLotsForAutofill(lots, today)) {
     if (need <= 0) break;
@@ -515,7 +527,7 @@ abstract class SerialPick with _$SerialPick {
 
 /// Divides a line's numbers when [move] units leave it (Pecah Nota, moving lines to a held
 /// basket). Neither side may end with more numbers than units, so at most `qty - move` numbers
-/// stay.
+/// stay. [move] counts the product's own unit: 40 for one box of 40.
 ///
 /// UNIQUE: the cashier picks the IMEIs that move ([SerialPick.numbers]); units without an IMEI may
 /// move without one. BATCH: [SerialPick.quantities] per number when the cashier chose; otherwise
@@ -530,7 +542,7 @@ SplitSerialResult splitLineSerials(
   if (tracking == null) {
     return const SplitSerialResult.ok(picked: [], remaining: []);
   }
-  final unfilled = line.qty - serialsFilled(serials);
+  final unfilled = lineBaseQty(line) - serialsFilled(serials);
 
   if (tracking == SerialTracking.unique) {
     final chosen = {
@@ -541,7 +553,8 @@ SplitSerialResult splitLineSerials(
         return const SplitSerialResult.failed(SplitSerialError.pickUnknown);
       }
     }
-    if (chosen.length > move || move - chosen.length > unfilled) {
+    // An IMEI cannot be cut, so of a content with decimals only the whole units have to be covered.
+    if (chosen.length > move || move.floor() - chosen.length > unfilled) {
       return const SplitSerialResult.failed(SplitSerialError.pickCount);
     }
     return SplitSerialResult.ok(
@@ -636,15 +649,16 @@ SerialPayGateResult serialPayGate(
     // An add-on is sold without a number: no dialog could ask the cashier for one.
     if (productTracking(l.product) == null || isAddonLine(l)) continue;
     final filled = serialsFilled(l.serials);
+    final quantity = lineBaseQty(l);
     final row = SerialGateLine(
       lineId: l.id,
       productName: l.product.name,
       filled: filled,
-      quantity: l.qty,
+      quantity: quantity,
     );
-    if (filled < l.qty) {
+    if (filled < quantity) {
       missing.add(row);
-    } else if (filled > l.qty) {
+    } else if (filled > quantity) {
       exceeds.add(row);
     }
   }

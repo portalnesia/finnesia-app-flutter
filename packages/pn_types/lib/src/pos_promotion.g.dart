@@ -202,6 +202,7 @@ _POSPriceCandidate _$POSPriceCandidateFromJson(Map<String, dynamic> json) =>
       minPrice: json['min_price'] as num?,
       discountFormula: json['discount_formula'] as String?,
       salesChannelId: json['sales_channel_id'] as String?,
+      unitId: json['unit_id'] as String?,
     );
 
 Map<String, dynamic> _$POSPriceCandidateToJson(_POSPriceCandidate instance) =>
@@ -217,6 +218,7 @@ Map<String, dynamic> _$POSPriceCandidateToJson(_POSPriceCandidate instance) =>
       'min_price': instance.minPrice,
       'discount_formula': instance.discountFormula,
       'sales_channel_id': instance.salesChannelId,
+      'unit_id': ?instance.unitId,
     };
 
 _POSSalesCategoryItem _$POSSalesCategoryItemFromJson(

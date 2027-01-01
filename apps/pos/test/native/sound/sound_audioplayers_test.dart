@@ -46,6 +46,20 @@ class _FakePlatform extends AudioplayersPlatformInterface {
     String? mimeType,
   }) async {
     log.add('source $url local=$isLocal');
+    _prepare(playerId);
+  }
+
+  @override
+  Future<void> setSourceBytes(
+    String playerId,
+    Uint8List bytes, {
+    String? mimeType,
+  }) async {
+    log.add('bytes ${bytes.length} $mimeType');
+    _prepare(playerId);
+  }
+
+  void _prepare(String playerId) {
     final failure = failSource;
     failSource = null;
     if (failure != null) throw failure;
@@ -135,6 +149,38 @@ void main() {
 
       expect(platform.players, 1);
     });
+
+    test('a tone has a player of its own and leaves the music alone', () async {
+      await sound.play('assets/chimes/bell.wav', volume: 1);
+      platform.log.clear();
+
+      await sound.playTone(Uint8List(4));
+      await sound.playTone(Uint8List(6));
+
+      expect(platform.players, 2);
+      expect(platform.log.where((l) => l.startsWith('bytes')), [
+        'bytes 4 audio/wav',
+        'bytes 6 audio/wav',
+      ]);
+      // Focus would be taken from the booking bell, which then stops.
+      expect(platform.contexts.last.android.audioFocus, AndroidAudioFocus.none);
+    });
+
+    test(
+      'a tone that fails is a SoundException, and the next one plays',
+      () async {
+        platform.failSource = MissingPluginException();
+        await expectLater(
+          sound.playTone(Uint8List(4)),
+          throwsA(isA<SoundException>()),
+        );
+        platform.log.clear();
+
+        await sound.playTone(Uint8List(4));
+
+        expect(platform.log, contains('resume'));
+      },
+    );
 
     for (final failure in <Object>[
       PlatformException(code: 'AndroidAudioError'),

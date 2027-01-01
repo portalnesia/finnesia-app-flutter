@@ -5,6 +5,13 @@ Project rules for AI coding assistants (Copilot, Claude, Cursor, Zed, dll.) di r
 
 ---
 
+## PRINSIP FINNESIA: DINAMIS
+
+Satu fitur untuk banyak jenis usaha, tanpa duplikat. **Wajib dibaca sebelum merancang atau
+mengubah fitur:** [`prinsip.md`](.claude/rules/prinsip.md).
+
+---
+
 ## Project Overview
 
 Aplikasi **POS (Kasir) Finnesia** untuk **tablet Android**, ditulis dengan **Flutter**.
@@ -45,6 +52,7 @@ tanpa menyalin isinya.
 | 11 | Jangan log token; jangan crash di jalur UI | [security.md](.claude/rules/security.md) |
 | 12 | Windows dipakai untuk pengembangan; distribusinya belum ada | [windows.md](.claude/rules/windows.md) |
 | 13 | Eksplorasi kode wajib lewat CBM; grep hanya pelengkap | [cbm.md](.claude/rules/cbm.md) |
+| 14 | PRINSIP FINNESIA: dinamis, beda antar usaha jadi opsi | [prinsip.md](.claude/rules/prinsip.md) |
 
 > [!IMPORTANT]
 > **Kalau sebuah aturan berubah, hanya file di `.claude/rules/` yang disentuh.**

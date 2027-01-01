@@ -55,16 +55,20 @@ TransportResponse refusedOn(List<Map<String, Object?>> details) =>
     );
 
 class _Host extends StatelessWidget {
-  const _Host({required this.initialName});
+  const _Host({required this.initialName, required this.barcode});
 
   final String initialName;
+  final String barcode;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Center(
       child: FilledButton(
-        onPressed: () =>
-            showQuickProductSheet(context, initialName: initialName),
+        onPressed: () => showQuickProductSheet(
+          context,
+          initialName: initialName,
+          initialBarcode: barcode,
+        ),
         child: const Text('open sheet'),
       ),
     ),
@@ -75,6 +79,7 @@ Future<void> openSheet(
   WidgetTester tester,
   RoutedHttp http, {
   String initialName = '',
+  String barcode = '',
 }) async {
   tester.view.physicalSize = const Size(1280, 1000);
   tester.view.devicePixelRatio = 1;
@@ -88,7 +93,7 @@ Future<void> openSheet(
       screens: (
         pairing: (_) => const Text('pairing'),
         login: (_) => const Text('login'),
-        till: (_) => _Host(initialName: initialName),
+        till: (_) => _Host(initialName: initialName, barcode: barcode),
       ),
     ),
   );
@@ -170,6 +175,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Ditolak'), findsNothing);
+  });
+
+  testWidgets('shows the scanned barcode, and what the server says about it '
+      'under it', (tester) async {
+    final http = RoutedHttp();
+    units(http);
+    http.respond(
+      productPath,
+      refusedOn([
+        {'field': 'barcode', 'message': 'Barcode ini milik Kopi'},
+      ]),
+    );
+    await openSheet(tester, http, initialName: 'Es Teh', barcode: '8991');
+    final field = find.byKey(const Key('quick-product-barcode'));
+    expect(
+      find.descendant(of: field, matching: find.text('8991')),
+      findsOneWidget,
+    );
+
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: field, matching: find.text('Barcode ini milik Kopi')),
+      findsOneWidget,
+    );
+    expect(find.text('Ditolak'), findsNothing);
+
+    await tester.enterText(field, '9' * 101);
+    await tester.pump();
+    expect(find.text(l10n.scanBarcodeTooLong), findsOneWidget);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    expect(http.count(productPath), 1);
   });
 
   testWidgets('a refusal with no field stays above the form', (tester) async {

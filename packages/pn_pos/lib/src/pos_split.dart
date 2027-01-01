@@ -188,9 +188,11 @@ Map<String, ({List<CartSerial> picked, List<CartSerial> remaining})>
       continue;
     }
     final pick = picks[l.id];
-    var result = pick == null ? null : splitLineSerials(l, q, pick);
+    // Numbers count the product's own unit: 40 for one box of 40.
+    final move = lineBaseQty(l.copyWith(qty: q));
+    var result = pick == null ? null : splitLineSerials(l, move, pick);
     if (result is! SplitSerialOk) {
-      result = splitLineSerials(l, q, _defaultPick(l, q));
+      result = splitLineSerials(l, move, _defaultPick(l, move.floor()));
     }
     if (result case SplitSerialOk(:final picked, :final remaining)) {
       out[l.id] = (picked: picked, remaining: remaining);
@@ -200,13 +202,12 @@ Map<String, ({List<CartSerial> picked, List<CartSerial> remaining})>
 }
 
 // The last IMEIs of a UNIQUE line, as many as move (BATCH takes from the last lot on its own).
-SerialPick _defaultPick(CartLine line, num move) {
+SerialPick _defaultPick(CartLine line, int move) {
   if (productTracking(line.product) != SerialTracking.unique) {
     return const SerialPick();
   }
   final serials = line.serials ?? const <CartSerial>[];
-  // `slice(Math.max(0, length - move))`: JavaScript truncates a fractional start.
-  final start = max(0, serials.length - move).truncate();
+  final start = max(0, serials.length - move);
   return SerialPick(numbers: [for (final s in serials.skip(start)) s.number]);
 }
 
@@ -243,7 +244,7 @@ SerialPick _defaultPick(CartLine line, num move) {
       q,
       lineDiscount(
         gross: line.qty * linePrice(line),
-        units: line.qty,
+        units: lineOwnUnits(line),
         discountFormula: formula,
       ),
     );

@@ -23,6 +23,7 @@ import 'package:pn_pos/src/pos_split.dart';
 import 'package:pn_pos/src/pos_transaction_detail.dart';
 import 'package:pn_pos/src/pos_visit_charge.dart';
 import 'package:pn_types/src/native/analytics_port.dart';
+import 'package:pn_types/src/product.dart';
 import 'package:pos/till/cart_controller.dart';
 import 'package:pos/till/transaction_detail_controller.dart';
 
@@ -100,6 +101,7 @@ class HoldController extends ChangeNotifier {
     required this.cashierId,
     this.now = DateTime.now,
     this.serialRecipes,
+    this.currentProducts,
   }) {
     cart.addListener(_onCartChanged);
   }
@@ -118,6 +120,11 @@ class HoldController extends ChangeNotifier {
   /// lines take numbers the way the products do now.
   final SerialRecipes? Function()? serialRecipes;
 
+  /// The products as the till knows them now (its copy of the catalogue). A held basket brought onto
+  /// the till shows at once when a unit it was sold in holds something else by now; null leaves its
+  /// units as they were held.
+  final List<Product> Function()? currentProducts;
+
   /// The IMEIs that refused the last merge or move ([MergeOutcome.serialConflict],
   /// [MoveOutcome.serialConflict]), as the incoming side spells them.
   List<String> get serialConflicts => _serialConflicts;
@@ -132,6 +139,13 @@ class HoldController extends ChangeNotifier {
   List<CartLine> withCurrentSerials(List<CartLine> held) {
     final recipes = serialRecipes?.call();
     return recipes == null ? held : refreshHeldSerials(held, recipes);
+  }
+
+  // The lines of a held basket as they come onto the till: with the numbers and units of now.
+  List<CartLine> _freshHeldLines(List<CartLine> held) {
+    final lines = withCurrentSerials(held);
+    final products = currentProducts?.call();
+    return products == null ? lines : refreshLineUnits(lines, products);
   }
 
   /// An empty cart can never legitimately be "the resumed basket": whether it emptied by
@@ -354,7 +368,7 @@ class HoldController extends ChangeNotifier {
         .firstOrNull;
     if (stored == null) return MergeOutcome.sourceMissing;
 
-    final sourceLines = withCurrentSerials(stored.lines);
+    final sourceLines = _freshHeldLines(stored.lines);
     // One IMEI in both baskets would be one phone sold twice: the merge is refused, naming it.
     final conflicts = basketSerialConflicts(
       serialView(cart.inputLines.toList()),
@@ -661,7 +675,7 @@ class HoldController extends ChangeNotifier {
     }
     // The promotions are worked out again for the hour the basket is resumed at.
     cart.replaceAll(
-      withCurrentSerials(order.lines),
+      _freshHeldLines(order.lines),
       billDiscount: heldBillDiscount(order),
       promotionHeader: order.promotionHeader,
       removedChargeIds: order.removedChargeIds,

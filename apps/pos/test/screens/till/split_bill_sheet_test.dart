@@ -49,8 +49,10 @@ Future<void> show(
   WidgetTester tester,
   List<CartLine> lines, {
   BillDiscount bill = const BillDiscount(),
+  Size size = const Size(800, 1200),
+  double textScale = 1,
 }) async {
-  await tester.useSize(const Size(800, 1200));
+  await tester.useSize(size);
   await tester.pumpWidget(
     harness(
       Builder(
@@ -65,6 +67,7 @@ Future<void> show(
           ),
         ),
       ),
+      textScale: textScale,
     ),
   );
   await tester.tap(key('open'));
@@ -92,6 +95,55 @@ void main() {
       // The pizza, its free tea and its two eggs.
       expect(textOf(tester, 'split-total'), 'Rp 60.000');
     });
+
+    for (final (size, scale) in const [
+      (Size(360, 800), 1.0),
+      (Size(360, 800), 1.3),
+      (Size(800, 1200), 1.3),
+      (Size(1280, 800), 1.3),
+    ]) {
+      testWidgets('a line in another unit names it: ${size.width}, text '
+          'x$scale', (tester) async {
+        const name = 'Kardus Besar Isi Campuran';
+        await show(
+          tester,
+          [
+            line('a', 3000, 3).copyWith(
+              product: product('a', price: 3000).copyWith(
+                units: const [
+                  ProductOtherUnit(
+                    unitId: 'u_box',
+                    quantity: 40,
+                    sellPrice: 110000,
+                    unit: ProductUnit(id: 'u_box', name: name),
+                  ),
+                ],
+              ),
+              unitId: 'u_box',
+              unitFactor: 40,
+            ),
+            line('b', 5000, 1),
+          ],
+          size: size,
+          textScale: scale,
+        );
+        expect(find.text('Rp 110.000 / $name'), findsOneWidget);
+        expect(textOf(tester, 'split-unit-a'), name);
+
+        await tester.ensureVisible(key('split-plus-a'));
+        await tester.pump();
+        await tester.tap(key('split-plus-a'));
+        await tester.pump();
+        expect(textOf(tester, 'split-qty-a'), '1');
+        expect(textOf(tester, 'split-total'), 'Rp 110.000');
+
+        // The own unit is not named, as before.
+        await tester.scrollUntilVisible(key('split-qty-b'), 50);
+        expect(find.text('Rp 5.000'), findsOneWidget);
+        expect(key('split-unit-b'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('a line a worker billed goes from none to all of it', (
       tester,

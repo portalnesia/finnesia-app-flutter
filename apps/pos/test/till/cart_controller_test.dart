@@ -2289,4 +2289,195 @@ void main() {
       expect(cart.lines.single.serials?.single.quantity, 1.5);
     });
   });
+
+  group('a product sold in more than one unit', () {
+    const box = CartUnit(unitId: 'dus', factor: 40);
+    const pack = CartUnit(unitId: 'pak', factor: 10);
+    final noodles = product('mi', price: 3000).copyWith(
+      units: const [
+        ProductOtherUnit(unitId: 'dus', quantity: 40, sellPrice: 110000),
+        ProductOtherUnit(unitId: 'pak', quantity: 10),
+      ],
+    );
+    Product boxOf(num content) => noodles.copyWith(
+      units: [
+        ProductOtherUnit(unitId: 'dus', quantity: content, sellPrice: 110000),
+      ],
+    );
+    CartController empty() => CartController(analytics: FakeAnalytics());
+
+    test('each unit is a row of its own, and the same unit joins its row', () {
+      final cart = empty()
+        ..add(noodles)
+        ..add(noodles, unit: box)
+        ..add(noodles, unit: box);
+
+      expect(
+        [for (final l in cart.lines) (l.unitId, l.qty)],
+        [(null, 1), ('dus', 2)],
+      );
+      expect(cart.totals.grandTotal, 3000 + 2 * 110000);
+    });
+
+    test('a menu rung up in a unit keeps it, and its add-ons do not', () {
+      final cart = empty();
+      final id = cart.addMenu(
+        noodles.copyWith(id: pizza.id),
+        picks(eggs: 1),
+        unit: box,
+      );
+
+      expect(cart.lines.first.id, id);
+      expect(cart.lines.first.unitId, 'dus');
+      expect(cart.lines.last.addon, isNotNull);
+      expect(cart.lines.last.unitId, isNull);
+    });
+
+    test('the unit of a line changes, with its price', () {
+      final cart = empty()..add(noodles);
+      final id = cart.lines.single.id;
+
+      cart.setUnit(id, pack);
+      expect(cart.lines.single.unitId, 'pak');
+      expect(cart.totals.grandTotal, 30000);
+
+      cart.setUnit(id, const CartUnit(unitId: 'unit_1', factor: 1));
+      expect(cart.lines.single.unitId, isNull);
+      expect(cart.totals.grandTotal, 3000);
+    });
+
+    test('an unknown line changes nothing and tells nobody', () {
+      final cart = empty()..add(noodles);
+      var told = 0;
+      cart
+        ..addListener(() => told++)
+        ..setUnit('gone', box)
+        ..takeChargeContent('gone')
+        ..refreshUnits(const []);
+
+      expect(told, 0);
+      expect(cart.lines.single.unitId, isNull);
+    });
+
+    test('a line put in a bigger unit takes lots for all it holds', () {
+      final lots = noodles.copyWith(serialTracking: SerialTracking.batch);
+      final cart = empty()
+        ..serialSource = CartSerialSource(
+          numbers: () => const [
+            POSSerialNumber(
+              serialNumberId: 'sn1',
+              productId: 'mi',
+              number: 'LOT-1',
+              quantity: 100,
+            ),
+          ],
+          taken: () => const [],
+          today: () => '2026-12-31',
+        )
+        ..add(lots);
+      expect(cart.lines.single.serials?.single.quantity, 1);
+
+      cart.setUnit(cart.lines.single.id, box);
+
+      expect(cart.lines.single.qty, 1);
+      expect(cart.lines.single.serials?.single.quantity, 40);
+    });
+
+    test('the price of a unit is what the line would cost in it, and asking '
+        'changes nothing', () {
+      final cart = empty()
+        ..setPricing(
+          const PricingSnapshot(
+            priceAdjustments: POSPriceAdjustmentSyncResponse(
+              enabled: true,
+              generalCategoryId: 'umum',
+              priceRows: [
+                POSPriceCandidate(
+                  adjustmentId: 'pa',
+                  categoryId: 'umum',
+                  productId: 'mi',
+                  unitId: 'dus',
+                  price: 99000,
+                  effectiveDate: '2026-01-01',
+                ),
+              ],
+            ),
+          ),
+        )
+        ..add(noodles);
+      final line = cart.lines.single;
+      var told = 0;
+      cart.addListener(() => told++);
+
+      expect(cart.priceOf(line, box), 99000);
+      expect(cart.priceOf(line, pack), 30000);
+      expect(
+        cart.priceOf(line, const CartUnit(unitId: 'unit_1', factor: 1)),
+        3000,
+      );
+      expect(cart.lines.single, line);
+      expect(told, 0);
+    });
+
+    test('new contents show on the line, which keeps what it was sold as', () {
+      final cart = empty()..add(noodles, unit: box);
+      final id = cart.lines.single.id;
+
+      cart.refreshUnits([boxOf(48)]);
+
+      expect(lineUnit(cart.lines.single).factor, 40);
+      expect(staleLineUnit(cart.lines.single), const StaleLineUnit.content(48));
+      cart.setUnit(id, const CartUnit(unitId: 'dus', factor: 48));
+      expect(staleLineUnit(cart.lines.single), isNull);
+      expect(lineBaseQty(cart.lines.single), 48);
+    });
+
+    test('a removed line comes back with the contents read meanwhile', () {
+      final cart = empty()..add(noodles, unit: box);
+      cart
+        ..remove(cart.lines.single.id)
+        ..refreshUnits([boxOf(48)])
+        ..undoRemove();
+
+      expect(staleLineUnit(cart.lines.single), const StaleLineUnit.content(48));
+    });
+
+    test('undo joins the row of the same unit only', () {
+      final cart = empty()..add(noodles, unit: box);
+      cart
+        ..remove(cart.lines.single.id)
+        ..add(noodles)
+        ..undoRemove();
+
+      expect(
+        {for (final l in cart.lines) (l.unitId, l.qty)},
+        {(null, 1), ('dus', 1)},
+      );
+
+      cart
+        ..remove(cart.lines.firstWhere((l) => l.unitId == 'dus').id)
+        ..add(noodles, unit: box)
+        ..undoRemove();
+      expect(cart.lines.firstWhere((l) => l.unitId == 'dus').qty, 2);
+      expect(cart.lines, hasLength(2));
+    });
+
+    test('a charge takes the content of now and nothing else does', () {
+      final charge = CartLine(
+        id: 'l',
+        product: boxOf(48),
+        qty: 1,
+        unitId: 'dus',
+        unitFactor: 40,
+        charge: const CartCharge(id: 'c1', itemId: 'item_a'),
+      );
+      final cart = empty()..placeVisitCharges('item_a', [charge]);
+      final id = cart.lines.single.id;
+
+      cart.takeChargeContent(id);
+
+      expect(lineBaseQty(cart.lines.single), 48);
+      expect(cart.lines.single.charge?.id, 'c1');
+    });
+  });
 }

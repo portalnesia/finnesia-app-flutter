@@ -272,6 +272,8 @@ void main() {
       PosApi.serialNumbersLookup,
     ),
     readP('products.get', '/api/v1/products/:id', ProductsApi.get),
+    read('products.byCode', '/api/v1/products/by-code', ProductsApi.byCode),
+    read('pos.catalog', '/api/v1/pos/catalog', PosApi.catalog),
     read(
       'master.preferences',
       '/api/v1/master/preferences',
@@ -344,8 +346,8 @@ void main() {
   ];
 
   group('the registry table', () {
-    test('has the 50 endpoints the POS uses', () {
-      expect(rows, hasLength(50));
+    test('has the 52 endpoints the POS uses', () {
+      expect(rows, hasLength(52));
     });
 
     test(
@@ -578,6 +580,46 @@ void main() {
         '/api/v1/pos/activity-items?outlet_id=o1&date=2026-12-21&q=budi&next_cursor=cur_1',
       );
     });
+
+    test('a scanned code comes back as a product in a unit', () async {
+      final t = makeClient(
+        '{"data":{"product":{"id":"p1","name":"Mie","unit_id":"bks"},'
+        '"unit_id":"dus","unit_factor":40,"barcode":"A&B 1"}}',
+      );
+
+      final match = await ProductsApi.byCode(
+        t.client,
+        query: {'code': 'A&B 1'},
+      );
+
+      expect(match.product.id, 'p1');
+      expect(match.unitId, 'dus');
+      expect(match.unitFactor, 40);
+      expect(Uri.parse(t.transport.requests.single.path).queryParameters, {
+        'code': 'A&B 1',
+      });
+    });
+
+    test(
+      'a catalogue page is asked with the version held and where to go on',
+      () async {
+        final t = makeClient(
+          '{"data":{"version":"v2","unchanged":false,"products":[],"next":null,'
+          '"synced_at":"2026-12-31T01:00:00Z"}}',
+        );
+
+        final page = await PosApi.catalog(
+          t.client,
+          query: {'version': 'v1', 'after': 'p500'},
+        );
+
+        expect(page.version, 'v2');
+        expect(
+          t.transport.requests.single.path,
+          '/api/v1/pos/catalog?version=v1&after=p500',
+        );
+      },
+    );
 
     test('one activity item comes back with what its workers billed', () async {
       final t = makeClient(

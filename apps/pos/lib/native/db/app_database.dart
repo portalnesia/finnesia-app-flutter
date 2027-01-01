@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:pos/native/catalog/catalog_store_sqlite.dart';
 import 'package:pos/native/hold/hold_sqlite.dart';
 import 'package:pos/native/menu_options/menu_options_cache_sqlite.dart';
 import 'package:pos/native/payment_method/payment_method_cache_sqlite.dart';
@@ -88,8 +89,9 @@ Future<String> _fileInSupportDirectory(
 /// first screen (categories, products, stock, customers, settings); version 6 adds the shift
 /// gate's last answer per cashier, for a till that opens without a connection; version 7 adds the
 /// add-on groups the till last loaded (`plan/addon-varian-menu`); version 8 adds why a queued sale
-/// was taken without its activity item.
-const _version = 8;
+/// was taken without its activity item; version 9 adds the whole catalogue, for scanning without a
+/// connection.
+const _version = 9;
 
 Future<void> _create(Database db) async {
   await SqliteHoldOrderStore.createTable(db);
@@ -101,6 +103,7 @@ Future<void> _create(Database db) async {
   await SqliteTillCacheStore.createShiftTable(db);
   await SqliteMenuOptionsCacheStore.createTable(db);
   await SqliteSerialWarningStore.addActivityLinkColumn(db);
+  await SqliteCatalogStore.createTables(db);
 }
 
 /// Released tablets hold version 1 files with sales in them, so a new table or column arrives as an
@@ -113,6 +116,7 @@ Future<void> _upgrade(Database db, int from, int to) async {
   if (from < 6) await SqliteTillCacheStore.createShiftTable(db);
   if (from < 7) await SqliteMenuOptionsCacheStore.createTable(db);
   if (from < 8) await SqliteSerialWarningStore.addActivityLinkColumn(db);
+  if (from < 9) await SqliteCatalogStore.createTables(db);
 }
 
 /// Version 3's tables, one place for [_create] and [_upgrade] so they cannot drift apart.

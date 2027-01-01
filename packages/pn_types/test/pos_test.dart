@@ -569,9 +569,140 @@ void main() {
     });
   });
 
+  group('another unit than the product\'s own', () {
+    test('a checkout line writes the content right behind its unit', () {
+      const item = POSCheckoutItemDTO(
+        productId: 'p1',
+        unitId: 'dus',
+        unitFactor: 40,
+        quantity: 2,
+        price: 110000,
+      );
+
+      expect(
+        jsonEncode(item.toJson()),
+        '{"product_id":"p1","unit_id":"dus","unit_factor":40,"quantity":2,'
+        '"price":110000}',
+      );
+      expect(
+        POSCheckoutItemDTO.fromJson(
+          jsonDecode(jsonEncode(item)) as Map<String, dynamic>,
+        ),
+        item,
+      );
+    });
+
+    // The server compares the content only when it is sent, and a sale queued by an older build
+    // has none.
+    test('a checkout line in the own unit writes no content', () {
+      const item = POSCheckoutItemDTO(
+        productId: 'p1',
+        unitId: 'bks',
+        quantity: 2,
+        price: 3000,
+      );
+
+      expect(item.toJson().containsKey('unit_factor'), isFalse);
+      expect(
+        POSCheckoutItemDTO.fromJson({
+          'product_id': 'p1',
+          'unit_id': 'bks',
+          'quantity': 2,
+          'price': 3000,
+        }).unitFactor,
+        isNull,
+      );
+    });
+
+    test('a sale line reads its unit, and the units of its product', () {
+      final item = SalesInvoiceItem.fromJson(
+        jsonDecode('''
+          {"id":"i1","quantity":2,"price":110000,"line_subtotal":220000,
+           "line_total":220000,"unit_id":"dus","unit_factor":40,
+           "unit":{"id":"dus","name":"Dus"},
+           "product":{"id":"p1","name":"Mie","unit_id":"bks",
+             "units":[{"unit_id":"dus","quantity":40,"unit":{"id":"dus","name":"Dus"}}]}}''')
+            as Map<String, dynamic>,
+      );
+
+      expect(item.unitId, 'dus');
+      expect(item.unitFactor, 40);
+      expect(item.unit?.name, 'Dus');
+      expect(item.product?.unitId, 'bks');
+      expect(item.product?.units?.single.unit?.name, 'Dus');
+      // The offline queue keeps the line as text.
+      expect(
+        SalesInvoiceItem.fromJson(
+          jsonDecode(jsonEncode(item)) as Map<String, dynamic>,
+        ),
+        item,
+      );
+    });
+
+    test('a billed line reads its unit, and none from an older answer', () {
+      const plain =
+          '{"charge_id":"ch","quantity":2,"product":{"id":"p","name":"n","unit_id":"u"}}';
+      final own = POSVisitLine.fromJson(
+        jsonDecode(plain) as Map<String, dynamic>,
+      );
+      final box = POSVisitLine.fromJson({
+        ...jsonDecode(plain) as Map<String, dynamic>,
+        'unit_id': 'dus',
+        'unit_factor': 40,
+      });
+
+      expect(own.unitId, isNull);
+      expect(own.unitFactor, isNull);
+      expect(own.toJson().keys, isNot(contains('unit_id')));
+      expect(box.unitId, 'dus');
+      expect(box.unitFactor, 40);
+    });
+  });
+
+  group('POSCatalogResponse', () {
+    POSCatalogResponse read(String json) =>
+        POSCatalogResponse.fromJson(jsonDecode(json) as Map<String, dynamic>);
+
+    test('reads a page and where the next one starts', () {
+      final page = read(
+        '{"version":"v1","unchanged":false,'
+        '"products":[{"id":"p","name":"Mie","unit_id":"bks"}],'
+        '"next":"p","synced_at":"2026-12-31T01:00:00Z"}',
+      );
+
+      expect(page.version, 'v1');
+      expect(page.unchanged, isFalse);
+      expect(page.products.single.id, 'p');
+      expect(page.next, 'p');
+      expect(page.syncedAt, '2026-12-31T01:00:00Z');
+    });
+
+    test('reads an unchanged answer, and a null list as empty', () {
+      final page = read(
+        '{"version":"v1","unchanged":true,"products":null,"next":null,'
+        '"synced_at":"2026-12-31T01:00:00Z"}',
+      );
+
+      expect(page.unchanged, isTrue);
+      expect(page.products, isEmpty);
+      expect(page.next, isNull);
+    });
+  });
+
   // `POSQuickProductDTO` / `POSQuickCustomerDTO` in the server's `dto/pos.go`. Optional fields
   // are validated `omitempty` there, so an unfilled one must be absent, not `null`.
   group('adding from the till', () {
+    test('a product sends its barcode only when it has one', () {
+      expect(
+        const POSQuickProductDTO(
+          name: 'Es Teh',
+          sellPrice: 5000,
+          barcode: '899',
+        ).toJson(),
+        {'name': 'Es Teh', 'sell_price': 5000, 'barcode': '899'},
+      );
+    });
+
     test('a product without a unit leaves unit_id out, so PCS is used', () {
       expect(
         const POSQuickProductDTO(name: 'Es Teh', sellPrice: 5000).toJson(),

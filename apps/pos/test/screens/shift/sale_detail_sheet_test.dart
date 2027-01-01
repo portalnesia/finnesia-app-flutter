@@ -262,6 +262,42 @@ void main() {
       expect(find.textContaining('20 Sep 2026'), findsOneWidget);
     });
 
+    testWidgets('names the unit of a line sold in another one', (tester) async {
+      Map<String, Object?> mie(String id, Map<String, Object?> unit) => {
+        ...line(id, quantity: 2, price: 110000),
+        'product': {'id': 'mie', 'name': 'Mie $id', 'unit_id': 'bks'},
+        ...unit,
+      };
+      final http = RoutedHttp()
+        ..respond(
+          salePath,
+          ok(
+            sale(
+              items: [
+                mie('a', {
+                  'unit_id': 'dus',
+                  'unit_factor': 40,
+                  'unit': {'id': 'dus', 'name': 'Dus'},
+                }),
+                mie('b', {
+                  'unit_id': 'bks',
+                  'unit_factor': 1,
+                  'unit': {'id': 'bks', 'name': 'Bungkus'},
+                }),
+              ],
+              subtotal: 440000,
+              total: 440000,
+            ),
+          ),
+        );
+
+      await openSheet(tester, http, size: const Size(320, 640));
+
+      expect(find.text('2 Dus x ${money(110000)}'), findsOneWidget);
+      expect(find.text('2 x ${money(110000)}'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('lists each line with what was bought and what it cost', (
       tester,
     ) async {
